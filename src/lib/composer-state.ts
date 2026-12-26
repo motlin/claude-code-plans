@@ -3,7 +3,7 @@ import {type Statusline, StatuslineSchema} from "./api/statusline";
 import {type BypassUnavailable, defaultEffortFor, MODE_LABELS, resolveLaunchModel} from "./launch-options";
 import {formatModelName, SYNTHETIC_MODEL} from "./model-name";
 import type {AvailableModels} from "./model-restrictions";
-import {formatResetCaption, type UsageSummary} from "./usage";
+import {formatResetCaption, type UsageSeverity, usageSeverity, type UsageSummary} from "./usage";
 import {type ScopedMeter, visibleScopedMeters} from "./usage-family";
 import {nonEmpty} from "./non-empty";
 import type {FastModeBlocked} from "./session-fast-mode";
@@ -481,6 +481,8 @@ interface RingLimit
 {
 	label: string;
 	usedPercentage: number;
+	/** The server's severity; a statusline window has none and is coloured by its percent. */
+	severity?: string;
 	/** Epoch seconds, or null before the window has started. */
 	resetsAt: number | null;
 }
@@ -516,6 +518,7 @@ function topLimit(usage: ComposerUsage | null): RingLimit | null
 			{
 				label: meter.label,
 				usedPercentage: meter.usedPercentage,
+				severity: meter.severity,
 				resetsAt: meter.resetsAt,
 			};
 		}
@@ -540,13 +543,12 @@ export function usageRingPercent(usage: UsageLimits | null): number | null
 	return percents.length > 0 ? Math.max(...percents) : null;
 }
 
-export type UsageRingSeverity = "normal" | "warning" | "critical";
-
-/** Upstream's arc colour thresholds: ≥75 warning, ≥90 danger. */
-export function usageRingSeverity(percent: number | null): UsageRingSeverity
+/** Upstream's arc colour (`Pb(N.severity)`): the ringed limit's own severity, else ≥75 warning, ≥90 danger. */
+export function usageRingSeverity(usage: ComposerUsage | null): UsageSeverity
 {
-	if (percent === null || percent < 75) return "normal";
-	return percent >= 90 ? "critical" : "warning";
+	if (usageRingMode(usage) === "context") return usageSeverity(contextRingPercent(usage) ?? 0);
+	const limit = topLimit(usage);
+	return limit === null ? "normal" : usageSeverity(limit.usedPercentage, limit.severity);
 }
 
 /** Upstream's ring host `Pr`: plan limits when it has window rows, else the context window (`Kn` → none). */

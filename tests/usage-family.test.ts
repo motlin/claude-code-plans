@@ -161,6 +161,7 @@ describe("visibleScopedMeters", () =>
 						kind: "weekly_scoped",
 						label: "Weekly · Fable",
 						usedPercentage: 0,
+						severity: "normal",
 						resetsAt: Date.parse(RESETS_AT) / 1000,
 						modelScope: "Fable",
 						surfaceScope: undefined,

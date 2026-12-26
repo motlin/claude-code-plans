@@ -288,7 +288,7 @@ const SEVERITY_VARIANTS =
 	critical: "danger",
 } as const satisfies Record<string, UsageVariant>;
 
-type UsageSeverity = keyof typeof SEVERITY_VARIANTS;
+export type UsageSeverity = keyof typeof SEVERITY_VARIANTS;
 
 /** Upstream's `T3`. */
 function isUsageSeverity(severity: string | undefined): severity is UsageSeverity
@@ -302,10 +302,16 @@ function percentSeverity(percent: number): UsageSeverity
 	return percent >= 90 ? "critical" : percent >= 75 ? "warning" : "normal";
 }
 
-/** Upstream's `wV` meter variant: the server's severity wins over the percent. */
+/** The server's severity wins over the percent. */
+export function usageSeverity(percent: number, severity?: string): UsageSeverity
+{
+	return isUsageSeverity(severity) ? severity : percentSeverity(percent);
+}
+
+/** Upstream's `wV` meter variant. */
 export function usageVariant(percent: number, severity?: string): UsageVariant
 {
-	return SEVERITY_VARIANTS[isUsageSeverity(severity) ? severity : percentSeverity(percent)];
+	return SEVERITY_VARIANTS[usageSeverity(percent, severity)];
 }
 
 /** Upstream's `LV`: a reset this many minutes away is named by its date. */

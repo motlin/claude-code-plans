@@ -957,7 +957,23 @@ describe("usage ring", () =>
 		},
 	] as const)("severity for $percent% is $expected", ({percent, expected}) =>
 	{
-		expect(usageRingSeverity(percent)).toBe(expected);
+		const usage =
+			percent === null
+				? null
+				:
+					{
+						contextTokens: null,
+						contextWindowSize: null,
+						contextPercent: null,
+						fiveHour: null,
+						weekly:
+						{
+							usedPercentage: percent,
+							resetsAt: NOW_SEC,
+						},
+						updatedAt: null,
+					};
+		expect(usageRingSeverity(usage)).toBe(expected);
 	});
 
 	it("builds the upstream aria-label from the most-used limit", () =>
@@ -2293,7 +2309,7 @@ describe("withAccountLimits", () =>
 					kind: "weekly_scoped",
 					group: "weekly",
 					percent: fablePercent,
-					severity: "normal",
+					severity: "critical",
 					resets_at: resetsAt,
 					scope:
 					{
@@ -2315,11 +2331,10 @@ describe("withAccountLimits", () =>
 	function ring(modelId: string | null, fablePercent: number, resetsAt: string | null = null, withWeekly = true)
 	{
 		const usage = withAccountLimits(null, scopedSummary(fablePercent, resetsAt, withWeekly), modelId);
-		const percent = usageRingPercent(usage);
 		return {
 			scoped: usage?.scoped?.map((meter) => meter.label) ?? [],
-			percent,
-			severity: usageRingSeverity(percent),
+			percent: usageRingPercent(usage),
+			severity: usageRingSeverity(usage),
 			aria: formatUsageAriaLabel(usage, NOW_MS, "UTC"),
 		};
 	}
@@ -2379,14 +2394,14 @@ describe("withAccountLimits", () =>
 				{
 					scoped: ["Weekly · Fable"],
 					percent: 87,
-					severity: "warning",
+					severity: "critical",
 					aria: "Usage: Weekly · Fable: 87%, Resets Thu 12:00 PM",
 				},
 				fableOnlyNoReset:
 				{
 					scoped: ["Weekly · Fable"],
 					percent: 87,
-					severity: "warning",
+					severity: "critical",
 					aria: "Usage: Weekly · Fable: 87%",
 				},
 				noFamily:

@@ -1389,27 +1389,68 @@ describe("Composer", () =>
 
 		it.each([
 			{
-				weekly: 74,
+				limit: "the week at 74%",
+				limits:
+				{
+					weekly:
+					{
+						...CHIN.usage!.weekly!,
+						usedPercentage: 74,
+					},
+				},
 				stroke: "var(--color-fill-accent)",
 			},
 			{
-				weekly: 75,
+				limit: "the week at 75%",
+				limits:
+				{
+					weekly:
+					{
+						...CHIN.usage!.weekly!,
+						usedPercentage: 75,
+					},
+				},
 				stroke: "var(--color-usage-warning)",
 			},
 			{
-				weekly: 90,
+				limit: "the week at 90%",
+				limits:
+				{
+					weekly:
+					{
+						...CHIN.usage!.weekly!,
+						usedPercentage: 90,
+					},
+				},
 				stroke: "var(--color-usage-danger)",
 			},
-		])("colours the arc $stroke at $weekly%", ({weekly, stroke}) =>
-		{
-			const usage = CHIN.usage &&
 			{
-				...CHIN.usage,
-				weekly:
+				limit: "a lone model row at 60% the server calls critical",
+				limits:
 				{
-					...CHIN.usage.weekly!,
-					usedPercentage: weekly,
+					fiveHour: null,
+					weekly: null,
+					scoped: [
+						{
+							key: "weekly_scoped-1",
+							kind: "weekly_scoped",
+							label: "Weekly · Fable",
+							usedPercentage: 60,
+							severity: "critical",
+							resetsAt: null,
+							modelScope: "Fable",
+							surfaceScope: undefined,
+						},
+					],
 				},
+				stroke: "var(--color-usage-danger)",
+			},
+		])("colours the arc $stroke for $limit", ({limits, stroke}) =>
+		{
+			const usage =
+			{
+				...CHIN.usage!,
+				...limits,
 			};
 			render(
 				<Composer
@@ -1704,7 +1745,7 @@ describe("Composer", () =>
 			]);
 		});
 
-		it("lists the model family's cached weekly row after the week, captioned while unused", async () =>
+		it("lists the model family's cached weekly row after the week, captioned while unused and coloured by the server's severity", async () =>
 		{
 			vi.useFakeTimers(
 				{
@@ -1732,6 +1773,7 @@ describe("Composer", () =>
 										kind: "weekly_scoped",
 										label: "Weekly · Fable",
 										usedPercentage: 0,
+										severity: "normal",
 										resetsAt: null,
 										modelScope: "Fable",
 										surfaceScope: undefined,
@@ -1740,7 +1782,8 @@ describe("Composer", () =>
 										key: "weekly_scoped-2",
 										kind: "weekly_scoped",
 										label: "Weekly · Opus",
-										usedPercentage: 40,
+										usedPercentage: 60,
+										severity: "warning",
 										resetsAt: NOW_MS / 1000 - 60,
 										modelScope: "Opus",
 										surfaceScope: undefined,
@@ -1767,17 +1810,32 @@ describe("Composer", () =>
 				},
 			);
 
+			const meters = within(group).getAllByRole("meter");
 			expect(
-				Array.from(group.querySelectorAll("[data-usage-row]"), (row) =>
-					[row.children[0], ...Array.from(row.children[1]?.children ?? [])]
+				Array.from(group.querySelectorAll("[data-usage-row]"), (row, index) => (
+				{
+					row: [row.children[0], ...Array.from(row.children[1]?.children ?? [])]
 						.map((cell) => cell?.textContent)
 						.join(" | "),
-				),
+					variant: meters[index]?.getAttribute("data-variant"),
+				})),
 			).toStrictEqual([
-				"Session limit | Resets at 4:11 PM | 10%",
-				"Weekly · all models | Resets Wed 2:31 AM | 65%",
-				"Weekly · Fable | You haven’t used Fable yet | 0%",
-				"Weekly · Opus | You haven’t used Opus yet | 40%",
+				{
+					row: "Session limit | Resets at 4:11 PM | 10%",
+					variant: "accent",
+				},
+				{
+					row: "Weekly · all models | Resets Wed 2:31 AM | 65%",
+					variant: "accent",
+				},
+				{
+					row: "Weekly · Fable | You haven’t used Fable yet | 0%",
+					variant: "accent",
+				},
+				{
+					row: "Weekly · Opus | You haven’t used Opus yet | 60%",
+					variant: "warning",
+				},
 			]);
 		});
 

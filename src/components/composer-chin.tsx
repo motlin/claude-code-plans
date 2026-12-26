@@ -28,11 +28,11 @@ import
 	usageRingDashoffset,
 	usageRingMode,
 	usageRingPercent,
-	type UsageRingSeverity,
 	usageRingSeverity,
 	type RateLimitWindow,
 	WEEKLY_LABEL,
 } from "../lib/composer-state";
+import type {UsageSeverity} from "../lib/usage";
 import {scopedEmptyCaption} from "../lib/usage-family";
 import
 {
@@ -169,6 +169,7 @@ function UsagePopoverBody({
 		key,
 		label,
 		usedPercentage: window.usedPercentage,
+		severity: undefined,
 		caption: formatResetLabel(window.resetsAt, now) ?? "Starts with your first message",
 	});
 	// Upstream's `Gn`: the session and week, then the cached per-model rows of the model's family.
@@ -180,6 +181,7 @@ function UsagePopoverBody({
 			key: meter.key,
 			label: meter.label,
 			usedPercentage: meter.usedPercentage,
+			severity: meter.severity,
 			// Upstream's `zn`: a passed reset falls back to the not-started copy.
 			caption:
 				(meter.resetsAt === null ? null : formatResetLabel(meter.resetsAt, now)) ?? scopedEmptyCaption(meter),
@@ -223,6 +225,7 @@ function UsagePopoverBody({
 												key={limit.key}
 												label={limit.label}
 												usedPercentage={limit.usedPercentage}
+												severity={limit.severity}
 												caption={limit.caption}
 											/>
 										))}
@@ -237,8 +240,8 @@ function UsagePopoverBody({
 	);
 }
 
-/** Upstream's arc: --cds-fill-accent, then fill-warning at ≥75% and fill-danger at ≥90%. */
-const USAGE_RING_STROKES: Record<UsageRingSeverity, string> =
+/** Upstream's `RZ` arc strokes: --cds-fill-accent, fill-warning and fill-danger. */
+const USAGE_RING_STROKES: Record<UsageSeverity, string> =
 {
 	normal: "var(--color-fill-accent)",
 	warning: "var(--color-usage-warning)",
@@ -313,7 +316,7 @@ export function UsageRing({
 							fill="none"
 							strokeWidth="2"
 							strokeLinecap="round"
-							stroke={USAGE_RING_STROKES[usageRingSeverity(percent)]}
+							stroke={USAGE_RING_STROKES[usageRingSeverity(usage)]}
 							strokeDasharray={USAGE_RING_CIRCUMFERENCE}
 							strokeDashoffset={usageRingDashoffset(percent)}
 							className="transition-[stroke-dashoffset] duration-300"

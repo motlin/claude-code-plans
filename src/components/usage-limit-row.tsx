@@ -93,15 +93,18 @@ export function UsageMeter({
 /**
  * Upstream's 2026-10-20 popover row: label left, reset and percent right, over a 4px meter on a
  * variant-tinted track (inset alpha-1 ring) that names the row and describes it with the reset. The fill
- * takes upstream's `wV` severity: warning at 75%, danger at 90%.
+ * takes upstream's `wV` severity: the server's, else warning at 75% and danger at 90%.
  */
 export function UsagePopoverLimitRow({
 	label,
 	usedPercentage,
+	severity,
 	caption,
 }: {
 	label: string;
 	usedPercentage: number;
+	/** The server's `limits[].severity`; a statusline window has none and is coloured by its percent. */
+	severity?: string | undefined;
 	/** The reset ("Resets at 4:11 PM"), or upstream's `Kn` copy for a window that has not started. */
 	caption: string;
 })
@@ -109,7 +112,7 @@ export function UsagePopoverLimitRow({
 	const labelId = useId();
 	const resetId = useId();
 	const percent = Math.round(Math.min(100, Math.max(0, usedPercentage)));
-	const variant = usageVariant(percent);
+	const variant = usageVariant(percent, severity);
 	return (
 		<div className="flex flex-col gap-1">
 			<div data-usage-row className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]/[15px]">

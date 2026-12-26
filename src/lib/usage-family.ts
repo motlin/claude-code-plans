@@ -49,6 +49,8 @@ export interface ScopedMeter
 	/** Upstream's `Zg`: "Weekly · Fable", the bare scope, or "Usage". */
 	label: string;
 	usedPercentage: number;
+	/** The server's `limits[].severity`, which may be a value `usageSeverity` doesn't know. */
+	severity: string;
 	/** Epoch seconds, or null before the window has started. */
 	resetsAt: number | null;
 	modelScope: string | undefined;
@@ -89,6 +91,7 @@ export function visibleScopedMeters(
 			kind: limit.kind,
 			label: scope ? (limit.group === "weekly" ? `Weekly · ${scope}` : scope) : "Usage",
 			usedPercentage: limit.percent,
+			severity: limit.severity,
 			resetsAt: limit.resets_at === null ? null : Date.parse(limit.resets_at) / 1000,
 			modelScope,
 			surfaceScope,

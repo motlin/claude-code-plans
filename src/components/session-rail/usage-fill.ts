@@ -1,6 +1,6 @@
-import {usageRingSeverity, type UsageRingSeverity} from "../../lib/composer-state";
+import {type UsageSeverity, usageSeverity} from "../../lib/usage";
 
-const USAGE_FILLS: Record<UsageRingSeverity, string> =
+const USAGE_FILLS: Record<UsageSeverity, string> =
 {
 	normal: "bg-fill-accent",
 	warning: "bg-usage-warning forced-colors:bg-[color:Highlight]",
@@ -10,7 +10,7 @@ const USAGE_FILLS: Record<UsageRingSeverity, string> =
 /** Upstream c1564829c `G` = `L0(iv(pct))`: accent, warning at ≥75, danger at ≥90. */
 export function usageFillClass(percent: number): string
 {
-	return USAGE_FILLS[usageRingSeverity(percent)];
+	return USAGE_FILLS[usageSeverity(percent)];
 }
 
 /** Upstream `le` bar root: a 4px track that stays visible in forced-colors mode. */
