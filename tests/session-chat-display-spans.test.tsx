@@ -8,7 +8,7 @@ import {SessionChat, type SessionChatProps} from "../src/components/session-chat
 import {TailActionsOutletContext} from "../src/components/tail-actions-context";
 import {TranscriptActionsContext, type TranscriptActions} from "../src/components/transcript-actions-context";
 import {writeClipboardText} from "../src/lib/clipboard";
-import {createTailActionsOutlet} from "../src/lib/tail-actions-outlet";
+import {createTailActionsOutlet, type TailActionsOutlet} from "../src/lib/tail-actions-outlet";
 import {messageText} from "../src/lib/transcript-action-targets";
 import {processTranscript} from "../src/lib/transcript";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
@@ -200,6 +200,18 @@ function chat(records: unknown[], options: Partial<SessionChatProps> = {})
 				{...options}
 			/>
 		</TranscriptActionsContext.Provider>
+	);
+}
+/** The chat with the session page's tail outlet below it, where the last row's actions are drawn. */
+function chatWithTailOutlet(outlet: TailActionsOutlet, records: unknown[], options: Partial<SessionChatProps> = {})
+{
+	return (
+		<>
+			<TailActionsOutletContext.Provider value={outlet}>
+				{chat(records, options)}
+			</TailActionsOutletContext.Provider>
+			<div ref={outlet.set} data-testid="example-outlet" />
+		</>
 	);
 }
 function footers(container: HTMLElement)
@@ -690,58 +702,74 @@ describe("assistant display-span actions", () =>
 		);
 	});
 
-	it("copies authored text in order and targets the final assistant after tools and folded notifications", async () =>
-	{
-		const view = render(
-			chat([
+	it.each([
+		{
+			place: "its row",
+			anchors: ["4"],
+		},
+		{
+			place: "the tail outlet",
+			anchors: [undefined],
+		},
+	])(
+		"copies authored text in order and targets the final assistant after tools and folded notifications, from a bar in $place",
+		async ({place, anchors}) =>
+		{
+			const records = [
 				text("example-first", "Example introduction."),
 				...command("example-command"),
 				text("example-last", "Example conclusion."),
 				notification("example-notice"),
-			]),
-		);
-		const footer = footers(view.container)[0]!;
-		fireEvent.click(button(footer, "Copy"));
-		fireEvent.click(button(footer, "Fork from here"));
-		fireEvent.click(button(footer, "Pin as chapter"));
-		await act(async () => {});
-		expect(
-			{
-				anchors: footers(view.container).map(anchor),
-				copy: vi.mocked(writeClipboardText).mock.calls,
-				fork: forkFrom.mock.calls,
-				pin: pinChapter.mock.calls,
-				times: Array.from(footer.querySelectorAll("time"), (time) => time.dateTime),
-			},
-		).toStrictEqual(
-			{
-				anchors: ["4"],
-				copy: [
-					[
-						"Example introduction.\n\nExample conclusion.",
-						"<p>Example introduction.</p>\n<p>Example conclusion.</p>",
+			];
+			const view = render(
+				place === "its row" ? chat(records) : chatWithTailOutlet(createTailActionsOutlet(), records),
+			);
+			const footer = footers(view.container)[0]!;
+			fireEvent.pointerOver(button(footer, "Copy"));
+			fireEvent.click(button(footer, "Copy"));
+			fireEvent.click(button(footer, "Fork from here"));
+			fireEvent.click(button(footer, "Pin as chapter"));
+			await act(async () => {});
+			expect(
+				{
+					anchors: footers(view.container).map(anchor),
+					shownWhilePointedAt: screen.getByRole("toolbar").hasAttribute("data-hovered"),
+					copy: vi.mocked(writeClipboardText).mock.calls,
+					fork: forkFrom.mock.calls,
+					pin: pinChapter.mock.calls,
+					times: Array.from(footer.querySelectorAll("time"), (time) => time.dateTime),
+				},
+			).toStrictEqual(
+				{
+					anchors,
+					shownWhilePointedAt: true,
+					copy: [
+						[
+							"Example introduction.\n\nExample conclusion.",
+							"<p>Example introduction.</p>\n<p>Example conclusion.</p>",
+						],
 					],
-				],
-				fork: [
-					[
-						{
-							sessionId: "example-main",
-							uuid: "example-last",
-						},
+					fork: [
+						[
+							{
+								sessionId: "example-main",
+								uuid: "example-last",
+							},
+						],
 					],
-				],
-				pin: [
-					[
-						{
-							sessionId: "example-main",
-							uuid: "example-last",
-						},
+					pin: [
+						[
+							{
+								sessionId: "example-main",
+								uuid: "example-last",
+							},
+						],
 					],
-				],
-				times: ["2000-01-01T00:00:00.000Z"],
-			},
-		);
-	});
+					times: ["2000-01-01T00:00:00.000Z"],
+				},
+			);
+		},
+	);
 
 	it("copies a chapter heading's title in its place in the turn", async () =>
 	{
@@ -884,19 +912,14 @@ describe("assistant display-span actions", () =>
 		({mode, control, barsWhileFocused}) =>
 		{
 			const outlet = createTailActionsOutlet();
-			const conversation = (records: unknown[]) => (
-				<>
-					<TailActionsOutletContext.Provider value={outlet}>
-						{chat(
-							records,
-							{
-								transcriptMode: mode,
-							},
-						)}
-					</TailActionsOutletContext.Provider>
-					<div ref={outlet.set} data-testid="example-outlet" />
-				</>
-			);
+			const conversation = (records: unknown[]) =>
+				chatWithTailOutlet(
+					outlet,
+					records,
+					{
+						transcriptMode: mode,
+					},
+				);
 			const initial = [text("example-first", "Example first.")];
 			const appended = [...initial, text("example-last", "Example last.")];
 			const view = render(conversation(initial));

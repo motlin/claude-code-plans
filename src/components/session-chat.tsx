@@ -880,6 +880,8 @@ interface AssistantSpanInteraction extends AssistantFooterFocus
 {
 	hoveredKey: string | null;
 	focusedKey: string | null;
+	/** The element around the transcript's rows; a footer drawn in the tail outlet lies outside it. */
+	rowsRef: RefObject<HTMLElement | null>;
 }
 
 const AssistantSpanInteractionContext = createContext<AssistantSpanInteraction | null>(null);
@@ -888,11 +890,12 @@ const AssistantSpanEntryContext = createContext<SessionListEntry | null>(null);
 /** Whether the row is the one the live turn is running, in the Focus view. */
 const FocusRunningRowContext = createContext(false);
 
+/** The display span whose row or footer holds the target; the last footer is drawn outside its row. */
 function assistantSpanAt(target: EventTarget | null): string | null
 {
-	return target instanceof Element
-		? (target.closest<HTMLElement>("[data-assistant-span]")?.dataset["assistantSpan"] ?? null)
-		: null;
+	if (!(target instanceof Element)) return null;
+	const owner = target.closest<HTMLElement>("[data-assistant-span-footer], [data-assistant-span]");
+	return owner?.dataset["assistantSpanFooter"] ?? owner?.dataset["assistantSpan"] ?? null;
 }
 
 /** Pointer/focus highlighting stays below the linear transcript-entry builder. */
@@ -907,11 +910,13 @@ function AssistantSpanInteractions({
 {
 	const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 	const [focusedKey, setFocusedKey] = useState<string | null>(null);
+	const rowsRef = useRef<HTMLDivElement>(null);
 	const value = useMemo(
 		() => (
 		{
 			hoveredKey,
 			focusedKey,
+			rowsRef,
 			held,
 			setHeld,
 		}),
@@ -920,6 +925,7 @@ function AssistantSpanInteractions({
 	return (
 		<AssistantSpanInteractionContext.Provider value={value}>
 			<div
+				ref={rowsRef}
 				className="contents"
 				onPointerOver={(event) =>
 				{
@@ -945,16 +951,15 @@ function AssistantSpanInteractions({
 }
 
 /**
- * The rendered prose of a display span's members, for Copy's text/html flavour: the transcript list's rows that
+ * The rendered prose of a display span's members, for Copy's text/html flavour: the transcript's rows that
  * belong to the span and start at or before its (possibly held) endpoint, read at click time. Undefined when no
  * prose is mounted, so Copy writes text only. In the Focus view only the reply's prose counts, and a reply still
  * folded away also means text only.
  */
-function spanProseHtml(footer: HTMLElement | null, span: AssistantDisplaySpan): string | undefined
+function spanProseHtml(transcript: HTMLElement | null, span: AssistantDisplaySpan): string | undefined
 {
-	const list = footer?.closest("[data-transcript-entry-index]")?.parentElement;
-	if (list === null || list === undefined) return undefined;
-	const rows = list.querySelectorAll<HTMLElement>(`[data-assistant-span="${CSS.escape(span.key)}"]`);
+	if (transcript === null) return undefined;
+	const rows = transcript.querySelectorAll<HTMLElement>(`[data-assistant-span="${CSS.escape(span.key)}"]`);
 	const mounted = Array.from(rows)
 		.filter((row) => Number(row.dataset["perfLine"]) <= span.anchorLineIndex)
 		.flatMap((row) => Array.from(row.querySelectorAll("[data-transcript-prose]")));
@@ -988,7 +993,6 @@ function AssistantDisplaySpanFooter({span, turnInProgress}: {span: AssistantDisp
 		},
 		[setHeld, entry.key, span.key],
 	);
-	const footerRef = useRef<HTMLDivElement>(null);
 	const held = interaction.held?.span.key === span.key ? interaction.held : null;
 	const isEndpoint = span.anchorLineIndex >= entry.startRecordIndex && span.anchorLineIndex <= entry.endRecordIndex;
 	if (held === null ? !isEndpoint : held.entryKey !== entry.key) return null;
@@ -996,7 +1000,6 @@ function AssistantDisplaySpanFooter({span, turnInProgress}: {span: AssistantDisp
 	return (
 		<TailActionsPortal>
 			<div
-				ref={footerRef}
 				data-assistant-span-footer={span.key}
 				onFocusCapture={() =>
 				{
@@ -1036,7 +1039,7 @@ function AssistantDisplaySpanFooter({span, turnInProgress}: {span: AssistantDisp
 					hovered={interaction.hoveredKey === span.key}
 					focused={interaction.focusedKey === span.key}
 					live={turnInProgress && span.open === true}
-					getHtml={() => spanProseHtml(footerRef.current, displayed)}
+					getHtml={() => spanProseHtml(interaction.rowsRef.current, displayed)}
 				/>
 			</div>
 		</TailActionsPortal>
