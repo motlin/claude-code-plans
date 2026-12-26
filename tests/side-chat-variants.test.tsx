@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import type {ReactNode} from "react";
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 vi.mock("@tanstack/react-router", () => (
@@ -13,7 +14,16 @@ import {SideChat} from "../src/components/side-chat";
 import {preloadSideChatPanel} from "../src/components/side-chat-panel-module";
 import {ToastProvider} from "../src/components/toast";
 import {lastInputSeams} from "../src/lib/last-input";
-import {askSideChat, getSideChat, openSideChat, resetSideChatStore, setSideChatMode} from "../src/lib/side-chat-store";
+import
+{
+	askSideChat,
+	closeSideChat,
+	getSideChat,
+	openSideChat,
+	resetSideChatStore,
+	setSideChatMode,
+	type SideChatMode,
+} from "../src/lib/side-chat-store";
 import {viewOf} from "../src/lib/view-of";
 import {installWidthObservers} from "./helpers/width-observer";
 
@@ -89,12 +99,13 @@ function ndjsonResponse(text: string): Response
 	);
 }
 
-function renderInHost()
+function renderInHost(controls?: ReactNode)
 {
 	return render(
 		<ToastProvider>
 			<TileHost sessionId={SESSION_ID}>
 				<p>Main chat</p>
+				{controls}
 				<SideChat sessionId={SESSION_ID} messageCount={7} />
 			</TileHost>
 		</ToastProvider>,
@@ -109,6 +120,49 @@ function floatingCard(): HTMLElement | null
 function dockedPane(): HTMLElement | null
 {
 	return document.querySelector<HTMLElement>('[data-pane-root][data-pane-kind="side-chat"]');
+}
+
+function button(name: string): HTMLElement
+{
+	return screen.getByRole(
+		"button",
+		{
+			name,
+		},
+	);
+}
+
+/** The label or text of the control that has focus, or `BODY`. */
+function focused(): string | null | undefined
+{
+	if (document.activeElement === document.body) return document.body.tagName;
+	return document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent;
+}
+
+function focus(element: HTMLElement | null | undefined): void
+{
+	if (element === null || element === undefined) throw new Error("Nothing to focus");
+	act(() =>
+	{
+		element.focus();
+	});
+}
+
+/** Focuses Opener, opens the side chat in `mode`, runs `before`, and closes it: what has focus at each step. */
+function focusAroundClose(mode: SideChatMode, before: () => void = () => undefined)
+{
+	focus(button("Opener"));
+	act(() =>
+	{
+		openSideChat(SESSION_ID);
+		setSideChatMode(SESSION_ID, mode);
+	});
+	const opened = focused();
+	act(before);
+	const beforeClose = focused();
+	const surface = floatingCard() ?? dockedPane();
+	fireEvent.click(surface?.querySelector('button[aria-label="Close side chat"]') ?? document.body);
+	return [opened, beforeClose, focused()];
 }
 
 function sideChatTab(): HTMLElement
@@ -490,9 +544,14 @@ describe("SideChat variants", () =>
 		);
 	});
 
-	it("closes the docked pane with Close side chat, discarding its thread, and reopens docked and empty", async () =>
+	it("closes the docked pane with Close side chat, discarding its thread, and reopens docked and empty; focus inside goes back to the opener", async () =>
 	{
-		renderInHost();
+		renderInHost(
+			<>
+				<button type="button">Elsewhere</button>
+				<button type="button">Opener</button>
+			</>,
+		);
 		act(() =>
 		{
 			openSideChat(SESSION_ID);
@@ -517,11 +576,47 @@ describe("SideChat variants", () =>
 			...snapshot(),
 			open: getSideChat(SESSION_ID).open,
 		};
+		act(() =>
+		{
+			closeSideChat(SESSION_ID);
+		});
+
+		const focus =
+		{
+			docked: focusAroundClose("docked"),
+			paneRoot: focusAroundClose("docked", () =>
+			{
+				dockedPane()?.querySelector<HTMLElement>("[data-side-session-pane]")?.focus();
+			}),
+			floating: focusAroundClose("floating"),
+			floatingAgain: focusAroundClose("floating"),
+			movedOut: focusAroundClose("docked", () =>
+			{
+				button("Elsewhere").focus();
+			}),
+			floatingMovedOut: focusAroundClose("floating", () =>
+			{
+				button("Elsewhere").focus();
+			}),
+			floatingBlurred: focusAroundClose("floating", () =>
+			{
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+			}),
+			undocked: focusAroundClose("docked", () =>
+			{
+				setSideChatMode(SESSION_ID, "floating");
+			}),
+			openerGone: focusAroundClose("docked", () =>
+			{
+				button("Opener").remove();
+			}),
+		};
 
 		expect(
 			{
 				closed,
 				reopened,
+				focus,
 			},
 		).toEqual(
 			{
@@ -540,6 +635,18 @@ describe("SideChat variants", () =>
 					docked: true,
 					history: [],
 					open: true,
+				},
+				focus:
+				{
+					docked: ["Side chat prompt", "Side chat prompt", "Opener"],
+					paneRoot: ["Side chat prompt", "Side chat", "Opener"],
+					floating: ["Side chat prompt", "Side chat prompt", "Opener"],
+					floatingAgain: ["Side chat prompt", "Side chat prompt", "Opener"],
+					movedOut: ["Side chat prompt", "Elsewhere", "Elsewhere"],
+					floatingMovedOut: ["Side chat prompt", "Elsewhere", "Elsewhere"],
+					floatingBlurred: ["Side chat prompt", "BODY", "BODY"],
+					undocked: ["Side chat prompt", "Side chat prompt", "Opener"],
+					openerGone: ["Side chat prompt", "Side chat prompt", "Elsewhere"],
 				},
 			},
 		);
@@ -580,6 +687,7 @@ describe("SideChat variants", () =>
 			floating: floatingCard() !== null,
 			docked: dockedPane() !== null,
 			history: historyRows(popup.document.body),
+			focused: popup.document.activeElement?.getAttribute("aria-label"),
 			openCalls: open.mock.calls.length,
 			marked: popup.document.body.querySelector('[data-side-session-pane=""]') !== null,
 			// First, because the hidden button is gone once focus has reached the bar.
@@ -593,7 +701,11 @@ describe("SideChat variants", () =>
 		{
 			popup.dispatchEvent(new Event("pagehide"));
 		});
-		const returned = snapshot();
+		const returned =
+		{
+			...snapshot(),
+			focused: focused(),
+		};
 
 		expect(
 			{
@@ -609,6 +721,7 @@ describe("SideChat variants", () =>
 					floating: false,
 					docked: false,
 					history: HISTORY,
+					focused: "Side chat prompt",
 					openCalls: 1,
 					marked: true,
 					barRevealedInside: true,
@@ -673,6 +786,7 @@ describe("SideChat variants", () =>
 					floating: false,
 					docked: true,
 					history: HISTORY,
+					focused: "Side chat prompt",
 				},
 				closed: true,
 			},

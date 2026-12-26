@@ -4184,6 +4184,7 @@ describe("SessionPaneControls", () =>
 								openSideChat(id);
 							}}
 						/>
+						<button type="button">Opener</button>
 						<SideChat sessionId={id} messageCount={7} />
 					</TileHost>
 				</ToastProvider>
@@ -4255,7 +4256,7 @@ describe("SessionPaneControls", () =>
 			questions: getSideChat(id).entries.map(({question}) => question),
 		};
 		// Only a request for the side chat itself moves focus into its box; showing the panel again leaves it be.
-		const focused = () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName;
+		const focused = () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent;
 		await change(() =>
 		{
 			sidePanelToggle().focus();
@@ -4272,6 +4273,27 @@ describe("SessionPaneControls", () =>
 		});
 		const focusAfterShortcut = focused();
 		const draftAfterHide = draft();
+		// Hiding the panel with focus in the box gives it back to the opener, and showing it leaves it there.
+		await change(() =>
+		{
+			fireEvent.click(sidePanelToggle());
+		});
+		await change(() =>
+		{
+			screen.getByText("Opener").focus();
+			toggleSideChat(id);
+		});
+		const focusAroundHide = [focused()];
+		await change(() =>
+		{
+			fireEvent.click(sidePanelToggle());
+		});
+		focusAroundHide.push(focused());
+		await change(() =>
+		{
+			fireEvent.click(sidePanelToggle());
+		});
+		focusAroundHide.push(focused());
 		await change(() =>
 		{
 			fireEvent.click(tabNamed("links"));
@@ -4383,7 +4405,7 @@ describe("SessionPaneControls", () =>
 				uncovered,
 				closedFromStore,
 				drafts: [draftAfterTab, draftAfterHide, draftAfterClose],
-				focus: [focusAfterShow, focusAfterShortcut, focusAfterTab, focusAfterUncovered],
+				focus: [focusAfterShow, focusAfterShortcut, focusAroundHide, focusAfterTab, focusAfterUncovered],
 			},
 		).toStrictEqual(
 			{
@@ -4448,7 +4470,13 @@ describe("SessionPaneControls", () =>
 					["Half a thought", 14],
 					["", 0],
 				],
-				focus: [["Side panel", "Half a thought"], "Side chat prompt", "Side chat prompt", "Side chat prompt"],
+				focus: [
+					["Side panel", "Half a thought"],
+					"Side chat prompt",
+					["Side chat prompt", "Opener", "Opener"],
+					"Side chat prompt",
+					"Side chat prompt",
+				],
 			},
 		);
 	});

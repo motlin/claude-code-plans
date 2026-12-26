@@ -1,5 +1,17 @@
 import {ExternalLink, PanelRight, Trash2, X} from "lucide-react";
-import {type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
+import
+{
+	type KeyboardEvent,
+	type ReactNode,
+	type RefObject,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {useSideChatHistory} from "../hooks/use-side-chat-history";
@@ -99,6 +111,88 @@ function useGuardedClose(
 	};
 }
 
+/**
+ * Gives focus back to what held it before the side chat took it, when the side chat closes or is hidden with focus
+ * still inside. `inPlace` stays on behind another tab, which gives no focus back. `beforeTakingFocus` runs as the
+ * input is about to answer a focus request; only the first request after the side chat comes up counts, since a later
+ * one finds focus wherever the user has been since.
+ */
+function useOpenerFocus(
+	rootRef: RefObject<HTMLElement | null>,
+	inPlace: boolean,
+):
+{
+	beforeTakingFocus: () => void;
+}
+{
+	const openerRef = useRef<HTMLElement | null>(null);
+	const comingUp = useRef(false);
+	const focusWithin = useRef(false);
+
+	// The content of a closing or hidden tile can leave the page before the effects below run. Without `moveBefore` that
+	// drops focus to the body with no `focusout`, which a blur by the user does send.
+	useEffect(() =>
+	{
+		const root = rootRef.current;
+		if (root === null) return undefined;
+		const onFocusIn = () =>
+		{
+			focusWithin.current = true;
+		};
+		const onFocusOut = () =>
+		{
+			focusWithin.current = false;
+		};
+		root.addEventListener("focusin", onFocusIn);
+		root.addEventListener("focusout", onFocusOut);
+		return () =>
+		{
+			root.removeEventListener("focusin", onFocusIn);
+			root.removeEventListener("focusout", onFocusOut);
+		};
+	}, [rootRef]);
+
+	const returnFocus = useCallback(() =>
+	{
+		const root = rootRef.current;
+		const opener = openerRef.current;
+		openerRef.current = null;
+		if (root === null || opener === null) return;
+		const {activeElement, body} = root.ownerDocument;
+		const inside = root.contains(activeElement) || (focusWithin.current && activeElement === body);
+		if (inside && opener.isConnected)
+			opener.focus(
+				{
+					preventScroll: true,
+				},
+			);
+	}, [rootRef]);
+
+	// A closed floating card and a hidden side panel stay mounted. React puts focus back in what is still on the page
+	// after cleanups run, so this one can't be a cleanup.
+	useLayoutEffect(() =>
+	{
+		comingUp.current = inPlace;
+		if (!inPlace) returnFocus();
+	}, [inPlace, returnFocus]);
+	// Closing the other variants unmounts them, when only a cleanup still runs.
+	useLayoutEffect(() => returnFocus, [returnFocus]);
+
+	const beforeTakingFocus = useCallback(() =>
+	{
+		const root = rootRef.current;
+		if (!comingUp.current || root === null) return;
+		comingUp.current = false;
+		const {activeElement, body} = root.ownerDocument;
+		if (activeElement === body || root.contains(activeElement)) return;
+		if (activeElement instanceof viewOf(activeElement).HTMLElement) openerRef.current = activeElement;
+	}, [rootRef]);
+
+	return {
+		beforeTakingFocus,
+	};
+}
+
 /** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
 function sideChatPages(
 	sessionId: string,
@@ -172,7 +266,7 @@ export function SideChatPanel({
 	chrome?: PaneChrome;
 })
 {
-	const {entries, focusAsked, name} = useSideChat(sessionId);
+	const {entries, focusAsked, mode, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const history = useSideChatHistory(sessionId, inputRef);
@@ -181,6 +275,10 @@ export function SideChatPanel({
 	const lastEntry = entries.at(-1);
 	const sidePanel = useContext(PanePagesContext);
 	const shown = active && sidePanel?.shown !== false;
+	const rootRef = useRef<HTMLDivElement>(null);
+	// A docked pane or a pop-out is still mounted for a moment after the side chat moved out of it.
+	const movedOut = variant !== "floating" && variant !== mode;
+	const {beforeTakingFocus} = useOpenerFocus(rootRef, active && !movedOut && sidePanel?.panelHidden !== true);
 	// Behind another tab the question box can't take focus, so it goes back to what held it.
 	const {requestClose, dialog} = useGuardedClose(sessionId, variant, () =>
 		shown ? (inputRef.current ?? true) : true,
@@ -207,14 +305,15 @@ export function SideChatPanel({
 		const reshown = shown && wasBehindTab.current;
 		wasBehindTab.current = behindTab;
 		const input = inputRef.current;
-		if (!shown || input === null) return;
+		if (!shown || movedOut || input === null) return;
 		if (focusAsked)
 		{
+			beforeTakingFocus();
 			input.focus();
 			answerSideChatFocus(sessionId);
 		}
 		else if (reshown && input.ownerDocument.activeElement === input.ownerDocument.body) input.focus();
-	}, [shown, behindTab, focusAsked, sessionId]);
+	}, [shown, behindTab, movedOut, focusAsked, sessionId, beforeTakingFocus]);
 
 	const {scrollerRef, awayFromEnd, scrollToBottom} = useSideChatScroll(
 		{
@@ -305,6 +404,7 @@ export function SideChatPanel({
 					/>
 				)}
 				<div
+					ref={rootRef}
 					tabIndex={-1}
 					role="group"
 					aria-label="Side chat"
@@ -322,7 +422,12 @@ export function SideChatPanel({
 	}
 
 	return (
-		<div data-side-session-pane="" className="flex min-h-0 flex-1 flex-col" onKeyDownCapture={onKeyDownCapture}>
+		<div
+			ref={rootRef}
+			data-side-session-pane=""
+			className="flex min-h-0 flex-1 flex-col"
+			onKeyDownCapture={onKeyDownCapture}
+		>
 			<header className="relative flex items-center gap-1 border-b-[0.5px] border-strong px-3 py-2">
 				<h2 className="flex-1 truncate text-body font-medium text-primary">Side chat</h2>
 				{variant === "floating" && <Shortcut keys={shortcut.keys} className="mr-1" />}
