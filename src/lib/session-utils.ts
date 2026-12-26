@@ -2,6 +2,7 @@ import {sharedNoticeNouns, type NoticeKind} from "./background-notice-summary";
 import {isKeyOf, isRecord} from "./narrow";
 import {maskSecrets} from "./secret-mask";
 import {groupWordCase, groupWords, isBenignToolError, peerSendKey} from "./tool-labels";
+import {inputFilePath} from "./tool-utils";
 
 /**
  * Minimal shape needed by summarizeToolCalls, categorize, and diffStatsForCall.
@@ -917,8 +918,7 @@ function basenameFromPath(path: string): string
 
 function filePathOf(call: ToolCallLike): string | null
 {
-	const path = call.input["file_path"] ?? call.input["notebook_path"];
-	return typeof path === "string" ? path : null;
+	return inputFilePath(call.input) ?? null;
 }
 
 /**

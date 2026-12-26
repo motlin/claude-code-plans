@@ -8845,7 +8845,7 @@ function ProminentCall({call, sessionId}: {call: ClientToolCall; sessionId: stri
  * Tools whose param is a file path -- shown as filename-only, in the row's own
  * sans body face but primary rather than secondary, as upstream draws it.
  */
-const FILE_PARAM_TOOLS = new Set(["Read", "Edit", "MultiEdit", "Write"]);
+const FILE_PARAM_TOOLS = new Set(["Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
 
 /**
  * Tools whose renderer body already displays the param (e.g. URL),

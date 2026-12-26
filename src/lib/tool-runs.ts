@@ -6,6 +6,8 @@
  * when every call in it targets the same file with the same verb.
  */
 
+import {inputFilePath} from "./tool-utils";
+
 // TODO: upstream also has own-run buckets (`suggested_task` for spawn_task/start_session and
 // `parasol_call`), which split at task events. No local producer exists yet.
 export type ToolBucket = "default" | "standalone";
@@ -69,8 +71,8 @@ export function targetKey(call: Pick<RunCall, "name" | "input">): string | null
 	if (baseVerb === undefined) return null;
 	const mode = call.input["edit_mode"];
 	const verb = call.name === "NotebookEdit" ? `${baseVerb} ${typeof mode === "string" ? mode : "replace"}` : baseVerb;
-	const path = call.input["file_path"] ?? call.input["notebook_path"];
-	return typeof path === "string" ? `${verb} ${path}` : null;
+	const path = inputFilePath(call.input);
+	return path === undefined ? null : `${verb} ${path}`;
 }
 
 export function rendersBare(

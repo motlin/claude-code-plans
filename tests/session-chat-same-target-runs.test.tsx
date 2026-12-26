@@ -164,6 +164,23 @@ const edit = (id: string, oldString: string, newString: string, extra: Partial<C
 	...extra,
 });
 
+type NotebookEditMode = "replace" | "insert" | "delete";
+
+const notebookEdit = (id: string, mode: NotebookEditMode, extra: Partial<Call> = {}): Call => (
+{
+	id,
+	name: "NotebookEdit",
+	input:
+	{
+		notebook_path: "/repo/n.ipynb",
+		cell_id: id,
+		new_source: mode === "delete" ? "" : "x = 1",
+		edit_mode: mode,
+	},
+	result: "ok",
+	...extra,
+});
+
 const read = (id: string, path: string, range: Record<string, number> = {}): Call => (
 {
 	id,
@@ -609,6 +626,101 @@ describe("busy same-target run row (upstream mergeLiveLoneStep)", () =>
 				link: null,
 			},
 		);
+		cleanup();
+		// A notebook edit names its notebook as an Edit names its file.
+		const failure =
+		{
+			isError: true,
+			result: "boom",
+		};
+		const pending =
+		{
+			pending: true,
+		} as const;
+		const notebookRow = async (calls: Call[]) =>
+		{
+			const drawn = render(linked(chat(calls))).container;
+			const drawnRow =
+			{
+				rows: drawn.querySelectorAll("[data-tool-row]").length,
+				parts: rowParts(drawn),
+				meta: await fileMeta(drawn),
+			};
+			cleanup();
+			return drawnRow;
+		};
+		const notebookRows = [];
+		for (const mode of ["replace", "insert", "delete"] as const)
+		{
+			notebookRows.push(
+				{
+					settled: await notebookRow([notebookEdit("n1", mode)]),
+					running: await notebookRow([notebookEdit("n1", mode, pending)]),
+					failed: await notebookRow([notebookEdit("n1", mode, failure)]),
+					run: await notebookRow([notebookEdit("n1", mode), notebookEdit("n2", mode)]),
+				},
+			);
+		}
+		const notebookMeta =
+		{
+			...FILE_META,
+			title: "/repo/n.ipynb",
+			link: "/repo/n.ipynb",
+			name: "n.ipynb",
+		};
+		const expectedRow = (...parts: string[]) => (
+		{
+			rows: 1,
+			parts,
+			meta: notebookMeta,
+		});
+		expect(notebookRows).toStrictEqual(
+			[
+				{
+					verb: "Edited",
+					runningVerb: "Editing",
+					suffix: [],
+				},
+				{
+					verb: "Added a cell to",
+					runningVerb: "Adding a cell to",
+					suffix: ["×2"],
+				},
+				{
+					verb: "Deleted a cell from",
+					runningVerb: "Deleting a cell from",
+					suffix: ["×2"],
+				},
+			].map(({verb, runningVerb, suffix}) => (
+			{
+				settled: expectedRow(verb, "n.ipynb"),
+				running: expectedRow(runningVerb, "n.ipynb"),
+				failed: expectedRow(runningVerb, "n.ipynb", "Failed"),
+				run: expectedRow(verb, "n.ipynb", ...suffix),
+			})),
+		);
+		// Inside a group a step joins its verb and file in one text, unlinked, as a grouped Edit does.
+		const mixed = draw([
+			edit("e1", "a", "b"),
+			notebookEdit("n1", "replace"),
+			notebookEdit("n2", "insert"),
+			notebookEdit("n3", "delete", failure),
+			notebookEdit("n4", "replace", pending),
+		]);
+		const groupToggle = mixed.querySelector<HTMLElement>("button[aria-expanded]");
+		if (groupToggle === null) throw new Error("no group toggle");
+		fireEvent.click(groupToggle);
+		expect(
+			[...mixed.querySelectorAll("[data-cds-row-panel] [data-tool-row]")].map((step) =>
+				[...step.querySelectorAll('[id$="-label"] bdi > span')].map((part) => part.textContent),
+			),
+		).toStrictEqual([
+			["Edited", "a.ts"],
+			["Edited", "n.ipynb"],
+			["Added a cell to", "n.ipynb"],
+			["Deleting a cell from", "n.ipynb"],
+			["Editing", "n.ipynb"],
+		]);
 	});
 
 	it("keeps the merged row while the member in flight waits on a permission prompt", () =>

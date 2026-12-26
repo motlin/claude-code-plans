@@ -821,6 +821,12 @@ describe("toolActivityLabel", () =>
 				},
 			),
 			toolActivityLabel(
+				"NotebookEdit",
+				{
+					notebook_path: "/work/src/plot.ipynb",
+				},
+			),
+			toolActivityLabel(
 				"Write",
 				{
 					file_path: "/work/notes.md",
@@ -875,6 +881,7 @@ describe("toolActivityLabel", () =>
 			"Reading app.ts",
 			"Reading file",
 			"Editing app.ts",
+			"Editing plot.ipynb",
 			"Writing notes.md",
 			"Searching for useThing",
 			"Finding files",

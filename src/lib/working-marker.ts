@@ -6,6 +6,7 @@ import {cutUnterminatedPrivateKey, maskSecretsFixed} from "./secret-mask";
 import {formatElapsed} from "./elapsed-format";
 import {COMPACT_TOKEN_FORMAT} from "./composer-state";
 import {toolPhrase} from "./tool-titles";
+import {inputFilePath} from "./tool-utils";
 
 /**
  * One signal in a session's current turn, normalized from transcript records
@@ -592,6 +593,7 @@ function hostname(url: string): string
 const ToolInputFieldsSchema = z.object(
 	{
 		file_path: z.string().optional(),
+		notebook_path: z.string().optional(),
 		pattern: z.string().optional(),
 		description: z.string().optional(),
 		url: z.string().optional(),
@@ -603,7 +605,8 @@ export function toolActivityLabel(name: string, input: unknown): string
 {
 	const parsed = ToolInputFieldsSchema.safeParse(input);
 	const fields = parsed.success ? parsed.data : {};
-	const file = fields.file_path === undefined ? "file" : basename(fields.file_path);
+	const path = inputFilePath(fields);
+	const file = path === undefined ? "file" : basename(path);
 	switch (name)
 	{
 		case "Read":

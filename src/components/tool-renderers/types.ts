@@ -8,7 +8,7 @@ import type {McpCallNotReadOnly, PermissionDecision} from "../../lib/permission-
 import type {ToolResultImage} from "../../lib/session-utils";
 import type {Subagent} from "../../lib/subagents";
 import type {SlowCommand} from "../../lib/slow-commands";
-import {getAgentTypeOrNull, getTaskCreateDisplaySubject, inputString} from "../../lib/tool-utils";
+import {getAgentTypeOrNull, getTaskCreateDisplaySubject, inputFilePath, inputString} from "../../lib/tool-utils";
 import {buildSubagentTree} from "../../lib/subagent-tree";
 import type {ParallelSubagentGroup, SubagentTreeEntry, SubagentTreeNode} from "../../lib/subagent-tree";
 import {nonEmpty} from "../../lib/non-empty";
@@ -400,7 +400,7 @@ function truncate(value: string, maxLength = 60): string
 export function getToolDescription(name: string, input: Record<string, unknown>): string | null
 {
 	if (name === "ToolSearch" || name === "TaskCreate") return null;
-	if (typeof input["file_path"] === "string") return null;
+	if (inputFilePath(input) !== undefined) return null;
 	if (typeof input["description"] !== "string") return null;
 	return truncate(input["description"]);
 }
@@ -411,7 +411,8 @@ export function getToolParam(name: string, input: Record<string, unknown>): stri
 	if (name === "TaskCreate") return truncate(getTaskCreateDisplaySubject(input));
 	// The schedule, not the prompt, is what "Scheduled ..." reads as upstream.
 	if (name === "CronCreate") return typeof input["cron"] === "string" ? input["cron"] : "";
-	if (typeof input["file_path"] === "string") return input["file_path"];
+	const filePath = inputFilePath(input);
+	if (filePath !== undefined) return filePath;
 	const description = getToolDescription(name, input);
 	if (description !== null) return description;
 	if (typeof input["command"] === "string") return input["command"];

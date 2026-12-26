@@ -1,4 +1,4 @@
-import {inputBoolean, inputNumber, inputStringArray} from "../src/lib/tool-utils";
+import {inputBoolean, inputFilePath, inputNumber, inputStringArray} from "../src/lib/tool-utils";
 
 describe("typed tool input readers", () =>
 {
@@ -32,6 +32,29 @@ describe("typed tool input readers", () =>
 				"n",
 			),
 		]).toEqual([3, undefined, undefined]);
+	});
+
+	it("reads a call's file from file_path, else notebook_path", () =>
+	{
+		const path = "/repo/a.ts";
+		const notebook = "/repo/n.ipynb";
+		expect(
+			[
+				{
+					file_path: path,
+				},
+				{
+					notebook_path: notebook,
+				},
+				{
+					file_path: path,
+					notebook_path: notebook,
+				},
+				{
+					file_path: 1,
+				},
+			].map((fields) => inputFilePath(fields)),
+		).toStrictEqual([path, notebook, path, undefined]);
 	});
 
 	it("reads arrays of strings only", () =>

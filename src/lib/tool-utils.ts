@@ -12,6 +12,12 @@ export function inputString(input: Record<string, unknown>, ...keys: string[]): 
 	return undefined;
 }
 
+/** The path of the file a call works on: `file_path`, or the `notebook_path` a NotebookEdit has instead. */
+export function inputFilePath(input: Record<string, unknown>): string | undefined
+{
+	return inputString(input, "file_path", "notebook_path");
+}
+
 /**
  * Extract agent type from tool input, preferring agentType over subagent_type.
  * Returns the agent type string or empty string if not found.

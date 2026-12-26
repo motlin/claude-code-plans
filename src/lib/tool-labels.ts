@@ -22,6 +22,7 @@ import {AskUserQuestionResultSchema, ExitWorktreeActionSchema, RemoteTriggerActi
 import {workflowCallName} from "./workflow-name";
 import {toLenient} from "./lenient-schema";
 import {mcpToolLabel, toolPhrase, toolTitleList} from "./tool-titles";
+import {inputFilePath} from "./tool-utils";
 
 /** The runtime twin: a newer CLI's extra result key must not drop the answers. */
 const LenientAskUserQuestionResultSchema = /* @__PURE__ */ toLenient(AskUserQuestionResultSchema);
@@ -1079,8 +1080,8 @@ export function groupRunningText(call: ToolLabelCall): string
 {
 	const running = runningToolLabel(call);
 	if (running.label !== undefined || running.meta !== undefined) return runningToolLabelText(running);
-	const path = stringInput(call.input, "file_path") ?? stringInput(call.input, "notebook_path");
-	return path === null ? running.verb : `${running.verb} ${basename(path)}`;
+	const path = inputFilePath(call.input);
+	return path === undefined || path === "" ? running.verb : `${running.verb} ${basename(path)}`;
 }
 
 /** The CLI's short names for its MCP resource tools (upstream c6f6cf4c2 `Mc`), which upstream labels like the full ones. */
