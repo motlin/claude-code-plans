@@ -100,6 +100,7 @@ function rect(top: number, height: number): DOMRect
 }
 
 let scrollTop = 0;
+let scrollHeight = 4000;
 let frames: FrameRequestCallback[] = [];
 
 function flushFrames()
@@ -156,7 +157,7 @@ function renderInScroller()
 			scrollHeight:
 			{
 				configurable: true,
-				get: () => 4000,
+				get: () => scrollHeight,
 			},
 			clientHeight:
 			{
@@ -177,6 +178,7 @@ function renderInScroller()
 	);
 	const scrollTo = (top: number) =>
 	{
+		fireEvent.wheel(scroller);
 		scrollTop = top;
 		fireEvent.scroll(scroller);
 		flushFrames();
@@ -230,6 +232,7 @@ describe("SessionChat prompt jump", () =>
 	beforeEach(() =>
 	{
 		scrollTop = 0;
+		scrollHeight = 4000;
 		frames = [];
 		vi.useFakeTimers(
 			{
@@ -324,6 +327,21 @@ describe("SessionChat prompt jump", () =>
 				isolated: 0,
 			},
 		);
+	});
+
+	it("⌥⌘↓ does nothing within 12px of the bottom", () =>
+	{
+		const {scrollTops, scrollTo} = renderInScroller();
+		const landings = [1112, 1113].map((height) =>
+		{
+			scrollHeight = 4000;
+			scrollTo(LIST_TOP);
+			scrollHeight = height;
+			pressNextPrompt();
+			flushFrames();
+			return scrollTops.at(-1);
+		});
+		expect(landings).toStrictEqual([undefined, 513]);
 	});
 
 	it("lands there at once under reduced motion", () =>

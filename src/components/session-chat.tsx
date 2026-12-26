@@ -228,7 +228,7 @@ import {type AttachedImage, UserAttachments} from "./user-attachments";
 import {isEditableTarget} from "../lib/shortcuts/match";
 import {findScrollContainer} from "./scroll-container";
 import {PromptFlashContext, usePromptFlash} from "../hooks/use-prompt-flash";
-import {PROMPT_LANDING_OFFSET, usePromptJump} from "../hooks/use-prompt-jump";
+import {PROMPT_JUMP_SLACK, PROMPT_LANDING_OFFSET, usePromptJump} from "../hooks/use-prompt-jump";
 import
 {
 	isCardDrawn,
@@ -5918,6 +5918,13 @@ function VirtualizedSessionEntries({
 				if (!list || !scroller) return 0;
 				const viewport = scrollerViewport(scroller);
 				return viewport.top + stickyHeaderInset(scroller) - list.getBoundingClientRect().top;
+			},
+			atBottom: () =>
+			{
+				const scroller = scrollerRef.current;
+				if (!scroller) return false;
+				const {scrollHeight, scrollTop, clientHeight} = scrollMetrics(scroller);
+				return scrollHeight - scrollTop - clientHeight <= PROMPT_JUMP_SLACK;
 			},
 			scrollToEntry: (index) =>
 			{

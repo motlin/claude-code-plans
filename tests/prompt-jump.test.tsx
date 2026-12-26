@@ -16,12 +16,13 @@ interface MockVirtualizer extends PromptJumpVirtualizer
 }
 
 /** Ten 100px entries; prompts sit at entries 1, 4 and 7. */
-function mockVirtualizer(viewportOffset: number): MockVirtualizer
+function mockVirtualizer(viewportOffset: number, atBottom = false): MockVirtualizer
 {
 	return {
 		promptIndices: [1, 4, 7],
 		entryOffset: (index) => index * ENTRY_HEIGHT,
 		viewportOffset: () => viewportOffset,
+		atBottom: () => atBottom,
 		scrollToEntry: vi.fn<(index: number) => void>(),
 	};
 }
@@ -69,6 +70,7 @@ describe("prompt jump", () =>
 	afterEach(() =>
 	{
 		cleanup();
+		vi.useRealTimers();
 		vi.restoreAllMocks();
 	});
 
@@ -92,26 +94,150 @@ describe("prompt jump", () =>
 		);
 	});
 
-	it("⌥⌘↑ skips the prompt already aligned with the viewport top", () =>
+	it("skips the current prompt both ways, from 12px above the viewport top to 12px past the 20px landing", () =>
 	{
-		expect(jumps(400, "ArrowUp")).toStrictEqual(
+		const targets = [413, 412, 400, 385, 368, 367].map((viewportOffset) =>
+		{
+			const previous = jumps(viewportOffset, "ArrowUp").scrolledTo;
+			cleanup();
+			const next = jumps(viewportOffset, "ArrowDown").scrolledTo;
+			cleanup();
+			return {
+				viewportOffset,
+				previous,
+				next,
+			};
+		});
+		const skipped =
+		{
+			previous: [[1]],
+			next: [[7]],
+		};
+		expect(targets).toStrictEqual([
 			{
-				scrolledTo: [[1]],
-				prevented: true,
+				viewportOffset: 413,
+				previous: [[4]],
+				next: [[7]],
 			},
-		);
+			{
+				viewportOffset: 412,
+				...skipped,
+			},
+			{
+				viewportOffset: 400,
+				...skipped,
+			},
+			{
+				viewportOffset: 385,
+				...skipped,
+			},
+			{
+				viewportOffset: 368,
+				...skipped,
+			},
+			{
+				viewportOffset: 367,
+				previous: [[1]],
+				next: [[4]],
+			},
+		]);
 	});
 
-	it("⌥⌘↓ skips the prompt already aligned with the viewport top, or landed 20px below it", () =>
+	it("⌥⌘↓ does nothing at the bottom, where ⌥⌘↑ still jumps", () =>
 	{
-		const next =
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
+		const virtualizer = mockVirtualizer(550, true);
+		render(<Harness virtualizer={virtualizer} />);
+		press("ArrowDown", true);
+		press("ArrowUp", true);
+		expect(virtualizer.scrollToEntry.mock.calls).toStrictEqual([[4]]);
+	});
+
+	it("chains quick presses from the last landed prompt, until 1500ms pass or the reader acts", () =>
+	{
+		vi.useFakeTimers();
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
+		const key = (init: KeyboardEventInit) => () => new KeyboardEvent("keydown", init);
+		/** Jumps up from a viewport that never moves (to 7), acts, then jumps again: 4 chains, 7 starts over. */
+		const secondJump = (between: () => void) =>
 		{
-			scrolledTo: [[7]],
-			prevented: true,
+			const virtualizer = mockVirtualizer(850);
+			render(<Harness virtualizer={virtualizer} />);
+			press("ArrowUp", true);
+			between();
+			press("ArrowUp", true);
+			cleanup();
+			return virtualizer.scrollToEntry.mock.calls.slice(1);
 		};
-		const aligned = jumps(400, "ArrowDown");
-		cleanup();
-		expect([aligned, jumps(380, "ArrowDown")]).toStrictEqual([next, next]);
+		const after = (event: () => Event) =>
+			secondJump(() =>
+			{
+				document.body.dispatchEvent(event());
+			});
+		const wait = (milliseconds: number) =>
+			secondJump(() =>
+			{
+				vi.advanceTimersByTime(milliseconds);
+			});
+		const chainedNext = () =>
+		{
+			const virtualizer = mockVirtualizer(850, true);
+			render(<Harness virtualizer={virtualizer} />);
+			press("ArrowUp", true);
+			press("ArrowUp", true);
+			press("ArrowDown", true);
+			press("ArrowDown", true);
+			cleanup();
+			return virtualizer.scrollToEntry.mock.calls;
+		};
+		expect(
+			{
+				chainedNext: chainedNext(),
+				at1500: wait(1500),
+				at1501: wait(1501),
+				modifier: after(
+					key(
+						{
+							key: "Meta",
+						},
+					),
+				),
+				heldJump: after(
+					key(
+						{
+							key: "ArrowUp",
+							code: "ArrowUp",
+							metaKey: true,
+							altKey: true,
+							repeat: true,
+						},
+					),
+				),
+				plainKey: after(
+					key(
+						{
+							key: "a",
+							code: "KeyA",
+						},
+					),
+				),
+				wheel: after(() => new Event("wheel")),
+				touchmove: after(() => new Event("touchmove")),
+				pointerdown: after(() => new Event("pointerdown")),
+			},
+		).toStrictEqual(
+			{
+				chainedNext: [[7], [4], [7]],
+				at1500: [[4]],
+				at1501: [[7]],
+				modifier: [[4]],
+				heldJump: [[4]],
+				plainKey: [[7]],
+				wheel: [[7]],
+				touchmove: [[7]],
+				pointerdown: [[7]],
+			},
+		);
 	});
 
 	it("is a no-op above the first prompt", () =>
