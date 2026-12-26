@@ -40,8 +40,10 @@ interface HitListRowProps extends BaseListRowProps
 type ListRowProps = RestingListRowProps | HitListRowProps;
 
 /**
- * Upstream shared-m-8 `rL`, on every focusable in the Customize lists: scrolling one into view stops short of the
- * pinned header band, whose height `#customize-pane` publishes, and of a sticky page footer.
+ * Upstream shared-m-8 `rL`, on the row overlays, kebabs, section headers and Discover + buttons: scrolling one into
+ * view stops short of the pinned header band, whose height `#customize-pane` publishes, and of a sticky page footer.
+ * The Verified and install count tooltip spans go without: upstream's Verified badge takes focus but has no margin, and
+ * its install count is plain text.
  */
 export const CUSTOMIZE_SCROLL_MARGIN_CLASS =
 	"[scroll-margin-top:var(--list-header-scroll-offset,0px)] [scroll-margin-bottom:var(--customize-page-footer-offset,0px)]";
