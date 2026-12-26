@@ -29,6 +29,7 @@ import {Icon} from "../ui/icon";
 import {PopoverContent, PopoverRoot, PopoverTitle, PopoverTrigger} from "../ui/popover";
 import {Tooltip} from "../ui/tooltip";
 import {WorkflowAgentCells} from "../workflow-agent-cells";
+import {ShowMoreButton} from "./show-more-button";
 
 /** Upstream `mf.leading.body`. */
 const BODY_LEADING =
@@ -66,6 +67,10 @@ const RUNNING_ROW =
 /** Upstream `Nw`: the hover, focus and open paint of a running agent's row that opens its error. */
 const RUNNING_ROW_TRIGGER =
 	"relative focus-visible:outline-hidden before:pointer-events-none before:absolute before:rounded hover:before:bg-fill-ghost-hover focus-visible:before:shadow-focus active:before:bg-alpha-2 before:inset-y-0 before:-inset-x-1.5 [&[aria-haspopup][aria-expanded=true]]:before:bg-fill-ghost-hover";
+/** Upstream `yT`: a running phase's agents listed in order, before any failed or stalled ones move up. */
+const AGENT_LIMIT = 10;
+/** Upstream `bT`: the most failed or stalled agents that move up, and the agents each "Show more" adds. */
+const AGENT_PAGE = 20;
 const ERROR_POPUP =
 	"epitaxy-root w-72 max-w-[calc(100vw-16px)] break-words rounded-r7 bg-[var(--menu-bg)] p-md text-body text-primary shadow-[var(--menu-shadow)] outline-none";
 
@@ -174,14 +179,8 @@ function RunningAgentStatus({agent, state, now}: {agent: WorkflowAgentEntry; sta
 }
 
 /** Upstream `wT`: one agent's row while its workflow runs. A failed agent's row opens its error (`ST`). */
-function RunningAgentRow({agent, now}: {agent: WorkflowAgentEntry; now: number})
+function RunningAgentRow({agent, state, now}: {agent: WorkflowAgentEntry; state: AgentState; now: number})
 {
-	const state = agentState(
-		agent,
-		{
-			now,
-		},
-	);
 	const cells = (
 		<>
 			<span className="flex w-4 justify-center">
@@ -211,6 +210,55 @@ function RunningAgentRow({agent, now}: {agent: WorkflowAgentEntry; now: number})
 				</PopoverRoot>
 			) : (
 				<div className={RUNNING_ROW}>{cells}</div>
+			)}
+		</div>
+	);
+}
+
+/**
+ * Upstream `TT` + `xf`: a running phase's agents. The first 10 come first, then up to 20 later ones that failed or
+ * stalled, failed first; Show more adds the rest 20 at a time.
+ */
+function RunningAgentList({agents, now}: {agents: readonly WorkflowAgentEntry[]; now: number})
+{
+	const [extra, setExtra] = useState(0);
+	const rows = agents.map((agent) => (
+	{
+		agent,
+		state: agentState(
+			agent,
+			{
+				now,
+			},
+		),
+	}));
+	const later = rows.slice(AGENT_LIMIT);
+	const promoted = [
+		...later.filter((row) => row.state === "error"),
+		...later.filter((row) => row.state === "stalled"),
+	].slice(0, AGENT_PAGE);
+	const ordered = [...rows.slice(0, AGENT_LIMIT), ...promoted, ...later.filter((row) => !promoted.includes(row))];
+	const limit = AGENT_LIMIT + promoted.length;
+	const overflows = ordered.length > limit;
+	if (extra > 0 && !overflows) setExtra(0);
+	const allShown = ordered.length <= limit + extra;
+	return (
+		<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-1 px-2 pb-sm">
+			<div role="list" className="col-span-full grid grid-cols-subgrid">
+				{ordered.slice(0, limit + extra).map(({agent, state}) => (
+					<RunningAgentRow key={agent.index} agent={agent} state={state} now={now} />
+				))}
+			</div>
+			{overflows && (
+				<div className="col-start-2 -col-end-1 ms-outset text-footnote [--cds-outset-x:var(--cds-pad-xs)]">
+					<ShowMoreButton
+						expanded={allShown}
+						onToggle={() =>
+						{
+							setExtra(allShown ? 0 : extra + AGENT_PAGE);
+						}}
+					/>
+				</div>
 			)}
 		</div>
 	);
@@ -264,7 +312,7 @@ function AgentRow({agent, stopped}: {agent: WorkflowAgentEntry; stopped: boolean
 	);
 }
 
-/** A phase's agents: a running run's list (upstream `TT`), a settled run's table (`mT`), or the empty-phase copy. */
+/** A phase's agents: a running run's list, a settled run's table (`mT`), or the empty-phase copy. */
 function AgentsTable({
 	agents,
 	cells,
@@ -278,18 +326,7 @@ function AgentsTable({
 })
 {
 	if (agents.length === 0) return <div className="text-footnote text-ink-muted ps-2">{EMPTY_PHASE_COPY[status]}</div>;
-	if (status === "running")
-	{
-		return (
-			<div className="px-2 pb-sm">
-				<div role="list" className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-1">
-					{agents.map((agent) => (
-						<RunningAgentRow key={agent.index} agent={agent} now={now} />
-					))}
-				</div>
-			</div>
-		);
-	}
+	if (status === "running") return <RunningAgentList agents={agents} now={now} />;
 	return (
 		<div className="@container/agents px-2">
 			<div

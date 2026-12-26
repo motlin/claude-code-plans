@@ -494,6 +494,66 @@ describe("WorkflowTaskCard", () =>
 		]);
 	});
 
+	it("lists a running phase's first 10 agents, then failed and stalled ones, and pages the rest by 20", () =>
+	{
+		const failed = [15, 30];
+		const stalled = 12;
+		const progress = Array.from(
+			{
+				length: 35,
+			},
+			(_, index) =>
+				slow(
+					index,
+					`agent-${index}`,
+					{
+						state: failed.includes(index) ? "error" : "progress",
+						lastProgressAt: index === stalled ? NOW - 2 * 60_000 : NOW,
+					},
+				),
+		);
+		render(
+			<WorkflowTaskCard
+				task={task(
+					{
+						id: "wn2xo9rjo",
+					},
+				)}
+				run={
+				{
+					...RUNNING_RUN,
+					progress,
+				}}
+			/>,
+		);
+		const labels = () => runningRows().map((row) => rowCells(row)[1]);
+		const pager = () =>
+			screen.getByRole(
+				"button",
+				{
+					name: /^Show (more|less)$/u,
+				},
+			);
+		const agents = (indexes: number[]) => indexes.map((index) => `agent-${index}`);
+		const promoted = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 30, 12];
+		const nextPage = [10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32];
+		expect(labels()).toStrictEqual(agents(promoted));
+		expect(pager().textContent).toBe("Show more");
+		expect(pager().getAttribute("aria-expanded")).toBe("false");
+
+		fireEvent.click(pager());
+		expect(labels()).toStrictEqual(agents([...promoted, ...nextPage]));
+		expect(pager().textContent).toBe("Show more");
+
+		fireEvent.click(pager());
+		expect(labels()).toStrictEqual(agents([...promoted, ...nextPage, 33, 34]));
+		expect(pager().textContent).toBe("Show less");
+		expect(pager().getAttribute("aria-expanded")).toBe("true");
+
+		fireEvent.click(pager());
+		expect(labels()).toStrictEqual(agents(promoted));
+	});
+
 	it("shows a stopped run's stopped phase and its summary region", () =>
 	{
 		const stopped = run(

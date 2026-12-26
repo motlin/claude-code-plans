@@ -68,6 +68,7 @@ import {nonEmpty} from "../../lib/non-empty";
 import {type ArtifactWordLink, plainSegmentsText, taskDescriptionSegments} from "../../lib/task-description-segments";
 import {TaskDescriptionLinks, TEXT_LINK} from "../task-event-run-row";
 import {useOptionalPaneHost} from "./pane-host-context";
+import {ShowMoreButton} from "./show-more-button";
 import {WorkflowTaskCard} from "./workflow-task-card";
 import {BOX_ROOM_SCROLL_CLASS} from "./pane-classes";
 
@@ -148,8 +149,6 @@ const TASK_PRE =
 	"max-h-[200px] overflow-y-auto rounded-sm font-mono text-code leading-5 text-muted-as-secondary focus-visible:shadow-focus focus-visible:outline-hidden whitespace-pre-wrap break-all";
 const NOTE = "text-footnote text-muted-as-secondary";
 const SUMMARY = "text-footnote text-secondary whitespace-pre-wrap break-words";
-const SHOW_MORE =
-	"flex min-h-6.5 w-full min-w-0 cursor-pointer items-center rounded px-p5 text-start text-muted-as-secondary hover:text-primary focus-visible:shadow-focus focus-visible:outline-hidden";
 /** Upstream `Zw`: rows shown before "Show more", in a section and in a family. */
 const LIST_LIMIT = 10;
 /** Upstream: rows each "Show more" adds. */
@@ -469,25 +468,17 @@ function useFamilyPages(families: readonly TaskFamily[], limit: number, isTouche
 	}, [revealFrom]);
 
 	const toggle = overflows ? (
-		<button
+		<ShowMoreButton
 			// A fresh button per label, like upstream's Show more / Show less pair.
 			key={allShown ? "less" : "more"}
-			type="button"
-			aria-expanded={allShown}
-			onKeyDown={(event) =>
-			{
-				if (event.key === "Enter" && event.repeat) event.preventDefault();
-			}}
-			onClick={() =>
+			expanded={allShown}
+			onToggle={() =>
 			{
 				const firstHidden = families.find((family) => !shown.includes(family));
 				setExtra(firstHidden === undefined ? 0 : extra + LIST_PAGE);
 				if (firstHidden !== undefined) setRevealFrom(firstHidden.task.id);
 			}}
-			className={SHOW_MORE}
-		>
-			<span className="min-w-0 truncate">{allShown ? "Show less" : "Show more"}</span>
-		</button>
+		/>
 	) : null;
 	return {
 		listRef,
