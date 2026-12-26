@@ -13,6 +13,7 @@ import {useSettings} from "./settings-context";
 import {SessionStateIcon} from "./status-dot";
 import {GIT_PR_STATE_LABELS} from "./git-pr-state-labels";
 import {Tooltip} from "./ui/tooltip";
+import {ROW_MARK_TOOLTIP_DELAY_MS} from "./ui/tooltip-classes";
 import {useHasUnseenWork} from "./use-has-unseen-work";
 import {useRowAttention, useRowIconKind} from "./use-row-icon-kind";
 
@@ -41,13 +42,19 @@ export function SessionRowStatusDot({session, tabIndex}: {session: SessionListIt
 	const icon = <SessionStateIcon kind={kind} />;
 	if (readState === "working" || readState === "awaiting")
 	{
-		return <Tooltip content={readState === "awaiting" ? "Awaiting input" : "Running"}>{icon}</Tooltip>;
+		return (
+			<Tooltip
+				content={readState === "awaiting" ? "Awaiting input" : "Running"}
+				delay={ROW_MARK_TOOLTIP_DELAY_MS}
+			>
+				{icon}
+			</Tooltip>
+		);
 	}
 	if (readState === "read") return icon;
 
-	const label = "Click to mark as read";
 	return (
-		<Tooltip content={label}>
+		<Tooltip content="Unread response" detail="Click to mark as read" delay={ROW_MARK_TOOLTIP_DELAY_MS}>
 			<button
 				type="button"
 				{...(tabIndex === undefined
@@ -56,7 +63,7 @@ export function SessionRowStatusDot({session, tabIndex}: {session: SessionListIt
 						{
 							tabIndex,
 						})}
-				aria-label={label}
+				aria-label="Mark as read"
 				className={`flex cursor-pointer items-center justify-center rounded-full hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${TOUCH_HIT}`}
 				onClick={(event) =>
 				{

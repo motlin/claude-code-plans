@@ -29,7 +29,10 @@ function listItem(bucket: SessionBucket): SessionListItem
 
 function hoverTooltip(target: Element):
 {
+	textAt300ms: string | null;
 	text: string | null;
+	detail: string | null;
+	detailClass: string | null;
 	describedBy: boolean;
 }
 {
@@ -38,9 +41,18 @@ function hoverTooltip(target: Element):
 	{
 		vi.advanceTimersByTime(300);
 	});
+	const textAt300ms = screen.queryByRole("tooltip")?.textContent ?? null;
+	act(() =>
+	{
+		vi.advanceTimersByTime(200);
+	});
 	const tooltip = screen.queryByRole("tooltip");
+	const detail = tooltip?.querySelector("[data-tooltip-detail]") ?? null;
 	return {
+		textAt300ms,
 		text: tooltip?.textContent ?? null,
+		detail: detail?.textContent ?? null,
+		detailClass: detail?.className ?? null,
 		describedBy: tooltip !== null && target.getAttribute("aria-describedby") === tooltip.id,
 	};
 }
@@ -86,7 +98,10 @@ describe("SessionRowStatusDot glyph", () =>
 				glyphParentIsSlot: true,
 				hover:
 				{
+					textAt300ms: null,
 					text,
+					detail: null,
+					detailClass: null,
 					describedBy: true,
 				},
 				side: true,
@@ -116,14 +131,17 @@ describe("SessionRowStatusDot glyph", () =>
 				titles: 0,
 				hover:
 				{
+					textAt300ms: null,
 					text: null,
+					detail: null,
+					detailClass: null,
 					describedBy: false,
 				},
 			},
 		);
 	});
 
-	it("keeps the toggle on an unread row's dot, labelled by the shared tooltip", () =>
+	it("keeps the toggle on an unread row's dot, with the hint as the tooltip's muted detail", () =>
 	{
 		const {container} = render(<SessionRowStatusDot session={listItem("done")} />);
 		act(() =>
@@ -138,7 +156,7 @@ describe("SessionRowStatusDot glyph", () =>
 		const button = screen.getByRole(
 			"button",
 			{
-				name: "Click to mark as read",
+				name: "Mark as read",
 			},
 		);
 
@@ -152,7 +170,10 @@ describe("SessionRowStatusDot glyph", () =>
 				titles: 0,
 				hover:
 				{
-					text: "Click to mark as read",
+					textAt300ms: null,
+					text: "Unread response Click to mark as read",
+					detail: "Click to mark as read",
+					detailClass: "text-[var(--tooltip-description-ink)]",
 					describedBy: true,
 				},
 			},

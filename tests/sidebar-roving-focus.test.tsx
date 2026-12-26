@@ -202,7 +202,7 @@ describe("sidebar session list roving focus", () =>
 				markButtons: screen.queryAllByRole(
 					"button",
 					{
-						name: "Click to mark as read",
+						name: "Mark as read",
 					},
 				).length,
 				unread: [...document.querySelectorAll("[data-session-status]")].filter(

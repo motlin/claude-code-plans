@@ -86,7 +86,7 @@ describe("SessionRowStatusDot", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Click to mark as read",
+					name: "Mark as read",
 				},
 			),
 		);
@@ -114,7 +114,7 @@ describe("SessionRowStatusDot", () =>
 				},
 				afterMarkUnread:
 				{
-					toggle: "Click to mark as read",
+					toggle: "Mark as read",
 					kind: "ready",
 				},
 				after:
@@ -152,7 +152,7 @@ describe("SessionRowStatusDot", () =>
 
 		expect(shownDot(container)).toStrictEqual(
 			{
-				toggle: "Click to mark as read",
+				toggle: "Mark as read",
 				kind: "ready",
 			},
 		);
@@ -206,7 +206,7 @@ describe("SessionRowStatusDot", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Click to mark as read",
+					name: "Mark as read",
 				},
 			).className,
 		).toBe(

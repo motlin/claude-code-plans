@@ -631,7 +631,7 @@ describe("status dot toggle", () =>
 			screen.getByRole(
 				"button",
 				{
-					name: "Click to mark as read",
+					name: "Mark as read",
 				},
 			),
 		);
@@ -654,7 +654,7 @@ describe("status dot toggle", () =>
 				},
 				afterUnread:
 				{
-					label: "Click to mark as read",
+					label: "Mark as read",
 					title: null,
 					kind: "ready",
 				},
