@@ -7,6 +7,9 @@
 /** The CLI's `toolUseResult` for a call the user stopped (shared-m-0 `V3`). */
 const USER_REJECTED_TOOL_USE = "User rejected tool use";
 
+/** The output upstream gives a call cut short before it returned one. */
+export const INTERRUPTED_CALL_TEXT = "Tool execution was interrupted.";
+
 /** shared-m-0 `yZ`: the memory note the CLI may append to a refusal notice. */
 export const MEMORY_NOTE =
 	"\n\nNote: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.";
@@ -81,7 +84,7 @@ export function isInterruptedToolResult({text, toolUseResult, toolDenialKind}: T
 		toolDenialKind === "interrupted" ||
 		toolDenialKind === "cancelled" ||
 		toolUseResult === USER_REJECTED_TOOL_USE ||
-		text === "Tool execution was interrupted." ||
+		text === INTERRUPTED_CALL_TEXT ||
 		text.startsWith("[Request interrupted by user") ||
 		UNFINISHED_NOTICES.has(text) ||
 		SKIPPED_NOTICE_PREFIXES.some((prefix) => text.startsWith(prefix)) ||

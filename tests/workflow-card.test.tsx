@@ -171,6 +171,7 @@ function chat(
 	transcript: unknown[],
 	workflowRuns: WorkflowRun[],
 	open = vi.fn<(focus?: BackgroundTasksFocus) => void>(),
+	sessionLive: boolean | null = null,
 )
 {
 	const {lines, toolResultMap} = processTranscript(transcript);
@@ -187,6 +188,7 @@ function chat(
 				lines={lines}
 				toolResultMap={toolResultMap}
 				workflowRuns={workflowRuns}
+				sessionLive={sessionLive}
 				showCompactSummaries
 				showTranscriptOnly
 			/>
@@ -439,6 +441,84 @@ describe("Workflow call in the session transcript", () =>
 		);
 
 		expect(card.textContent).toBe(`${NAME}Starting workflow`);
+	});
+
+	it("draws a starting or running workflow as a stopped row only once its session is known to have no Claude open", async () =>
+	{
+		vi.useFakeTimers(
+			{
+				now: NOW,
+				toFake: ["Date"],
+			},
+		);
+		const drawn = async (transcript: unknown[], runs: WorkflowRun[], sessionLive: boolean | null) =>
+		{
+			// Mounted before the session's state is known, as the page is.
+			const {container, rerender} = render(chat(transcript, runs));
+			await screen.findByRole(
+				"button",
+				{
+					name: `View workflow: ${NAME}`,
+				},
+			);
+			rerender(chat(transcript, runs, undefined, sessionLive));
+			const facts =
+			{
+				card:
+					screen.queryByRole(
+						"button",
+						{
+							name: `View workflow: ${NAME}`,
+						},
+					)?.textContent ?? null,
+				status: container.querySelector('[data-tool-row] [id$="-outcome"]')?.textContent ?? null,
+			};
+			cleanup();
+			return facts;
+		};
+		const states = async (transcript: unknown[], runs: WorkflowRun[]) => (
+		{
+			ended: await drawn(transcript, runs, false),
+			live: await drawn(transcript, runs, true),
+			unknown: await drawn(transcript, runs, null),
+		});
+		const starting =
+		{
+			card: `${NAME}Starting workflow`,
+			status: null,
+		};
+		const running =
+		{
+			card: `${NAME}Workflow3 agents13s`,
+			status: null,
+		};
+		const stopped =
+		{
+			card: null,
+			status: "Stopped",
+		};
+
+		expect(
+			{
+				starting: await states(records(false), []),
+				running: await states(settledRecords([]), [run()]),
+			},
+		).toStrictEqual(
+			{
+				starting:
+				{
+					ended: stopped,
+					live: starting,
+					unknown: starting,
+				},
+				running:
+				{
+					ended: stopped,
+					live: running,
+					unknown: running,
+				},
+			},
+		);
 	});
 
 	it("draws a running launch as the card and opens the Background tasks pane at its task", async () =>

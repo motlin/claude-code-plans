@@ -32,6 +32,7 @@ import {useAutoModeSpawnNotice} from "../lib/auto-mode-spawn-notice";
 import {artifactWatchNoticeLeads, contextRefreshReasonLabel, contextRefreshSubjectLabels} from "../lib/schema-choices";
 import {useAskUserQuestionContext} from "./ask-user-question-context";
 import {orphansOpenQuestions} from "../lib/question-answer-route";
+import {INTERRUPTED_CALL_TEXT} from "../lib/tool-interruption";
 import {isWithdrawnQuestion, OUTCOME_LABEL, questionOutcomeNote, type AskedCall} from "../lib/ask-user-question";
 import {PLAN_NOT_APPROVED} from "../lib/exit-plan-mode";
 import {parseToolRejection} from "../lib/tool-rejection";
@@ -377,8 +378,11 @@ export interface SessionChatProps
 	permissionWaitToolUseId?: string | null;
 	/** The tool_use ids queued behind the head approval while the card cluster lists them (upstream `queuedLoneCallIds`). */
 	queuedCallIds?: ReadonlySet<string>;
-	/** Whether the CLI is still running, so the prompts waiting in its queue can still be read. */
-	sessionLive?: boolean;
+	/**
+	 * Whether the session's CLI still runs, so the prompts waiting in its queue can still be read; null or omitted
+	 * while unknown. Once it is known to have stopped, its unanswered calls and unfinished workflows draw stopped.
+	 */
+	sessionLive?: boolean | null;
 	/** The transcript's trailing turn hasn't ended yet, so it draws no end-of-turn card. */
 	turnInProgress?: boolean;
 	/** The launching calls of background tasks still running, counted on the Focus view's work rows. */
@@ -722,37 +726,59 @@ function asksPendingQuestion(line: SessionLine, toolResultMap: ReadonlyMap<strin
 	);
 }
 
+/** An open question nothing can answer: upstream's interrupted call whose note reads "Not answered". */
+const ORPHANED_QUESTION: ToolResultInfo =
+{
+	result: "",
+	isError: true,
+	stopped: true,
+	orphaned: true,
+	resultUuid: "",
+};
+
+/** Upstream's settle (c5da7eb42 `Rv`) for a call still running when its session no longer is. */
+const INTERRUPTED_CALL: ToolResultInfo =
+{
+	result: INTERRUPTED_CALL_TEXT,
+	isError: true,
+	stopped: true,
+	interrupted: true,
+	resultUuid: "",
+};
+
 /**
- * The result map with every open AskUserQuestion drawn as upstream's orphan: an
- * interrupted call whose note reads "Not answered".
+ * The result map with the unanswered calls nothing will settle drawn stopped: open questions when
+ * `orphansQuestions`, and every other call when `sessionEnded`.
  */
-function withOrphanedQuestions(
+function withUnansweredSettled(
 	lines: readonly SessionLine[],
 	toolResultMap: Map<string, ToolResultInfo>,
+	{
+		orphansQuestions,
+		sessionEnded,
+	}:
+	{
+		orphansQuestions: boolean;
+		sessionEnded: boolean;
+	},
 ): Map<string, ToolResultInfo>
 {
-	let orphaned: Map<string, ToolResultInfo> | null = null;
+	if (!orphansQuestions && !sessionEnded) return toolResultMap;
+	let settled: Map<string, ToolResultInfo> | null = null;
 	for (const line of lines)
 	{
 		const content = line.type === "assistant" ? line.message?.content : undefined;
 		if (!Array.isArray(content)) continue;
 		for (const block of content)
 		{
-			if (block.type !== "tool_use" || block.name !== "AskUserQuestion" || toolResultMap.has(block.id)) continue;
-			orphaned ??= new Map(toolResultMap);
-			orphaned.set(
-				block.id,
-				{
-					result: "",
-					isError: true,
-					stopped: true,
-					orphaned: true,
-					resultUuid: "",
-				},
-			);
+			if (block.type !== "tool_use" || toolResultMap.has(block.id)) continue;
+			const isQuestion = block.name === "AskUserQuestion";
+			if (!(isQuestion ? orphansQuestions : sessionEnded)) continue;
+			settled ??= new Map(toolResultMap);
+			settled.set(block.id, isQuestion ? ORPHANED_QUESTION : INTERRUPTED_CALL);
 		}
 	}
-	return orphaned ?? toolResultMap;
+	return settled ?? toolResultMap;
 }
 
 /** Injected notifications may look like plain user prompts, but do not start a new span. */
@@ -1105,7 +1131,7 @@ export const SessionChat = React.memo(function SessionChat({
 	slashCommands = EMPTY_SLASH_COMMANDS,
 	permissionWaitToolUseId = null,
 	queuedCallIds = EMPTY_QUEUED_IDS,
-	sessionLive = false,
+	sessionLive = null,
 	turnInProgress = false,
 	runningToolUseIds = NO_RUNNING_CALLS,
 	hasEarlier = false,
@@ -1145,9 +1171,18 @@ export const SessionChat = React.memo(function SessionChat({
 	const questionCtx = useAskUserQuestionContext();
 	const orphansQuestions =
 		questionCtx !== null && orphansOpenQuestions(questionCtx.answerRoute, questionCtx.sessionLive);
+	const sessionEnded = sessionLive === false;
 	const toolResultMap = useMemo(
-		() => (orphansQuestions ? withOrphanedQuestions(lines, recordedResults) : recordedResults),
-		[orphansQuestions, lines, recordedResults],
+		() =>
+			withUnansweredSettled(
+				lines,
+				recordedResults,
+				{
+					orphansQuestions,
+					sessionEnded,
+				},
+			),
+		[orphansQuestions, sessionEnded, lines, recordedResults],
 	);
 	const isSubagentSession = sessionId.startsWith("agent-");
 	const subagentLookup = useMemo(() => buildSubagentLookup(subagents), [subagents]);
@@ -1156,10 +1191,13 @@ export const SessionChat = React.memo(function SessionChat({
 		(agentId) => launchedAgents.get(agentId) ?? subagentLookup.byBareId.get(agentId)?.description ?? null,
 		[launchedAgents, subagentLookup],
 	);
-	const backgroundOutcomes = useMemo(() => backgroundLaunchOutcomes(lines, toolResultMap), [lines, toolResultMap]);
 	const workflowRunsByLaunch = useMemo(
 		() => new Map(workflowRuns.map((run) => [run.toolUseId, run] as const)),
 		[workflowRuns],
+	);
+	const backgroundOutcomes = useMemo(
+		() => backgroundLaunchOutcomes(lines, toolResultMap, sessionEnded ? workflowRunsByLaunch : null),
+		[lines, toolResultMap, sessionEnded, workflowRunsByLaunch],
 	);
 	const settledReviews = useMemo(() => settledReviewIds(lines, toolResultMap), [lines, toolResultMap]);
 	const reviewCards = useMemo(
@@ -1200,7 +1238,7 @@ export const SessionChat = React.memo(function SessionChat({
 		}),
 		[closingEntry, movableClosingLine, staleCompact],
 	);
-	const listedLines = useMemo(() => withQueuedPromptsAtTail(lines, sessionLive), [lines, sessionLive]);
+	const listedLines = useMemo(() => withQueuedPromptsAtTail(lines, sessionLive === true), [lines, sessionLive]);
 	const waitingIds = useMemo(() => queuedEntryIds(listedLines), [listedLines]);
 	const waitingEntries = useMemo(() => queuedEntries(listedLines), [listedLines]);
 	const {sendNow, pendingEntryId} = useQueuedSendNow(onSendNow, waitingIds);
@@ -2463,16 +2501,19 @@ function workflowNotificationSummary(notification: TaskNotification | undefined)
  * The failed or stopped outcome each `<task-notification>` reports for the call
  * that launched it, so upstream's launch row can carry the status. A launch no
  * notification settles is stopped by the TaskStop that ended it, which upstream
- * also folds into that TaskStop's group as a stopped background task.
+ * also folds into that TaskStop's group as a stopped background task. `endedRuns` holds the workflow
+ * runs of a session no longer running, whose unfinished ones are stopped as the Background tasks pane shows them.
  */
 function backgroundLaunchOutcomes(
 	lines: readonly SessionLine[],
 	toolResultMap: ReadonlyMap<string, ToolResultInfo>,
+	endedRuns: ReadonlyMap<string, SessionWorkflowRun> | null,
 ): BackgroundOutcomes
 {
 	const byLaunch = new Map<string, BackgroundOutcome>();
 	const notificationByLaunch = new Map<string, TaskNotification>();
 	const notified = new Set<string>();
+	const workflowLaunches: string[] = [];
 	const launchByTaskId = new Map<
 		string,
 		{
@@ -2502,6 +2543,7 @@ function backgroundLaunchOutcomes(
 			const launched = backgroundLaunchTaskId(block, toolResultMap);
 			if (launched !== null)
 			{
+				if (block.name === "Workflow") workflowLaunches.push(block.id);
 				const description = block.input["description"];
 				launchByTaskId.set(
 					launched,
@@ -2535,6 +2577,14 @@ function backgroundLaunchOutcomes(
 				description: launch.description,
 			},
 		);
+	}
+	if (endedRuns !== null)
+	{
+		for (const id of workflowLaunches)
+		{
+			if (!notified.has(id) && (endedRuns.get(id)?.status ?? "running") === "running")
+				byLaunch.set(id, "stopped");
+		}
 	}
 	return {
 		byLaunch,
@@ -9143,7 +9193,7 @@ function PlanFeedbackBubble({text}: {text: string})
 
 /**
  * A tool call alone in its row. A Workflow call that is starting (no run
- * record yet, and live at mount or still pending) or whose run is still running draws upstream's workflow card
+ * record yet, and live at mount or still pending) or whose run is still running, and not stopped, draws upstream's workflow card
  * (`S1` -> `Vme`); every other call, and a settled workflow, is a row.
  */
 function LoneToolCall({
@@ -9160,6 +9210,7 @@ function LoneToolCall({
 })
 {
 	const run = useContext(WorkflowRunsContext).get(call.id);
+	const outcome = useContext(BackgroundOutcomeContext).byLaunch.get(call.id);
 	const permissionWaitId = useContext(PermissionWaitContext);
 	const queuedCallIds = useContext(QueuedCallIdsContext);
 	const backgroundTasks = useBackgroundTasksOpener();
@@ -9169,7 +9220,8 @@ function LoneToolCall({
 	const [wasLive] = useState(() => isPendingToolCall(call) || permissionWaitId === call.id);
 	// Upstream's `BC`: a call queued behind the head approval shows in the cluster's "Also waiting" list instead.
 	if (isQueuedBehindHead(queuedCallIds, call.id, isPendingToolCall(call))) return null;
-	const isWorkflow = call.name === "Workflow" && call.isError !== true && permissionWaitId !== call.id;
+	const isWorkflow =
+		call.name === "Workflow" && call.isError !== true && permissionWaitId !== call.id && outcome !== "stopped";
 	const preLaunch = isWorkflow && run === undefined && (wasLive || isPendingToolCall(call));
 	if (!preLaunch && !(isWorkflow && run?.status === "running"))
 	{

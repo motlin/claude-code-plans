@@ -613,7 +613,7 @@ function renderTranscript(records: unknown[]): string
 	);
 }
 
-function renderTranscriptElement(records: unknown[]): HTMLElement
+function renderTranscriptElement(records: unknown[], sessionLive: boolean | null = null): HTMLElement
 {
 	const {lines, toolResultMap} = processTranscript(records);
 	return render(
@@ -621,6 +621,7 @@ function renderTranscriptElement(records: unknown[]): HTMLElement
 			sessionId="test-session"
 			lines={lines}
 			toolResultMap={toolResultMap}
+			sessionLive={sessionLive}
 			showCompactSummaries
 			showTranscriptOnly
 			shouldScrollToEnd={false}
@@ -1736,13 +1737,16 @@ function throughMorphSlot(child: Element): Element
 	return child.querySelector(":scope > [data-morph-key]:not([aria-hidden]) > *") ?? child;
 }
 
-function rowHeaderChildren(records: unknown[]):
+function rowHeaderChildren(
+	records: unknown[],
+	sessionLive: boolean | null = null,
+):
 {
 	text: string | null;
 	className: string;
 }[]
 {
-	const header = renderTranscriptElement(records).querySelector(".group\\/tool")!;
+	const header = renderTranscriptElement(records, sessionLive).querySelector(".group\\/tool")!;
 	return Array.from(header.children, throughMorphSlot).map((child) => (
 	{
 		text: child.textContent,
@@ -2419,7 +2423,9 @@ describe("SessionChat failed tool row label", () =>
 				plan: "# Plan: Water a pretend plant\n\n1. Pour",
 			},
 		};
-		const texts = (records: unknown[]) => rowHeaderChildren(records).map((child) => child.text);
+		const texts = (records: unknown[], sessionLive: boolean | null = null) =>
+			rowHeaderChildren(records, sessionLive).map((child) => child.text);
+		const unanswered = toolResultRecords(plan, "").slice(0, 1);
 
 		expect(
 			{
@@ -2445,11 +2451,18 @@ describe("SessionChat failed tool row label", () =>
 						},
 					),
 				),
+				// Upstream settles a call its session never answered as interrupted once nothing runs it.
+				unansweredEnded: texts(unanswered, false),
+				unansweredLive: texts(unanswered, true),
+				unansweredUnknown: texts(unanswered, null),
 			},
 		).toStrictEqual(
 			{
 				denied: ["Proposed plan", "Plan: Water a pretend plant", "Not approved", ""],
 				stopped: ["Proposed plan", "Plan: Water a pretend plant", "Not approved", ""],
+				unansweredEnded: ["Proposed plan", "Plan: Water a pretend plant", "Not approved", ""],
+				unansweredLive: ["", "Proposing plan", "Plan: Water a pretend plant", "running", ""],
+				unansweredUnknown: ["", "Proposing plan", "Plan: Water a pretend plant", "running", ""],
 			},
 		);
 	});

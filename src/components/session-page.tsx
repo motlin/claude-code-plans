@@ -3838,14 +3838,9 @@ function SessionView({
 																											transcriptMode={
 																												transcriptMode
 																											}
-																											sessionLive={sessionProcessLive(
-																												{
-																													hookActive:
-																														isActive,
-																													summaryState:
-																														sessionSummaryState,
-																												},
-																											)}
+																											sessionLive={
+																												answerLiveness
+																											}
 																											runningToolUseIds={
 																												runningToolUseIds
 																											}

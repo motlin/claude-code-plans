@@ -213,7 +213,7 @@ export interface ToolResultInfo
 	blockedReason?: string | undefined;
 	/** The classifier gave no verdict for a blocked call. */
 	blockedNoVerdict?: "unanswered" | undefined;
-	/** An open question whose CLI died, drawn stopped with upstream's "Not answered" note; see `withOrphanedQuestions`. */
+	/** An open question whose CLI died, drawn stopped with upstream's "Not answered" note; see `withUnansweredSettled`. */
 	orphaned?: boolean | undefined;
 	resultUuid: string;
 	duration?: number | undefined;

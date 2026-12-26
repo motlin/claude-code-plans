@@ -35,7 +35,13 @@ import {autoModeDenial} from "./auto-mode-denial";
 import {stripAnsi} from "./ansi-codes";
 import {toSubagentSessionId} from "./subagents";
 import {recapText} from "./recap-text";
-import {isInterruptedToolResult, isNeverRanToolResult, type ToolResultInterruptionInput} from "./tool-interruption";
+import
+{
+	INTERRUPTED_CALL_TEXT,
+	isInterruptedToolResult,
+	isNeverRanToolResult,
+	type ToolResultInterruptionInput,
+} from "./tool-interruption";
 import {deniedReply} from "./tool-rejection";
 import {capDetails, parseHookMessage} from "./hook-prompt-block";
 import {ContextUsageTwinSchema, JsonlRecordSchema} from "./runtime-schemas";
@@ -984,7 +990,7 @@ function userDenial(
 	if (kind !== "user-rejected" && kind !== "interrupted" && kind !== "cancelled") return null;
 	const interrupted =
 		toolUseResult === USER_REJECTED_TOOL_USE ||
-		resultText === "Tool execution was interrupted." ||
+		resultText === INTERRUPTED_CALL_TEXT ||
 		resultText.startsWith("[Request interrupted by user");
 	// The CLI flags a result whose text holds the person's own words, whatever its wording.
 	if (!interrupted && (holdsPersonsWords === true || resultText.startsWith(REJECTION_WITH_FEEDBACK_PREFIX)))
