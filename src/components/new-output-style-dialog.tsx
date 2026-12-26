@@ -5,7 +5,7 @@ import {createOutputStyle, validateNewOutputStyleName} from "../lib/api/output-s
 import {revealFileInFinder} from "../lib/api/file";
 import {ConfirmDialog} from "./confirm-dialog";
 import {CdsButton} from "./ui/button";
-import {DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
+import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
 import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
@@ -178,7 +178,7 @@ export function NewOutputStyleDialog({
 					initialFocus={descriptionRef}
 					className={`fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
-					<div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${pad.p} ${bandBody}`}>
+					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
 						<DialogHeader title="New output style" />
 						{done === null ? (
 							<form

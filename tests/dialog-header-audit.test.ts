@@ -56,3 +56,19 @@ describe("styled dialog titles", () =>
 		).toStrictEqual([]);
 	});
 });
+
+/* A hand-written body has no `rounded-[inherit]`, so its sticky band paints over the popup's rounded corners. */
+describe("dialog bodies under a header band", () =>
+{
+	it("use DIALOG_BODY_CLASS", () =>
+	{
+		expect(
+			sources()
+				.filter(
+					({source}) =>
+						source.includes("useDialogBandBodyClass()") && !source.includes("${DIALOG_BODY_CLASS}"),
+				)
+				.map(({file}) => file),
+		).toStrictEqual([]);
+	});
+});

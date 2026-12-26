@@ -97,14 +97,12 @@ async function popupOf(node: ReactNode)
 
 describe("dialog bodies carry upstream's Xn scroll-fade-y (menu-scroll-fade-utility)", () =>
 {
-	for (const name of ["Text preview", "Rewind confirm", "Rewind picker"])
+	for (const [name, {node, body}] of Object.entries(DIALOGS))
 	{
 		it(`${name}: the body is upstream's Xn, scroll-fade-y included`, async () =>
 		{
-			const popup = await popupOf(DIALOGS[name]?.node());
-			const body = DIALOGS[name]?.body(popup);
-			const xn = DIALOG_BODY_CLASS.split(" ");
-			expect(pick(body, xn)).toStrictEqual(xn);
+			const popup = await popupOf(node());
+			expect(body(popup)?.className).toStrictEqual(`${DIALOG_BODY_CLASS} p-4 ${RING} ${DIALOG_BAND_BODY_CLASS}`);
 		});
 	}
 });

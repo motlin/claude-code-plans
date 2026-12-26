@@ -4,6 +4,8 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {NewOutputStyleDialog} from "../src/components/new-output-style-dialog";
+import {DIALOG_BAND_BODY_CLASS} from "../src/components/ui/dialog-band";
+import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const STYLE_PATH = "/Users/alice/.claude/output-styles/terse.md";
@@ -125,6 +127,7 @@ describe("NewOutputStyleDialog", () =>
 		expect(
 			{
 				title: screen.getByRole("dialog").getAttribute("aria-labelledby") !== null,
+				body: screen.getByRole("dialog").firstElementChild?.className,
 				heading: screen.getByText("New output style").textContent,
 				description: screen.getByText("Describe the style, and Claude will draft it for you.").tagName,
 				placeholder: describeField().getAttribute("placeholder"),
@@ -136,6 +139,7 @@ describe("NewOutputStyleDialog", () =>
 		).toStrictEqual(
 			{
 				title: true,
+				body: `${DIALOG_BODY_CLASS} p-4 m-[var(--ring-inner)] ${DIALOG_BAND_BODY_CLASS}`,
 				heading: "New output style",
 				description: "P",
 				placeholder: "Short answers first, then detail. No filler words.",
