@@ -160,24 +160,29 @@ export function transcriptFilePath(db: IndexDb, id: string): string | undefined
 	return session?.filePath ?? getSubagentById(db, id)?.filePath;
 }
 
-export function readStructuredTranscript(
+export async function readStructuredTranscript(
 	db: IndexDb,
 	id: string,
-	options: TranscriptWindowOptions = {},
-): StructuredTranscript
+	options: TranscriptWindowOptions &
+	{
+		/** Called in the same turn as the lookup that doesn't find `id`, so it can't be indexed unnoticed in between. */
+		onUnindexed?: () => void;
+	} = {},
+): Promise<StructuredTranscript>
 {
-	return (
-		readWindow(db, id, options, (index) =>
-			Math.max(0, Math.min(options.before ?? index.starts.length, index.starts.length)),
-		) ??
-		(transcriptFilePath(db, id) === undefined
-			?
-				{
-					...EMPTY_TRANSCRIPT,
-					unindexed: true,
-				}
-			: EMPTY_TRANSCRIPT)
+	const filePath = transcriptFilePath(db, id);
+	if (filePath === undefined)
+	{
+		options.onUnindexed?.();
+		return {
+			...EMPTY_TRANSCRIPT,
+			unindexed: true,
+		};
+	}
+	const window = await readWindow(filePath, options, (index) =>
+		Math.max(0, Math.min(options.before ?? index.starts.length, index.starts.length)),
 	);
+	return window ?? EMPTY_TRANSCRIPT;
 }
 
 /**
@@ -187,30 +192,28 @@ export function readStructuredTranscript(
  * resolved against the file as it is now, so a line the CLI removed above it
  * can't shift the page the way a stale record index would.
  */
-export function readStructuredTranscriptBefore(
+export async function readStructuredTranscriptBefore(
 	db: IndexDb,
 	id: string,
 	beforeUuid: string,
 	options: Omit<TranscriptWindowOptions, "before"> = {},
-): StructuredTranscript | undefined
+): Promise<StructuredTranscript | undefined>
 {
-	return readWindow(db, id, options, (index) => index.uuidLines.get(beforeUuid));
+	const filePath = transcriptFilePath(db, id);
+	if (filePath === undefined) return undefined;
+	return readWindow(filePath, options, (index) => index.uuidLines.get(beforeUuid));
 }
 
 /**
  * The window ending just before the line `resolveEnd` picks, or undefined when
- * the session is unknown, the file can't be read, or `resolveEnd` finds no line.
+ * the file can't be read or `resolveEnd` finds no line.
  */
-function readWindow(
-	db: IndexDb,
-	id: string,
+async function readWindow(
+	filePath: string,
 	options: Omit<TranscriptWindowOptions, "before">,
 	resolveEnd: (index: TranscriptFileIndex) => number | undefined,
-): StructuredTranscript | undefined
+): Promise<StructuredTranscript | undefined>
 {
-	const filePath = transcriptFilePath(db, id);
-	if (!filePath) return undefined;
-
 	const maxBytes = options.maxBytes ?? TRANSCRIPT_WINDOW_MAX_BYTES;
 	const maxRecords = options.maxRecords ?? TRANSCRIPT_WINDOW_MAX_RECORDS;
 
@@ -220,7 +223,7 @@ function readWindow(
 		// The chain is computed over the whole file, so a branch whose fork point
 		// or replacement lies outside this window is still known. The file index
 		// caches it, so only the window's lines are parsed here.
-		file = openTranscriptFile(filePath);
+		file = await openTranscriptFile(filePath);
 		const {index} = file;
 		const end = resolveEnd(index);
 		if (end === undefined) return undefined;

@@ -73,7 +73,7 @@ export const Route = createFileRoute("/api/sessions/$id/transcript")(
 									},
 								);
 							}
-							const page = readStructuredTranscriptBefore(index, params.id, beforeUuid);
+							const page = await readStructuredTranscriptBefore(index, params.id, beforeUuid);
 							if (page === undefined)
 							{
 								return Response.json(
@@ -88,15 +88,17 @@ export const Route = createFileRoute("/api/sessions/$id/transcript")(
 							return transcriptResponse(page);
 						}
 						const before = parseBefore(searchParams.get("before"));
-						const transcript = readStructuredTranscript(
+						const transcript = await readStructuredTranscript(
 							index,
 							params.id,
 							{
 								before,
+								onUnindexed: () =>
+								{
+									awaitTranscriptIndexed(params.id);
+								},
 							},
 						);
-						// No await since the read, or the session could be indexed unnoticed in between.
-						if (transcript.unindexed) awaitTranscriptIndexed(params.id);
 						return transcriptResponse(transcript);
 					},
 				},

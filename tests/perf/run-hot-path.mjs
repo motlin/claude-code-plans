@@ -24,7 +24,7 @@ const SRC_URL = pathToFileURL(join(fileURLToPath(new URL("../..", import.meta.ur
 register();
 const {prepareHotPath} = await import("./hot-path-scenarios.ts");
 const run = await prepareHotPath(fn, shape);
-run();
+await run();
 
 const session = new Session();
 session.connect();
@@ -52,7 +52,7 @@ post(
 );
 // Taking coverage resets the counters, so the count below holds the measured run alone.
 post("Profiler.takePreciseCoverage");
-run();
+await run();
 const {result} = post("Profiler.takePreciseCoverage");
 post("Profiler.stopPreciseCoverage");
 session.disconnect();

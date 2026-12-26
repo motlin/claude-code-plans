@@ -281,10 +281,10 @@ describe("read-only MCP corpus tools", () =>
 		);
 	});
 
-	it("returns an explicit range from the structured transcript and omits null fields", () =>
+	it("returns an explicit range from the structured transcript and omits null fields", async () =>
 	{
 		expect(
-			readConversation(
+			await readConversation(
 				context,
 				{
 					id: "session-alice",
@@ -467,7 +467,7 @@ describe("read-only MCP corpus tools", () =>
 		);
 	});
 
-	it("does not mutate database state while every handler runs", () =>
+	it("does not mutate database state while every handler runs", async () =>
 	{
 		const before =
 		{
@@ -482,7 +482,7 @@ describe("read-only MCP corpus tools", () =>
 				limit: 2,
 			},
 		);
-		readConversation(
+		await readConversation(
 			context,
 			{
 				id: "session-alice",

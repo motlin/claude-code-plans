@@ -79,18 +79,18 @@ function userMessage(index: number, padding = 0): Record<string, unknown>
 
 describe("readStructuredTranscript", () =>
 {
-	it("returns every record of a small session starting at index 0", () =>
+	it("returns every record of a small session starting at index 0", async () =>
 	{
 		seedSession("small", [userMessage(0), userMessage(1), userMessage(2)]);
 
-		const transcript = readStructuredTranscript(db.index, "small");
+		const transcript = await readStructuredTranscript(db.index, "small");
 
 		expect(transcript.records).toStrictEqual([userMessage(0), userMessage(1), userMessage(2)]);
 		expect(transcript.startIndex).toBe(0);
 		expect(transcript.precedingMessageCount).toBe(0);
 	});
 
-	it("caps the record count and serves the tail of a long session", () =>
+	it("caps the record count and serves the tail of a long session", async () =>
 	{
 		const records = Array.from(
 			{
@@ -100,14 +100,14 @@ describe("readStructuredTranscript", () =>
 		);
 		seedSession("long", records);
 
-		const transcript = readStructuredTranscript(db.index, "long");
+		const transcript = await readStructuredTranscript(db.index, "long");
 
 		expect(transcript.records).toStrictEqual(records.slice(25));
 		expect(transcript.startIndex).toBe(25);
 		expect(transcript.precedingMessageCount).toBe(25);
 	});
 
-	it("caps the serialized size when records are large", () =>
+	it("caps the serialized size when records are large", async () =>
 	{
 		// 40 KB per record: the byte budget bites long before the record cap.
 		const records = Array.from(
@@ -118,7 +118,7 @@ describe("readStructuredTranscript", () =>
 		);
 		seedSession("heavy", records);
 
-		const transcript = readStructuredTranscript(db.index, "heavy");
+		const transcript = await readStructuredTranscript(db.index, "heavy");
 
 		expect(JSON.stringify(transcript.records).length).toBeLessThanOrEqual(TRANSCRIPT_WINDOW_MAX_BYTES);
 		expect(transcript.records.length).toBeLessThan(records.length);
@@ -126,18 +126,18 @@ describe("readStructuredTranscript", () =>
 		expect(transcript.startIndex).toBe(100 - transcript.records.length);
 	});
 
-	it("returns at least one record when a single record blows the byte budget", () =>
+	it("returns at least one record when a single record blows the byte budget", async () =>
 	{
 		const records = [userMessage(0), userMessage(1, TRANSCRIPT_WINDOW_MAX_BYTES * 2)];
 		seedSession("giant", records);
 
-		const transcript = readStructuredTranscript(db.index, "giant");
+		const transcript = await readStructuredTranscript(db.index, "giant");
 
 		expect(transcript.records).toStrictEqual([records[1]]);
 		expect(transcript.startIndex).toBe(1);
 	});
 
-	it("serves the records before an index when asked for an earlier page", () =>
+	it("serves the records before an index when asked for an earlier page", async () =>
 	{
 		const records = Array.from(
 			{
@@ -147,7 +147,7 @@ describe("readStructuredTranscript", () =>
 		);
 		seedSession("paged", records);
 
-		const page = readStructuredTranscript(
+		const page = await readStructuredTranscript(
 			db.index,
 			"paged",
 			{
@@ -160,7 +160,7 @@ describe("readStructuredTranscript", () =>
 		expect(page.precedingMessageCount).toBe(0);
 	});
 
-	it("serves the records before a uuid's line when asked for an earlier page by uuid", () =>
+	it("serves the records before a uuid's line when asked for an earlier page by uuid", async () =>
 	{
 		const records = Array.from(
 			{
@@ -170,7 +170,7 @@ describe("readStructuredTranscript", () =>
 		);
 		seedSession("by-uuid", records);
 
-		const page = readStructuredTranscriptBefore(db.index, "by-uuid", "u-6");
+		const page = await readStructuredTranscriptBefore(db.index, "by-uuid", "u-6");
 
 		expect(page).toStrictEqual(
 			{
@@ -187,19 +187,19 @@ describe("readStructuredTranscript", () =>
 		);
 	});
 
-	it("reports a uuid missing from the file as not found", () =>
+	it("reports a uuid missing from the file as not found", async () =>
 	{
 		seedSession("by-uuid", [userMessage(0), userMessage(1)]);
 
-		expect(readStructuredTranscriptBefore(db.index, "by-uuid", "u-9")).toBeUndefined();
-		expect(readStructuredTranscriptBefore(db.index, "missing", "u-0")).toBeUndefined();
+		expect(await readStructuredTranscriptBefore(db.index, "by-uuid", "u-9")).toBeUndefined();
+		expect(await readStructuredTranscriptBefore(db.index, "missing", "u-0")).toBeUndefined();
 	});
 
-	it("serves an empty page before the first line's uuid", () =>
+	it("serves an empty page before the first line's uuid", async () =>
 	{
 		seedSession("by-uuid", [userMessage(0), userMessage(1)]);
 
-		const page = readStructuredTranscriptBefore(db.index, "by-uuid", "u-0");
+		const page = await readStructuredTranscriptBefore(db.index, "by-uuid", "u-0");
 
 		expect(
 			{
@@ -214,7 +214,7 @@ describe("readStructuredTranscript", () =>
 		);
 	});
 
-	it("resolves the uuid against the rewritten file, not the index built before a line was removed", () =>
+	it("resolves the uuid against the rewritten file, not the index built before a line was removed", async () =>
 	{
 		const records = Array.from(
 			{
@@ -223,13 +223,13 @@ describe("readStructuredTranscript", () =>
 			(_, i) => userMessage(i),
 		);
 		seedSession("by-uuid", records);
-		expect(readStructuredTranscriptBefore(db.index, "by-uuid", "u-6")?.startIndex).toBe(0);
+		expect((await readStructuredTranscriptBefore(db.index, "by-uuid", "u-6"))?.startIndex).toBe(0);
 
 		const rewritten = records.filter((_, i) => i !== 3);
 		const filePath = join(tempDir, "by-uuid.jsonl");
 		writeFileSync(filePath, rewritten.map((record) => JSON.stringify(record)).join("\n") + "\n");
 		utimesSync(filePath, new Date(), new Date(Date.now() + 5_000));
-		const page = readStructuredTranscriptBefore(db.index, "by-uuid", "u-6");
+		const page = await readStructuredTranscriptBefore(db.index, "by-uuid", "u-6");
 
 		expect(page?.records).toStrictEqual([
 			userMessage(0),
@@ -240,7 +240,7 @@ describe("readStructuredTranscript", () =>
 		]);
 	});
 
-	it("pages past a run of lines that don't parse, longer than one window, numbering only the lines that do", () =>
+	it("pages past a run of lines that don't parse, longer than one window, numbering only the lines that do", async () =>
 	{
 		const records = [userMessage(0), userMessage(1), userMessage(2), userMessage(3)];
 		seedSession("garbled", records);
@@ -255,9 +255,9 @@ describe("readStructuredTranscript", () =>
 		writeFileSync(join(tempDir, "garbled.jsonl"), lines.join("\n") + "\n");
 
 		const pages = [
-			readStructuredTranscript(db.index, "garbled"),
-			readStructuredTranscriptBefore(db.index, "garbled", "u-2"),
-			readStructuredTranscript(
+			await readStructuredTranscript(db.index, "garbled"),
+			await readStructuredTranscriptBefore(db.index, "garbled", "u-2"),
+			await readStructuredTranscript(
 				db.index,
 				"garbled",
 				{
@@ -293,7 +293,7 @@ describe("readStructuredTranscript", () =>
 		]);
 	});
 
-	it("counts only countable records before the window", () =>
+	it("counts only countable records before the window", async () =>
 	{
 		const records = [
 			userMessage(0),
@@ -320,7 +320,7 @@ describe("readStructuredTranscript", () =>
 		];
 		seedSession("mixed", records);
 
-		const transcript = readStructuredTranscript(
+		const transcript = await readStructuredTranscript(
 			db.index,
 			"mixed",
 			{
@@ -335,7 +335,7 @@ describe("readStructuredTranscript", () =>
 		expect(transcript.precedingMessageCount).toBe(1);
 	});
 
-	it("counts every countable record type before the window and no other", () =>
+	it("counts every countable record type before the window and no other", async () =>
 	{
 		// One row per record shape a real session puts in front of the window. The
 		// preceding records are never parsed for their content -- only counted --
@@ -494,7 +494,7 @@ describe("readStructuredTranscript", () =>
 		const windowRecords = [userMessage(0), userMessage(1)];
 		seedSession("every-type", [...preceding, ...windowRecords]);
 
-		const transcript = readStructuredTranscript(
+		const transcript = await readStructuredTranscript(
 			db.index,
 			"every-type",
 			{
@@ -507,9 +507,9 @@ describe("readStructuredTranscript", () =>
 		expect(transcript.precedingMessageCount).toBe(6);
 	});
 
-	it("reports an empty, unindexed window for an unknown session", () =>
+	it("reports an empty, unindexed window for an unknown session", async () =>
 	{
-		expect(readStructuredTranscript(db.index, "missing")).toStrictEqual(
+		expect(await readStructuredTranscript(db.index, "missing")).toStrictEqual(
 			{
 				unindexed: true,
 				records: [],
@@ -597,14 +597,14 @@ const ABANDONED_40 = Array.from(
 
 describe("readStructuredTranscript active chain", () =>
 {
-	it("budgets only visible records, so an abandoned branch in the tail does not shrink the page", () =>
+	it("budgets only visible records, so an abandoned branch in the tail does not shrink the page", async () =>
 	{
 		// 60 + 40 abandoned + 1 replacement + 349 = 450 records; the tail's 400
 		// visible records reach back past the 40 hidden ones to index 10.
 		const records = forkedSession(60, 40, 349);
 		seedSession("forked-tail", records);
 
-		const transcript = readStructuredTranscript(db.index, "forked-tail");
+		const transcript = await readStructuredTranscript(db.index, "forked-tail");
 
 		expect(transcript.startIndex).toBe(10);
 		expect(transcript.records).toStrictEqual(records.slice(10));
@@ -628,12 +628,12 @@ describe("readStructuredTranscript active chain", () =>
 		);
 	});
 
-	it("reports a cut whose shared parent sits on an earlier page", () =>
+	it("reports a cut whose shared parent sits on an earlier page", async () =>
 	{
 		const records = forkedSession(11, 2, 2);
 		seedSession("forked-early", records);
 
-		const transcript = readStructuredTranscript(
+		const transcript = await readStructuredTranscript(
 			db.index,
 			"forked-early",
 			{
@@ -653,19 +653,19 @@ describe("readStructuredTranscript active chain", () =>
 		]);
 	});
 
-	it("gives an earlier page only its own hidden uuids and no cut whose replacement it lacks", () =>
+	it("gives an earlier page only its own hidden uuids and no cut whose replacement it lacks", async () =>
 	{
 		const records = forkedSession(11, 2, 2);
 		seedSession("forked-paged", records);
 
-		const tail = readStructuredTranscript(
+		const tail = await readStructuredTranscript(
 			db.index,
 			"forked-paged",
 			{
 				maxRecords: 3,
 			},
 		);
-		const page = readStructuredTranscript(
+		const page = await readStructuredTranscript(
 			db.index,
 			"forked-paged",
 			{
@@ -681,7 +681,7 @@ describe("readStructuredTranscript active chain", () =>
 		expect(page.chainVersion).toBe(tail.chainVersion);
 	});
 
-	it("hides a retracted reply on an earlier page and versions the chain by the retraction", () =>
+	it("hides a retracted reply on an earlier page and versions the chain by the retraction", async () =>
 	{
 		const retry =
 		{
@@ -701,14 +701,14 @@ describe("readStructuredTranscript active chain", () =>
 		const records = [prompt("p", null), reply("f", "p"), retry, reply("r-0", "retry"), reply("r-1", "r-0")];
 		seedSession("retracted", records);
 
-		const tail = readStructuredTranscript(
+		const tail = await readStructuredTranscript(
 			db.index,
 			"retracted",
 			{
 				maxRecords: 2,
 			},
 		);
-		const page = readStructuredTranscript(
+		const page = await readStructuredTranscript(
 			db.index,
 			"retracted",
 			{
@@ -728,18 +728,18 @@ describe("readStructuredTranscript active chain", () =>
 		expect(page.chainVersion).toBe(tail.chainVersion);
 	});
 
-	it("serves a linear session with nothing hidden", () =>
+	it("serves a linear session with nothing hidden", async () =>
 	{
 		seedSession("linear", [userMessage(0), userMessage(1)]);
 
-		const transcript = readStructuredTranscript(db.index, "linear");
+		const transcript = await readStructuredTranscript(db.index, "linear");
 
 		expect(transcript.hiddenUuids).toStrictEqual([]);
 		expect(transcript.cuts).toStrictEqual([]);
 		expect(transcript.chainVersion).toBe(transcriptChainVersion([]));
 	});
 
-	it("serves every chapter in the file, including those before the window, and not one on an abandoned branch", () =>
+	it("serves every chapter in the file, including those before the window, and not one on an abandoned branch", async () =>
 	{
 		const chapter = (index: number, title: string, parentUuid: string) => (
 		{
@@ -783,7 +783,7 @@ describe("readStructuredTranscript active chain", () =>
 			chapter(5, "Late chapter", "u-4"),
 		]);
 
-		const tail = readStructuredTranscript(
+		const tail = await readStructuredTranscript(
 			db.index,
 			"chapters",
 			{
@@ -817,7 +817,7 @@ describe("readStructuredTranscript active chain", () =>
 		);
 	});
 
-	it("serves every goal_status row in the file, including those before the window, and not one on an abandoned branch", () =>
+	it("serves every goal_status row in the file, including those before the window, and not one on an abandoned branch", async () =>
 	{
 		const goal = (index: number, parentUuid: string, condition: string) => (
 		{
@@ -854,7 +854,7 @@ describe("readStructuredTranscript active chain", () =>
 			prompt(5, "u-4", "2026-10-20T10:03:00.000Z"),
 		]);
 
-		const tail = readStructuredTranscript(
+		const tail = await readStructuredTranscript(
 			db.index,
 			"goals",
 			{

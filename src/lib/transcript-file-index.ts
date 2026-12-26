@@ -1,5 +1,7 @@
-import {closeSync, fstatSync, openSync} from "node:fs";
-import {trackedReadRange} from "./perf/tracked-fs";
+import {closeSync, fstatSync, openSync, type Stats} from "node:fs";
+import {yieldToEventLoop} from "./cooperative-queue";
+import {KeyedMutex} from "./keyed-mutex";
+import {trackedReadChunk, trackedReadRange} from "./perf/tracked-fs";
 import {isCountableMessageRecord} from "./message-count";
 import {asRecord} from "./narrow";
 import {defined} from "./defined";
@@ -58,16 +60,28 @@ export interface TranscriptFileIndex
 	}[];
 }
 
-export interface OpenTranscriptFile
+/** The end of a file, from offset `base`. */
+interface FileTail
+{
+	buffer: Buffer;
+	base: number;
+}
+
+interface IndexedFile
+{
+	index: TranscriptFileIndex;
+	/** The last bytes read, when the index was just built; saves rereading a window that sits in them. */
+	tail: FileTail | undefined;
+}
+
+export interface OpenTranscriptFile extends IndexedFile
 {
 	fd: number;
-	index: TranscriptFileIndex;
-	/** The whole file, when the index was just built from it; saves rereading the window. */
-	buffer: Buffer | undefined;
 }
 
 const CACHE_LIMIT = 8;
 const cache = new Map<string, TranscriptFileIndex>();
+const openings = new KeyedMutex();
 
 /** Drop every cached index. For tests and benchmarks that need a cold read. */
 export function clearTranscriptFileIndexCache(): void
@@ -150,18 +164,19 @@ function signatureBefore(buffer: Buffer, base: number, consumed: number): Buffer
 	return Buffer.from(buffer.subarray(Math.max(0, end - SIGNATURE_BYTES), end));
 }
 
-function build(
-	fd: number,
-	size: number,
-	mtimeMs: number,
-	ino: number,
-):
+/**
+ * Bytes a cold build reads and parses between two yields; a few milliseconds of work. The last chunk takes a short
+ * remainder with it, so it always holds a whole default transcript window.
+ */
+const BUILD_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * Index the whole file a chunk at a time, yielding to the event loop between chunks. Bytes appended meanwhile are left
+ * for the next open to extend with. Returns undefined when the file no longer holds the bytes already indexed: each
+ * chunk re-reads the bytes before it, which shift when the CLI removes an earlier line in place.
+ */
+async function build(fd: number, {size, mtimeMs, ino}: Stats, chunkBytes: number): Promise<IndexedFile | undefined>
 {
-	index: TranscriptFileIndex;
-	buffer: Buffer;
-}
-{
-	const buffer = trackedReadRange(fd, 0, size, size);
 	const index: TranscriptFileIndex =
 	{
 		size,
@@ -186,12 +201,38 @@ function build(
 		chapters: [],
 		goalRows: [],
 	};
-	appendLines(index, buffer, 0);
-	index.signature = signatureBefore(buffer, 0, index.consumed);
+	/** The signature bytes before `consumed` and everything read after it, starting at file offset `base`. */
+	let buffer = Buffer.alloc(0);
+	let base = 0;
+	let position = 0;
+	while (position < size)
+	{
+		if (position > 0) await yieldToEventLoop();
+		const overlap = Math.min(SIGNATURE_BYTES, position);
+		const end = size - position < 2 * chunkBytes ? size : position + chunkBytes;
+		const chunk = trackedReadChunk(fd, position - overlap, end, size);
+		const isUnchanged =
+			chunk.length === end - position + overlap &&
+			chunk.subarray(0, overlap).equals(buffer.subarray(buffer.length - overlap));
+		if (!isUnchanged) return undefined;
+
+		const from = Math.max(0, index.consumed - SIGNATURE_BYTES);
+		buffer = Buffer.concat([buffer.subarray(from - base), chunk.subarray(overlap)]);
+		base = from;
+		position = end;
+		// Only the last chunk may end in a line without its break; any other partial line waits for the next chunk.
+		const linesEnd = end === size ? buffer.length : buffer.lastIndexOf(NEWLINE) + 1;
+		appendLines(index, buffer.subarray(index.consumed - base, linesEnd), index.consumed);
+	}
+	index.signature = signatureBefore(buffer, base, index.consumed);
 	refreshChain(index);
 	return {
 		index,
-		buffer,
+		tail:
+		{
+			buffer,
+			base,
+		},
 	};
 }
 
@@ -229,57 +270,51 @@ function extend(fd: number, index: TranscriptFileIndex, size: number, mtimeMs: n
 
 /**
  * Open `filePath` and return its index, reusing the cached one while the file's
- * size and mtime are unchanged and extending it when the file only grew. The
- * caller closes `fd`.
+ * size and mtime are unchanged and extending it when the file only grew. Opens
+ * of one file take turns, so an open that arrives during a cold build waits for
+ * it and reuses its index. The caller closes `fd`.
  */
-export function openTranscriptFile(filePath: string): OpenTranscriptFile
+export async function openTranscriptFile(filePath: string, chunkBytes = BUILD_CHUNK_BYTES): Promise<OpenTranscriptFile>
 {
-	const fd = openSync(filePath, "r");
-	try
+	return openings.run(filePath, async () =>
 	{
-		const {size, mtimeMs, ino} = fstatSync(fd);
-		const cached = cache.get(filePath);
-		cache.delete(filePath);
-		let result: OpenTranscriptFile;
-		if (cached?.size === size && cached.mtimeMs === mtimeMs && cached.ino === ino)
+		const fd = openSync(filePath, "r");
+		try
 		{
-			result =
+			const stats = fstatSync(fd);
+			const {size, mtimeMs, ino} = stats;
+			const cached = cache.get(filePath);
+			cache.delete(filePath);
+			const isCurrent =
+				cached !== undefined &&
+				((cached.size === size && cached.mtimeMs === mtimeMs && cached.ino === ino) ||
+					(size > cached.size && extend(fd, cached, size, mtimeMs, ino)));
+			let result: IndexedFile | undefined = isCurrent
+				?
+					{
+						index: cached,
+						tail: undefined,
+					}
+				: await build(fd, stats, chunkBytes);
+			// A build whose file was rewritten under it indexed bytes that are gone, so index what the file holds now.
+			while (result === undefined) result = await build(fd, fstatSync(fd), chunkBytes);
+			cache.set(filePath, result.index);
+			for (const key of cache.keys())
 			{
+				if (cache.size <= CACHE_LIMIT) break;
+				cache.delete(key);
+			}
+			return {
 				fd,
-				index: cached,
-				buffer: undefined,
+				...result,
 			};
 		}
-		else if (cached !== undefined && size > cached.size && extend(fd, cached, size, mtimeMs, ino))
+		catch (error)
 		{
-			result =
-			{
-				fd,
-				index: cached,
-				buffer: undefined,
-			};
+			closeSync(fd);
+			throw error;
 		}
-		else
-		{
-			result =
-			{
-				fd,
-				...build(fd, size, mtimeMs, ino),
-			};
-		}
-		cache.set(filePath, result.index);
-		for (const key of cache.keys())
-		{
-			if (cache.size <= CACHE_LIMIT) break;
-			cache.delete(key);
-		}
-		return result;
-	}
-	catch (error)
-	{
-		closeSync(fd);
-		throw error;
-	}
+	});
 }
 
 /** Byte offset where line `i` starts. */
@@ -300,7 +335,7 @@ export function lineEnd(index: TranscriptFileIndex, i: number): number
  */
 export function readTranscriptLines(file: OpenTranscriptFile, start: number, end: number): Record<string, unknown>[]
 {
-	const {index} = file;
+	const {fd, index, tail} = file;
 	const lines: Record<string, unknown>[] = [];
 	let runStart = start;
 	while (runStart < end)
@@ -309,7 +344,10 @@ export function readTranscriptLines(file: OpenTranscriptFile, start: number, end
 		while (runEnd < end && lineStart(index, runEnd) === lineEnd(index, runEnd - 1) + 1) runEnd += 1;
 		const from = lineStart(index, runStart);
 		const to = lineEnd(index, runEnd - 1);
-		const bytes = file.buffer?.subarray(from, to) ?? trackedReadRange(file.fd, from, to, index.size);
+		const bytes =
+			tail !== undefined && from >= tail.base
+				? tail.buffer.subarray(from - tail.base, to - tail.base)
+				: trackedReadRange(fd, from, to, index.size);
 		for (let i = runStart; i < runEnd; i += 1)
 		{
 			const line = bytes.toString("utf8", lineStart(index, i) - from, lineEnd(index, i) - from);

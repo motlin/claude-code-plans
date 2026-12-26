@@ -66,14 +66,14 @@ async function prepareShaped(fn: HotPathShapedFn, shape: string): Promise<() => 
 	{
 		case "readStructuredTranscript":
 			// Measure the cold read that builds the file index, not the cached window read that follows it.
-			return () =>
+			return async () =>
 			{
 				clearTranscriptFileIndexCache();
 				return readStructuredTranscript(db.index, sessionId);
 			};
 		case "processTranscript":
 		{
-			const {records} = readStructuredTranscript(db.index, sessionId);
+			const {records} = await readStructuredTranscript(db.index, sessionId);
 			return () => processTranscript(records);
 		}
 		case "mergeTranscriptData":
@@ -82,7 +82,7 @@ async function prepareShaped(fn: HotPathShapedFn, shape: string): Promise<() => 
 			const lines = readFileSync(file, "utf8")
 				.split("\n")
 				.filter((line) => line.trim());
-			const old = readStructuredTranscript(
+			const old = await readStructuredTranscript(
 				db.index,
 				sessionId,
 				{

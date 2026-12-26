@@ -545,7 +545,7 @@ describe("active-chain message counts", () =>
 		const filePath = writeForkedTranscript();
 		await indexJsonlFile(db.index, filePath, projectId);
 
-		const tail = readStructuredTranscript(
+		const tail = await readStructuredTranscript(
 			db.index,
 			sessionId,
 			{

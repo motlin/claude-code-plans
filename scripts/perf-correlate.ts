@@ -718,12 +718,12 @@ async function measureShape(
 	for (const fn of mode === "main" ? ids.HOT_PATH_SHAPED_FNS : [])
 	{
 		const run = await prepareHotPath(fn, shapeName);
-		run();
+		await run();
 		const wallMs: number[] = [];
 		for (let index = 0; index < runs; index++)
 		{
 			const started = performance.now();
-			run();
+			await run();
 			wallMs.push(performance.now() - started);
 		}
 		// The call count comes from the V8 harness in the parent; it cannot run inside this instrumented process.

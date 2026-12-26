@@ -199,14 +199,14 @@ export function listSessions(context: ToolContext, input: ListSessionsInput)
 	};
 }
 
-export function readConversation(context: ToolContext, input: ReadConversationInput)
+export async function readConversation(context: ToolContext, input: ReadConversationInput)
 {
 	if (!Number.isInteger(input.offset) || input.offset < 0)
 	{
 		throw new RangeError("offset must be a non-negative integer");
 	}
 	assertLimit("limit", input.limit, CONVERSATION_LIMIT);
-	const transcript = readStructuredTranscript(context.db, input.id);
+	const transcript = await readStructuredTranscript(context.db, input.id);
 	const records = transcript.records.slice(input.offset, input.offset + input.limit);
 	return {
 		id: input.id,

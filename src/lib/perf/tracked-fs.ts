@@ -56,11 +56,8 @@ export function trackedReadFileSync(path: string): string
 	return buffer.toString("utf-8");
 }
 
-/**
- * Bytes `[start, end)` of an open file, reported as bytes read; it counts one full scan when the range covers the
- * whole file (`start` 0 and `end` at `fileSize`).
- */
-export function trackedReadRange(fd: number, start: number, end: number, fileSize: number): Buffer
+/** Bytes `[start, end)` of an open file, or up to where the file ends, reported as bytes read. */
+function readRange(fd: number, start: number, end: number): Buffer
 {
 	const buffer = Buffer.alloc(Math.max(0, end - start));
 	let filled = 0;
@@ -71,10 +68,34 @@ export function trackedReadRange(fd: number, start: number, end: number, fileSiz
 		filled += read;
 	}
 	const counters = currentPerfCounters();
-	if (counters !== undefined)
-	{
-		counters.jsonl.bytesRead += filled;
-		if (start === 0 && end === fileSize) counters.jsonl.fullScans += 1;
-	}
+	if (counters !== undefined) counters.jsonl.bytesRead += filled;
 	return filled === buffer.length ? buffer : buffer.subarray(0, filled);
+}
+
+/**
+ * Bytes `[start, end)` of an open file, reported as bytes read; it counts one full scan when the range covers the
+ * whole file (`start` 0 and `end` at `fileSize`).
+ */
+export function trackedReadRange(fd: number, start: number, end: number, fileSize: number): Buffer
+{
+	const buffer = readRange(fd, start, end);
+	if (start === 0 && end === fileSize) countFullScan();
+	return buffer;
+}
+
+/**
+ * One chunk of a front-to-back read of a whole file, reported as bytes read; the chunk that ends at `fileSize` counts
+ * the full scan.
+ */
+export function trackedReadChunk(fd: number, start: number, end: number, fileSize: number): Buffer
+{
+	const buffer = readRange(fd, start, end);
+	if (end === fileSize) countFullScan();
+	return buffer;
+}
+
+function countFullScan(): void
+{
+	const counters = currentPerfCounters();
+	if (counters !== undefined) counters.jsonl.fullScans += 1;
 }

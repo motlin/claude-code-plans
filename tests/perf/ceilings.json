@@ -1111,9 +1111,11 @@
 	},
 	"server.sessionOpen.large-long.transcript.jsonl.bytesRead":
 	{
-		"ceiling": 20000000,
+		"ceiling": 20001152,
 		"unit": "bytes",
-		"tolerance": 0
+		"tolerance": 0,
+		"reason": "raised from 20000000 (2026-12-26): a cold transcript open reads the file in 1 MiB chunks with an event-loop yield between them, and each of the 18 chunks after the first re-reads the 64 bytes before it to notice a line removed in place mid-build (build in src/lib/transcript-file-index.ts)",
+		"raisedAt": "2026-12-26"
 	},
 	"server.sessionOpen.large-long.transcript.jsonl.fullScans":
 	{
@@ -1199,9 +1201,11 @@
 	},
 	"server.sessionOpen.large-wide.transcript.jsonl.bytesRead":
 	{
-		"ceiling": 64000000,
+		"ceiling": 64003840,
 		"unit": "bytes",
-		"tolerance": 0
+		"tolerance": 0,
+		"reason": "raised from 64000000 (2026-12-26): a cold transcript open reads the file in 1 MiB chunks with an event-loop yield between them, and each of the 60 chunks after the first re-reads the 64 bytes before it to notice a line removed in place mid-build (build in src/lib/transcript-file-index.ts)",
+		"raisedAt": "2026-12-26"
 	},
 	"server.sessionOpen.large-wide.transcript.jsonl.fullScans":
 	{
@@ -1375,9 +1379,11 @@
 	},
 	"server.sessionOpen.typical.transcript.jsonl.bytesRead":
 	{
-		"ceiling": 4500000,
+		"ceiling": 4500192,
 		"unit": "bytes",
-		"tolerance": 0
+		"tolerance": 0,
+		"reason": "raised from 4500000 (2026-12-26): a cold transcript open reads the file in 1 MiB chunks with an event-loop yield between them, and each of the 3 chunks after the first re-reads the 64 bytes before it to notice a line removed in place mid-build (build in src/lib/transcript-file-index.ts)",
+		"raisedAt": "2026-12-26"
 	},
 	"server.sessionOpen.typical.transcript.jsonl.fullScans":
 	{

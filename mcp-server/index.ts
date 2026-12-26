@@ -101,7 +101,7 @@ export function createCorpusMcpServer(context: ToolContext): McpServer
 			},
 			annotations: READ_ONLY_ANNOTATIONS,
 		},
-		async (input) => Promise.resolve(toolResult(readConversation(context, input))),
+		async (input) => toolResult(await readConversation(context, input)),
 	);
 
 	server.registerTool(

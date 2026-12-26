@@ -219,7 +219,7 @@ describe("JSONL read sites", () =>
 				},
 			)
 			.run();
-		const counters = await jsonlCounters(() => readStructuredTranscript(db.index, SESSION_ID));
+		const counters = await jsonlCounters(async () => readStructuredTranscript(db.index, SESSION_ID));
 		expect(counters).toStrictEqual(
 			{
 				bytesRead: size,
