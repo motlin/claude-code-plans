@@ -133,8 +133,9 @@ import
 	untileTab,
 } from "../../lib/side-panel-tabs";
 import {WIDE_TITLE_ROW, type WideTitleRowVariant} from "../../lib/wide-title-row";
+import {CdsButton} from "../ui/button";
 import {Tooltip} from "../ui/tooltip";
-import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
+import {BOX_ROOM_SCROLL_CLASS} from "./pane-classes";
 import {boxFileLabel, useBoxFile} from "./box-file-label";
 import {morphBoxColumn} from "./box-morph";
 import {FloatingBoxState} from "./floating-box-state";
@@ -1218,8 +1219,10 @@ function PaneSurface({
 				}}
 			/>
 			<Tooltip content="Close" shortcut={closeKeys.keys}>
-				<button
-					type="button"
+				<CdsButton
+					variant="ghost"
+					iconOnly
+					icon={<X className="h-4 w-4" />}
 					aria-label="Close"
 					aria-keyshortcuts={closeKeys.ariaKeyShortcuts}
 					onMouseDown={(event) =>
@@ -1230,10 +1233,8 @@ function PaneSurface({
 					{
 						host.closeTile(kind);
 					}}
-					className={`${PANE_HEADER_ICON_BUTTON_CLASS} ${PANE_CLOSE_CONTROL_CLASS}`}
-				>
-					<X className="h-4 w-4" />
-				</button>
+					className={PANE_CLOSE_CONTROL_CLASS}
+				/>
 			</Tooltip>
 		</>
 	);

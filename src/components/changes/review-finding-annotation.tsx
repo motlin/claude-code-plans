@@ -4,7 +4,7 @@ import {scrollToFinding} from "../../lib/changes-review";
 import type {ReviewFinding} from "../../lib/review-diff";
 import {setCurrentReviewFinding, useCurrentReviewFinding} from "../../lib/review-finding-cursor";
 import {FindingCard} from "../finding-card";
-import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {RepoTileContext} from "./repo-tile-context";
@@ -75,18 +75,18 @@ export function ReviewFindingAnnotation({
 				</button>
 				{sessionId !== undefined && next !== null && (
 					<Tooltip content="Next finding">
-						<button
-							type="button"
+						<CdsButton
+							variant="ghost"
+							size="xs"
+							iconOnly
+							icon={<Icon name="ArrowDown" size="auto" aria-hidden="true" />}
 							aria-label={`Next finding after the one on line ${finding.line}`}
 							onClick={() =>
 							{
 								setCurrentReviewFinding(sessionId, next.id);
 								scrollToFinding(sessionId, next, tileId);
 							}}
-							className={PANE_HEADER_ICON_BUTTON_CLASS}
-						>
-							<Icon name="ArrowDown" size="auto" aria-hidden="true" />
-						</button>
+						/>
 					</Tooltip>
 				)}
 			</div>

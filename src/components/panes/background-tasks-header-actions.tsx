@@ -1,9 +1,9 @@
 import {familyTasks, taskFamilyGroups} from "../../lib/background-task-families";
 import type {BackgroundTaskGroups} from "../../lib/background-tasks";
 import {dismissTasks} from "../../lib/dismissed-tasks";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
-import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 
 /**
  * Upstream's `YL`: the Background tasks pane header's ghost Trash button, which dismisses every finished task for this
@@ -15,11 +15,13 @@ export function ClearFinishedTasksButton({sessionId, groups}: {sessionId: string
 	const finished = taskFamilyGroups(groups).finished.flatMap(familyTasks);
 	return (
 		<Tooltip content="Clear finished tasks">
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name="Trash" size="sm" />}
 				aria-label="Clear finished tasks"
 				aria-disabled={finished.length === 0 ? true : undefined}
-				className={`${PANE_HEADER_ICON_BUTTON_CLASS} aria-disabled:cursor-default aria-disabled:opacity-disabled`}
+				className="aria-disabled:opacity-disabled"
 				onClick={() =>
 				{
 					dismissTasks(
@@ -27,9 +29,7 @@ export function ClearFinishedTasksButton({sessionId, groups}: {sessionId: string
 						finished.map((task) => task.id),
 					);
 				}}
-			>
-				<Icon name="Trash" size="sm" />
-			</button>
+			/>
 		</Tooltip>
 	);
 }

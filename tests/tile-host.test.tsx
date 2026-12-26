@@ -28,6 +28,7 @@ import {saveChangesScope, saveSidePanelTabs} from "../src/lib/pane-layout";
 import {TileContentHosts} from "../src/lib/tile-content-hosts";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import {longhandStyle} from "./helpers/longhand-style";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 class FakeStorage implements Storage
 {
@@ -745,9 +746,9 @@ describe("TileHost", () =>
 				actions: [...(toolbar?.querySelectorAll("[data-pane-actions] button") ?? [])].map((button) =>
 					button.getAttribute("aria-label"),
 				),
-				closeClasses: toolbar
-					?.querySelector("[data-pane-actions] button[aria-label=Close]")
-					?.className.split(" "),
+				close: [...(toolbar?.querySelectorAll("[data-pane-actions] button[aria-label=Close]") ?? [])].map(
+					cdsButtonAnatomy,
+				),
 				moveInToolbar: toolbar?.querySelector("[aria-label^=Move]") !== null,
 				moveClasses: root
 					?.querySelector(":scope > [data-pane-corner-row] [aria-describedby^=pane-move-hint]")
@@ -783,25 +784,7 @@ describe("TileHost", () =>
 					],
 				},
 				actions: ["Pane action", "Expand", "Close"],
-				// Upstream cds Button[data-cds-icon-only][data-cds-ghost]: a 28px control square with the 8px cds radius.
-				closeClasses: [
-					"flex",
-					"h-control",
-					"w-control",
-					"aspect-square",
-					"shrink-0",
-					"cursor-pointer",
-					"items-center",
-					"justify-center",
-					"rounded-[var(--upstream-radius)]",
-					"px-0",
-					"text-primary",
-					"transition-colors",
-					"hover:bg-fill-ghost-hover",
-					"aria-pressed:bg-transparent",
-					"aria-pressed:text-upstream-accent",
-					"epitaxy-pane-close-control",
-				],
+				close: [restingCdsButton("ghost", "", "default", "epitaxy-pane-close-control", true)],
 				moveInToolbar: false,
 				// Upstream's tiles-drag-handle: 44x9 with a 6px top pad, the grip pinned to the top.
 				moveClasses: [

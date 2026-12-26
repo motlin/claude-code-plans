@@ -117,17 +117,17 @@ function TreeToggle({ref, shown, onToggle}: {ref?: Ref<HTMLButtonElement>; shown
 	const label = "Show file tree";
 	return (
 		<Tooltip content={label} shortcut={keys.keys}>
-			<button
+			<CdsButton
 				ref={ref}
-				type="button"
-				aria-pressed={shown}
+				variant="ghost"
+				iconOnly
+				icon={<PanelLeft aria-hidden="true" className="size-4" />}
+				pressed={shown}
+				pressedVariant="selected"
 				aria-label={label}
 				aria-keyshortcuts={keys.ariaKeyShortcuts}
 				onClick={onToggle}
-				className={PANE_HEADER_ICON_BUTTON_CLASS}
-			>
-				<PanelLeft aria-hidden="true" className="size-4" />
-			</button>
+			/>
 		</Tooltip>
 	);
 }
@@ -1417,15 +1417,14 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 							className="shrink-0 forced-colors:bg-[color:CanvasText] w-px bg-[color:var(--color-border-line-muted)] h-4 self-auto mx-1 peer-empty/file-buttons:hidden"
 						/>
 						<Tooltip content="Go to file or search" shortcut={goToFileKeys.keys}>
-							<button
-								type="button"
+							<CdsButton
+								variant="ghost"
+								iconOnly
+								icon={<Search aria-hidden="true" className="size-4" />}
 								aria-label="Go to file or search"
 								aria-keyshortcuts={goToFileKeys.ariaKeyShortcuts}
 								onClick={goToFileOrSearch}
-								className={PANE_HEADER_ICON_BUTTON_CLASS}
-							>
-								<Search aria-hidden="true" className="size-4" />
-							</button>
+							/>
 						</Tooltip>
 						<CollapseFoldersButton {...collapseFolders} />
 						<TreeToggle

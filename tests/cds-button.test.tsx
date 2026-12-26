@@ -65,7 +65,12 @@ describe("cdsButtonClass fizzy paints (upstream sT, Ct)", () =>
 			),
 		);
 		const unscanned = (["secondary", "ghost", "primary", "danger", "brand"] as const).flatMap((variant) =>
-			[cdsButtonClass(variant), cdsButtonPaintClass(variant, false), cdsButtonPaintClass(variant, true)]
+			[
+				cdsButtonClass(variant),
+				cdsButtonPaintClass(variant, false),
+				cdsButtonPaintClass(variant, true),
+				cdsButtonPaintClass(variant, true, true),
+			]
 				.join(" ")
 				.split(" ")
 				.filter((name) => name !== "" && !scanned.has(name)),
@@ -648,6 +653,60 @@ describe("CdsButton (upstream tw)", () =>
 				.split(" ")
 				.filter((name) => name.includes("active")),
 		).toStrictEqual([]);
+		// Upstream's pressedVariant="selected" (`wy`, `Y7`): a ghost's grey paint and primary ink under fizzy colour
+		// only, where it beats the accent; a secondary ignores it.
+		const selectedPaint = cdsButtonPaintClass("ghost", true, true).split(" ");
+		const accentPaint = cdsButtonPaintClass("ghost", true).split(" ");
+		expect(
+			{
+				added: selectedPaint.filter((name) => !accentPaint.includes(name)),
+				dropped: accentPaint.filter((name) => !selectedPaint.includes(name)),
+				ink: await ruleOrder(["stacks:aria-pressed:text-primary", "aria-pressed:text-upstream-accent"]),
+				paint: await ruleOrder([
+					"stacks:group-hover/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"group-hover/btn:group-aria-pressed/btn:bg-upstream-accent-pressed",
+					"stacks:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"group-aria-pressed/btn:bg-upstream-accent-pressed",
+				]),
+				uncompiled: Object.entries(await compileAll(selectedPaint)).filter(([, css]) => css === null),
+				attributes: (["ghost", "secondary"] as const).map((variant) =>
+				{
+					const selected = renderButton(
+						<CdsButton variant={variant} pressed pressedVariant="selected">
+							Go
+						</CdsButton>,
+					);
+					return [
+						selected.getAttribute("data-cds-pressed-variant"),
+						selected.classList.contains("stacks:aria-pressed:text-primary"),
+						selected.querySelector("[data-cds-part=paint]")?.className ===
+							cdsButtonPaintClass(variant, true, variant === "ghost"),
+					];
+				}),
+			},
+		).toStrictEqual(
+			{
+				added: [
+					"stacks:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"stacks:group-hover/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"stacks:group-[[aria-haspopup][aria-expanded=true]]/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-fill-button-layer",
+				],
+				dropped: ["stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer"],
+				ink: ["aria-pressed:text-upstream-accent", "stacks:aria-pressed:text-primary"],
+				paint: [
+					"group-aria-pressed/btn:bg-upstream-accent-pressed",
+					"group-hover/btn:group-aria-pressed/btn:bg-upstream-accent-pressed",
+					"stacks:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+					"stacks:group-hover/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+				],
+				uncompiled: [],
+				attributes: [
+					["selected", true, true],
+					[null, false, true],
+				],
+			},
+		);
 	});
 
 	it("copies upstream's d9 and fizzy sT paints verbatim onto the paint span", async () =>

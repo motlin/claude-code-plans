@@ -25,6 +25,7 @@ import type {SessionFiles} from "../src/lib/session-files";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
 import {installLocalStorage} from "./fake-storage";
 import {openTooltip} from "./helpers/tooltip-hover";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -1001,29 +1002,29 @@ describe("Files pane header", () =>
 		);
 	});
 
-	it("paints the pressed tree toggle with accent ink on a transparent background", () =>
+	it("paints the pressed tree toggle with upstream's selected paint", () =>
 	{
 		registerFilesPane();
 		renderSession();
 		press(CMD_SHIFT_F);
 
-		const classes = within(filesPane())
-			.getByRole(
-				"button",
-				{
-					name: "Show file tree",
-				},
-			)
-			.className.split(" ");
+		const toggle = within(filesPane()).getByRole(
+			"button",
+			{
+				name: "Show file tree",
+			},
+		);
 		expect(
 			{
-				pressed: classes.filter((name) => name.startsWith("aria-pressed:")),
-				fillControl: classes.some((name) => name.includes("bg-fill-control")),
+				pressed: toggle.getAttribute("aria-pressed"),
+				pressedVariant: toggle.getAttribute("data-cds-pressed-variant"),
+				anatomy: cdsButtonAnatomy(toggle),
 			},
 		).toStrictEqual(
 			{
-				pressed: ["aria-pressed:bg-transparent", "aria-pressed:text-upstream-accent"],
-				fillControl: false,
+				pressed: "true",
+				pressedVariant: "selected",
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true, true, true),
 			},
 		);
 	});
@@ -1570,11 +1571,13 @@ describe("Files pane header", () =>
 			{
 				tooltip: tooltip.textContent,
 				keyshortcuts: button.getAttribute("aria-keyshortcuts"),
+				anatomy: cdsButtonAnatomy(button),
 			},
 		).toStrictEqual(
 			{
 				tooltip: "Go to file or search⌘CommandP",
 				keyshortcuts: "Meta+p",
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 			},
 		);
 	});

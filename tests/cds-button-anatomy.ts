@@ -22,7 +22,7 @@ export function cdsButtonAnatomy(button: Element)
 	};
 }
 
-/** The `cdsButtonAnatomy` of a `CdsButton` at rest, disabled or pressed, with a text label, or none when icon-only. */
+/** The `cdsButtonAnatomy` of a `CdsButton` at rest, disabled or pressed, with a text label, or none when icon-only; `selected` for `pressedVariant="selected"`. */
 export function restingCdsButton(
 	variant: CdsButtonVariant,
 	label: string,
@@ -30,14 +30,15 @@ export function restingCdsButton(
 	className?: string,
 	iconOnly = false,
 	pressed = false,
+	selected = false,
 ): ReturnType<typeof cdsButtonAnatomy>
 {
 	return {
 		cds: "Button",
 		type: "button",
-		root: cdsButtonRootClass(variant, size, iconOnly, className),
+		root: cdsButtonRootClass(variant, size, iconOnly, className, selected),
 		layer: cdsButtonPaintLayerClass(variant),
-		paint: cdsButtonPaintClass(variant, pressed),
+		paint: cdsButtonPaintClass(variant, pressed, selected),
 		label,
 		others: 0,
 	};

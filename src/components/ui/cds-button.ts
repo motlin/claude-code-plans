@@ -106,6 +106,16 @@ const CDS_PAINT_PRESSED =
 	"group-aria-pressed/btn:bg-upstream-accent-pressed group-hover/btn:group-aria-pressed/btn:bg-upstream-accent-pressed";
 
 /**
+ * Upstream `wy`: a pressed `pressedVariant="selected"` ghost's grey paint, under fizzy colour only. Outside it upstream
+ * keeps the accent paint, which these outrank.
+ */
+const CDS_PAINT_SELECTED =
+	"stacks:group-aria-pressed/btn:bg-fill-button-ghost-hover stacks:group-hover/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover stacks:group-[[aria-haspopup][aria-expanded=true]]/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover stacks:group-hover/btn:group-aria-pressed/btn:layers-1-fill-button-layer";
+
+/** Upstream `Y7`: that button's ink. */
+const CDS_INK_SELECTED = "stacks:aria-pressed:text-primary";
+
+/**
  * Per variant: upstream `d9` (rest, hover and open fills), `VZ` (the secondary's drop shadow), `sT` (fizzy hover,
  * open and disabled paints), `BN` (the fizzy pressed hover layer) and `pH` (no secondary shadow under fizzy colour),
  * in upstream's order around the pressed paint.
@@ -162,11 +172,21 @@ const CDS_PAINT_VARIANTS =
 	}
 >;
 
-/** The paint span's classes; a pressed button drops upstream's `Ct` press-down paints so it keeps its accent. */
-export function cdsButtonPaintClass(variant: CdsButtonVariant, pressed: boolean): string
+/**
+ * The paint span's classes; a pressed button drops upstream's `Ct` press-down paints so it keeps its accent, or its
+ * grey when `selected`.
+ */
+export function cdsButtonPaintClass(variant: CdsButtonVariant, pressed: boolean, selected = false): string
 {
 	const paint = CDS_PAINT_VARIANTS[variant];
-	return [CDS_PAINT_BASE, paint.d9, CDS_PAINT_PRESSED, paint.after, pressed ? "" : paint.pressDown, paint.tail]
+	return [
+		CDS_PAINT_BASE,
+		paint.d9,
+		CDS_PAINT_PRESSED,
+		paint.after,
+		pressed ? "" : paint.pressDown,
+		selected ? CDS_PAINT_SELECTED : paint.tail,
+	]
 		.filter((part) => part !== "")
 		.join(" ");
 }
@@ -201,6 +221,7 @@ export function cdsButtonRootClass(
 	size: CdsButtonSize,
 	iconOnly: boolean,
 	className: string | undefined,
+	selected = false,
 ): string
 {
 	const ink = CDS_BUTTON_INK[variant];
@@ -209,6 +230,7 @@ export function cdsButtonRootClass(
 		CDS_BUTTON_ROOT,
 		CDS_BUTTON_SIZES[size],
 		ownInk ? ink.replace("text-primary ", "") : ink,
+		selected ? CDS_INK_SELECTED : "",
 		iconOnly ? CDS_BUTTON_ICON_ONLY : "",
 		className ?? "",
 	]

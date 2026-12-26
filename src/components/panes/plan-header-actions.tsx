@@ -7,6 +7,7 @@ import {writeClipboardText} from "../../lib/clipboard";
 import {PLAN_FILE_ACTION_LABEL} from "../../lib/exit-plan-mode";
 import {toMdSlug} from "../../lib/md-slug";
 import type {SessionPlanModel} from "../../lib/session-plan-model";
+import {CdsButton} from "../ui/button";
 import {Tooltip} from "../ui/tooltip";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "./pane-classes";
 import {useTimedFlag} from "../../hooks/use-timed-flag";
@@ -25,10 +26,11 @@ export function CopyPlanButton({content}: {content: string})
 	const Icon = copied ? Check : Copy;
 	return (
 		<Tooltip content={label}>
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon aria-hidden="true" className="h-4 w-4" />}
 				aria-label={label}
-				className={PANE_HEADER_ICON_BUTTON_CLASS}
 				onMouseDown={(event) =>
 				{
 					event.preventDefault();
@@ -41,9 +43,7 @@ export function CopyPlanButton({content}: {content: string})
 						showCopied();
 					});
 				}}
-			>
-				<Icon aria-hidden="true" className="h-4 w-4" />
-			</button>
+			/>
 		</Tooltip>
 	);
 }

@@ -1,9 +1,9 @@
 /**
- * Upstream pane header icon buttons: cds Button[data-cds-icon-only][data-cds-ghost]: control-height ghost squares (28px) with the 8px cds radius, in primary ink with the 5% ghost hover fill.
- * A pressed toggle (aria-pressed=true) keeps a transparent background and turns its icon accent ink.
+ * Upstream pane header icon buttons, for the menu and popover triggers and links that can't be a ghost icon-only
+ * `CdsButton`: control-height ghost squares (28px) with the 8px cds radius, in primary ink with the 5% ghost hover fill.
  */
 export const PANE_HEADER_ICON_BUTTON_CLASS =
-	"flex h-control w-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] px-0 text-primary transition-colors hover:bg-fill-ghost-hover aria-pressed:bg-transparent aria-pressed:text-upstream-accent";
+	"flex h-control w-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] px-0 text-primary transition-colors hover:bg-fill-ghost-hover";
 
 /**
  * Upstream's worded pane header button (`cds-btn-wraps cds-btn-cap text-start`): the icon button's control-height ghost

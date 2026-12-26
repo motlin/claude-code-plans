@@ -3,6 +3,7 @@ import {fileContentUrl} from "../../lib/api/file";
 import {writeClipboardText} from "../../lib/clipboard";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {useToast} from "../toast-context";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 
@@ -14,8 +15,10 @@ function CopyContentsButton({copyText}: {copyText: () => string})
 	const toast = useToast();
 	return (
 		<Tooltip content="Copy file contents">
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name={copied ? "Check" : "Copy"} size="sm" />}
 				aria-label="Copy file contents"
 				onClick={() =>
 				{
@@ -31,10 +34,7 @@ function CopyContentsButton({copyText}: {copyText: () => string})
 							);
 					});
 				}}
-				className={PANE_HEADER_ICON_BUTTON_CLASS}
-			>
-				<Icon name={copied ? "Check" : "Copy"} size="sm" />
-			</button>
+			/>
 		</Tooltip>
 	);
 }

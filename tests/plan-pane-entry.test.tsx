@@ -9,6 +9,7 @@ import {PANE_HEADER_ICON_BUTTON_CLASS} from "../src/components/panes/pane-classe
 import {planPaneDefinition} from "../src/components/panes/plan-pane-entry";
 import {planQueryOptions, type PlanDetail} from "../src/lib/api/plans";
 import type {SessionPlanModel} from "../src/lib/session-plan-model";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(cleanup);
 
@@ -129,13 +130,13 @@ describe("planPaneDefinition", () =>
 		expect(
 			{
 				actions: headerActionLabels(view.container),
-				className: button.className,
+				anatomy: cdsButtonAnatomy(button),
 				icon: button.querySelector("svg")?.getAttribute("class"),
 			},
 		).toStrictEqual(
 			{
 				actions: ["Copy plan"],
-				className: PANE_HEADER_ICON_BUTTON_CLASS,
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				icon: "lucide lucide-copy h-4 w-4",
 			},
 		);

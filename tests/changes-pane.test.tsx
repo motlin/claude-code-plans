@@ -50,6 +50,7 @@ import
 	toStoreFindings,
 	unanchoredFindingIds,
 } from "../src/lib/review-findings-store";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const reviewApi = vi.hoisted(() => (
 {
@@ -780,7 +781,7 @@ describe("ChangesPaneView", () =>
 		);
 	});
 
-	it("paints the pressed Hide files toggle with accent ink on a transparent background", () =>
+	it("paints the pressed Hide files toggle with upstream's selected paint", () =>
 	{
 		renderPane([GREET_FILE]);
 
@@ -792,23 +793,23 @@ describe("ChangesPaneView", () =>
 				},
 			),
 		);
-		const classes = screen
-			.getByRole(
-				"button",
-				{
-					name: "Hide files",
-				},
-			)
-			.className.split(" ");
+		const toggle = screen.getByRole(
+			"button",
+			{
+				name: "Hide files",
+			},
+		);
 		expect(
 			{
-				pressed: classes.filter((name) => name.startsWith("aria-pressed:")),
-				fillControl: classes.some((name) => name.includes("bg-fill-control")),
+				pressed: toggle.getAttribute("aria-pressed"),
+				pressedVariant: toggle.getAttribute("data-cds-pressed-variant"),
+				anatomy: cdsButtonAnatomy(toggle),
 			},
 		).toStrictEqual(
 			{
-				pressed: ["aria-pressed:bg-transparent", "aria-pressed:text-upstream-accent"],
-				fillControl: false,
+				pressed: "true",
+				pressedVariant: "selected",
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true, true, true),
 			},
 		);
 	});

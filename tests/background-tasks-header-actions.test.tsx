@@ -8,6 +8,7 @@ import {BackgroundTasksList} from "../src/components/panes/background-tasks-pane
 import {useVisibleBackgroundTasks} from "../src/components/panes/background-tasks-pane-entry";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
 import {resetDismissedTasksForTests} from "../src/lib/dismissed-tasks";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const KEY = "epitaxy.dismissedTasksMap";
 
@@ -195,18 +196,12 @@ describe("ClearFinishedTasksButton, as upstream's pane-header YL", () =>
 		const button = clearButton();
 		const ariaDisabled = button.getAttribute("aria-disabled");
 		fireEvent.click(button);
-		const classes = button.className.split(" ");
 
 		expect(
 			{
 				ariaDisabled,
 				stored: stored(),
-				classes: [
-					"h-control",
-					"w-control",
-					"aria-disabled:cursor-default",
-					"aria-disabled:opacity-disabled",
-				].filter((name) => classes.includes(name)),
+				anatomy: cdsButtonAnatomy(button),
 				icon:
 				{
 					cds: button.querySelector("svg")?.getAttribute("data-cds"),
@@ -220,7 +215,7 @@ describe("ClearFinishedTasksButton, as upstream's pane-header YL", () =>
 				{
 					s1: ["f1", "f2"],
 				},
-				classes: ["h-control", "w-control", "aria-disabled:cursor-default", "aria-disabled:opacity-disabled"],
+				anatomy: restingCdsButton("ghost", "", "default", "aria-disabled:opacity-disabled", true),
 				icon:
 				{
 					cds: "Icon",

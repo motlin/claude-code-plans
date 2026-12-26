@@ -24,6 +24,7 @@ import
 	setCurrentReviewFinding,
 } from "../src/lib/review-finding-cursor";
 import {installLocalStorage} from "./fake-storage";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const reviewOffers = vi.hoisted(() => (
 {
@@ -559,14 +560,14 @@ describe("Changes pane review findings", () =>
 					card.querySelector('button[aria-label^="Next finding after"]')?.getAttribute("aria-label") ?? null,
 			}));
 		const before = cards();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Next finding after the one on line 2",
-				},
-			),
+		const nextFinding = screen.getByRole(
+			"button",
+			{
+				name: "Next finding after the one on line 2",
+			},
 		);
+		const nextAnatomy = cdsButtonAnatomy(nextFinding);
+		fireEvent.click(nextFinding);
 		const stepped = currentReviewFinding(session);
 		fireEvent.click(
 			screen.getByRole(
@@ -584,6 +585,7 @@ describe("Changes pane review findings", () =>
 		expect(
 			{
 				before,
+				nextAnatomy,
 				stepped,
 				wrapped,
 				single,
@@ -604,6 +606,7 @@ describe("Changes pane review findings", () =>
 						next: "Next finding after the one on line 3",
 					},
 				],
+				nextAnatomy: restingCdsButton("ghost", "", "xs", undefined, true),
 				stepped: "f-2",
 				wrapped: "f-1",
 				single: null,

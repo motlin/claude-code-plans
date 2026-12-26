@@ -7,7 +7,6 @@ import {FileSaveError, loadEditableMarkdown, saveEditableMarkdown} from "../../l
 import type {EditableMarkdownTarget} from "../../lib/file-edit";
 import {isMacPlatform} from "../../lib/shortcuts/match";
 import {detachedSaveMessage, retryEtag, type SaveError} from "../../lib/source-save";
-import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {useToast} from "../toast-context";
 import {CdsButton} from "../ui/button";
 import {Tooltip} from "../ui/tooltip";
@@ -317,14 +316,13 @@ export function useMarkdownEdit({
 	const editButton: ReactNode =
 		target === null || state.phase !== "viewing" ? null : (
 			<Tooltip content="Edit">
-				<button
-					type="button"
+				<CdsButton
+					variant="ghost"
+					iconOnly
+					icon={<Pencil aria-hidden="true" className="size-4" />}
 					aria-label="Edit"
 					onClick={() => void start()}
-					className={PANE_HEADER_ICON_BUTTON_CLASS}
-				>
-					<Pencil aria-hidden="true" className="size-4" />
-				</button>
+				/>
 			</Tooltip>
 		);
 

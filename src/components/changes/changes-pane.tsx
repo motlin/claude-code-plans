@@ -126,6 +126,7 @@ import
 	MenuTrigger,
 } from "../ui/menu";
 import {useToast} from "../toast-context";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {ChangedFilesSidebar} from "./changes-file-tree";
@@ -628,18 +629,17 @@ function ShowFilesToggle({
 	const label = pressed ? "Hide files" : "Show files";
 	return (
 		<Tooltip content={label} shortcut={keys.keys}>
-			<button
+			<CdsButton
 				ref={ref}
-				type="button"
-				aria-pressed={pressed}
+				variant="ghost"
+				iconOnly
+				icon={<List aria-hidden="true" className="size-4" />}
+				pressed={pressed}
+				pressedVariant="selected"
 				aria-label={label}
 				aria-keyshortcuts={keys.ariaKeyShortcuts}
-				data-cds-ghost=""
 				onClick={onToggle}
-				className={PANE_HEADER_ICON_BUTTON_CLASS}
-			>
-				<List aria-hidden="true" className="size-4" />
-			</button>
+			/>
 		</Tooltip>
 	);
 }

@@ -18,7 +18,7 @@ import {mergeRefs} from "./tooltip-trigger-props";
 
 export interface CdsButtonProps extends Omit<
 	ButtonHTMLAttributes<HTMLButtonElement>,
-	"className" | "type" | "aria-busy" | "aria-disabled" | "aria-pressed"
+	"className" | "type" | "aria-busy" | "aria-pressed"
 >
 {
 	variant?: CdsButtonVariant;
@@ -35,10 +35,12 @@ export interface CdsButtonProps extends Omit<
 	busyLabel?: string;
 	/** A toggle's state, as `aria-pressed`, with upstream's accent paint. */
 	pressed?: boolean;
+	/** `selected` draws a pressed ghost grey in primary ink instead of the accent, under fizzy colour. Other variants ignore it. */
+	pressedVariant?: "accent" | "selected";
 	type?: "button" | "submit" | "reset";
 	/** Classes after the cds Button's own, like upstream Button's `className`. */
 	className?: string | undefined;
-	ref?: Ref<HTMLButtonElement>;
+	ref?: Ref<HTMLButtonElement> | undefined;
 }
 
 /** Upstream `qQ`: a busy button's click submits no form and never reaches the row behind it. */
@@ -62,6 +64,7 @@ export function CdsButton({
 	busy = false,
 	busyLabel,
 	pressed,
+	pressedVariant = "accent",
 	type = "button",
 	className,
 	children,
@@ -72,6 +75,7 @@ export function CdsButton({
 }: CdsButtonProps)
 {
 	const isMac = useIsMac();
+	const selected = variant === "ghost" && pressedVariant === "selected";
 	const anchorRef = useRef<HTMLButtonElement>(null);
 	const buttonRef = useMemo(() => mergeRefs(ref, anchorRef), [ref]);
 	return (
@@ -107,6 +111,12 @@ export function CdsButton({
 					{
 						"aria-pressed": pressed,
 					})}
+			{...(selected
+				?
+					{
+						"data-cds-pressed-variant": "selected",
+					}
+				: {})}
 			{...(shortcut === undefined
 				? {}
 				:
@@ -122,7 +132,7 @@ export function CdsButton({
 						"aria-disabled": true,
 					}
 				: {})}
-			className={cdsButtonRootClass(variant, size, iconOnly, className)}
+			className={cdsButtonRootClass(variant, size, iconOnly, className, selected)}
 			onClick={busy ? swallowClick : onClick}
 			onKeyDown={(event) =>
 			{
@@ -136,7 +146,7 @@ export function CdsButton({
 			}}
 		>
 			<span aria-hidden="true" className={cdsButtonPaintLayerClass(variant)}>
-				<span data-cds-part="paint" className={cdsButtonPaintClass(variant, pressed === true)} />
+				<span data-cds-part="paint" className={cdsButtonPaintClass(variant, pressed === true, selected)} />
 			</span>
 			<span
 				className={

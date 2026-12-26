@@ -1386,12 +1386,20 @@ describe("FileView editing", () =>
 		);
 	});
 
-	it("draws upstream's ghost Cancel and secondary Save, with a clean Save disabled", async () =>
+	it("draws upstream's ghost Edit and Cancel and secondary Save, with a clean Save disabled", async () =>
 	{
 		renderView(
 			{
 				path: PLAN_PATH,
 			},
+		);
+		const edit = cdsButtonAnatomy(
+			await screen.findByRole(
+				"button",
+				{
+					name: "Edit",
+				},
+			),
 		);
 		await startEditing();
 		const save = screen.getByRole(
@@ -1403,6 +1411,7 @@ describe("FileView editing", () =>
 
 		expect(
 			{
+				edit,
 				disabled: save.hasAttribute("disabled"),
 				cancel: cdsButtonAnatomy(
 					screen.getByRole(
@@ -1416,6 +1425,7 @@ describe("FileView editing", () =>
 			},
 		).toStrictEqual(
 			{
+				edit: restingCdsButton("ghost", "", "default", undefined, true),
 				disabled: true,
 				cancel: restingCdsButton("ghost", "Cancel"),
 				save: restingCdsButton("secondary", "Save"),
@@ -1980,6 +1990,7 @@ describe("FileView source editing", () =>
 		{
 			calls: vi.mocked(writeClipboardText).mock.calls,
 			check: copy.querySelector(".lucide-check") !== null,
+			anatomy: cdsButtonAnatomy(copy),
 		};
 		act(() =>
 		{
@@ -2008,6 +2019,7 @@ describe("FileView source editing", () =>
 				{
 					calls: [["export const a = 1;\n// one\n// two\n"]],
 					check: true,
+					anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				},
 				putsBeforeIdle: 0,
 				puts: [
