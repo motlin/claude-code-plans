@@ -9,7 +9,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ChangesPane, ChangesPaneView} from "../src/components/changes/changes-pane";
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {GoToFile} from "../src/components/changes/go-to-file";
-import {isLargeDiff, LARGE_DIFF_MAX_FILES, LARGE_DIFF_MAX_LINES} from "../src/components/changes/large-diff";
+import {isLargeDiff} from "../src/components/changes/large-diff";
 import {PaneFilesContext, createPaneFiles} from "../src/components/panes/pane-host-context";
 import {PanePagesContext} from "../src/components/panes/pane-pages-context";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -124,6 +124,19 @@ const SCOPES: SessionDiffScopesResponse =
 	totalCommits: 0,
 	repos: [],
 };
+
+/** `files` as the server lists them without their patches, beside one patched file that keeps the diff from being large. */
+function withLazyPatches(files: readonly SessionDiffFile[]): SessionDiffFile[]
+{
+	return [
+		...files.map((file) => (
+		{
+			...file,
+			patch: null,
+		})),
+		GREET_FILE,
+	];
+}
 
 function diffOf(files: SessionDiffFile[]): SessionDiffResponse
 {
@@ -357,49 +370,69 @@ async function openSettings()
 
 describe("isLargeDiff", () =>
 {
-	it("is large past 100 files or 10k changed lines", () =>
+	it("is large past 20,000 lines, when no changed file has a patch, or past 300 files with one missing and no hunks", () =>
 	{
-		const manyFiles = Array.from(
-			{
-				length: LARGE_DIFF_MAX_FILES + 1,
-			},
-			(_, index) => (
-			{
-				...GREET_FILE,
-				path: `f${index}.ts`,
-			}),
-		);
+		const withLines = (additions: number, deletions: number): SessionDiffFile => (
+		{
+			...GREET_FILE,
+			additions,
+			deletions,
+		});
+		const withheld: SessionDiffFile =
+		{
+			...GREET_FILE,
+			path: "src/withheld.ts",
+			patch: null,
+		};
+		const renamed: SessionDiffFile =
+		{
+			...GREET_FILE,
+			status: "renamed",
+			additions: 0,
+			deletions: 0,
+			patchLineCount: 4,
+			patch: `diff --git a/src/old.ts b/src/greet.ts
+similarity index 100%
+rename from src/old.ts
+rename to src/greet.ts
+`,
+		};
+		const copies = (file: SessionDiffFile, count: number): SessionDiffFile[] =>
+			Array.from(
+				{
+					length: count,
+				},
+				(_, index) => (
+				{
+					...file,
+					path: `src/f${index}.ts`,
+				}),
+			);
 		expect(
 			{
-				maxFiles: LARGE_DIFF_MAX_FILES,
-				maxLines: LARGE_DIFF_MAX_LINES,
-				small: isLargeDiff([GREET_FILE]),
-				atFileLimit: isLargeDiff(manyFiles.slice(0, LARGE_DIFF_MAX_FILES)),
-				overFileLimit: isLargeDiff(manyFiles),
-				atLineLimit: isLargeDiff([
-					{
-						...GREET_FILE,
-						additions: 6000,
-						deletions: 4000,
-					},
-				]),
-				overLineLimit: isLargeDiff([
-					{
-						...GREET_FILE,
-						additions: 6000,
-						deletions: 4001,
-					},
-				]),
+				noFiles: isLargeDiff([]),
+				atLineLimit: isLargeDiff([withLines(12_000, 8000)]),
+				overLineLimit: isLargeDiff([withLines(12_000, 8001)]),
+				manyFilesWithHunks: isLargeDiff(copies(GREET_FILE, 301)),
+				onlyFileWithheld: isLargeDiff([withheld]),
+				oneOfTwoWithheld: isLargeDiff([withheld, GREET_FILE]),
+				unchangedWithoutPatch: isLargeDiff([LOGO_FILE]),
+				withheldAmong301Hunkless: isLargeDiff([withheld, ...copies(renamed, 300)]),
+				withheldAmong300Hunkless: isLargeDiff([withheld, ...copies(renamed, 299)]),
+				withheldAmong301WithOneHunk: isLargeDiff([withheld, GREET_FILE, ...copies(renamed, 299)]),
 			},
-		).toEqual(
+		).toStrictEqual(
 			{
-				maxFiles: 100,
-				maxLines: 10_000,
-				small: false,
-				atFileLimit: false,
-				overFileLimit: true,
+				noFiles: false,
 				atLineLimit: false,
 				overLineLimit: true,
+				manyFilesWithHunks: false,
+				onlyFileWithheld: true,
+				oneOfTwoWithheld: false,
+				unchangedWithoutPatch: false,
+				withheldAmong301Hunkless: true,
+				withheldAmong300Hunkless: false,
+				withheldAmong301WithOneHunk: false,
 			},
 		);
 	});
@@ -980,7 +1013,7 @@ describe("ChangesPaneView", () =>
 		renderPane([
 			{
 				...GREET_FILE,
-				additions: 10_001,
+				additions: 20_001,
 			},
 		]);
 
@@ -2229,7 +2262,7 @@ describe("ChangesPaneView viewed marks (upstream mm/gs/Ms/Is/vp)", () =>
 		const large =
 		{
 			...GREET_FILE,
-			additions: 10_001,
+			additions: 20_001,
 		};
 		const notes: (string | null)[][] = [];
 		for (const args of [
@@ -3370,11 +3403,6 @@ index 1111111..2222222 100644
 				},
 			},
 		);
-		const lazy: SessionDiffFile =
-		{
-			...A,
-			patch: null,
-		};
 		queryClient.setQueryData(
 			sessionDiffFileQueryOptions(
 				SESSION,
@@ -3402,7 +3430,7 @@ index 1111111..2222222 100644
 							scope: "branch",
 						},
 					},
-					[lazy],
+					withLazyPatches([A]),
 				)}
 			</QueryClientProvider>,
 		);
@@ -3462,12 +3490,7 @@ index 1111111..2222222 100644
 							scope: "branch",
 						},
 					},
-					[
-						{
-							...A,
-							patch: null,
-						},
-					],
+					withLazyPatches([A]),
 				)}
 			</QueryClientProvider>,
 		);
@@ -3553,12 +3576,7 @@ index 1111111..2222222 100644
 							scope,
 						},
 					},
-					[
-						{
-							...file,
-							patch: null,
-						},
-					],
+					withLazyPatches([file]),
 				)}
 			</QueryClientProvider>
 		);
@@ -3672,11 +3690,7 @@ index 1111111..2222222 100644
 							scope: "branch",
 						},
 					},
-					[A, B].map((file) => (
-					{
-						...file,
-						patch: null,
-					})),
+					withLazyPatches([A, B]),
 				)}
 			</QueryClientProvider>
 		);
@@ -3767,13 +3781,7 @@ index 1111111..2222222 100644
 					hideWhitespace: DEFAULTS.diffHideWhitespace,
 				},
 			).queryKey,
-			diffOf(
-				files.map((file) => (
-				{
-					...file,
-					patch: null,
-				})),
-			),
+			diffOf(withLazyPatches(files)),
 		);
 		queryClient.setQueryData(sessionDiffScopesQueryOptions(SESSION).queryKey, SCOPES);
 		render(
@@ -3856,15 +3864,7 @@ index 1111111..2222222 100644
 			if (url.pathname.endsWith("/scopes")) return Response.json(SCOPES);
 			if (path === null)
 			{
-				return Response.json(
-					diffOf(
-						files.map((file) => (
-						{
-							...file,
-							patch: null,
-						})),
-					),
-				);
+				return Response.json(diffOf(withLazyPatches(files)));
 			}
 			await held;
 			return Response.json(
@@ -3917,7 +3917,7 @@ index 1111111..2222222 100644
 		);
 		await waitFor(() =>
 		{
-			expect(document.querySelectorAll("[data-diff-file-path]")).toHaveLength(3);
+			expect(document.querySelectorAll("[data-diff-file-path]")).toHaveLength(4);
 		});
 		for (const file of files) intersectFile(file.path, true);
 		await waitFor(() =>
