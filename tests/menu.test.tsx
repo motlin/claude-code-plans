@@ -10,6 +10,7 @@ import
 	ContextMenuTrigger,
 	Menu,
 	MenuCheckboxItem,
+	MenuCheckboxSwitchItem,
 	MenuContent,
 	MenuItem,
 	MenuLabel,
@@ -1540,6 +1541,7 @@ describe("MenuItem with a disabled reason", () =>
 				disabled: fork.getAttribute("aria-disabled"),
 				title: fork.getAttribute("title"),
 				parentRole: fork.parentElement?.getAttribute("role"),
+				parentTriggerDisabled: fork.parentElement?.getAttribute("data-trigger-disabled"),
 				hiddenReason: hiddenReason?.outerHTML,
 				reasonSibling: hiddenReason?.parentElement === fork.parentElement,
 			},
@@ -1548,6 +1550,7 @@ describe("MenuItem with a disabled reason", () =>
 				disabled: "true",
 				title: null,
 				parentRole: "none",
+				parentTriggerDisabled: null,
 				hiddenReason: `<span id="${reasonId}" hidden="" data-cds-disabled-reason="">${REASON}</span>`,
 				reasonSibling: true,
 			},
@@ -1650,35 +1653,138 @@ describe("MenuItem with a disabled reason", () =>
 		);
 	});
 
-	it("leaves an enabled item with a reason prop unwrapped and undescribed", async () =>
+	it("keeps every enabled item kind with a reason prop in an idle role=none row, as upstream's UV le", async () =>
 	{
 		render(
 			<Menu>
 				<MenuTrigger aria-label="More options">...</MenuTrigger>
 				<MenuContent>
-					<MenuItem disabledReason={REASON}>Fork</MenuItem>
+					<MenuItem disabledReason={REASON}>Item</MenuItem>
+					<MenuCheckboxItem disabledReason={REASON}>Checkbox</MenuCheckboxItem>
+					<MenuCheckboxItem leadingCheck disabledReason={REASON}>
+						Leading checkbox
+					</MenuCheckboxItem>
+					<MenuCheckboxSwitchItem checked={false} disabledReason={REASON}>
+						Switch
+					</MenuCheckboxSwitchItem>
+					<MenuRadioGroup value="other">
+						<MenuRadioItem value="radio" disabledReason={REASON}>
+							Radio
+						</MenuRadioItem>
+					</MenuRadioGroup>
 				</MenuContent>
 			</Menu>,
 		);
-		await openDropdown();
-		const fork = screen.getByRole(
-			"menuitem",
+		const menu = await openDropdown();
+
+		expect(
+			[...menu.querySelectorAll<HTMLElement>("[role^=menuitem]")].map((item) =>
 			{
-				name: "Fork",
+				const row = item.parentElement!;
+				const reasonSpan = item.nextElementSibling!;
+				return {
+					text: item.textContent,
+					describedBy: item.getAttribute("aria-describedby"),
+					rowRole: row.getAttribute("role"),
+					rowTriggerDisabled: row.getAttribute("data-trigger-disabled"),
+					rowChildren: row.childElementCount,
+					reasonSpan: reasonSpan.outerHTML.replace(reasonSpan.id, "ID"),
+				};
+			}),
+		).toStrictEqual(
+			["Item", "Checkbox", "Leading checkbox", "Switch", "Radio"].map((text) => (
+			{
+				text,
+				describedBy: null,
+				rowRole: "none",
+				rowTriggerDisabled: "",
+				rowChildren: 2,
+				reasonSpan: '<span id="ID" hidden="" data-cds-disabled-reason=""></span>',
+			})),
+		);
+	});
+
+	it("keeps the same highlighted element when the item flips between enabled and disabled", async () =>
+	{
+		let setDisabled: (disabled: boolean) => void = () =>
+		{
+		};
+		function FlippingMenu()
+		{
+			const [disabled, set] = useState(false);
+			setDisabled = set;
+			return (
+				<Menu>
+					<MenuTrigger aria-label="More options">...</MenuTrigger>
+					<MenuContent>
+						<MenuItem disabled={disabled} disabledReason={REASON}>
+							Fork
+						</MenuItem>
+					</MenuContent>
+				</Menu>
+			);
+		}
+		render(<FlippingMenu />);
+		await openDropdown();
+		const getFork = () =>
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Fork",
+				},
+			);
+		const fork = getFork();
+		const reasonId = fork.nextElementSibling?.id;
+		const state = () => (
+		{
+			sameElement: getFork() === fork,
+			focused: document.activeElement === fork,
+			describedBy: fork.getAttribute("aria-describedby"),
+			reason: fork.nextElementSibling?.textContent,
+			triggerDisabled: fork.parentElement?.getAttribute("data-trigger-disabled"),
+			tooltip: screen.queryByRole("tooltip")?.textContent,
+		});
+		const idle =
+		{
+			sameElement: true,
+			focused: true,
+			describedBy: null,
+			reason: "",
+			triggerDisabled: "",
+			tooltip: undefined,
+		};
+		act(() =>
+		{
+			fork.focus();
+		});
+		expect(state()).toStrictEqual(idle);
+
+		act(() =>
+		{
+			setDisabled(true);
+		});
+		// Refocusing a row that already has focus fires nothing, so hand focus back to open the reason.
+		act(() =>
+		{
+			fork.blur();
+			fork.focus();
+		});
+		expect(state()).toStrictEqual(
+			{
+				sameElement: true,
+				focused: true,
+				describedBy: reasonId,
+				reason: REASON,
+				triggerDisabled: null,
+				tooltip: REASON,
 			},
 		);
 
-		expect(
-			{
-				describedBy: fork.getAttribute("aria-describedby"),
-				parentRole: fork.parentElement?.getAttribute("role"),
-			},
-		).toStrictEqual(
-			{
-				describedBy: null,
-				parentRole: null,
-			},
-		);
+		act(() =>
+		{
+			setDisabled(false);
+		});
+		expect(state()).toStrictEqual(idle);
 	});
 });
 

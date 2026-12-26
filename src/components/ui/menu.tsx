@@ -651,17 +651,11 @@ export function MenuItem({
 		);
 	const itemClass = useItemClass(description !== undefined);
 	const ariaKeyShortcuts = useAriaKeyShortcuts(accelerator, shortcut);
-	const reasonId = useId();
-	const reason = activeDisabledReason(props.disabled, disabledReason);
+	const {describedBy, withReason} = useDisabledReasonRow(props.disabled, disabledReason);
 	const item = (
 		<BaseMenu.Item
 			{...props}
-			{...(reason === undefined
-				? {}
-				:
-					{
-						"aria-describedby": reasonId,
-					})}
+			{...describedBy}
 			{...(onSelect
 				?
 					{
@@ -727,29 +721,54 @@ export function MenuItem({
 			</Tooltip>
 		);
 	}
-	if (reason === undefined) return item;
-	return (
-		<DisabledReasonRow reason={reason} reasonId={reasonId}>
-			{item}
-		</DisabledReasonRow>
-	);
+	return withReason(item);
 }
 
-/** The reason a disabled item is unavailable, or undefined when it is enabled or has none. */
-function activeDisabledReason(disabled: boolean | undefined, disabledReason: string | undefined): string | undefined
+/**
+ * Wraps an item in its `DisabledReasonRow` whenever it is given a `disabledReason`, enabled or not, so flipping
+ * `disabled` never remounts it. The reason describes the item, and shows, only while it is disabled.
+ */
+function useDisabledReasonRow(disabled: boolean | undefined, disabledReason: string | undefined)
 {
-	return disabled === true && disabledReason !== undefined && disabledReason !== "" ? disabledReason : undefined;
+	const reasonId = useId();
+	const reason = disabled === true && disabledReason !== "" ? disabledReason : undefined;
+	return {
+		describedBy:
+			reason === undefined
+				? {}
+				:
+					{
+						"aria-describedby": reasonId,
+					},
+		withReason: (item: ReactElement) =>
+			disabledReason === undefined ? (
+				item
+			) : (
+				<DisabledReasonRow reason={reason} reasonId={reasonId}>
+					{item}
+				</DisabledReasonRow>
+			),
+	};
 }
 
 /**
  * Upstream's UV: no tab stop; the pointer lands on the role=none row, so hovering a disabled item still opens its
- * reason tooltip on side right, and the hidden reason describes the item.
+ * reason tooltip on side right, and the hidden reason describes the item. With no reason the row stays, its
+ * tooltip held shut and its hidden span empty.
  */
-function DisabledReasonRow({reason, reasonId, children}: {reason: string; reasonId: string; children: ReactNode})
+function DisabledReasonRow({
+	reason,
+	reasonId,
+	children,
+}: {
+	reason: string | undefined;
+	reasonId: string;
+	children: ReactNode;
+})
 {
 	return (
-		<Tooltip content={reason} variant="reason" side="right" closeOnClick={false} portal className="w-full">
-			<div role="none" className="w-full">
+		<Tooltip content={reason} variant="reason" side="right" closeOnClick={false} closed={reason === undefined}>
+			<div role="none" data-trigger-disabled={reason === undefined ? "" : undefined}>
 				{children}
 				<span id={reasonId} hidden data-cds-disabled-reason="">
 					{reason}
@@ -803,23 +822,7 @@ export function MenuCheckboxItem({
 }: MenuCheckboxItemProps)
 {
 	const itemClass = useItemClass();
-	const reasonId = useId();
-	const reason = activeDisabledReason(props.disabled, disabledReason);
-	const describedBy =
-		reason === undefined
-			? {}
-			:
-				{
-					"aria-describedby": reasonId,
-				};
-	const withReason = (item: ReactElement) =>
-		reason === undefined ? (
-			item
-		) : (
-			<DisabledReasonRow reason={reason} reasonId={reasonId}>
-				{item}
-			</DisabledReasonRow>
-		);
+	const {describedBy, withReason} = useDisabledReasonRow(props.disabled, disabledReason);
 	const ariaKeyShortcuts = useAriaKeyShortcuts(accelerator, shortcut);
 	const showCount = count !== undefined && count > 0 && props.checked !== true;
 	if (leadingCheck)
@@ -979,17 +982,11 @@ export function MenuCheckboxSwitchItem({
 		sizing.singleLine,
 		decorative && description !== undefined ? "items-center" : sizing.singleLine,
 	);
-	const reasonId = useId();
-	const reason = activeDisabledReason(props.disabled, disabledReason);
+	const {describedBy, withReason} = useDisabledReasonRow(props.disabled, disabledReason);
 	const item = (
 		<BaseMenu.CheckboxItem
 			{...props}
-			{...(reason === undefined
-				? {}
-				:
-					{
-						"aria-describedby": reasonId,
-					})}
+			{...describedBy}
 			checked={checked}
 			closeOnClick={closeOnClick}
 			className={`${itemClass} ${ITEM_VARIANT_CLASS.default}`}
@@ -1035,12 +1032,7 @@ export function MenuCheckboxSwitchItem({
 			)}
 		</BaseMenu.CheckboxItem>
 	);
-	if (reason === undefined) return item;
-	return (
-		<DisabledReasonRow reason={reason} reasonId={reasonId}>
-			{item}
-		</DisabledReasonRow>
-	);
+	return withReason(item);
 }
 
 /**
@@ -1148,8 +1140,7 @@ export function MenuRadioItem({
 }: MenuRadioItemProps)
 {
 	const itemClass = useItemClass(description !== undefined);
-	const reasonId = useId();
-	const reason = activeDisabledReason(props.disabled, disabledReason);
+	const {describedBy, withReason} = useDisabledReasonRow(props.disabled, disabledReason);
 	const sizing = useMenuSizing();
 	/** Upstream keeps the empty slot in unchecked rows, so a radio row is the same width checked or not. */
 	const check = (
@@ -1182,12 +1173,7 @@ export function MenuRadioItem({
 		<BaseMenu.RadioItem
 			closeOnClick={false}
 			{...props}
-			{...(reason === undefined
-				? {}
-				:
-					{
-						"aria-describedby": reasonId,
-					})}
+			{...describedBy}
 			{...acceleratorProps(accelerator)}
 			className={`${itemClass} ${ITEM_VARIANT_CLASS.default}`}
 		>
@@ -1200,12 +1186,7 @@ export function MenuRadioItem({
 			{trailing}
 		</BaseMenu.RadioItem>
 	);
-	if (reason === undefined) return item;
-	return (
-		<DisabledReasonRow reason={reason} reasonId={reasonId}>
-			{item}
-		</DisabledReasonRow>
-	);
+	return withReason(item);
 }
 
 const SubmenuTriggerContext = createContext<RefObject<HTMLElement | null> | null>(null);
