@@ -120,6 +120,9 @@ describe("code typography", () =>
 				),
 				// Upstream `.epitaxy-root .epitaxy-diff`: pierre's [data-code] pads by the density's pad-xs, not 8px.
 				diffGaps: ruleDeclarations(styles, ".epitaxy-diff"),
+				// Upstream rings every diff box that is neither a markdown fence nor bordered.
+				diffOutline: ruleDeclarations(styles, ".epitaxy-diff:not(.epitaxy-fence, .border)"),
+				diffFocus: ruleDeclarations(styles, ".epitaxy-diff.hide-focus-ring:focus-visible"),
 			},
 		).toStrictEqual(
 			{
@@ -132,6 +135,17 @@ describe("code typography", () =>
 				{
 					"--diffs-gap-block": "var(--cds-pad-xs)",
 					"--diffs-gap-inline": "var(--cds-pad-md)",
+				},
+				diffOutline:
+				{
+					"--epitaxy-card-outline": "0 0 0 1px var(--card-outline)",
+					"box-shadow": "var(--epitaxy-card-outline)",
+				},
+				diffFocus:
+				{
+					outline: "2px solid #0000",
+					"outline-offset": "2px",
+					"box-shadow": "var(--focus-shadow)",
 				},
 			},
 		);

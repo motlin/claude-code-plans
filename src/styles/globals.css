@@ -2357,7 +2357,8 @@ html[data-dyslexic-font]
 
 /* Upstream claude.ai/code focus rings. `hide-focus-ring` has no rules of its own:
    it only opts an element out of the base `:focus-visible` outline below, and the
-   element draws its own ring, usually `focus-visible:ring-focus` / `shadow-focus`. */
+   element draws its own ring, usually `focus-visible:ring-focus` / `shadow-focus`
+   (`.epitaxy-diff.hide-focus-ring` has a rule for its own). */
 /* Upstream `.text-{secondary,muted,current}-control`: control ink (text-primary under fizzy-lake
    color), falling back to secondary / muted / currentColor with color off. Upstream resets
    `[data-cds-theme] { --control-ink: initial }`; when local gains a `[data-cds-theme]` scope
@@ -5402,6 +5403,19 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 {
 	--diffs-gap-block: var(--cds-pad-xs);
 	--diffs-gap-inline: var(--cds-pad-md);
+}
+/* Upstream rings every diff box outside its edge, except markdown fences and bordered boxes. */
+.epitaxy-diff:not(.epitaxy-fence, .border)
+{
+	--epitaxy-card-outline: 0 0 0 1px var(--card-outline);
+	box-shadow: var(--epitaxy-card-outline);
+}
+/* The focus shadow replaces the hairline; the transparent outline still shows in forced colors. */
+.epitaxy-diff.hide-focus-ring:focus-visible
+{
+	outline: 2px solid #0000;
+	outline-offset: 2px;
+	box-shadow: var(--focus-shadow);
 }
 
 /* Upstream c3fde7009 document figure: a mermaid diagram (`useFigureWidth` sets `--figure-width`) grows past the

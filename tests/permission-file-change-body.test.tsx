@@ -183,7 +183,7 @@ function scroller(outer: HTMLElement)
 const SCROLLER =
 {
 	outerClass: "group/body flex w-full flex-col",
-	className: "max-h-[400px] overflow-y-auto epitaxy-diff card-ring rounded-lg overflow-clip",
+	className: "max-h-[400px] overflow-y-auto epitaxy-diff rounded-lg overflow-clip",
 	role: "group",
 	label: "Code",
 	tabIndex: "0",

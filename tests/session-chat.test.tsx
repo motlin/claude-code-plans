@@ -4913,7 +4913,8 @@ describe("SessionChat disclosure focus treatment", () =>
 
 		expect(
 			{
-				hideFocusRingHasRules: /\.hide-focus-ring\s*[{,:]/.test(styles),
+				// A compound selector such as .epitaxy-diff.hide-focus-ring may still draw its own element's ring.
+				hideFocusRingHasRules: /(?<![\w-])\.hide-focus-ring\s*[{,:]/.test(styles),
 				definesRingFocus: /@utility ring-focus\s*\{\s*box-shadow: var\(--focus-shadow\);/.test(styles),
 			},
 		).toStrictEqual(

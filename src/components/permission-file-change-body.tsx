@@ -21,8 +21,8 @@ import {PureSideFile} from "./tool-renderers/pure-side-diff";
 const ROW_RESERVE_PX = 16;
 const SCROLLER_MAX_PX = 400;
 
-/** Upstream's in-card `Yx` scroller (`Lx` + the code card); local's `card-ring` stands in for `epitaxy-code-card`'s ring. */
-const SCROLLER_CLASS = "max-h-[400px] overflow-y-auto epitaxy-diff card-ring rounded-lg overflow-clip";
+/** Upstream's in-card `Yx` scroller (`Lx` + the code card); the `.epitaxy-diff` rule draws its hairline. */
+const SCROLLER_CLASS = "max-h-[400px] overflow-y-auto epitaxy-diff rounded-lg overflow-clip";
 
 function stringField(input: Record<string, unknown>, key: string): string | undefined
 {
