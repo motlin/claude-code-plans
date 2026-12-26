@@ -49,6 +49,10 @@ export interface ToolResultMeta
 	 * them with the file's real line numbers.
 	 */
 	patch?: readonly PatchHunk[];
+	/** The cell's source before a NotebookEdit, when the result reports the call's own change. */
+	notebookOldSource?: string;
+	/** The notebook's language, when a NotebookEdit result reports the call's own change. */
+	notebookLanguage?: string;
 	gitOperation?: GitOperation;
 	/** The files a Bash command changed on disk, when its result reports any. */
 	bashEditDiff?: BashEditDiff;
@@ -272,6 +276,20 @@ function fileEditMeta(result: FileEditToolUseResult, call: ToolResultCall | unde
 	return Object.keys(meta).length > 0 ? meta : undefined;
 }
 
+/**
+ * A NotebookEdit result's old cell source and language, trusted as upstream does
+ * only when the result names the notebook, cell and new source its call asked for.
+ */
+function notebookEditMeta(result: Record<string, unknown>, call: ToolResultCall): ToolResultMeta | undefined
+{
+	const reported = ["notebook_path", "new_source", "cell_id"].every((key) => result[key] === call.input[key]);
+	if (!reported) return undefined;
+	const meta: ToolResultMeta = {};
+	if (typeof result["old_source"] === "string") meta.notebookOldSource = result["old_source"];
+	if (typeof result["language"] === "string") meta.notebookLanguage = result["language"];
+	return Object.keys(meta).length > 0 ? meta : undefined;
+}
+
 /** A Read result's `file` block: where the returned lines start and how many there are. */
 function readFileLines(file: unknown): ReadFileLines | undefined
 {
@@ -347,6 +365,7 @@ export function toolResultMetaFrom(toolUseResult: unknown, call?: ToolResultCall
 		return {
 			taskFailed: true,
 		};
+	if (call?.name === "NotebookEdit" && isRecord(toolUseResult)) return notebookEditMeta(toolUseResult, call);
 	if (call?.name === "ToolSearch" && "matches" in toolUseResult && Array.isArray(toolUseResult.matches))
 		return {
 			loadedTools: toolUseResult.matches.filter((match): match is string => typeof match === "string"),

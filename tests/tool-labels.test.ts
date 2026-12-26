@@ -1244,7 +1244,27 @@ describe("toolLabel", () =>
 
 describe("toolResultMetaFrom", () =>
 {
-	it("reads the Write type and the Bash git operation and edit diff through strict schemas", () =>
+	const notebookResult =
+	{
+		notebook_path: "/n.ipynb",
+		cell_id: "c1",
+		new_source: "b",
+		old_source: "a",
+		language: "python",
+		edit_mode: "replace",
+	};
+	const notebookCall =
+	{
+		name: "NotebookEdit",
+		input:
+		{
+			notebook_path: "/n.ipynb",
+			cell_id: "c1",
+			new_source: "b",
+		},
+	};
+
+	it("reads the Write type and the Bash git operation and edit diff through strict schemas, and a notebook edit's old source when it reports its call's change", () =>
 	{
 		expect(
 			{
@@ -1365,6 +1385,36 @@ describe("toolResultMetaFrom", () =>
 						},
 					},
 				),
+				notebook: toolResultMetaFrom(notebookResult, notebookCall),
+				notebookOtherPath: toolResultMetaFrom(
+					{
+						...notebookResult,
+						notebook_path: "/other.ipynb",
+					},
+					notebookCall,
+				),
+				notebookOtherSource: toolResultMetaFrom(
+					{
+						...notebookResult,
+						new_source: "c",
+					},
+					notebookCall,
+				),
+				notebookOtherCell: toolResultMetaFrom(
+					{
+						...notebookResult,
+						cell_id: "c2",
+					},
+					notebookCall,
+				),
+				notebookNoOldSource: toolResultMetaFrom(
+					{
+						...notebookResult,
+						old_source: undefined,
+					},
+					notebookCall,
+				),
+				notebookNoCall: toolResultMetaFrom(notebookResult),
 				text: toolResultMetaFrom("Error: nope"),
 				missing: toolResultMetaFrom(undefined),
 			},
@@ -1433,6 +1483,19 @@ describe("toolResultMetaFrom", () =>
 				},
 				unavailableDiff: undefined,
 				emptyDiff: undefined,
+				notebook:
+				{
+					notebookOldSource: "a",
+					notebookLanguage: "python",
+				},
+				notebookOtherPath: undefined,
+				notebookOtherSource: undefined,
+				notebookOtherCell: undefined,
+				notebookNoOldSource:
+				{
+					notebookLanguage: "python",
+				},
+				notebookNoCall: undefined,
 				text: undefined,
 				missing: undefined,
 			},
