@@ -76,7 +76,9 @@ import
 import {asRecord} from "../../lib/narrow";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 import {olderCommitsNote} from "../../lib/older-commits";
-import {loadChangesScope, saveChangesScope} from "../../lib/pane-layout";
+import {changesTileId, type DiffTileId, loadChangesScope, saveChangesScope} from "../../lib/pane-layout";
+import {changesPaneTitle} from "./changes-pane-title";
+import {RepoTileContext} from "./repo-tile-context";
 import type {ReviewFindingStatus} from "../../lib/report-findings";
 import type {ReviewFinding} from "../../lib/review-diff";
 import
@@ -646,6 +648,7 @@ export interface DiffFetchContext
 	sessionId: string;
 	scope: string;
 	hideWhitespace?: boolean;
+	repo?: string | undefined;
 	/** Limits and orders the per-file fetches (upstream's `fetchScheduler`). */
 	scheduler: FetchSchedulerView;
 }
@@ -814,7 +817,7 @@ function LazyDiffFile({
 	images: ImageViewer | undefined;
 })
 {
-	const {sessionId, scope, hideWhitespace = false, scheduler} = fetchContext;
+	const {sessionId, scope, hideWhitespace = false, repo, scheduler} = fetchContext;
 	const query = useQuery(
 		{
 			...sessionDiffFileQueryOptions(
@@ -823,6 +826,7 @@ function LazyDiffFile({
 				file.path,
 				{
 					hideWhitespace,
+					repo,
 					contentKey: fileContentKey(file),
 				},
 			),
@@ -834,7 +838,7 @@ function LazyDiffFile({
 						kind: "patch",
 						signal,
 					},
-					async () => fetchSessionDiffFile(sessionId, scope, file.path, hideWhitespace),
+					async () => fetchSessionDiffFile(sessionId, scope, file.path, hideWhitespace, repo),
 				),
 			enabled: !collapsed,
 		},
@@ -1464,6 +1468,8 @@ export interface ChangesPaneViewProps
 	onCloseFindings?: () => void;
 	/** Enables line comments and the right-click menu, which feed this session's composer. */
 	sessionId?: string;
+	/** The root of the repository shown, when it isn't the cwd's. */
+	repo?: string | undefined;
 	/** The session's working directory: attached files are mentioned relative to it. */
 	cwd?: string | undefined;
 	/**
@@ -1503,11 +1509,14 @@ export function ChangesPaneView({
 	onRerunReview,
 	onCloseFindings = noop,
 	sessionId,
+	repo,
 	cwd,
 	loadFileSides,
 	pullRequest = null,
 }: ChangesPaneViewProps)
 {
+	const repoTile = repoTileOf(repo);
+	const commentPath = (path: string) => (repo === undefined ? path : resolveAbsoluteDiffPath(repo, path));
 	const comments = useDiffComments(sessionId);
 	const {activeId: activeCommentId} = useDiffCommentEditing(sessionId);
 	// Upstream `KT` counts every non-dismissed finding: settled transcript findings stay on the bar.
@@ -1641,10 +1650,11 @@ export function ChangesPaneView({
 
 	/** The file last picked in the file list or reached by a scroll target, for {@link openFileInView}. */
 	const jumpedTo = useRef<string | null>(null);
-	const publishFile = usePaneFilePublisher("changes");
+	const publishFile = usePaneFilePublisher(repoTile ?? "changes");
 	const publishFileInView = () =>
 	{
-		publishFile(openFileInView(bodyRef.current, jumpedTo.current, renderedCollapse.current));
+		const path = openFileInView(bodyRef.current, jumpedTo.current, renderedCollapse.current);
+		publishFile(path === null ? null : commentPath(path));
 	};
 	// After every render, since any of them can fold, add or resize files.
 	useEffect(publishFileInView);
@@ -1735,6 +1745,7 @@ export function ChangesPaneView({
 	const {viewImage, dialog: imageDialog} = useChangesImageDialog(
 		fetchContext?.sessionId,
 		fetchContext?.scope ?? scope,
+		repo,
 	);
 	// Session edits have no checkout to read an image's sides from.
 	const images: ImageViewer | undefined =
@@ -1916,10 +1927,16 @@ export function ChangesPaneView({
 		const body = bodyRef.current;
 		// Upstream `Yn`: a hidden pane leaves the target for when it shows.
 		if (sessionId === undefined || scrollTarget === undefined || body?.offsetParent == null) return;
+		if (scrollTarget.tileId !== repoTile) return;
+		// A comment names another repository's file by its absolute path.
+		const targetPath =
+			repo !== undefined && scrollTarget.filePath.startsWith(`${repo}/`)
+				? scrollTarget.filePath.slice(repo.length + 1)
+				: scrollTarget.filePath;
 		if (scrollTarget.fuzzy === true)
 		{
 			const path = resolveFuzzyDiffPath(
-				scrollTarget.filePath,
+				targetPath,
 				files.map((file) => file.path),
 			);
 			if (path === null) clearDiffScrollTarget(sessionId);
@@ -1927,17 +1944,20 @@ export function ChangesPaneView({
 				scrollToDiffLine(
 					sessionId,
 					path,
-					scrollTarget.anchor === undefined
-						? {}
-						:
-							{
-								anchor: scrollTarget.anchor,
-							},
+					{
+						tileId: repoTile,
+						...(scrollTarget.anchor === undefined
+							? {}
+							:
+								{
+									anchor: scrollTarget.anchor,
+								}),
+					},
 				);
 			return;
 		}
 		clearDiffScrollTarget(sessionId);
-		const file = files.find((candidate) => candidate.path === scrollTarget.filePath);
+		const file = files.find((candidate) => candidate.path === targetPath);
 		if (file === undefined) return;
 		jumpedTo.current = file.path;
 		setActivePath(file.path);
@@ -1974,7 +1994,18 @@ export function ChangesPaneView({
 			if (root !== null) cancelScroll.current = startScrollToLine(root, anchor, codeRowLeadingPx(codeFontSize));
 		});
 		// Each request is cleared as it's taken, so a re-run for any other dependency finds no target.
-	}, [scrollTarget, files, sessionId, servedScope, fetchedPatches, codeFontSize, jumpNeedsWholeFile, addWholeFile]);
+	}, [
+		scrollTarget,
+		repoTile,
+		repo,
+		files,
+		sessionId,
+		servedScope,
+		fetchedPatches,
+		codeFontSize,
+		jumpNeedsWholeFile,
+		addWholeFile,
+	]);
 
 	const setAllCollapsed = (collapsed: boolean) =>
 	{
@@ -2106,7 +2137,7 @@ export function ChangesPaneView({
 										(finding) => !finding.resolved && finding.file === file.path,
 									).length;
 									const commentLines = [...comments.queued, ...comments.drafts]
-										.filter((comment) => comment.path === file.path)
+										.filter((comment) => comment.path === commentPath(file.path))
 										.map((comment) => (
 										{
 											side: comment.side,
@@ -2182,7 +2213,7 @@ export function ChangesPaneView({
 													sessionId,
 													comments.drafts,
 													comments.queued,
-													file.path,
+													commentPath(file.path),
 													shownPatch === null || file.binary || expandUnchanged
 														? undefined
 														: diffLineRanges(shownPatch),
@@ -2250,7 +2281,11 @@ export function ChangesPaneView({
 											whole={whole}
 											images={images}
 											annotations={annotations.length === 0 ? undefined : annotations}
-											selectedLines={activeDiffCommentRange(comments, activeCommentId, file.path)}
+											selectedLines={activeDiffCommentRange(
+												comments,
+												activeCommentId,
+												commentPath(file.path),
+											)}
 											onRequestChanges={
 												sessionId === undefined
 													? undefined
@@ -2259,7 +2294,8 @@ export function ChangesPaneView({
 															openDiffCommentDraft(
 																sessionId,
 																{
-																	path: file.path,
+																	path: commentPath(file.path),
+																	tileId: repoTile,
 																	...target,
 																	...commentSnippet(file, target),
 																},
@@ -2281,7 +2317,10 @@ export function ChangesPaneView({
 													? undefined
 													: () =>
 														{
-															clearDiffCommentHighlight(sessionId, file.path);
+															clearDiffCommentHighlight(
+																sessionId,
+																commentPath(file.path),
+															);
 														}
 											}
 										>
@@ -2290,7 +2329,7 @@ export function ChangesPaneView({
 											) : (
 												<DiffContextMenu
 													sessionId={sessionId}
-													path={file.path}
+													path={commentPath(file.path)}
 													patch={shownPatch}
 												>
 													{changesFile}
@@ -2330,100 +2369,108 @@ export function ChangesPaneView({
 	}
 
 	return (
-		<FileTypeIconSetContext value={iconSet}>
-			<PaneHeaderRow
-				label="Changes"
-				rowRef={headerRef}
-				title={
-					<div className={PANE_BUTTON_TITLE_ROW_CLASS}>
-						{hasFiles && (
-							<ShowFilesToggle
-								ref={setShowFilesButton}
-								pressed={showFiles}
-								onToggle={() =>
+		<RepoTileContext value={repoTile}>
+			<FileTypeIconSetContext value={iconSet}>
+				<PaneHeaderRow
+					label={changesPaneTitle(repo)}
+					rowRef={headerRef}
+					title={
+						<div className={PANE_BUTTON_TITLE_ROW_CLASS}>
+							{hasFiles && (
+								<ShowFilesToggle
+									ref={setShowFilesButton}
+									pressed={showFiles}
+									onToggle={() =>
+									{
+										setSetting("diffShowTree", !showFiles);
+									}}
+								/>
+							)}
+							<CoachMark
+								open={fileListTipOpen}
+								anchor={showFilesButton}
+								side="bottom"
+								title={`Browse all ${files.length} changed files`}
+								message="Open the file list to see everything this diff touches and jump between files."
+								action={
 								{
-									setSetting("diffShowTree", !showFiles);
+									label: "Show files",
+									onClick: () =>
+									{
+										fileListTip.markSeen();
+										setSetting("diffShowTree", true);
+									},
 								}}
+								onDismiss={fileListTip.markSeen}
+								onClose={fileListTip.close}
 							/>
-						)}
-						<CoachMark
-							open={fileListTipOpen}
-							anchor={showFilesButton}
-							side="bottom"
-							title={`Browse all ${files.length} changed files`}
-							message="Open the file list to see everything this diff touches and jump between files."
-							action={
-							{
-								label: "Show files",
-								onClick: () =>
+							{scopeLabel && (
+								<ScopeButton
+									label={scopeLabel}
+									scope={scope}
+									scopes={scopes}
+									onSelectScope={onSelectScope}
+								/>
+							)}
+							{sessionId !== undefined && <ChangesHeaderPrChip sessionId={sessionId} pr={pullRequest} />}
+						</div>
+					}
+					actions={
+						<>
+							{hasFiles && <GoToFile files={files} onSelectFile={selectFile} />}
+							<SettingsMenu
+								hasFiles={hasFiles}
+								large={large}
+								canFitSplit={canFitSplit}
+								onCollapseAll={() =>
 								{
-									fileListTip.markSeen();
-									setSetting("diffShowTree", true);
-								},
-							}}
-							onDismiss={fileListTip.markSeen}
-							onClose={fileListTip.close}
-						/>
-						{scopeLabel && (
-							<ScopeButton
-								label={scopeLabel}
-								scope={scope}
-								scopes={scopes}
-								onSelectScope={onSelectScope}
+									setAllCollapsed(true);
+								}}
+								onExpandAll={() =>
+								{
+									setAllCollapsed(false);
+								}}
+								onRefresh={onRefresh}
 							/>
-						)}
-						{sessionId !== undefined && <ChangesHeaderPrChip sessionId={sessionId} pr={pullRequest} />}
-					</div>
-				}
-				actions={
-					<>
-						{hasFiles && <GoToFile files={files} onSelectFile={selectFile} />}
-						<SettingsMenu
-							hasFiles={hasFiles}
-							large={large}
-							canFitSplit={canFitSplit}
-							onCollapseAll={() =>
-							{
-								setAllCollapsed(true);
-							}}
-							onExpandAll={() =>
-							{
-								setAllCollapsed(false);
-							}}
-							onRefresh={onRefresh}
-						/>
-						{controls}
-					</>
-				}
-				moveHandle={moveHandle}
-			/>
-			{sessionId !== undefined && (
-				<ChangesFindingsBar
-					sessionId={sessionId}
-					findings={barFindings}
-					statuses={findingStatuses}
-					responding={responding}
-					onApplyFixes={onApplyFixes}
-					onRerunReview={onRerunReview}
-					onClose={onCloseFindings}
+							{controls}
+						</>
+					}
+					moveHandle={moveHandle}
 				/>
-			)}
-			<div data-pane-body className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[inherit]">
-				{body}
-			</div>
-			{imageDialog}
-		</FileTypeIconSetContext>
+				{sessionId !== undefined && (
+					<ChangesFindingsBar
+						sessionId={sessionId}
+						findings={barFindings}
+						statuses={findingStatuses}
+						responding={responding}
+						onApplyFixes={onApplyFixes}
+						onRerunReview={onRerunReview}
+						onClose={onCloseFindings}
+					/>
+				)}
+				<div data-pane-body className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[inherit]">
+					{body}
+				</div>
+				{imageDialog}
+			</FileTypeIconSetContext>
+		</RepoTileContext>
 	);
 }
 
-function usePersistedScope(sessionId: string): [string, (scope: string) => void]
+/** The tile of a pane that shows another repository than the cwd's; undefined for the cwd's. */
+function repoTileOf(repo: string | undefined): DiffTileId | undefined
+{
+	return repo === undefined ? undefined : changesTileId(repo);
+}
+
+function usePersistedScope(sessionId: string, tileId: DiffTileId): [string, (scope: string) => void]
 {
 	const [entry, setEntry] = useState(() => (
 	{
 		sessionId,
-		scope: loadChangesScope(sessionId),
+		scope: loadChangesScope(sessionId, tileId),
 	}));
-	const current = entry.sessionId === sessionId ? entry.scope : loadChangesScope(sessionId);
+	const current = entry.sessionId === sessionId ? entry.scope : loadChangesScope(sessionId, tileId);
 	const setScope = useCallback(
 		(scope: string) =>
 		{
@@ -2433,12 +2480,14 @@ function usePersistedScope(sessionId: string): [string, (scope: string) => void]
 					scope,
 				},
 			);
-			saveChangesScope(sessionId, scope);
+			saveChangesScope(sessionId, tileId, scope);
 		},
-		[sessionId],
+		[sessionId, tileId],
 	);
 	useEffect(() =>
 	{
+		// Scope requests are for the cwd's Changes pane.
+		if (tileId !== "changes") return undefined;
 		function onRequest(event: Event)
 		{
 			const detail = asRecord(event instanceof CustomEvent ? event.detail : undefined);
@@ -2456,7 +2505,7 @@ function usePersistedScope(sessionId: string): [string, (scope: string) => void]
 		{
 			window.removeEventListener(CHANGES_SCOPE_REQUEST_EVENT, onRequest);
 		};
-	}, [sessionId]);
+	}, [sessionId, tileId]);
 	return [current, setScope];
 }
 
@@ -2500,14 +2549,15 @@ function usePersistedReview(sessionId: string): string | null
  * The findings a transcript "Code review" card seeded (upstream's `diff-annotations` store), shown on every scope in
  * place of the working-copy review; each scope's file list resolves which findings it can anchor.
  */
-function useTranscriptFindings(sessionId: string, diff: SessionDiffResponse | undefined)
+function useTranscriptFindings(sessionId: string, diff: SessionDiffResponse | undefined, repo: string | undefined)
 {
 	const store = useReviewFindingsState();
 	const seeded = store.findingsBySession[sessionId];
 	const statuses = store.findingStatusBySession[sessionId] ?? NO_STATUSES;
 	const files = diff?.files;
 	const paths = useMemo(() => (files ?? NO_FILES).map((file) => file.path), [files]);
-	const servedScope = diff?.scope;
+	// Upstream's `repoScope` leads the scope's key, so one repository's files don't replace another's.
+	const servedScope = diff === undefined || repo === undefined ? diff?.scope : `${repo}\0${diff.scope}`;
 	useEffect(() =>
 	{
 		if (seeded !== undefined && servedScope !== undefined) resolveReviewFindingPaths(sessionId, servedScope, paths);
@@ -2528,12 +2578,18 @@ function useTranscriptFindings(sessionId: string, diff: SessionDiffResponse | un
  * "Fix this one" (sent to the chat input), "Apply fixes" (sent to the live terminal, else the chat input), "Dismiss finding" (saved as resolved)
  * and the findings bar's Close (hidden until the review is opened again).
  */
-function useReviewFindings(sessionId: string, scope: string, diff: SessionDiffResponse | undefined)
+function useReviewFindings(
+	sessionId: string,
+	scope: string,
+	diff: SessionDiffResponse | undefined,
+	repo: string | undefined,
+)
 {
-	const {findings: transcript, statuses, level} = useTranscriptFindings(sessionId, diff);
+	const {findings: transcript, statuses, level} = useTranscriptFindings(sessionId, diff, repo);
 	const send = useContext(TurnUndoSendContext);
 	const reviewId = usePersistedReview(sessionId);
-	const active = transcript === null && reviewId !== null && scope === UNCOMMITTED_SCOPE;
+	// The review read the cwd's working copy.
+	const active = transcript === null && reviewId !== null && scope === UNCOMMITTED_SCOPE && repo === undefined;
 	const queryClient = useQueryClient();
 	const toast = useToast();
 	// useQueries, not a disabled useQuery, so sessions without a review register no query.
@@ -2571,7 +2627,7 @@ function useReviewFindings(sessionId: string, scope: string, diff: SessionDiffRe
 		if (!wasCurrent) return;
 		const following = findingAfterDismiss(list, finding.id);
 		setCurrentReviewFinding(sessionId, following?.id ?? null);
-		if (following !== undefined) scrollToFinding(sessionId, following);
+		if (following !== undefined) scrollToFinding(sessionId, following, repoTileOf(repo));
 	}
 
 	async function dismiss(finding: ReviewFinding): Promise<void>
@@ -2668,18 +2724,23 @@ function useReviewFindings(sessionId: string, scope: string, diff: SessionDiffRe
 	};
 }
 
-/** The Changes pane for one session, showing the scope persisted for it (All changes by default). */
+/**
+ * The Changes pane for one session, showing the scope persisted for it (All changes by default), of the cwd's repository
+ * or, with `repo`, of another one the session edited.
+ */
 export function ChangesPane({
 	sessionId,
 	cwd,
+	repo,
 	chrome,
 }: {
 	sessionId: string;
 	cwd?: string | undefined;
+	repo?: string | undefined;
 	chrome: PaneChrome;
 })
 {
-	const [scope, setScope] = usePersistedScope(sessionId);
+	const [scope, setScope] = usePersistedScope(sessionId, repoTileOf(repo) ?? "changes");
 	const hideWhitespace = useSettings().settings.diffHideWhitespace;
 	const diffQuery = useQuery(
 		sessionDiffQueryOptions(
@@ -2687,15 +2748,16 @@ export function ChangesPane({
 			scope,
 			{
 				hideWhitespace,
+				repo,
 			},
 		),
 	);
-	const scopesQuery = useQuery(sessionDiffScopesQueryOptions(sessionId));
+	const scopesQuery = useQuery(sessionDiffScopesQueryOptions(sessionId, repo));
 	const detail = useQuery(sessionDetailQueryOptions(sessionId)).data;
 	const toast = useToast();
 	const queryClient = useQueryClient();
 	const scheduler = useDiffFetchScheduler(sessionId);
-	const review = useReviewFindings(sessionId, scope, diffQuery.data);
+	const review = useReviewFindings(sessionId, scope, diffQuery.data, repo);
 	const responding = useContext(SessionRespondingContext);
 	const streamDown = useEventStreamStatus() !== null;
 	const failure =
@@ -2755,6 +2817,7 @@ export function ChangesPane({
 				sessionId,
 				scope: diffQuery.data?.scope ?? scope,
 				hideWhitespace,
+				repo,
 				scheduler,
 			}}
 			loadFileSides={async (file, patch) =>
@@ -2772,6 +2835,7 @@ export function ChangesPane({
 							{
 								contentKey: patchFingerprint(patch) ?? patch,
 								status: file.status,
+								repo,
 							},
 						),
 						queryFn: async ({signal}) =>
@@ -2781,7 +2845,7 @@ export function ChangesPane({
 									kind: "lines",
 									signal,
 								},
-								async () => fetchSessionDiffFileLines(sessionId, servedScope, file.path),
+								async () => fetchSessionDiffFileLines(sessionId, servedScope, file.path, repo),
 							),
 					},
 				);
@@ -2798,8 +2862,10 @@ export function ChangesPane({
 			onRerunReview={review.rerunReview}
 			onCloseFindings={review.close}
 			sessionId={sessionId}
+			repo={repo}
 			cwd={cwd}
-			pullRequest={detail == null ? null : pullRequestSummary(detail)}
+			// The session's pull request is of the cwd's branch.
+			pullRequest={detail == null || repo !== undefined ? null : pullRequestSummary(detail)}
 			onOpenFile={(path, line) =>
 			{
 				const root = diffQuery.data?.root;

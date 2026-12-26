@@ -11,12 +11,12 @@ interface ChangesScopeRequest
 }
 
 /**
- * Persist `scope` as the session's Changes pane scope and tell a mounted pane
+ * Persist `scope` as the scope of the session's own Changes pane, not another repository's, and tell a mounted pane
  * to switch to it; a pane mounting later reads the persisted value.
  */
 export function requestChangesScope(sessionId: string, scope: string): void
 {
-	saveChangesScope(sessionId, scope);
+	saveChangesScope(sessionId, "changes", scope);
 	if (typeof window === "undefined") return;
 	window.dispatchEvent(
 		new CustomEvent<ChangesScopeRequest>(

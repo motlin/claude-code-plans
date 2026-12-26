@@ -2,7 +2,7 @@ import {eq} from "drizzle-orm";
 import {execFile} from "node:child_process";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {realpath, stat} from "node:fs/promises";
-import {dirname, isAbsolute, relative} from "node:path";
+import {basename, dirname, isAbsolute, join, relative} from "node:path";
 import
 {
 	formatDiffScope,
@@ -201,8 +201,11 @@ export function errorResponse(error: string, status: number): Response
 
 interface SessionLocation
 {
+	/** The session's cwd, or the root of the repository a request named in its place. */
 	cwd: string;
 	filePath: string;
+	/** The request named a repository, so session edits outside it are left out. */
+	inRepo?: true;
 }
 
 export function findSession(
@@ -278,8 +281,46 @@ async function findSessionInRepo(
 		{
 			...session.location,
 			cwd: repo,
+			inRepo: true,
 		},
 	};
+}
+
+/** Upstream reads a transcript's edits per repository: those whose directory belongs to the one at `root`. */
+async function editsInRepo<
+	Edit extends
+	{
+		path: string;
+	},
+>(edits: readonly Edit[], root: string, dependencies: SessionDiffHandlerDependencies): Promise<Edit[]>
+{
+	const directories = [...new Set(edits.map(({path}) => dirname(path)))];
+	const resolved = new Map(
+		await Promise.all(
+			directories.map(
+				async (directory) =>
+					[
+						directory,
+						(await dependencies.resolveRepoRoot(directory)) === root
+							? await dependencies.resolveDirectory(directory)
+							: null,
+					] as const,
+			),
+		),
+	);
+	return edits.flatMap((edit) =>
+	{
+		const directory = resolved.get(dirname(edit.path)) ?? null;
+		// The root is a real path, so the edit's directory has to be one for its path to be read from there.
+		return directory === null
+			? []
+			: [
+					{
+						...edit,
+						path: join(directory, basename(edit.path)),
+					},
+				];
+	});
 }
 
 function displayPath(path: string, cwd: string): string
@@ -370,7 +411,8 @@ async function sessionEditsDiff(
 					turnUuids: uuids,
 				},
 	);
-	const files = edits.map((file): DiffFile => (
+	const listed = location.inRepo === true ? await editsInRepo(edits, location.cwd, dependencies) : edits;
+	const files = listed.map((file): DiffFile => (
 	{
 		path: displayPath(file.path, location.cwd),
 		status: file.status,

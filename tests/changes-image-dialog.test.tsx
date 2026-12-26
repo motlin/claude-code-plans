@@ -29,7 +29,7 @@ function imageFile(overrides: Partial<SessionDiffFile> = {}): SessionDiffFile
 
 function Harness({file, scopeKey}: {file: SessionDiffFile; scopeKey: string})
 {
-	const {viewImage, dialog} = useChangesImageDialog(SESSION, scopeKey);
+	const {viewImage, dialog} = useChangesImageDialog(SESSION, scopeKey, undefined);
 	return (
 		<>
 			<button

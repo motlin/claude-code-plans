@@ -1,6 +1,6 @@
 import {useSyncExternalStore, type ReactNode} from "react";
 
-import type {PaneKind} from "../../lib/pane-layout";
+import {type PaneId, type PaneKind, paneKindOf, repoOfTile} from "../../lib/pane-layout";
 
 /** Host-owned header pieces handed to panes that draw their own header. */
 export interface PaneChrome
@@ -35,16 +35,50 @@ export interface PaneDefinition
 	 * hidden, while another side panel tab is shown. A pane without it stays mounted only while the toggle hides the panel.
 	 */
 	publishesPages?: true;
+	/** The same pane for another of the session's repositories, titled by it, for a tile that names one. */
+	forRepo?: (root: string) => PaneDefinition;
 	render: (chrome: PaneChrome) => ReactNode;
+}
+
+/** The registered panes. A repository's Changes tile is registered while the Changes pane is. */
+export class PaneDefinitions
+{
+	private readonly byRepo = new Map<PaneId, PaneDefinition>();
+
+	constructor(private readonly byKind: ReadonlyMap<PaneKind, PaneDefinition>)
+	{
+	}
+
+	has(id: PaneId): boolean
+	{
+		return this.byKind.has(paneKindOf(id));
+	}
+
+	get(id: PaneId): PaneDefinition | undefined
+	{
+		const definition = this.byKind.get(paneKindOf(id));
+		const root = repoOfTile(id);
+		if (root === null) return definition;
+		const known = this.byRepo.get(id);
+		if (known !== undefined) return known;
+		const own = definition?.forRepo?.(root);
+		if (own !== undefined) this.byRepo.set(id, own);
+		return own;
+	}
+
+	kinds(): PaneKind[]
+	{
+		return [...this.byKind.keys()];
+	}
 }
 
 const definitions = new Map<PaneKind, PaneDefinition>();
 const listeners = new Set<() => void>();
-let snapshot: ReadonlyMap<PaneKind, PaneDefinition> = new Map();
+let snapshot = new PaneDefinitions(new Map());
 
 function publish(): void
 {
-	snapshot = new Map(definitions);
+	snapshot = new PaneDefinitions(new Map(definitions));
 	for (const listener of listeners) listener();
 }
 
@@ -67,12 +101,12 @@ function subscribe(listener: () => void): () => void
 	return () => listeners.delete(listener);
 }
 
-function getSnapshot(): ReadonlyMap<PaneKind, PaneDefinition>
+function getSnapshot(): PaneDefinitions
 {
 	return snapshot;
 }
 
-export function usePaneDefinitions(): ReadonlyMap<PaneKind, PaneDefinition>
+export function usePaneDefinitions(): PaneDefinitions
 {
 	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

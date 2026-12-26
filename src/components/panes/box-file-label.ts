@@ -1,7 +1,7 @@
 import {useQuery} from "@tanstack/react-query";
 
 import {hookStatusQueryOptions} from "../../lib/api/hooks";
-import type {PaneKind} from "../../lib/pane-layout";
+import type {PaneId} from "../../lib/pane-layout";
 import {fileBaseName} from "../files/mention-path";
 import {usePaneFile} from "./pane-host-context";
 
@@ -18,7 +18,7 @@ export function boxFileLabel(path: string): string
  * The file the message box names while it floats over `kind`. Only the panes-in-view hook tells Claude the file, so
  * without that hook, or until its status is known, there is none.
  */
-export function useBoxFile(kind: PaneKind | null): string | null
+export function useBoxFile(kind: PaneId | null): string | null
 {
 	const file = usePaneFile(kind);
 	const {data: hookStatus} = useQuery(

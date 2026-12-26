@@ -5,10 +5,12 @@ import
 	PANE_LAYOUT_STORAGE_KEY,
 	type ClosedPaneSlot,
 	type LayoutNode,
-	type PaneKind,
+	type PaneId,
+	PaneKindSchema,
 	type PaneLayoutState,
 	type StackNode,
 	type TileId,
+	changesTileId,
 	chatBesidePane,
 	closePane,
 	collapsePane,
@@ -18,7 +20,6 @@ import
 	focusPane,
 	hiddenWhileExpanded,
 	isNodeHidden,
-	TILES_KEPT_WHILE_EXPANDED,
 	loadChangesScope,
 	loadFileTabs,
 	loadPaneLayout,
@@ -27,6 +28,10 @@ import
 	minTileSize,
 	movePaneToEdge,
 	paneAtEdge,
+	paneKindOf,
+	parseTileId,
+	repoOfTile,
+	keptWhileExpanded,
 	leftEdgeTiles,
 	rowEndOnlyTileIds,
 	resolveFlexes,
@@ -73,7 +78,7 @@ function stack(direction: "row" | "column", flex: number, children: LayoutNode[]
 	};
 }
 
-function layout(children: LayoutNode[], focused: TileId, expanded: PaneKind | null = null): PaneLayoutState
+function layout(children: LayoutNode[], focused: TileId, expanded: PaneId | null = null): PaneLayoutState
 {
 	return {
 		root: stack("row", 1, children),
@@ -82,7 +87,7 @@ function layout(children: LayoutNode[], focused: TileId, expanded: PaneKind | nu
 	};
 }
 
-function slotted(state: PaneLayoutState, kind: PaneKind, slot: ClosedPaneSlot): PaneLayoutState
+function slotted(state: PaneLayoutState, kind: PaneId, slot: ClosedPaneSlot): PaneLayoutState
 {
 	return {
 		...state,
@@ -93,6 +98,9 @@ function slotted(state: PaneLayoutState, kind: PaneKind, slot: ClosedPaneSlot): 
 	};
 }
 
+/** The Changes tile of the repository at /w/peer. */
+const PEER_CHANGES = "changes:L3cvcGVlcg";
+
 const CHANGES_UNDER_BACKGROUND_TASKS: ClosedPaneSlot =
 {
 	anchorIds: ["background-tasks"],
@@ -102,7 +110,7 @@ const CHANGES_UNDER_BACKGROUND_TASKS: ClosedPaneSlot =
 	ratio: 1,
 };
 
-function openAll(...kinds: PaneKind[]): PaneLayoutState
+function openAll(...kinds: PaneId[]): PaneLayoutState
 {
 	return kinds.reduce((state, kind) => openPane(state, kind), defaultPaneLayout());
 }
@@ -171,6 +179,49 @@ class MemoryStorage implements Storage
 	}
 }
 
+describe("tile ids", () =>
+{
+	it("names a repository's Changes tile by its encoded root, a Changes pane in all but its repository", () =>
+	{
+		expect(
+			{
+				parsed: ["chat", "changes", PEER_CHANGES, "changes:", "changes:/w/peer", "files:L3cvcGVlcg"].map(
+					parseTileId,
+				),
+				kinds: [paneKindOf("changes"), paneKindOf(PEER_CHANGES), paneKindOf("files")],
+				ids: [changesTileId("/w/peer"), changesTileId("/w/péer")],
+				repos: [repoOfTile("changes"), repoOfTile(PEER_CHANGES), repoOfTile(changesTileId("/w/péer"))],
+			},
+		).toStrictEqual(
+			{
+				parsed: ["chat", "changes", PEER_CHANGES, null, null, null],
+				kinds: ["changes", "changes", "files"],
+				ids: [PEER_CHANGES, "changes:L3cvcMOpZXI"],
+				repos: [null, "/w/peer", "/w/péer"],
+			},
+		);
+	});
+
+	it("places a repository's Changes tile like any new side pane, and restores it", () =>
+	{
+		const storage = new MemoryStorage();
+		const opened = openAll("changes", PEER_CHANGES);
+		savePaneLayout("s", opened, storage);
+		expect([opened, loadPaneLayout("s", storage)]).toStrictEqual(
+			Array.from(
+				{
+					length: 2,
+				},
+				() =>
+					layout(
+						[tile("chat", 2), stack("column", 3, [tile("changes", 1), tile(PEER_CHANGES, 1)])],
+						PEER_CHANGES,
+					),
+			),
+		);
+	});
+});
+
 describe("defaultPaneLayout", () =>
 {
 	it("is a single chat tile in a row", () =>
@@ -229,7 +280,7 @@ describe("openPane follows upstream placement", () =>
 			["changes"],
 			layout([tile("chat", 2), tile("changes", 3)], "changes"),
 		],
-	] satisfies Array<[string, PaneKind[], PaneLayoutState]>)("%s", (_name, kinds, expected) =>
+	] satisfies Array<[string, PaneId[], PaneLayoutState]>)("%s", (_name, kinds, expected) =>
 	{
 		expect(openAll(...kinds)).toEqual(expected);
 	});
@@ -245,7 +296,7 @@ describe("openPane follows upstream placement", () =>
 		["files", 3],
 		["changes", 3],
 		["artifacts", 3],
-	] satisfies Array<[PaneKind, number]>)(
+	] satisfies Array<[PaneId, number]>)(
 		"opens %s alone at chat 2 : pane %d (upstream's wide set gets 3)",
 		(kind, flex) =>
 		{
@@ -455,7 +506,7 @@ describe("closePane", () =>
 			"background-tasks",
 			defaultPaneLayout(),
 		],
-	] satisfies Array<[string, PaneLayoutState, PaneKind, PaneLayoutState]>)("%s", (_name, state, kind, expected) =>
+	] satisfies Array<[string, PaneLayoutState, PaneId, PaneLayoutState]>)("%s", (_name, state, kind, expected) =>
 	{
 		expect(closePane(state, kind)).toEqual(expected);
 	});
@@ -617,7 +668,7 @@ describe("closed pane slots", () =>
 	it("falls back to stacking when the slot's anchor is gone", () =>
 	{
 		const state = ["files", "changes"].reduce<PaneLayoutState>(
-			(acc, kind) => closePane(acc, kind as PaneKind),
+			(acc, kind) => closePane(acc, kind as PaneId),
 			openAll("files", "changes", "plan"),
 		);
 		expect(openPane(state, "files")).toEqual(
@@ -794,7 +845,8 @@ describe("hidden tiles while a pane is expanded (upstream cc43287c9 q9, cf53e181
 
 	it("keeps chat, files, terminal and changes mounted while another tile is solo", () =>
 	{
-		expect([...TILES_KEPT_WHILE_EXPANDED].toSorted()).toStrictEqual(["changes", "chat", "files", "terminal"]);
+		const ids: TileId[] = ["chat", ...PaneKindSchema.options, PEER_CHANGES];
+		expect(ids.filter(keptWhileExpanded)).toStrictEqual(["chat", "files", "changes", "terminal", PEER_CHANGES]);
 	});
 
 	it("hides the kept tiles other than the expanded one and drops the rest", () =>
@@ -935,7 +987,7 @@ describe("fitOpenedLayout (upstream withRoomForChat)", () =>
 
 describe("openPane fits user-initiated opens (upstream Ls → fitOpenedLayout)", () =>
 {
-	function openFitted(widthPx: number, ...kinds: PaneKind[]): PaneLayoutState[]
+	function openFitted(widthPx: number, ...kinds: PaneId[]): PaneLayoutState[]
 	{
 		const states: PaneLayoutState[] = [];
 		kinds.reduce((state, kind) =>
@@ -1513,6 +1565,47 @@ describe("togglePane", () =>
 			},
 		);
 	});
+
+	it("closes every Changes tile at once, each slot captured against the layout before any closed", () =>
+	{
+		const both = layout(
+			[
+				tile("chat", 2),
+				stack("column", 1, [tile("background-tasks", 1), tile("changes", 1)]),
+				tile(PEER_CHANGES, 1),
+			],
+			PEER_CHANGES,
+		);
+		const closed =
+		{
+			...layout([tile("chat", 2), tile("background-tasks", 1)], "background-tasks"),
+			closedSlots:
+			{
+				changes: CHANGES_UNDER_BACKGROUND_TASKS,
+				[PEER_CHANGES]:
+				{
+					anchorIds: ["background-tasks", "changes"],
+					otherSideIds: [],
+					direction: "row",
+					side: 1,
+					ratio: 0.3333333333333333,
+				},
+			},
+		};
+		expect(
+			{
+				both: togglePane(both, "changes"),
+				oneExpanded: togglePane(expandPane(both, PEER_CHANGES), "changes"),
+				peerAlone: togglePane(openAll(PEER_CHANGES), "changes"),
+			},
+		).toStrictEqual(
+			{
+				both: closed,
+				oneExpanded: closed,
+				peerAlone: defaultPaneLayout(),
+			},
+		);
+	});
 });
 describe("updatePhoneView", () =>
 {
@@ -1846,7 +1939,10 @@ describe("persistence", () =>
 		const kept =
 		{
 			...withSidePanel,
-			changesScope: "uncommitted",
+			changesScopes:
+			{
+				changes: "uncommitted",
+			},
 			fileTabs,
 		};
 		const old =
@@ -1880,7 +1976,10 @@ describe("persistence", () =>
 		expect(
 			{
 				...loadPaneLayout("old", storage),
-				changesScope: loadChangesScope("old", storage),
+				changesScopes:
+				{
+					changes: loadChangesScope("old", "changes", storage),
+				},
 				fileTabs: loadFileTabs("old", storage),
 				sidePanel: loadSidePanelTabs("old", storage),
 			},
@@ -1913,7 +2012,7 @@ describe("persistence", () =>
 			],
 			active: "a",
 		};
-		const panel = (tabs: PaneKind[], torn: PaneKind[] = [], hidden = false) => (
+		const panel = (tabs: PaneId[], torn: PaneId[] = [], hidden = false) => (
 		{
 			tabs,
 			order: [],
@@ -2036,35 +2135,48 @@ describe("persistence", () =>
 
 describe("changes scope persistence", () =>
 {
-	it("keeps the Changes scope per session beside the layout, surviving layout saves", () =>
+	it("keeps the Changes scope per session and tile beside the layout, surviving layout saves", () =>
 	{
 		const storage = new MemoryStorage();
 		savePaneLayout("session-a", ONE_PANE, storage);
-		saveChangesScope("session-a", "commit:07bc05d", storage);
-		saveChangesScope("session-b", "uncommitted", storage);
+		saveChangesScope("session-a", "changes", "commit:07bc05d", storage);
+		saveChangesScope("session-a", PEER_CHANGES, "uncommitted", storage);
+		saveChangesScope("session-b", "changes", "uncommitted", storage);
 		savePaneLayout("session-a", TWO_PANES, storage);
 
 		expect(
 			{
-				scopes: [loadChangesScope("session-a", storage), loadChangesScope("session-b", storage)],
+				scopes: [
+					loadChangesScope("session-a", "changes", storage),
+					loadChangesScope("session-a", PEER_CHANGES, storage),
+					loadChangesScope("session-b", "changes", storage),
+					loadChangesScope("session-b", PEER_CHANGES, storage),
+				],
 				layouts: [loadPaneLayout("session-a", storage), loadPaneLayout("session-b", storage)],
 				stored: JSON.parse(storage.getItem(PANE_LAYOUT_STORAGE_KEY) ?? "null"),
 			},
 		).toEqual(
 			{
-				scopes: ["commit:07bc05d", "uncommitted"],
+				scopes: ["commit:07bc05d", "uncommitted", "uncommitted", "branch"],
 				layouts: [TWO_PANES, defaultPaneLayout()],
 				stored:
 				{
 					"session-a":
 					{
 						...TWO_PANES,
-						changesScope: "commit:07bc05d",
+						changesScopes:
+						{
+							changes: "commit:07bc05d",
+							[PEER_CHANGES]: "uncommitted",
+						},
 					},
 					"session-b":
 					{
 						...defaultPaneLayout(),
-						changesScope: "uncommitted",
+						changesScopes:
+						{
+							changes: "uncommitted",
+						},
 					},
 				},
 			},
@@ -2076,10 +2188,10 @@ describe("changes scope persistence", () =>
 		const storage = new MemoryStorage();
 		savePaneLayout("s", ONE_PANE, storage);
 		expect([
-			loadChangesScope("s", storage),
-			loadChangesScope("missing", storage),
-			loadChangesScope("s", null),
-			loadChangesScope("s", new ThrowingStorage()),
+			loadChangesScope("s", "changes", storage),
+			loadChangesScope("missing", "changes", storage),
+			loadChangesScope("s", "changes", null),
+			loadChangesScope("s", "changes", new ThrowingStorage()),
 		]).toEqual(["branch", "branch", "branch", "branch"]);
 	});
 
@@ -2093,23 +2205,29 @@ describe("changes scope persistence", () =>
 					s:
 					{
 						...ONE_PANE,
-						changesScope: "commit:not-a-sha",
+						changesScopes:
+						{
+							changes: "commit:not-a-sha",
+						},
 					},
 				},
 			),
 		);
-		expect([loadChangesScope("s", storage), loadPaneLayout("s", storage)]).toEqual(["branch", defaultPaneLayout()]);
+		expect([loadChangesScope("s", "changes", storage), loadPaneLayout("s", storage)]).toEqual([
+			"branch",
+			defaultPaneLayout(),
+		]);
 	});
 
 	it("is a no-op when storage throws or is missing", () =>
 	{
 		expect(() =>
 		{
-			saveChangesScope("s", "session", new ThrowingStorage());
+			saveChangesScope("s", "changes", "session", new ThrowingStorage());
 		}).not.toThrow();
 		expect(() =>
 		{
-			saveChangesScope("s", "session", null);
+			saveChangesScope("s", "changes", "session", null);
 		}).not.toThrow();
 	});
 });

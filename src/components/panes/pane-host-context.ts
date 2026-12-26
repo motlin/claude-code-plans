@@ -1,6 +1,14 @@
 import {createContext, useCallback, useContext, useEffect, useEffectEvent, useSyncExternalStore} from "react";
 
-import type {OpenPaneOptions, PaneKind, PaneLayoutState} from "../../lib/pane-layout";
+import
+{
+	type DiffTileId,
+	isDiffTile,
+	type OpenPaneOptions,
+	type PaneId,
+	type PaneKind,
+	type PaneLayoutState,
+} from "../../lib/pane-layout";
 import type {ShownPane} from "../../lib/panes-in-view";
 import type {SidePanelTabs} from "../../lib/side-panel-tabs";
 import type {Point, TilePress} from "./use-tile-drag";
@@ -10,12 +18,14 @@ export interface PaneHostApi
 {
 	layout: PaneLayoutState;
 	/** The side panes in the layout, whose presence swaps the session rail out. */
-	openKinds: readonly PaneKind[];
+	openKinds: readonly PaneId[];
+	/** Whether a pane of this kind is open; `changes` counts every repository's. */
 	isOpen: (kind: PaneKind) => boolean;
 	/** `{unprompted: true}` marks an automatic open, which may draw over the lone chat (upstream `ND`). */
-	openPane: (kind: PaneKind, options?: OpenPaneOptions) => void;
+	openPane: (kind: PaneId, options?: OpenPaneOptions) => void;
 	/** Closes the panes together, so a pane that asks first holds them all with one question. */
-	closePane: (...kinds: PaneKind[]) => void;
+	closePane: (...kinds: PaneId[]) => void;
+	/** Toggles every pane of the kind, so Changes closes each repository's. */
 	togglePane: (kind: PaneKind) => void;
 }
 
@@ -41,38 +51,38 @@ export interface SidePanelApi
 	/** Whether the session's stored tabs have loaded; before that `keeps` knows none and a pane must not be opened. */
 	loaded: boolean;
 	/** Whether `kind` is one of the panel's tabs, which it stays while the toggle hides the panel. */
-	keeps: (kind: PaneKind) => boolean;
+	keeps: (kind: PaneId) => boolean;
 	/** Upstream `toggleSidePanel`: hides the shown panel keeping its tabs, or shows it (empty when it had none). */
 	toggle: () => void;
 	/**
 	 * Opens `kind` as a tab of the strip that holds `at`, or the main one; a pane already open as its own tile takes
 	 * focus instead, and an empty panel closes.
 	 */
-	openTab: (kind: PaneKind, at?: PaneKind) => void;
+	openTab: (kind: PaneId, at?: PaneId) => void;
 	/** Opens `kind` as the shown tab; how a closed pane's toggle opens it. */
-	addTab: (kind: PaneKind) => void;
-	selectTab: (tab: PaneKind) => void;
+	addTab: (kind: PaneId) => void;
+	selectTab: (tab: PaneId) => void;
 	/** Closing the last tab closes the panel. */
-	closeTab: (tab: PaneKind) => void;
+	closeTab: (tab: PaneId) => void;
 	/** Closes several tabs at once and shows `front`, if it is left. `strip` stores a new order too, as `orderStrip` does. */
-	closeTabs: (tabs: readonly PaneKind[], front: PaneKind, strip?: readonly string[]) => void;
+	closeTabs: (tabs: readonly PaneId[], front: PaneId, strip?: readonly string[]) => void;
 	/**
 	 * Stores the strip's order after a move: the ids of every tab in it, a paged pane's pages included. Shows `front` in
 	 * the same step, since a `selectTab` right after would still start from the old order.
 	 */
-	orderStrip: (strip: readonly string[], front?: PaneKind) => void;
+	orderStrip: (strip: readonly string[], front?: PaneId) => void;
 	/** The tile whose header holds the Side panel toggle: the one in the top end corner, else the main one. */
-	toggleTile: PaneKind;
+	toggleTile: PaneId;
 	/** Whether a pane covers the tiles; a tab dragged off its strip collapses it first. */
 	expanded: boolean;
 	/** Carries a tab dragged off its strip, which joins another strip or gets a tile of its own. */
 	tearOut: Pick<TabTearOut, "move" | "end">;
 	/** Drags the tile of a strip with one pane, which has nothing to tear the pane out of. */
-	dragTile: (tile: PaneKind, press: TilePress, point: Point) => void;
+	dragTile: (tile: PaneId, press: TilePress, point: Point) => void;
 }
 
 /** The side panel tile being drawn: `launcher` for the main strip, else a torn-out group's tile. */
-export const SidePanelTileContext = createContext<PaneKind>("launcher");
+export const SidePanelTileContext = createContext<PaneId>("launcher");
 
 export const SidePanelContext = createContext<SidePanelApi | null>(null);
 
@@ -119,14 +129,14 @@ export type PaneCloseGuard = (proceed: () => void) => boolean;
 
 export interface PaneCloseGuards
 {
-	register: (kind: PaneKind, guard: PaneCloseGuard) => () => void;
+	register: (kind: PaneId, guard: PaneCloseGuard) => () => void;
 	/** Whether the guard of one of `kinds` holds their close. */
-	hold: (kinds: readonly PaneKind[], proceed: () => void) => boolean;
+	hold: (kinds: readonly PaneId[], proceed: () => void) => boolean;
 }
 
 export function createPaneCloseGuards(): PaneCloseGuards
 {
-	const guards = new Map<PaneKind, PaneCloseGuard>();
+	const guards = new Map<PaneId, PaneCloseGuard>();
 	return {
 		register: (kind, guard) =>
 		{
@@ -144,7 +154,7 @@ export function createPaneCloseGuards(): PaneCloseGuards
 export const PaneCloseGuardsContext = createContext<PaneCloseGuards | null>(null);
 
 /** Lets the pane hold its own close while it is mounted; does nothing outside a `<TileHost>`. */
-export function usePaneCloseGuard(kind: PaneKind, guard: PaneCloseGuard): void
+export function usePaneCloseGuard(kind: PaneId, guard: PaneCloseGuard): void
 {
 	const guards = useContext(PaneCloseGuardsContext);
 	const latest = useEffectEvent(guard);
@@ -152,26 +162,26 @@ export function usePaneCloseGuard(kind: PaneKind, guard: PaneCloseGuard): void
 }
 
 /** The panes that show a file, upstream's `file` and `diff`. */
-export type FilePaneKind = "files" | "changes";
+export type FilePaneId = "files" | DiffTileId;
 
-export function isFilePaneKind(kind: PaneKind): kind is FilePaneKind
+export function isFilePane(id: PaneId): id is FilePaneId
 {
-	return kind === "files" || kind === "changes";
+	return id === "files" || isDiffTile(id);
 }
 
 /** The file each pane shows, outside React state so that a diff scrolling past files re-renders only what names them. */
 export interface PaneFiles
 {
 	subscribe: (listener: () => void) => () => void;
-	get: (kind: FilePaneKind) => string | null;
-	publish: (kind: FilePaneKind, path: string | null) => void;
+	get: (kind: FilePaneId) => string | null;
+	publish: (kind: FilePaneId, path: string | null) => void;
 }
 
 export function createPaneFiles(): PaneFiles
 {
-	const paths = new Map<FilePaneKind, string | null>();
+	const paths = new Map<FilePaneId, string | null>();
 	const listeners = new Set<() => void>();
-	const get = (kind: FilePaneKind) => paths.get(kind) ?? null;
+	const get = (kind: FilePaneId) => paths.get(kind) ?? null;
 	return {
 		subscribe: (listener) =>
 		{
@@ -195,7 +205,7 @@ export function createPaneFiles(): PaneFiles
 export const PaneFilesContext = createContext<PaneFiles | null>(null);
 
 /** Tells the host which file the pane shows, until the pane unmounts; does nothing outside a `<TileHost>`. */
-export function usePaneFilePublisher(kind: FilePaneKind): (path: string | null) => void
+export function usePaneFilePublisher(kind: FilePaneId): (path: string | null) => void
 {
 	const paneFiles = useContext(PaneFilesContext);
 	useEffect(
@@ -219,12 +229,12 @@ const subscribeToNothing = () => () =>
 };
 
 /** The path of the file `kind` shows, or null for a pane that shows none. */
-export function usePaneFile(kind: PaneKind | null): string | null
+export function usePaneFile(kind: PaneId | null): string | null
 {
 	const paneFiles = useContext(PaneFilesContext);
 	return useSyncExternalStore(
 		paneFiles?.subscribe ?? subscribeToNothing,
-		() => (paneFiles !== null && kind !== null && isFilePaneKind(kind) ? paneFiles.get(kind) : null),
+		() => (paneFiles !== null && kind !== null && isFilePane(kind) ? paneFiles.get(kind) : null),
 		() => null,
 	);
 }

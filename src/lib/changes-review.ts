@@ -1,6 +1,7 @@
 import {z} from "zod";
 
 import {requestChangesScope} from "./changes-scope-request";
+import type {DiffTileId} from "./pane-layout";
 import {formatAttachContext} from "./context-attach";
 import {resolveFuzzyDiffPath, scrollToDiffLine} from "./diff-scroll-target";
 import type {ReviewFindingStatus} from "./report-findings";
@@ -159,12 +160,13 @@ export function openReviewInChanges(sessionId: string, reviewId: string): Review
 const reviewScrollRequests = new Set<string>();
 
 /** Upstream `scrollToAnnotation(session, finding.filePath, {fuzzy: true, anchor: {side, line: endLine}})`. */
-export function scrollToFinding(sessionId: string, finding: ReviewFinding): void
+export function scrollToFinding(sessionId: string, finding: ReviewFinding, tileId?: DiffTileId): void
 {
 	scrollToDiffLine(
 		sessionId,
 		finding.file,
 		{
+			tileId,
 			fuzzy: true,
 			anchor:
 			{

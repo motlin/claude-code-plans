@@ -434,7 +434,7 @@ describe("TileHost", () =>
 				groups: [],
 			},
 		);
-		saveChangesScope("session-shown", "uncommitted");
+		saveChangesScope("session-shown", "changes", "uncommitted");
 		let readShownPanes: () => unknown = () => null;
 		function ShownPanesProbe()
 		{

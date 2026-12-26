@@ -21,7 +21,7 @@ import {useShortcutKeys} from "../hooks/use-shortcut";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {announce} from "../lib/live-announcer";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../lib/native-context-menu";
-import type {PaneKind} from "../lib/pane-layout";
+import {type PaneId, paneKindOf} from "../lib/pane-layout";
 import type {ShortcutId} from "../lib/shortcuts/registry";
 import
 {
@@ -208,7 +208,7 @@ function usePanelItems(facts: SidePanelFacts): SidePanelItem[]
 	const definitions = usePaneDefinitions();
 	return sidePanelItems(
 		{
-			registered: new Set(definitions.keys()),
+			registered: new Set(definitions.kinds()),
 			isOpen: host.isOpen,
 			facts,
 		},
@@ -216,7 +216,7 @@ function usePanelItems(facts: SidePanelFacts): SidePanelItem[]
 }
 
 /** Opens a pane picked from the empty panel or the + menu; Files comes up on its list with the filter focused. */
-function pickPane(side: ReturnType<typeof useSidePanel>, kind: PaneKind, at?: PaneKind): void
+function pickPane(side: ReturnType<typeof useSidePanel>, kind: PaneId, at?: PaneId): void
 {
 	if (kind === "files") requestFilesFocus("list");
 	side.openTab(kind, at);
@@ -298,7 +298,7 @@ const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 const MOVE_HINT = "Press Control+Shift+Left Arrow or Right Arrow to move the tab.";
 
 /** The pages the side panel's paged panes publish now, by pane. */
-type StripPages = Partial<Record<PaneKind, PublishedPages>>;
+type StripPages = Partial<Record<PaneId, PublishedPages>>;
 
 /** The pages published in every strip of the panel, read at pick time: a + menu can pick a pane another strip holds. */
 type PanelPages = RefObject<StripPages>;
@@ -586,7 +586,7 @@ function SidePanelStrip({
 	actions,
 }: {
 	/** The tile the strip heads: `launcher` for the main one, whose frame mark is empty. */
-	tile: PaneKind;
+	tile: PaneId;
 	panel: SidePanelTabs;
 	pages: StripPages;
 	panelPages: PanelPages;
@@ -600,7 +600,8 @@ function SidePanelStrip({
 	const items = usePanelItems(facts);
 	const icons = new Map(items.map((item) => [item.kind, item.icon]));
 	// Files stays while it is open, as upstream's does: picking it leads back to its list and filter.
-	const offered = items.filter((item) => item.kind === "files" || !host.isOpen(item.kind));
+	// Changes is offered beside another repository's Changes, being the cwd's.
+	const offered = items.filter(({kind}) => kind === "files" || !(host.openKinds.includes(kind) || side.keeps(kind)));
 	const {onOpenSideChat} = actions;
 	const offersSideChat = onOpenSideChat !== undefined && !host.isOpen("side-chat");
 	// An open pane's own "New …" entry (upstream's `shellMenu`), which shows the pane and adds a tab to it.
@@ -645,9 +646,9 @@ function SidePanelStrip({
 				},
 			);
 	};
-	const paneIcon = (pane: PaneKind) =>
+	const paneIcon = (pane: PaneId) =>
 	{
-		const Glyph = icons.get(pane);
+		const Glyph = icons.get(paneKindOf(pane));
 		return Glyph === undefined ? undefined : <Glyph aria-hidden="true" className="size-4 shrink-0" />;
 	};
 	/** What a strip id shows and does: a pane's own tab, or a page of the pane that published it. */
@@ -903,7 +904,7 @@ function SidePanelStrip({
 		sayMoved();
 	});
 	// Panes that close along with their last page, which a pane may close late (a shell first has to end) or not at all.
-	const leaving = useRef(new Set<PaneKind>());
+	const leaving = useRef(new Set<PaneId>());
 	useLayoutEffect(() =>
 	{
 		const emptied = [...leaving.current].filter((kind) => (pages[kind]?.tabs.length ?? 0) === 0);
@@ -912,7 +913,7 @@ function SidePanelStrip({
 		side.closeTabs(emptied, panel.active);
 	}, [pages, side, panel.active]);
 	/** Picks a pane from the + menu; Files' own tab, which its shown page gives way to, goes last in the strip that holds Files. */
-	const pickOffered = (kind: PaneKind) =>
+	const pickOffered = (kind: PaneId) =>
 	{
 		if (kind === "files" && side.panel !== null && panelPages.current.files?.canOpenPaneTab === true)
 		{
@@ -937,8 +938,8 @@ function SidePanelStrip({
 		const shownGoes = targets.includes(shownId);
 		const closing = targets.map(paneOfStripId);
 		const closingPanes = new Set(closing.map(({pane}) => pane));
-		const whole: PaneKind[] = [];
-		const uncovered: PaneKind[] = [];
+		const whole: PaneId[] = [];
+		const uncovered: PaneId[] = [];
 		for (const pane of closingPanes)
 		{
 			const paged = pages[pane];
@@ -1459,7 +1460,7 @@ function SidePanelTabBody({
 	panelHidden,
 	register,
 }: {
-	kind: PaneKind;
+	kind: PaneId;
 	definition: PaneDefinition;
 	/** Whether the pane is its strip's shown tab. */
 	front: boolean;
@@ -1539,7 +1540,7 @@ function SidePanelTile({
 	const definitions = usePaneDefinitions();
 	const [pages, setPages] = useState<StripPages>({});
 	const register = useCallback(
-		(kind: PaneKind, published: PublishedPages | null) =>
+		(kind: PaneId, published: PublishedPages | null) =>
 		{
 			const withPublished = (previous: StripPages): StripPages =>
 			{

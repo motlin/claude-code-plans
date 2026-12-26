@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from "react";
 
 import {scrollToDiffLine} from "./diff-scroll-target";
+import type {DiffTileId} from "./pane-layout";
 
 /**
  * Comments on Changes pane diff lines, per session. An open comment card is a draft; Save comment queues it, and
@@ -12,7 +13,10 @@ export type DiffSide = "additions" | "deletions";
 
 export interface DiffCommentTarget
 {
+	/** The path in the cwd's diff; absolute for a file of another repository, which Claude could not find by less. */
 	path: string;
+	/** Another repository's Changes tile, when the comment was made there. */
+	tileId?: DiffTileId | undefined;
 	side: DiffSide;
 	/** First commented line; the card sits under `endLine ?? line`. */
 	line: number;
@@ -92,19 +96,31 @@ function isRecord(value: unknown): value is Record<string, unknown>
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isRepoTileId(value: unknown): value is Exclude<DiffTileId, "changes">
+{
+	return typeof value === "string" && value.startsWith("changes:");
+}
+
 /** Reads one stored comment, or undefined when it is malformed (hand-checked to keep zod out of the client bundle). */
 function readStoredComment(value: unknown): QueuedDiffComment | undefined
 {
 	if (!isRecord(value)) return undefined;
-	const {id, path, side, line, endLine, snippet, lang, text} = value;
+	const {id, path, tileId, side, line, endLine, snippet, lang, text} = value;
 	if (typeof id !== "string" || typeof path !== "string" || typeof text !== "string") return undefined;
 	if ((side !== "additions" && side !== "deletions") || typeof line !== "number") return undefined;
+	if (tileId !== undefined && !isRepoTileId(tileId)) return undefined;
 	if (endLine !== undefined && typeof endLine !== "number") return undefined;
 	if (snippet !== undefined && typeof snippet !== "string") return undefined;
 	if (lang !== undefined && typeof lang !== "string") return undefined;
 	return {
 		id,
 		path,
+		...(tileId === undefined
+			? {}
+			:
+				{
+					tileId,
+				}),
 		side,
 		line,
 		...(endLine === undefined
@@ -334,6 +350,12 @@ export function openDiffCommentDraft(sessionId: string, target: DiffCommentTarge
 	{
 		id: existing?.id ?? `${ID_PREFIX}${nextId++}`,
 		path: target.path,
+		...(target.tileId === undefined
+			? {}
+			:
+				{
+					tileId: target.tileId,
+				}),
 		side: target.side,
 		line: target.line,
 		...(target.endLine === undefined || target.endLine === target.line
@@ -427,6 +449,7 @@ export function revealDiffComment(sessionId: string, comment: QueuedDiffComment)
 		sessionId,
 		comment.path,
 		{
+			tileId: comment.tileId,
 			anchor:
 			{
 				side: comment.side,

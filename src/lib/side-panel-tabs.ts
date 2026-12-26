@@ -4,7 +4,10 @@ import
 {
 	closePane,
 	holdsTab,
+	type PaneId,
+	PaneIdSchema,
 	type PaneKind,
+	paneKindOf,
 	PaneKindSchema,
 	type PaneLayoutState,
 	renameTile,
@@ -44,13 +47,13 @@ export function groupOf(side: SidePanelTabs, tab: string): SidePanelGroup | null
 }
 
 /** The tile whose strip holds `tab`. */
-export function tileOfTab(side: SidePanelTabs, tab: PaneKind): PaneKind
+export function tileOfTab(side: SidePanelTabs, tab: PaneId): PaneId
 {
 	return groupOf(side, tab)?.tile ?? "launcher";
 }
 
 /** The panel as the strip in `tile` sees it: its own tabs and the one it shows. */
-export function stripIn(side: SidePanelTabs, tile: PaneKind): SidePanelTabs
+export function stripIn(side: SidePanelTabs, tile: PaneId): SidePanelTabs
 {
 	const group = side.groups.find((other) => other.tile === tile);
 	return group === undefined
@@ -64,7 +67,7 @@ export function stripIn(side: SidePanelTabs, tile: PaneKind): SidePanelTabs
 }
 
 /** The pane `tile` shows: the front tab of a strip's tile, else the tile's own pane. */
-export function paneShownIn(side: SidePanelTabs | null, tile: PaneKind): PaneKind
+export function paneShownIn(side: SidePanelTabs | null, tile: PaneId): PaneId
 {
 	if (side === null) return tile;
 	const holdsStrip = tile === "launcher" || side.groups.some((group) => group.tile === tile);
@@ -81,7 +84,7 @@ function withOrder(side: SidePanelTabs): SidePanelTabs
 }
 
 /** Adds `tab`, in no strip yet, after the others in the group that holds `at` (the main one without it) and shows it. */
-function attachTab(side: SidePanelTabs, tab: PaneKind, at: PaneKind | undefined): SidePanelTabs
+function attachTab(side: SidePanelTabs, tab: PaneId, at: PaneId | undefined): SidePanelTabs
 {
 	const into = at === undefined ? null : groupOf(side, at);
 	if (into === null)
@@ -106,7 +109,7 @@ function attachTab(side: SidePanelTabs, tab: PaneKind, at: PaneKind | undefined)
 }
 
 /** Opens `kind` as a tab, after the ones already in the strip that holds `at` (the main one without it), and shows it. */
-export function pickTab(side: SidePanelTabs | null, kind: PaneKind, at?: PaneKind): SidePanelTabs
+export function pickTab(side: SidePanelTabs | null, kind: PaneId, at?: PaneId): SidePanelTabs
 {
 	const panel = side ?? emptySidePanel();
 	return {
@@ -119,12 +122,12 @@ export function pickTab(side: SidePanelTabs | null, kind: PaneKind, at?: PaneKin
  * Takes `tab` out of its strip, whose shown tab hands over to the one after it, else the one before. A group goes with
  * its last tab, and the first group takes over a main strip left empty.
  */
-function withoutTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
+function withoutTab(side: SidePanelTabs, tab: PaneId): SidePanelTabs
 {
 	const strip = groupOf(side, tab);
 	const before = strip?.tabs ?? side.tabs;
 	const tabs = before.filter((id) => id !== tab);
-	const front = (shown: PaneKind) => (shown === tab ? (tabs[before.indexOf(tab)] ?? tabs.at(-1) ?? shown) : shown);
+	const front = (shown: PaneId) => (shown === tab ? (tabs[before.indexOf(tab)] ?? tabs.at(-1) ?? shown) : shown);
 	if (strip !== null)
 	{
 		const shown = front(strip.front);
@@ -169,12 +172,12 @@ function withoutTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
 /** A tile that goes with the last tab of its strip (`to` is null), or takes another name. */
 export interface TileStep
 {
-	from: PaneKind;
-	to: PaneKind | null;
+	from: PaneId;
+	to: PaneId | null;
 }
 
 /** What taking `closing` out of their strips does to the panel's tiles, in order. */
-export function tileStepsWithout(side: SidePanelTabs, closing: readonly PaneKind[]): TileStep[]
+export function tileStepsWithout(side: SidePanelTabs, closing: readonly PaneId[]): TileStep[]
 {
 	const steps: TileStep[] = [];
 	let panel = side;
@@ -225,7 +228,7 @@ export function tileStepsWithout(side: SidePanelTabs, closing: readonly PaneKind
 /** Takes `closing` out of the layout's tiles, step for step with the tabs. */
 export function tilesWithout(
 	side: SidePanelTabs,
-	closing: readonly PaneKind[],
+	closing: readonly PaneId[],
 ): (state: PaneLayoutState) => PaneLayoutState
 {
 	return (state) =>
@@ -236,7 +239,7 @@ export function tilesWithout(
 }
 
 /** Tears `tab` out into a group of its own (upstream `tileSidePanelTab`); a strip's only tab already has its tile. */
-export function tileTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
+export function tileTab(side: SidePanelTabs, tab: PaneId): SidePanelTabs
 {
 	if (!holdsTab(side, tab) || stripIn(side, tileOfTab(side, tab)).tabs.length === 1) return side;
 	const rest = withoutTab(side, tab);
@@ -258,7 +261,7 @@ export function tileTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
  * Puts `tab` in the strip that holds `at`, or the main one without it, and shows it there (upstream
  * `untileSidePanelPane`). A pane with a tile of its own outside the panel becomes a tab the same way.
  */
-export function untileTab(side: SidePanelTabs, tab: PaneKind, at?: PaneKind): SidePanelTabs
+export function untileTab(side: SidePanelTabs, tab: PaneId, at?: PaneId): SidePanelTabs
 {
 	if (at !== undefined && !holdsTab(side, at)) throw new Error(`No side panel strip holds ${at}`);
 	const into = at === undefined ? "launcher" : tileOfTab(side, at);
@@ -273,11 +276,7 @@ export function untileTab(side: SidePanelTabs, tab: PaneKind, at?: PaneKind): Si
  * The tile that takes focus over when `closed` goes and its tabs live on in the panel (upstream's `focusHeirOf`): the one
  * its tab joined, else the one that kept its group's other tabs, else the main one. Null for any other tile.
  */
-export function focusHeirOf(
-	previous: SidePanelTabs | null,
-	side: SidePanelTabs | null,
-	closed: TileId,
-): PaneKind | null
+export function focusHeirOf(previous: SidePanelTabs | null, side: SidePanelTabs | null, closed: TileId): PaneId | null
 {
 	if (side === null || side.hidden || closed === "chat") return null;
 	const group = previous?.groups.find((other) => other.tile === closed);
@@ -294,11 +293,11 @@ export function focusHeirOf(
  */
 export function registeredTabs(
 	side: SidePanelTabs,
-	has: (kind: PaneKind) => boolean,
-	placed: (tile: PaneKind) => boolean,
+	has: (kind: PaneId) => boolean,
+	placed: (tile: PaneId) => boolean,
 ): SidePanelTabs | null
 {
-	const isTab = (kind: PaneKind) => kind !== "launcher" && has(kind);
+	const isTab = (kind: PaneId) => kind !== "launcher" && has(kind);
 	const isPlaced = (group: SidePanelGroup) => group.tabs.some(isTab) && placed(group.tile);
 	if (side.tabs.every(isTab) && side.groups.every((group) => isPlaced(group) && group.tabs.every(isTab))) return side;
 	const groups = side.groups.filter(isPlaced).map((group) =>
@@ -327,12 +326,12 @@ export function registeredTabs(
 /** The groups whose tile is named after a pane no longer registered, each with a tab of its own to be named after. */
 export function staleGroupNames(
 	side: SidePanelTabs,
-	has: (kind: PaneKind) => boolean,
-	taken: readonly PaneKind[],
+	has: (kind: PaneId) => boolean,
+	taken: readonly PaneId[],
 ): Array<
 {
-	from: PaneKind;
-	to: PaneKind;
+	from: PaneId;
+	to: PaneId;
 }>
 {
 	return side.groups.flatMap(({tile, tabs}) =>
@@ -350,7 +349,7 @@ export function staleGroupNames(
 }
 
 /** Names the group in the tile `from` after `to`, keeping its tabs. */
-export function renameGroup(side: SidePanelTabs, from: PaneKind, to: PaneKind): SidePanelTabs
+export function renameGroup(side: SidePanelTabs, from: PaneId, to: PaneId): SidePanelTabs
 {
 	return {
 		...side,
@@ -367,7 +366,7 @@ export function renameGroup(side: SidePanelTabs, from: PaneKind, to: PaneKind): 
 }
 
 /** Shows `tab` in the strip that holds it. */
-export function selectTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
+export function selectTab(side: SidePanelTabs, tab: PaneId): SidePanelTabs
 {
 	const strip = groupOf(side, tab);
 	if (strip !== null)
@@ -394,7 +393,7 @@ export function selectTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs
  * Closes one tab; the shown tab hands over to the one after it, else the one before. Null once no tab is left,
  * which closes the panel; closing `"launcher"` so closes an empty panel and leaves one with tabs alone.
  */
-export function closeTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs | null
+export function closeTab(side: SidePanelTabs, tab: PaneId): SidePanelTabs | null
 {
 	const rest = withoutTab(side, tab);
 	return rest.tabs.length === 0 && rest.groups.length === 0 ? null : rest;
@@ -404,7 +403,7 @@ export function closeTab(side: SidePanelTabs, tab: PaneKind): SidePanelTabs | nu
  * Closes several tabs of one strip at once and shows `front`, or the strip's last tab left when `front` was one of them.
  * Null once no tab is left, which closes the panel.
  */
-export function closeTabs(side: SidePanelTabs, closing: readonly PaneKind[], front: PaneKind): SidePanelTabs | null
+export function closeTabs(side: SidePanelTabs, closing: readonly PaneId[], front: PaneId): SidePanelTabs | null
 {
 	const strip = holdsTab(side, front) ? stripIn(side, tileOfTab(side, front)).tabs : side.tabs;
 	const shown =
@@ -430,7 +429,7 @@ export function orderStrip(side: SidePanelTabs, strip: readonly string[]): SideP
 			return [...side.order.filter((stored) => stored !== pane && paneOfStripId(stored).pane === pane), id];
 		return strip.includes(pane) ? [id] : [id, pane];
 	});
-	const sorted = (tabs: readonly PaneKind[]) =>
+	const sorted = (tabs: readonly PaneId[]) =>
 		tabs.every((tab) => panes.includes(tab)) ? tabs.toSorted((a, b) => panes.indexOf(a) - panes.indexOf(b)) : tabs;
 	return {
 		...side,
@@ -634,20 +633,20 @@ function placeInOrder(id: string, order: readonly string[]): number
  * only the pages do. The places a pane's pages hold are filled in the pane's own order (upstream's `Hp`).
  */
 export function flattenStrip(
-	stripIds: readonly PaneKind[],
+	stripIds: readonly PaneId[],
 	order: readonly string[],
-	pages: Partial<Record<PaneKind, PanePages>>,
+	pages: Partial<Record<PaneId, PanePages>>,
 ): string[]
 {
 	const flat = stripIds.flatMap((kind) =>
 	{
-		const prefix = PANE_PAGE_PREFIX[kind];
+		const prefix = PANE_PAGE_PREFIX[paneKindOf(kind)];
 		const paged = pages[kind];
 		if (prefix === undefined || paged === undefined || paged.tabs.length === 0) return [kind];
 		const ids = paged.tabs.map((tab) => `${prefix}${tab.id}`);
 		return paged.activeId === null || paged.showPaneTab ? [kind, ...ids] : ids;
 	});
-	const pagesOf = (pane: PaneKind) =>
+	const pagesOf = (pane: PaneId) =>
 		flat.filter((id) =>
 		{
 			const at = paneOfStripId(id);
@@ -664,9 +663,9 @@ export function flattenStrip(
 }
 
 /** The strip id of the shown tab: the shown pane's active page, else the pane's own tab. */
-export function shownStripId(shown: PaneKind, pages: Partial<Record<PaneKind, PanePages>>): string
+export function shownStripId(shown: PaneId, pages: Partial<Record<PaneId, PanePages>>): string
 {
-	const prefix = PANE_PAGE_PREFIX[shown];
+	const prefix = PANE_PAGE_PREFIX[paneKindOf(shown)];
 	const activeId = pages[shown]?.activeId ?? null;
 	return prefix === undefined || activeId === null ? shown : `${prefix}${activeId}`;
 }
@@ -674,7 +673,7 @@ export function shownStripId(shown: PaneKind, pages: Partial<Record<PaneKind, Pa
 /** The pane a strip id belongs to, and the page it names there; a pane's own tab names none. */
 export function paneOfStripId(id: string):
 {
-	pane: PaneKind;
+	pane: PaneId;
 	page: string | null;
 }
 {
@@ -688,7 +687,7 @@ export function paneOfStripId(id: string):
 			};
 	}
 	return {
-		pane: PaneKindSchema.parse(id),
+		pane: PaneIdSchema.parse(id),
 		page: null,
 	};
 }

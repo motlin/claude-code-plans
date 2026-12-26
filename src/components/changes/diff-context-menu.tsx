@@ -1,5 +1,5 @@
 import {getSingularPatch} from "@pierre/diffs";
-import {type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 
 import {writeClipboardText} from "../../lib/clipboard";
 import {attachContext, type ContextAttachment} from "../../lib/context-attach";
@@ -12,6 +12,7 @@ import {SELECTION_BAR_CLASS, SelectionBarButton} from "../transcript-selection-b
 import {findScrollContainer} from "../scroll-container";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "../ui/menu";
 import {useAnyMenuOpen} from "../ui/menu-open-count";
+import {RepoTileContext} from "./repo-tile-context";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 
 /** The diff lines a right-click lands on: the selection inside the diff, or the clicked line. */
@@ -337,6 +338,7 @@ export function DiffContextMenu({
 	const fileDiff = useMemo(() => (patch === null ? null : getSingularPatch(patch)), [patch]);
 	const [target, setTarget] = useState<DiffLineSelection | null>(null);
 	const [chip, setChip] = useState<SelectionChip | null>(null);
+	const tileId = useContext(RepoTileContext);
 	const toast = useToast();
 	const menuOpen = useAnyMenuOpen();
 	const pending = usePendingChip();
@@ -355,6 +357,7 @@ export function DiffContextMenu({
 			sessionId,
 			{
 				path,
+				tileId,
 				side: anchored.side,
 				line: anchored.line,
 				endLine: anchored.endLine,

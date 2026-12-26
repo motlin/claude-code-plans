@@ -1,16 +1,19 @@
 import {useSyncExternalStore} from "react";
 import type {DiffSide} from "./diff-comments";
+import type {DiffTileId} from "./pane-layout";
 
 /*
  * claude.ai/code's diff scroll target: the `diff-annotations` store's `scrollTargetBySession` (cc8941b7b
  * `scrollToAnnotation` / `clearScrollTarget`), kept in memory. The nonce makes a repeat request for the same target fire
- * again. Local has one Changes pane per session, so upstream's `tileId` drops out.
+ * again. A target is for the cwd's Changes pane unless its `tileId` names another repository's.
  */
 
 export interface DiffScrollTarget
 {
 	filePath: string;
 	nonce: number;
+	/** Another repository's Changes tile; the cwd's without it. */
+	tileId?: DiffTileId;
 	fuzzy?: true;
 	anchor?:
 	{
@@ -27,12 +30,13 @@ function notify(): void
 	for (const listener of listeners) listener();
 }
 
-/** Upstream `scrollToAnnotation(session, filePath, {fuzzy?, anchor?})`. */
+/** Upstream `scrollToAnnotation(session, filePath, {tileId?, fuzzy?, anchor?})`. */
 export function scrollToDiffLine(
 	sessionId: string,
 	filePath: string,
 	options?:
 	{
+		tileId?: DiffTileId | undefined;
 		fuzzy?: boolean;
 		anchor?:
 		{
@@ -47,6 +51,10 @@ export function scrollToDiffLine(
 		{
 			filePath,
 			nonce: (targets.get(sessionId)?.nonce ?? 0) + 1,
+			...(options?.tileId !== undefined &&
+			{
+				tileId: options.tileId,
+			}),
 			...(options?.fuzzy === true &&
 			{
 				fuzzy: true,

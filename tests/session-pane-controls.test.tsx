@@ -3,7 +3,7 @@
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {useContext, useEffect, useMemo, useRef, useState} from "react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {useBackgroundTasksOpener} from "../src/components/background-tasks-opener-context";
 import
@@ -27,7 +27,16 @@ import {ToastProvider} from "../src/components/toast";
 import {sessionQueryKeys} from "../src/lib/api/sessions";
 import {pushedTaskAgent} from "../src/lib/background-task-focus";
 import type {BackgroundTaskGroups} from "../src/lib/background-tasks";
-import {loadSidePanelTabs, type PaneKind, saveSidePanelTabs} from "../src/lib/pane-layout";
+import
+{
+	changesTileId,
+	defaultPaneLayout,
+	loadSidePanelTabs,
+	openPane,
+	type PaneKind,
+	savePaneLayout,
+	saveSidePanelTabs,
+} from "../src/lib/pane-layout";
 import
 {
 	askSideChat,
@@ -966,6 +975,7 @@ function renderControls(
 					<OpenAsTile kind="links" />
 					<TogglePane kind="links" />
 					<TogglePane kind="terminal" />
+					<TogglePane kind="changes" />
 				</TileHost>
 			</SettingsProvider>
 		</QueryClientProvider>,
@@ -1241,7 +1251,7 @@ describe("SessionPaneControls", () =>
 			{
 				closed:
 				{
-					buttons: ["Side panel", null, null, null],
+					buttons: ["Side panel", null, null, null, null],
 					expanded: "false",
 				},
 				announcedBefore: "",
@@ -3516,6 +3526,63 @@ describe("SessionPaneControls", () =>
 						tabs: [],
 					},
 				],
+			},
+		);
+	});
+
+	it("holds a repository's Changes as its own tab, named by the repository, and closes every Changes tab with the toggle", async () =>
+	{
+		const peer = changesTileId("/w/peer");
+		const definition = (title: string) => (
+		{
+			title,
+			render: () => <p>{`${title} pane body`}</p>,
+		});
+		onTestFinished(
+			registerPane(
+				"changes",
+				{
+					...definition("Changes"),
+					forRepo: (root) => definition(`Changes: ${root}`),
+				},
+			),
+		);
+		saveSidePanelTabs(
+			"side-panel",
+			{
+				tabs: ["changes", peer],
+				active: peer,
+				order: [],
+				hidden: false,
+				groups: [],
+			},
+		);
+		savePaneLayout("side-panel", openPane(defaultPaneLayout(), "launcher"));
+		renderControls();
+		await settle();
+		const restored = stripTabs();
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Toggle changes",
+				},
+			),
+		);
+		await settle();
+
+		expect(
+			{
+				restored,
+				toggled: stripTabs(),
+			},
+		).toStrictEqual(
+			{
+				restored: [
+					["Changes", false],
+					["Changes: /w/peer", true],
+				],
+				toggled: [],
 			},
 		);
 	});

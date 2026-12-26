@@ -1,4 +1,4 @@
-import {type RefObject, useEffect, useRef} from "react";
+import {type RefObject, useContext, useEffect, useRef} from "react";
 
 import {scrollToFinding} from "../../lib/changes-review";
 import type {ReviewFindingStatus} from "../../lib/report-findings";
@@ -12,6 +12,7 @@ import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disa
 import {DisabledReason} from "../ui/disabled-reason";
 import {Icon} from "../ui/icon";
 import {TOOLBAR_FOCUS_RING} from "../ui/toolbar-focus-ring";
+import {RepoTileContext} from "./repo-tile-context";
 
 /** Upstream `U`: the Changes pane subheader around the bar. */
 const SUBHEADER_CLASS = "epitaxy-panel-subheader shrink-0 bg-alpha-1";
@@ -147,6 +148,7 @@ export function ChangesFindingsBar({
 	// Upstream `fK(..., {keyboardOnly: true})`: focus inside the bar arrived by keyboard.
 	const keyboardInside = useRef(false);
 	const roving = useRovingToolbar(TOOLBAR_ROVING_OPTIONS);
+	const tileId = useContext(RepoTileContext);
 	const currentId = useCurrentReviewFinding(sessionId);
 	const total = findings.length;
 	const shown = total > 0;
@@ -220,7 +222,7 @@ export function ChangesFindingsBar({
 		const target = findings[to];
 		if (target === undefined) return;
 		setCurrentReviewFinding(sessionId, target.id);
-		scrollToFinding(sessionId, target);
+		scrollToFinding(sessionId, target, tileId);
 	}
 
 	const previousDisabled = index <= 0;

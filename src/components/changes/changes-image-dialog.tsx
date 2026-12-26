@@ -17,6 +17,8 @@ export interface ViewedImage
 	file: SessionDiffFile;
 	sessionId: string;
 	scopeKey: string;
+	/** The root of the repository the pane shows, when it isn't the cwd's. */
+	repo: string | undefined;
 	/** False while the dialog animates out, which still draws the file. */
 	open: boolean;
 }
@@ -66,10 +68,10 @@ export function ChangesImageDialog({
 }
 
 /** Upstream `ul`'s body: both sides of a changed image, or the one side an added or deleted image has. */
-function ImageSides({file, sessionId, scopeKey}: ViewedImage)
+function ImageSides({file, sessionId, scopeKey, repo}: ViewedImage)
 {
 	const {path, oldPath, status} = file;
-	const {data, isError} = useQuery(sessionDiffFileImagesQueryOptions(sessionId, scopeKey, path));
+	const {data, isError} = useQuery(sessionDiffFileImagesQueryOptions(sessionId, scopeKey, path, repo));
 	const images =
 		data ??
 		(isError

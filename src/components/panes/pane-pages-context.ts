@@ -1,6 +1,6 @@
 import {createContext, type ReactNode, useContext, useLayoutEffect} from "react";
 
-import type {PaneKind} from "../../lib/pane-layout";
+import type {PaneId} from "../../lib/pane-layout";
 import type {PanePages} from "../../lib/side-panel-tabs";
 
 /** One of a pane's own tabs as the side panel strip draws it. */
@@ -68,7 +68,7 @@ export interface PublishedPages extends PanePages
 export interface PanePagesApi
 {
 	/** Puts the pane's pages in the strip in its place; null takes them out, which brings its own tab back. */
-	register: (kind: PaneKind, pages: PublishedPages | null) => void;
+	register: (kind: PaneId, pages: PublishedPages | null) => void;
 	/**
 	 * Whether the pane is in sight: the shown tab of a panel that is not hidden. One that publishes pages stays mounted
 	 * behind another tab, and every mounted pane stays so while the Side panel toggle hides the panel.
@@ -82,7 +82,7 @@ export interface PanePagesApi
 export const PanePagesContext = createContext<PanePagesApi | null>(null);
 
 /** Keeps `pages` published to the side panel's strip while the pane is one of its tabs; memoize them. */
-export function usePublishPages(kind: PaneKind, pages: PublishedPages | null): void
+export function usePublishPages(kind: PaneId, pages: PublishedPages | null): void
 {
 	const register = useContext(PanePagesContext)?.register;
 	useLayoutEffect(() =>

@@ -16,6 +16,7 @@ import type {SessionDiffResponse} from "../src/lib/api/session-diff";
 import {registerComposer, takeContextChips} from "../src/lib/context-attach";
 import
 {
+	type DiffCommentTarget,
 	clearDiffComments,
 	discardDiffCommentDraft,
 	getDiffCommentEditing,
@@ -24,7 +25,7 @@ import
 	saveDiffComment,
 } from "../src/lib/diff-comments";
 import {clearDiffScrollTarget, diffScrollTarget} from "../src/lib/diff-scroll-target";
-import type {PaneKind} from "../src/lib/pane-layout";
+import {changesTileId, type PaneId} from "../src/lib/pane-layout";
 import {installLocalStorage} from "./fake-storage";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
 
@@ -111,6 +112,7 @@ function renderPane(
 	extra: ReactNode = null,
 	host: PaneHostApi | null = null,
 	diff: SessionDiffResponse = DIFF,
+	repo?: string,
 )
 {
 	return render(
@@ -126,6 +128,7 @@ function renderPane(
 						}}
 						scope="uncommitted"
 						sessionId={SESSION}
+						repo={repo}
 						cwd="/repo"
 					/>
 					<Composer variant="session" draftKey={SESSION} onSend={onSend} />
@@ -718,14 +721,21 @@ describe("Changes pane line comments", () =>
 
 describe("Changes pane saved comments", () =>
 {
-	function saveComment(container: HTMLElement, text: string): HTMLElement
+	function saveComment(
+		container: HTMLElement,
+		text: string,
+		file: Pick<DiffCommentTarget, "path" | "tileId"> =
+		{
+			path: "src/greet.ts",
+		},
+	): HTMLElement
 	{
 		act(() =>
 		{
 			openDiffCommentDraft(
 				SESSION,
 				{
-					path: "src/greet.ts",
+					...file,
 					side: "additions",
 					line: 5,
 				},
@@ -1019,7 +1029,7 @@ describe("Changes pane saved comments", () =>
 
 	describe("revealing a queued comment from its tray tile (upstream onClickAnnotation)", () =>
 	{
-		const openPane = vi.fn<(kind: PaneKind) => void>();
+		const openPane = vi.fn<(kind: PaneId) => void>();
 		const host: PaneHostApi =
 		{
 			layout: {} as PaneHostApi["layout"],
@@ -1095,6 +1105,30 @@ describe("Changes pane saved comments", () =>
 			const saved = saveComment(container, "Rename");
 			fireEvent.click(tileLink());
 			expect(revealed(saved)).toStrictEqual(REVEALED);
+		});
+
+		it("opens another repository's own pane for its comment, which names the file by its absolute path", () =>
+		{
+			const {container} = renderPane(undefined, null, host, undefined, "/w/peer");
+			const file =
+			{
+				path: "/w/peer/src/greet.ts",
+				tileId: changesTileId("/w/peer"),
+			};
+			const saved = saveComment(container, "Rename", file);
+			fireEvent.click(tileLink());
+			expect(revealed(saved)).toStrictEqual(
+				{
+					...REVEALED,
+					opened: [[file.tileId]],
+					target:
+					{
+						...REVEALED.target,
+						filePath: file.path,
+						tileId: file.tileId,
+					},
+				},
+			);
 		});
 
 		it("does the same on Enter on the focused tile", () =>

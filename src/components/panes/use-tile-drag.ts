@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from "react";
 
-import type {LayoutNode, PaneKind, PaneLayoutState, StackNode, TileId} from "../../lib/pane-layout";
+import type {LayoutNode, PaneId, PaneLayoutState, StackNode, TileId} from "../../lib/pane-layout";
 import
 {
 	applyTileDrop,
@@ -134,7 +134,7 @@ export function useTileDrag(
 	layout: PaneLayoutState,
 	update: (fn: LayoutUpdate) => void,
 	/** Puts a pane's tile in the side panel strip it was dropped on. */
-	join: (tileId: PaneKind, drop: StripDrop) => void,
+	join: (tileId: PaneId, drop: StripDrop) => void,
 ): TileDrag
 {
 	const [dragging, setDragging] = useState<TileId | null>(null);

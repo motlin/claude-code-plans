@@ -758,6 +758,75 @@ describe("handleSessionDiffRequest", () =>
 		expect([body.root, calls]).toStrictEqual([repository, []]);
 	});
 
+	it("lists only the named repository's edits in session-edit scopes, by paths from its root", async () =>
+	{
+		insertSession(repository);
+		const overrides: Partial<SessionDiffHandlerDependencies> =
+		{
+			readRecords: async () =>
+				Promise.resolve([
+					userPrompt("prompt-1", "Edit both"),
+					writeResult("result-1", join(repository, "notes.md"), "first\n"),
+					writeResult("result-2", "/w/peer/src/a.ts", "peer\n"),
+					// A repository nested in the peer's directory is another repository.
+					writeResult("result-3", "/w/peer/nested/b.ts", "nested\n"),
+				]),
+			readEditedFilePaths: async () =>
+				Promise.resolve([join(repository, "notes.md"), "/w/peer/src/a.ts", "/w/peer/nested/b.ts"]),
+			resolveRepoRoot: async (directory) => Promise.resolve(directory === "/w/peer/src" ? "/w/peer" : directory),
+		};
+		const listed = async (parameters: Record<string, string>) =>
+		{
+			const {root, files} = await diffBody(
+				await handleSessionDiffRequest(SESSION_ID, query(parameters), dependencies(overrides)),
+			);
+			return {
+				root,
+				paths: files.map(({path}) => path),
+			};
+		};
+
+		expect(
+			{
+				session: await listed(
+					{
+						scope: "session",
+						repo: "/w/peer",
+					},
+				),
+				turn: await listed(
+					{
+						scope: "turn:prompt-1",
+						repo: "/w/peer",
+					},
+				),
+				withoutRepo: await listed(
+					{
+						scope: "session",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				session:
+				{
+					root: "/w/peer",
+					paths: ["src/a.ts"],
+				},
+				turn:
+				{
+					root: "/w/peer",
+					paths: ["src/a.ts"],
+				},
+				withoutRepo:
+				{
+					root: repository,
+					paths: ["notes.md", "/w/peer/nested/b.ts", "/w/peer/src/a.ts"],
+				},
+			},
+		);
+	});
+
 	it("returns 404 for an unknown turn", async () =>
 	{
 		insertSession(repository);

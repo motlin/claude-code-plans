@@ -7,7 +7,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {ChangesPane, ChangesPaneView} from "../src/components/changes/changes-pane";
 import {ToastProvider} from "../src/components/toast";
 import type {SessionDiffResponse, SessionDiffScopesResponse} from "../src/lib/api/session-diff";
-import {PANE_LAYOUT_STORAGE_KEY, defaultPaneLayout} from "../src/lib/pane-layout";
+import {requestChangesScope} from "../src/lib/changes-scope-request";
+import
+{
+	changesTileId,
+	defaultPaneLayout,
+	loadChangesScope,
+	PANE_LAYOUT_STORAGE_KEY,
+	saveChangesScope,
+} from "../src/lib/pane-layout";
 import {installLocalStorage} from "./fake-storage";
 
 function commit(index: number, subject: string)
@@ -464,13 +472,14 @@ describe("ChangesPane scope", () =>
 		);
 	});
 
-	function renderPane(queryClient = new QueryClient())
+	function renderPane(queryClient = new QueryClient(), repo?: string)
 	{
 		render(
 			<QueryClientProvider client={queryClient}>
 				<ToastProvider>
 					<ChangesPane
 						sessionId="s1"
+						repo={repo}
 						chrome={
 						{
 							controls: null,
@@ -490,10 +499,13 @@ describe("ChangesPane scope", () =>
 			store as Record<
 				string,
 				{
-					changesScope?: string;
+					changesScopes?:
+					{
+						changes?: string;
+					};
 				}
 			>
-		)["s1"]?.changesScope;
+		)["s1"]?.changesScopes?.changes;
 	}
 
 	function diffQueryKeys(queryClient: QueryClient): unknown[]
@@ -579,6 +591,35 @@ describe("ChangesPane scope", () =>
 		);
 	});
 
+	it("reads another repository's diff in the scope kept for its own tile, deaf to requests for the cwd's", async () =>
+	{
+		saveChangesScope("s1", "changes", "session");
+		saveChangesScope("s1", changesTileId("/w/peer"), "uncommitted");
+		const queryClient = renderPane(new QueryClient(), "/w/peer");
+		await waitFor(() =>
+		{
+			expect(fetchedScopes).toEqual(["uncommitted"]);
+		});
+		act(() =>
+		{
+			requestChangesScope("s1", "branch");
+		});
+
+		expect(
+			{
+				toolbars: screen.getAllByRole("toolbar").map((toolbar) => toolbar.getAttribute("aria-label")),
+				keys: diffQueryKeys(queryClient),
+				scopes: [loadChangesScope("s1", "changes"), loadChangesScope("s1", changesTileId("/w/peer"))],
+			},
+		).toStrictEqual(
+			{
+				toolbars: ["Changes: peer controls"],
+				keys: [["sessions", "s1", "diff", "/w/peer", "uncommitted", false]],
+				scopes: ["branch", "uncommitted"],
+			},
+		);
+	});
+
 	it("starts from the persisted scope", async () =>
 	{
 		localStorage.setItem(
@@ -588,7 +629,10 @@ describe("ChangesPane scope", () =>
 					s1:
 					{
 						...defaultPaneLayout(),
-						changesScope: "session",
+						changesScopes:
+						{
+							changes: "session",
+						},
 					},
 				},
 			),
@@ -609,7 +653,10 @@ describe("ChangesPane scope", () =>
 					s1:
 					{
 						...defaultPaneLayout(),
-						changesScope: "commit:deadbee",
+						changesScopes:
+						{
+							changes: "commit:deadbee",
+						},
 					},
 				},
 			),

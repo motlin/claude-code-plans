@@ -1,7 +1,7 @@
 import {type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {flushSync} from "react-dom";
 
-import type {PaneKind, StackNode} from "../../lib/pane-layout";
+import type {PaneId, StackNode} from "../../lib/pane-layout";
 import {resolveTileDrop, type TileDropTarget} from "../../lib/tile-drop";
 import {findStripDrop, isHeldAtCollapse, markStripDrop, type StripDrop} from "./strip-drop";
 import {measureRects, type Point} from "./use-tile-drag";
@@ -12,21 +12,21 @@ interface TearOutHost
 	/** Collapses the expanded pane; null when none is expanded. */
 	collapse: (() => void) | null;
 	/** The layout `tab` leaves behind, and the name its old tile has there. */
-	without: (tab: PaneKind) =>
+	without: (tab: PaneId) =>
 	{
 		root: StackNode;
-		renamed: PaneKind | null;
+		renamed: PaneId | null;
 	};
 	/** The strip `tab` is in now, by its front. */
-	stripOf: (tab: PaneKind) => string;
+	stripOf: (tab: PaneId) => string;
 	/** Gives `tab` a tile of its own at `target`. */
-	place: (tab: PaneKind, target: TileDropTarget) => void;
-	join: (tab: PaneKind, drop: StripDrop) => void;
+	place: (tab: PaneId, target: TileDropTarget) => void;
+	join: (tab: PaneId, drop: StripDrop) => void;
 }
 
 export interface TornTab
 {
-	pane: PaneKind;
+	pane: PaneId;
 	label: string;
 	/** Where the press on the tab began, in client space. */
 	start: Point;

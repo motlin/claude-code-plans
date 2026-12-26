@@ -10,6 +10,7 @@ import {ChangesImageDialog, type ViewedImage} from "./changes-image-dialog";
 export function useChangesImageDialog(
 	sessionId: string | undefined,
 	scopeKey: string,
+	repo: string | undefined,
 ):
 {
 	viewImage: ((file: SessionDiffFile) => void) | undefined;
@@ -40,6 +41,7 @@ export function useChangesImageDialog(
 								file,
 								sessionId,
 								scopeKey,
+								repo,
 								open: true,
 							},
 						);

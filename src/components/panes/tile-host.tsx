@@ -33,6 +33,7 @@ import {PaneCrashBoundary} from "./pane-crash-boundary";
 import
 {
 	closePane,
+	closePanes,
 	chatBesidePane,
 	CHAT_OVERFLOW_MIN_PX,
 	CHAT_SHELL_PADDING,
@@ -46,6 +47,7 @@ import
 	focusPane,
 	hiddenWhileExpanded,
 	holdsTab,
+	isDiffTile,
 	isNodeHidden,
 	leftEdgeTiles,
 	loadChangesScope,
@@ -55,7 +57,8 @@ import
 	minTileSize,
 	openPane,
 	overlayTile,
-	PaneKindSchema,
+	PaneIdSchema,
+	paneKindOf,
 	parseTileId,
 	rememberPaneFlex,
 	resizeDivider,
@@ -77,6 +80,7 @@ import
 	type Direction,
 	type LayoutNode,
 	type OpenPaneOptions,
+	type PaneId,
 	type PaneKind,
 	type PaneLayoutState,
 	renameTile,
@@ -150,13 +154,13 @@ import
 	SidePanelTileContext,
 	createPaneCloseGuards,
 	createPaneFiles,
-	isFilePaneKind,
+	isFilePane,
 	useSidePanel,
 	type ChatPanelAttributes,
 	type PaneHostApi,
 	type SidePanelApi,
 } from "./pane-host-context";
-import {type PaneDefinition, usePaneDefinitions} from "./pane-registry";
+import {type PaneDefinition, type PaneDefinitions, usePaneDefinitions} from "./pane-registry";
 import {TileRowEndContext} from "./tile-row-end-context";
 import type {StripDrop} from "./strip-drop";
 import {useTabTearOut} from "./use-tab-tear-out";
@@ -245,13 +249,13 @@ interface KeyboardMoveNotice
  */
 interface HostOverlay
 {
-	tileId: PaneKind;
+	tileId: PaneId;
 	drawn: DrawnOverlay | null;
 }
 
 interface DrawnOverlay
 {
-	tileId: PaneKind;
+	tileId: PaneId;
 	openedAt: number;
 	width: number;
 	reservePx: number;
@@ -263,10 +267,10 @@ interface InternalHost
 {
 	/** The new-session home (no session): the lone chat tile keeps the home's own spacing, without the shell inset. */
 	draft: boolean;
-	definitions: ReadonlyMap<PaneKind, PaneDefinition>;
+	definitions: PaneDefinitions;
 	/** The tiles of the tabs torn out of the side panel's main strip, also of a parked panel, and the tab each shows. */
-	groupFronts: ReadonlyMap<TileId, PaneKind>;
-	closeTile: (tile: PaneKind) => void;
+	groupFronts: ReadonlyMap<TileId, PaneId>;
+	closeTile: (tile: PaneId) => void;
 	layout: PaneLayoutState;
 	update: (fn: LayoutUpdate) => void;
 	/** The perpendicular Move key waiting for Enter. */
@@ -287,7 +291,7 @@ interface InternalHost
 	startDrag: (tileId: TileId, press: TilePress) => void;
 	/** Each non-root stack's element by `stackRectKey`, which the drag measures. */
 	stackElements: Map<string, HTMLElement>;
-	expanded: PaneKind | null;
+	expanded: PaneId | null;
 	/** Upstream `hiddenTileIds`: kept tiles other than the expanded one, mounted but inert and hidden. */
 	hidden: ReadonlySet<TileId>;
 	/** Each shell's line-mode edge attributes; empty outside line mode and while a tile is expanded. */
@@ -316,16 +320,16 @@ interface InternalHost
 	 */
 	resolved: ReadonlyMap<string, ResolvedNode> | null;
 	/** The pane just collapsed, whose Expand button takes focus back. */
-	collapsedRef: RefObject<PaneKind | null>;
+	collapsedRef: RefObject<PaneId | null>;
 	collapse: () => void;
 }
 
 /** The host's closes, and moves that remount a pane, which its guard can hold. */
 interface Closes extends Pick<PaneHostApi, "closePane">, Pick<SidePanelApi, "closeTab">
 {
-	closeTile: (tile: PaneKind) => void;
-	placeTab: (tab: PaneKind, target: TileDropTarget) => void;
-	joinStrip: (tabs: readonly PaneKind[], front: PaneKind, drop: StripDrop) => void;
+	closeTile: (tile: PaneId) => void;
+	placeTab: (tab: PaneId, target: TileDropTarget) => void;
+	joinStrip: (tabs: readonly PaneId[], front: PaneId, drop: StripDrop) => void;
 }
 
 function tileIdsOf(node: LayoutNode): TileId[]
@@ -333,7 +337,7 @@ function tileIdsOf(node: LayoutNode): TileId[]
 	return node.kind === "tile" ? [node.tileId] : node.children.flatMap(tileIdsOf);
 }
 
-function isPaneKind(tileId: TileId): tileId is PaneKind
+function isPane(tileId: TileId): tileId is PaneId
 {
 	return tileId !== "chat";
 }
@@ -346,11 +350,11 @@ const NO_GROUPS: readonly SidePanelGroup[] = [];
  */
 function pruneUnregistered(
 	state: PaneLayoutState,
-	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
+	definitions: PaneDefinitions,
 	groups: readonly SidePanelGroup[],
 ): PaneLayoutState
 {
-	const tiles = tileIdsOf(state.root).filter(isPaneKind);
+	const tiles = tileIdsOf(state.root).filter(isPane);
 	const groupTiles = tiles.includes("launcher")
 		? groups.filter(({tabs}) => tabs.some((tab) => definitions.has(tab))).map(({tile}) => tile)
 		: [];
@@ -389,7 +393,7 @@ function rememberResize(resizedIds: readonly TileId[]): LayoutUpdate
  * Opens a pane, with the first split taking the kind's remembered flex. Given the tile root's measured
  * width, the result makes room for the chat (upstream `tileHost.fitOpenedLayout`).
  */
-function openWithMemory(kind: PaneKind, widthPx: number | undefined, options?: OpenPaneOptions): LayoutUpdate
+function openWithMemory(kind: PaneId, widthPx: number | undefined, options?: OpenPaneOptions): LayoutUpdate
 {
 	return (state) =>
 		openPane(
@@ -440,7 +444,7 @@ function overlayShiftVars(reservePx: number): CSSProperties
 	};
 }
 
-function nodeTitle(node: LayoutNode, definitions: ReadonlyMap<PaneKind, PaneDefinition>): string
+function nodeTitle(node: LayoutNode, definitions: PaneDefinitions): string
 {
 	return tileIdsOf(node)
 		.map((tileId) => (tileId === "chat" ? "Chat" : (definitions.get(tileId)?.title ?? tileId)))
@@ -466,14 +470,14 @@ function structureKey(node: LayoutNode): string
 /** A null session id is the new-session draft: it keeps the default chat-only layout and never saves it. */
 function usePersistedLayout(
 	sessionId: string | null,
-	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
+	definitions: PaneDefinitions,
 	groups: readonly SidePanelGroup[],
 ):
 {
 	savedLayout: PaneLayoutState;
 	saveUpdate: (fn: LayoutUpdate) => void;
 	/** Renames a tile, keeping the saved panes that are not registered. */
-	renameSaved: (from: PaneKind, to: PaneKind) => void;
+	renameSaved: (from: PaneId, to: PaneId) => void;
 	loaded: boolean;
 }
 {
@@ -527,7 +531,7 @@ function usePersistedLayout(
 		[sessionId, definitions, groups],
 	);
 	const renameSaved = useCallback(
-		(from: PaneKind, to: PaneKind) =>
+		(from: PaneId, to: PaneId) =>
 		{
 			setEntry((prev) =>
 				prev.sessionId === sessionId && tileIdsOf(prev.layout.root).includes(from)
@@ -1155,9 +1159,9 @@ function PaneSurface({
 	definition,
 	host,
 }: {
-	kind: PaneKind;
+	kind: PaneId;
 	/** The kind the pane is drawn as: `launcher` for a side panel group, whose tab bodies name their own panes. */
-	surface: PaneKind;
+	surface: PaneId;
 	definition: PaneDefinition;
 	host: InternalHost;
 })
@@ -1254,7 +1258,7 @@ function PaneSurface({
 			// and the in-flow expanded pane is flat too (cc43287c9, 2026-11-21). Every tile is upstream's Panel (shared-37
 			// `RI`, 2026-12-19), grounded on surface-1; only session tiles and dialogs swap to bg-page.
 			className="relative isolate flex h-full min-w-0 flex-col bg-surface-1"
-			style={codeSurfaceStyle(surface, codeThemeVars)}
+			style={codeSurfaceStyle(paneKindOf(surface), codeThemeVars)}
 		>
 			<PaneCornersContext value={corners}>
 				{definition.header === "custom" ? (
@@ -1758,7 +1762,7 @@ function TileSlot({
 	const wrapEdge = wrapDropEdge(tileId, host.dropTarget);
 	const cellRef = useRef<HTMLDivElement | null>(null);
 	// Upstream's box-over-pane: the composer floats over the expanded pane instead of hiding with the chat.
-	const boxFloats = isPaneKind(tileId) && host.expanded === tileId && host.hidden.has("chat");
+	const boxFloats = isPane(tileId) && host.expanded === tileId && host.hidden.has("chat");
 	// Upstream's shell ref: adopt the host on mount; the cleanup snapshots and parks it if it is still here.
 	const adopt = useCallback(
 		(cell: HTMLDivElement | null) =>
@@ -1879,7 +1883,7 @@ function TileSlot({
 }
 
 /** Upstream's clip wrapper (c3afa59a6) and the slot the message box floats in, which follow the pane the tile shows. */
-function FloatingBoxSlot({dock, tileKind}: {dock: MessageBoxDock; tileKind: PaneKind})
+function FloatingBoxSlot({dock, tileKind}: {dock: MessageBoxDock; tileKind: PaneId})
 {
 	const kind = paneShownIn(useSidePanel().panel, tileKind);
 	return (
@@ -2156,7 +2160,7 @@ interface MessageBoxHost
 	/** An expanded pane covers the chat, so a reply that lands goes unseen. */
 	chatHidden: boolean;
 	/** The pane the box floats over, or null while the chat shows. */
-	floatsOver: PaneKind | null;
+	floatsOver: PaneId | null;
 }
 
 const MessageBoxContext = createContext<MessageBoxHost | null>(null);
@@ -2227,11 +2231,7 @@ export function MovingMessageBox({
 }
 
 /** What a pane tile draws: its own pane, or for a side panel group the panel, named after the tab in `front`. */
-function paneIn(
-	tile: PaneKind,
-	front: PaneKind | undefined,
-	definitions: ReadonlyMap<PaneKind, PaneDefinition>,
-): PaneDefinition | undefined
+function paneIn(tile: PaneId, front: PaneId | undefined, definitions: PaneDefinitions): PaneDefinition | undefined
 {
 	const panel = definitions.get("launcher");
 	if (front === undefined || panel === undefined) return definitions.get(tile);
@@ -2259,11 +2259,11 @@ function TileContent({
 })
 {
 	const front = host.groupFronts.get(tileId);
-	const definition = isPaneKind(tileId) ? paneIn(tileId, front, host.definitions) : undefined;
-	if (isPaneKind(tileId) && definition === undefined) return null;
+	const definition = isPane(tileId) ? paneIn(tileId, front, host.definitions) : undefined;
+	if (isPane(tileId) && definition === undefined) return null;
 	return createPortal(
 		<div style={CONTENTS_STYLE} inert={parked}>
-			{isPaneKind(tileId) && definition !== undefined ? (
+			{isPane(tileId) && definition !== undefined ? (
 				<TileRowEndContext value={host.expanded !== tileId && host.rowEnd.has(tileId)}>
 					<SidePanelTileContext value={front === undefined ? "launcher" : tileId}>
 						<PaneSurface
@@ -2339,7 +2339,7 @@ export function TileHost({
 	/** Null for the new-session home, which upstream's bare /code also renders as the lone chat tile. */
 	sessionId: string | null;
 	onExpandWithoutPane?: () => void;
-	requestedPane?: PaneKind | undefined;
+	requestedPane?: PaneId | undefined;
 	onRequestedPaneHandled?: (() => void) | undefined;
 	/** The wide title row variant (upstream `__gb__2285377532`); defaults to the local switch. */
 	wideTitleRow?: WideTitleRowVariant | null;
@@ -2399,7 +2399,7 @@ export function TileHost({
 		(): number | undefined => (phone ? undefined : rootRef.current?.getBoundingClientRect().width),
 		[phone],
 	);
-	const collapsedRef = useRef<PaneKind | null>(null);
+	const collapsedRef = useRef<PaneId | null>(null);
 	const collapse = useCallback(() =>
 	{
 		collapsedRef.current = layout.expanded;
@@ -2412,14 +2412,14 @@ export function TileHost({
 	 * keep the view.
 	 */
 	const dropPushedViews = useCallback(
-		(kinds: readonly PaneKind[]) =>
+		(kinds: readonly PaneId[]) =>
 		{
 			if (sessionId !== null && kinds.includes("background-tasks")) popTaskAgent(sessionId);
 		},
 		[sessionId],
 	);
 
-	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPaneKind), [layout.root]);
+	const openKinds = useMemo(() => tileIdsOf(layout.root).filter(isPane), [layout.root]);
 
 	const sideShown = openKinds.includes("launcher");
 	// A panel closed other than by the toggle (its Close button, its last tab) loses its tabs.
@@ -2450,7 +2450,15 @@ export function TileHost({
 		[sessionId, sideShown],
 	);
 	const sideTabOpen = useCallback(
-		(kind: PaneKind) => side !== null && kind !== "launcher" && holdsTab(side, kind),
+		(kind: PaneId) => side !== null && kind !== "launcher" && holdsTab(side, kind),
+		[side],
+	);
+	/** The side panel's tabs of one kind: several for Changes, one per repository. */
+	const sideTabsOf = useCallback(
+		(kind: PaneKind): PaneId[] =>
+			side === null || kind === "launcher"
+				? []
+				: [side, ...side.groups].flatMap(({tabs}) => tabs.filter((tab) => paneKindOf(tab) === kind)),
 		[side],
 	);
 	// Upstream's hidden panel only stops showing: its panes stay mounted, with their open files and unsaved edits. Their
@@ -2490,18 +2498,18 @@ export function TileHost({
 	{
 		const shown =
 			floatsOver === null ? openKinds.map((tile) => paneShownIn(sideShown ? side : null, tile)) : [floatsOver];
-		return shown.map((kind) =>
+		return shown.map((id) =>
 		{
 			const pane: ShownPane =
 			{
-				kind,
+				kind: paneKindOf(id),
 			};
-			const title = definitions.get(kind)?.title;
+			const title = definitions.get(id)?.title;
 			if (title !== undefined) pane.title = title;
-			const path = isFilePaneKind(kind) ? paneFiles.get(kind) : null;
+			const path = isFilePane(id) ? paneFiles.get(id) : null;
 			if (path !== null) pane.path = path;
-			if (kind === "changes" && sessionId !== null) pane.diffScope = loadChangesScope(sessionId);
-			if (kind === floatsOver) pane.fullScreen = true;
+			if (isDiffTile(id) && sessionId !== null) pane.diffScope = loadChangesScope(sessionId, id);
+			if (id === floatsOver) pane.fullScreen = true;
 			return pane;
 		});
 	};
@@ -2811,7 +2819,7 @@ export function TileHost({
 	const [stackElements] = useState(() => new Map<string, HTMLElement>());
 	/** Takes `tabs` out of the side panel's tiles; the panes left in a tile that takes another name stay mounted. */
 	const removeTabTiles = useCallback(
-		(panel: SidePanelTabs, tabs: readonly PaneKind[], then: LayoutUpdate = (state) => state) =>
+		(panel: SidePanelTabs, tabs: readonly PaneId[], then: LayoutUpdate = (state) => state) =>
 		{
 			for (const {from, to} of tileStepsWithout(panel, tabs)) if (to !== null) contentHosts.rename(from, to);
 			update((state) => then(tilesWithout(panel, tabs)(state)));
@@ -2820,7 +2828,7 @@ export function TileHost({
 	);
 	/** Asks the guards of the panes about to close. False when one holds the close, which then runs `proceed` itself. */
 	const beginClose = useCallback(
-		(kinds: readonly PaneKind[], proceed: () => void): boolean =>
+		(kinds: readonly PaneId[], proceed: () => void): boolean =>
 		{
 			if (closeGuards.hold(kinds, proceed)) return false;
 			dropPushedViews(kinds);
@@ -2830,7 +2838,7 @@ export function TileHost({
 	);
 	/** Closes tabs of the side panel, and the tiles that go with the last tab of a strip. */
 	const closeSideTabs = useCallback(
-		(tabs: readonly PaneKind[], front: PaneKind, strip?: readonly string[]) =>
+		(tabs: readonly PaneId[], front: PaneId, strip?: readonly string[]) =>
 		{
 			if (side === null) return;
 			dropPushedViews(tabs);
@@ -2841,7 +2849,7 @@ export function TileHost({
 	);
 	/** Closes a tile, unless one of its panes holds it: one of several side panel groups goes with its own tabs only. */
 	const closeTile = useCallback(
-		(tile: PaneKind) =>
+		(tile: PaneId) =>
 		{
 			const strip =
 				sideShown && side !== null && (tile === "launcher" || groupFronts.has(tile))
@@ -2855,7 +2863,7 @@ export function TileHost({
 	);
 	/** Gives `tab` a tile of its own at `target`, unless its pane holds the move, which remounts it. */
 	const placeTab = useCallback(
-		(tab: PaneKind, target: TileDropTarget) =>
+		(tab: PaneId, target: TileDropTarget) =>
 		{
 			if (side === null || closeGuards.hold([tab], () => closesRef.current?.placeTab(tab, target))) return;
 			setSide(tileTab(side, tab));
@@ -2865,11 +2873,11 @@ export function TileHost({
 	);
 	/** Makes `tabs` tabs of the strip a drag was dropped on, in the place it was dropped, unless a pane holds the move. */
 	const joinStrip = useCallback(
-		(tabs: readonly PaneKind[], front: PaneKind, drop: StripDrop) =>
+		(tabs: readonly PaneId[], front: PaneId, drop: StripDrop) =>
 		{
 			const {at, before, ids} = drop;
 			if (side === null) return;
-			const into = at === "" ? undefined : PaneKindSchema.parse(at);
+			const into = at === "" ? undefined : PaneIdSchema.parse(at);
 			// The strip can go while a guard holds the move.
 			if (into !== undefined && !holdsTab(side, into)) return;
 			if (closeGuards.hold(tabs, () => closesRef.current?.joinStrip(tabs, front, drop))) return;
@@ -3140,7 +3148,8 @@ export function TileHost({
 		{
 			layout,
 			openKinds,
-			isOpen: (kind) => openKinds.includes(kind) || (sideShown && sideTabOpen(kind)),
+			isOpen: (kind) =>
+				openKinds.some((id) => paneKindOf(id) === kind) || (sideShown && sideTabsOf(kind).length > 0),
 			// Upstream fits only user-initiated opens; an unprompted one may draw as an overlay instead.
 			openPane: (kind, options) =>
 			{
@@ -3162,11 +3171,15 @@ export function TileHost({
 						: [kind],
 				);
 				if (!beginClose(closing, () => closesRef.current?.closePane(...kinds))) return;
-				for (const kind of kinds)
+				const tabs = kinds.filter(sideTabOpen);
+				const tiles = kinds.filter((kind) => !sideTabOpen(kind));
+				if (side === null || tabs.length === 0)
 				{
-					if (sideTabOpen(kind)) sidePanel.closeTab(kind);
-					else update((state) => closePane(state, kind));
+					update((state) => closePanes(state, tiles));
+					return;
 				}
+				setSide(tabs.reduce<SidePanelTabs | null>((rest, tab) => rest && closeTab(rest, tab), side));
+				removeTabTiles(side, tabs, (state) => closePanes(state, tiles));
 			},
 			togglePane: (kind) =>
 			{
@@ -3175,23 +3188,33 @@ export function TileHost({
 					sidePanel.toggle();
 					return;
 				}
-				if (sideTabOpen(kind))
+				const tabs = sideTabsOf(kind);
+				// A strip's tile can be named after one of its tabs, which counts as a tab.
+				const tiles = openKinds.filter((id) => paneKindOf(id) === kind && !sideTabOpen(id));
+				const [firstTab] = tabs;
+				// Upstream `toggleSidePane`: shown tabs close, a tab behind another or in a hidden panel comes up.
+				const tabShown = tabs.some(
+					(tab) => sideShown && side !== null && stripIn(side, tileOfTab(side, tab)).active === tab,
+				);
+				if (firstTab !== undefined && tiles.length === 0 && !tabShown)
 				{
-					// Upstream `toggleSidePane`: the shown tab closes, a tab behind another or in a hidden panel comes up.
-					if (sideShown && side !== null && stripIn(side, tileOfTab(side, kind)).active === kind)
-						sidePanel.closeTab(kind);
-					else sidePanel.selectTab(kind);
+					sidePanel.selectTab(firstTab);
 					return;
 				}
 				// A closed pane's toggle (its shortcut, the palette) opens it as a side panel tab, as upstream's does.
-				if (!openKinds.includes(kind) && definitions.has("launcher"))
+				if (firstTab === undefined && tiles.length === 0 && definitions.has("launcher"))
 				{
 					sidePanel.addTab(kind);
 					return;
 				}
-				// While another pane is expanded, the toggle only collapses that one.
-				const closes = openKinds.includes(kind) && (layout.expanded === null || layout.expanded === kind);
-				if (closes && !beginClose([kind], () => closesRef.current?.closePane(kind))) return;
+				// While another pane is expanded, the toggle of an open tile only collapses that one.
+				const expanded =
+					layout.expanded === null ? null : paneShownIn(sideShown ? side : null, layout.expanded);
+				if (tiles.length === 0 ? tabShown : expanded === null || paneKindOf(expanded) === kind)
+				{
+					api.closePane(...tabs, ...tiles);
+					return;
+				}
 				const widthPx = fitWidth();
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
 			},
@@ -3203,6 +3226,9 @@ export function TileHost({
 			fitWidth,
 			sideShown,
 			sideTabOpen,
+			sideTabsOf,
+			setSide,
+			removeTabTiles,
 			sidePanel,
 			side,
 			definitions,
@@ -3210,7 +3236,7 @@ export function TileHost({
 			dropPushedViews,
 		],
 	);
-	const openRequestedPane = useEffectEvent((kind: PaneKind) =>
+	const openRequestedPane = useEffectEvent((kind: PaneId) =>
 	{
 		if (definitions.has(kind)) api.openPane(kind);
 		onRequestedPaneHandled?.();
@@ -3235,7 +3261,7 @@ export function TileHost({
 	const closeShownPane = useCallback((): boolean =>
 	{
 		const fallback = layout.expanded ?? (sideShown ? "launcher" : openKinds.at(-1));
-		const tile = isPaneKind(layout.focused) ? layout.focused : fallback;
+		const tile = isPane(layout.focused) ? layout.focused : fallback;
 		if (tile === undefined) return false;
 		const front = paneShownIn(sideShown ? side : null, tile);
 		if (sideShown && sideTabOpen(front)) sidePanel.closeTab(front);
@@ -3253,7 +3279,7 @@ export function TileHost({
 			collapse();
 			return true;
 		}
-		const target = isPaneKind(layout.focused) ? layout.focused : openKinds.at(-1);
+		const target = isPane(layout.focused) ? layout.focused : openKinds.at(-1);
 		if (target === undefined) return false;
 		// The keyboard expand hands focus into the pane even from the composer, which floats rather than hides.
 		expandFromRef.current = parseTileId(contentHosts.tileOf(document.activeElement));

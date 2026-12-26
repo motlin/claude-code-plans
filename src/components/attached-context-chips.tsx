@@ -522,7 +522,7 @@ function CommentChip({sessionId, comment}: {sessionId: string; comment: QueuedDi
 	// Upstream `d_` (onClickAnnotation): open the Changes pane, scroll to the comment and highlight it.
 	const open = () =>
 	{
-		host?.openPane("changes");
+		host?.openPane(comment.tileId ?? "changes");
 		revealDiffComment(sessionId, comment);
 	};
 	const where = diffCommentWhere(comment.path, comment.line, comment.endLine, comment.side === "deletions");

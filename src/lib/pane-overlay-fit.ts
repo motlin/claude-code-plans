@@ -1,4 +1,4 @@
-import {minTileSize, resolveFlexes, type PaneKind, type StackNode} from "./pane-layout";
+import {minTileSize, resolveFlexes, type PaneId, type StackNode} from "./pane-layout";
 
 /**
  * Upstream ca67f2c9d `pU(true)`, the line-mode tiles config the overlay maths runs on: `gap`, `padding`,
@@ -51,7 +51,7 @@ export function overlayFit({
 	spareWidth,
 }: {
 	root: StackNode;
-	tileId: PaneKind;
+	tileId: PaneId;
 	containerWidth: number;
 	spareWidth: number;
 }): OverlayFit | null

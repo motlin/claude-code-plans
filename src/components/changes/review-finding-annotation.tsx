@@ -1,3 +1,5 @@
+import {useContext} from "react";
+
 import {scrollToFinding} from "../../lib/changes-review";
 import type {ReviewFinding} from "../../lib/review-diff";
 import {setCurrentReviewFinding, useCurrentReviewFinding} from "../../lib/review-finding-cursor";
@@ -5,6 +7,7 @@ import {FindingCard} from "../finding-card";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
+import {RepoTileContext} from "./repo-tile-context";
 
 export interface FindingActions
 {
@@ -33,6 +36,7 @@ export function ReviewFindingAnnotation({
 	next?: ReviewFinding | null;
 })
 {
+	const tileId = useContext(RepoTileContext);
 	const current = useCurrentReviewFinding(sessionId) === finding.id;
 	return (
 		<div
@@ -77,7 +81,7 @@ export function ReviewFindingAnnotation({
 							onClick={() =>
 							{
 								setCurrentReviewFinding(sessionId, next.id);
-								scrollToFinding(sessionId, next);
+								scrollToFinding(sessionId, next, tileId);
 							}}
 							className={PANE_HEADER_ICON_BUTTON_CLASS}
 						>

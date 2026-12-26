@@ -183,7 +183,7 @@ describe("Changes entry points", () =>
 {
 	it("opens Changes on the branch scope from the branch strip's +N −M", () =>
 	{
-		saveChangesScope("strip-session", "uncommitted");
+		saveChangesScope("strip-session", "changes", "uncommitted");
 		inHost(
 			"strip-session",
 			<BranchStrip
@@ -222,7 +222,7 @@ describe("Changes entry points", () =>
 			{
 				before,
 				opened: screen.queryByTestId("changes-pane")?.textContent,
-				scope: loadChangesScope("strip-session"),
+				scope: loadChangesScope("strip-session", "changes"),
 				scopeRequests,
 			},
 		).toStrictEqual(
@@ -280,7 +280,7 @@ describe("Changes entry points", () =>
 		expect(
 			{
 				opened: screen.queryByTestId("changes-pane")?.textContent,
-				scope: loadChangesScope("turn-session"),
+				scope: loadChangesScope("turn-session", "changes"),
 				scopeRequests,
 			},
 		).toStrictEqual(
@@ -350,7 +350,7 @@ describe("Changes entry points", () =>
 		expect(
 			{
 				href: link.getAttribute("href"),
-				scope: loadChangesScope("banner-session"),
+				scope: loadChangesScope("banner-session", "changes"),
 				review: loadChangesReview("banner-session"),
 				scopeRequests,
 			},
@@ -376,7 +376,7 @@ describe("Changes entry points", () =>
 		expect(
 			{
 				target,
-				scope: loadChangesScope("deep-session"),
+				scope: loadChangesScope("deep-session", "changes"),
 				review: loadChangesReview("deep-session"),
 			},
 		).toStrictEqual(

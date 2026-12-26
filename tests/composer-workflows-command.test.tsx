@@ -11,7 +11,7 @@ import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-ho
 import {SessionBackgroundTasksOpener} from "../src/components/subagent-opener";
 import {ToastProvider} from "../src/components/toast";
 import type {BackgroundTask, BackgroundTaskGroups} from "../src/lib/background-tasks";
-import type {PaneKind} from "../src/lib/pane-layout";
+import type {PaneId} from "../src/lib/pane-layout";
 import
 {
 	BUILTIN_SLASH_COMMANDS,
@@ -80,10 +80,10 @@ const GROUPS: BackgroundTaskGroups =
 function setup(sessionId: string, slashCommands?: readonly SlashCommand[])
 {
 	const onSend = vi.fn<(prompt: string, launchOptions: unknown, routing?: unknown) => void>();
-	const opened: PaneKind[] = [];
+	const opened: PaneId[] = [];
 	function Harness()
 	{
-		const [open, setOpen] = useState<readonly PaneKind[]>([]);
+		const [open, setOpen] = useState<readonly PaneId[]>([]);
 		const host = useMemo<PaneHostApi>(
 			() => (
 			{
@@ -309,7 +309,7 @@ describe("/workflows Custom command twin", () =>
 		return row;
 	}
 
-	function outcome(onSend: ReturnType<typeof setup>["onSend"], opened: PaneKind[])
+	function outcome(onSend: ReturnType<typeof setup>["onSend"], opened: PaneId[])
 	{
 		return {
 			sends: onSend.mock.calls.map((call) => call[0]),

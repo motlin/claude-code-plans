@@ -2415,7 +2415,7 @@ describe("TurnChangesCard", () =>
 					navigates: seeAll.getAttribute("data-transcript-step-navigates"),
 					before,
 					opened: screen.queryByTestId("changes-pane")?.textContent,
-					scope: loadChangesScope("turn-card-session"),
+					scope: loadChangesScope("turn-card-session", "changes"),
 					requests,
 				},
 			).toStrictEqual(
@@ -2487,7 +2487,7 @@ describe("TurnChangesCard", () =>
 				{
 					navigates: row.getAttribute("data-transcript-step-navigates"),
 					opened: screen.queryByTestId("changes-pane")?.textContent,
-					scope: loadChangesScope("turn-card-single"),
+					scope: loadChangesScope("turn-card-single", "changes"),
 				},
 			).toStrictEqual(
 				{

@@ -8,7 +8,7 @@ import {type BackgroundTasksOpener, useBackgroundTasksOpener} from "../src/compo
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionBackgroundTasksOpener} from "../src/components/subagent-opener";
 import {finishedExpanded, pushedTaskAgent, takePendingBackgroundTaskFocus} from "../src/lib/background-task-focus";
-import type {PaneKind} from "../src/lib/pane-layout";
+import type {PaneId} from "../src/lib/pane-layout";
 import {takePendingSubagentFocus} from "../src/lib/subagent-focus-requests";
 
 afterEach(() =>
@@ -27,7 +27,7 @@ function renderOpener(sessionId: string):
 	openPane: ReturnType<typeof vi.fn>;
 }
 {
-	const openPane = vi.fn<(kind: PaneKind) => void>();
+	const openPane = vi.fn<(kind: PaneId) => void>();
 	const host: PaneHostApi =
 	{
 		layout: {} as PaneHostApi["layout"],

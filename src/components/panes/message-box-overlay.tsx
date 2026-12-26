@@ -1,7 +1,7 @@
 import {type KeyboardEvent, type MouseEvent, useLayoutEffect, useRef, useState} from "react";
 
 import {type BoxHidden, isBoxHidden, loadBoxHidden, saveBoxHidden} from "../../lib/box-hidden-store";
-import type {PaneKind} from "../../lib/pane-layout";
+import {type PaneId, paneKindOf} from "../../lib/pane-layout";
 import {useReducedMotion} from "../../lib/reduced-motion";
 import {workingLineActivity} from "../../lib/working-mark-activity";
 import {CdsButton} from "../ui/button";
@@ -10,7 +10,7 @@ import {Tooltip} from "../ui/tooltip";
 import {WorkingMark} from "../working-mark";
 import {boxFaceLabel, useBoxFile} from "./box-file-label";
 import type {FloatingBoxPhase} from "./floating-box-state";
-import {isFilePaneKind} from "./pane-host-context";
+import {isFilePane} from "./pane-host-context";
 
 export interface FloatingBoxView
 {
@@ -35,7 +35,7 @@ interface FloatingBoxDock
 }
 
 /** Upstream's `[data-box-over]`: the message box's cell over an expanded pane, with its state marks, face and tab. */
-export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: PaneKind})
+export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: PaneId})
 {
 	const [stored, setStored] = useState<BoxHidden>(loadBoxHidden);
 	const overRef = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 	const label = boxFaceLabel(useBoxFile(kind));
 	const rests = view?.phase === "rests";
 	const note = view?.newReply === true ? NEW_REPLY_NOTE : undefined;
-	const tucked = (rests || view?.phase === "holds") && isBoxHidden(stored, kind);
+	const tucked = (rests || view?.phase === "holds") && isBoxHidden(stored, paneKindOf(kind));
 	// Upstream: with the box out of the way, the pane's scroller only clears the line.
 	useLayoutEffect(() =>
 	{
@@ -61,7 +61,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 		<div
 			ref={overRef}
 			data-box-over=""
-			data-box-wide={isFilePaneKind(kind) ? "" : undefined}
+			data-box-wide={isFilePane(kind) ? "" : undefined}
 			data-box-rests={rests ? "" : undefined}
 			data-box-idle={rests ? "" : undefined}
 			data-box-holds={view?.phase === "holds" ? "" : undefined}
@@ -76,7 +76,7 @@ export function MessageBoxOverlay({dock, kind}: {dock: FloatingBoxDock; kind: Pa
 					note={note}
 					onToggle={() =>
 					{
-						setStored(saveBoxHidden(kind, !tucked));
+						setStored(saveBoxHidden(paneKindOf(kind), !tucked));
 						dock.acknowledge();
 					}}
 					focusEditor={dock.focusEditor}

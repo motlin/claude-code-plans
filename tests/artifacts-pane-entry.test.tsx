@@ -18,7 +18,7 @@ function SessionLike({sessionId}: {sessionId: string})
 {
 	useRegisterArtifactsPane(useSessionArtifacts(sessionId));
 	const definitions = usePaneDefinitions();
-	return <p>{[...definitions.keys()].join(",")}</p>;
+	return <p>{definitions.kinds().join(",")}</p>;
 }
 
 describe("useRegisterArtifactsPane with useSessionArtifacts", () =>

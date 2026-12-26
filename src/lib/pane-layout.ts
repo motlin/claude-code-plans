@@ -29,10 +29,18 @@ const PANE_KINDS = [
 ] as const;
 
 export const PaneKindSchema = z.enum(PANE_KINDS);
-const TileIdSchema = z.enum(["chat", ...PANE_KINDS]);
+/** One more Changes tile per other repository (upstream's `diff:<repoKey>`), keyed by its root in base64url. */
+const RepoChangesIdSchema = z.templateLiteral(["changes:", z.string().regex(/^[\w-]+$/)]);
+const DiffTileIdSchema = z.union([z.literal("changes"), RepoChangesIdSchema]);
+export const PaneIdSchema = z.union([PaneKindSchema, RepoChangesIdSchema]);
+const TileIdSchema = z.union([z.enum(["chat", ...PANE_KINDS]), RepoChangesIdSchema]);
 const DirectionSchema = z.enum(["row", "column"]);
 
 export type PaneKind = z.infer<typeof PaneKindSchema>;
+/** A side pane: its kind, or the Changes pane of one of the session's other repositories. */
+export type PaneId = z.infer<typeof PaneIdSchema>;
+/** Upstream's `dl`: a Changes tile, the cwd's or another repository's. */
+export type DiffTileId = z.infer<typeof DiffTileIdSchema>;
 export type TileId = z.infer<typeof TileIdSchema>;
 export type Direction = z.infer<typeof DirectionSchema>;
 
@@ -41,6 +49,39 @@ export function parseTileId(value: unknown): TileId | null
 {
 	const parsed = TileIdSchema.safeParse(value);
 	return parsed.success ? parsed.data : null;
+}
+
+const REPO_TILE_PREFIX = "changes:";
+
+/** The Changes tile of the repository at `root` (upstream's `ul`). */
+export function changesTileId(root: string): z.infer<typeof RepoChangesIdSchema>
+{
+	const bytes = String.fromCharCode(...new TextEncoder().encode(root));
+	return `${REPO_TILE_PREFIX}${btoa(bytes).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")}`;
+}
+
+/** The root of the repository a Changes tile names (upstream's `fl`); null for any other tile and the cwd's. */
+export function repoOfTile(id: TileId): string | null
+{
+	if (!id.startsWith(REPO_TILE_PREFIX)) return null;
+	const bytes = atob(id.slice(REPO_TILE_PREFIX.length).replaceAll("-", "+").replaceAll("_", "/"));
+	return new TextDecoder().decode(Uint8Array.from(bytes, (byte) => byte.charCodeAt(0)));
+}
+
+function isRepoTile(id: TileId): id is z.infer<typeof RepoChangesIdSchema>
+{
+	return id.startsWith(REPO_TILE_PREFIX);
+}
+
+/** The kind of pane an id names (upstream's `z`): every repository's Changes tile is a Changes pane. */
+export function paneKindOf(id: PaneId): PaneKind
+{
+	return isRepoTile(id) ? "changes" : id;
+}
+
+export function isDiffTile(id: PaneId): id is DiffTileId
+{
+	return paneKindOf(id) === "changes";
 }
 
 export interface TileNode
@@ -73,7 +114,7 @@ type ClosedPaneSlots = z.infer<typeof ClosedPaneSlotsSchema>;
 export interface PaneLayoutState
 {
 	root: StackNode;
-	expanded: PaneKind | null;
+	expanded: PaneId | null;
 	focused: TileId;
 	/** Present only while some closed pane has a slot to reopen into. */
 	closedSlots?: ClosedPaneSlots;
@@ -87,7 +128,7 @@ export interface PaneLayoutState
  */
 export interface PaneOverlay
 {
-	tileId: PaneKind;
+	tileId: PaneId;
 	root: StackNode;
 	openedAt: number;
 	paneFlex?: number;
@@ -149,12 +190,12 @@ const ClosedPaneSlotSchema = z.strictObject(
 	},
 );
 
-const ClosedPaneSlotsSchema = z.partialRecord(PaneKindSchema, ClosedPaneSlotSchema);
+const ClosedPaneSlotsSchema = z.partialRecord(PaneIdSchema, ClosedPaneSlotSchema);
 
 const PaneLayoutShape =
 {
 	root: StackNodeSchema,
-	expanded: PaneKindSchema.nullable(),
+	expanded: PaneIdSchema.nullable(),
 	focused: TileIdSchema,
 	closedSlots: ClosedPaneSlotsSchema.optional(),
 };
@@ -202,7 +243,7 @@ export const PaneLayoutStateSchema = z.strictObject(PaneLayoutShape).superRefine
 export const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(value) !== null);
 
 /**
- * One session's stored entry: its layout plus the Changes pane scope, the
+ * One session's stored entry: its layout plus each Changes tile's scope, the
  * Files pane's open tabs (upstream's `fileTabsBySession`) and the agent the
  * Subagent pane is focused on.
  */
@@ -212,10 +253,10 @@ export const ChangesScopeSchema = z.string().refine((value) => parseDiffScope(va
  */
 export const SidePanelTabsSchema = z.strictObject(
 	{
-		tabs: z.array(PaneKindSchema).readonly(),
+		tabs: z.array(PaneIdSchema).readonly(),
 		/** The strip's ids as last ordered (upstream's `order`), pages and panes alike; empty until a tab is moved. */
 		order: z.array(z.string()).readonly(),
-		active: PaneKindSchema,
+		active: PaneIdSchema,
 		hidden: z.boolean(),
 		/** The tabs torn out of the main strip into tiles of their own (upstream's `groups`), each with its own strip. */
 		groups: z
@@ -223,9 +264,9 @@ export const SidePanelTabsSchema = z.strictObject(
 				z.strictObject(
 					{
 						/** The group's tile in the layout, named by one of its tabs. */
-						tile: PaneKindSchema,
-						front: PaneKindSchema,
-						tabs: z.array(PaneKindSchema).min(1).readonly(),
+						tile: PaneIdSchema,
+						front: PaneIdSchema,
+						tabs: z.array(PaneIdSchema).min(1).readonly(),
 					},
 				),
 			)
@@ -237,7 +278,7 @@ const PaneLayoutEntrySchema = z
 	.strictObject(
 		{
 			...PaneLayoutShape,
-			changesScope: ChangesScopeSchema.optional(),
+			changesScopes: z.partialRecord(DiffTileIdSchema, ChangesScopeSchema).optional(),
 			fileTabs: FileTabsStateSchema.optional(),
 			subagentId: z.string().min(1).optional(),
 			// Tabs saved in an older shape are dropped, not migrated, and do not cost the session its whole entry.
@@ -249,7 +290,7 @@ const PaneLayoutEntrySchema = z
 type PaneLayoutEntry = z.infer<typeof PaneLayoutEntrySchema>;
 
 /** Whether `tab` is in one of the side panel's strips. */
-export function holdsTab(side: z.infer<typeof SidePanelTabsSchema>, tab: PaneKind): boolean
+export function holdsTab(side: z.infer<typeof SidePanelTabsSchema>, tab: PaneId): boolean
 {
 	return [side, ...side.groups].some(({tabs}) => tabs.includes(tab));
 }
@@ -386,18 +427,23 @@ function tileIds(node: LayoutNode): TileId[]
 	return node.kind === "tile" ? [node.tileId] : node.children.flatMap(tileIds);
 }
 
+const KINDS_KEPT_WHILE_EXPANDED: ReadonlySet<PaneKind> = new Set<PaneKind>(["files", "terminal", "changes"]);
+
 /**
- * Upstream cc43287c9 `q9` (`file` → files, `diff` → changes): tiles kept mounted,
+ * Upstream cc43287c9 `q9` (`file` → files, any `diff` → changes): tiles kept mounted,
  * hidden, while another tile is expanded; every other tile unmounts. The tabbed
  * side panel's `Y9` extras (plan, tasks, preview) wait for side-panel-tabbed-mode.
  */
-export const TILES_KEPT_WHILE_EXPANDED: ReadonlySet<TileId> = new Set<TileId>(["chat", "files", "terminal", "changes"]);
+export function keptWhileExpanded(id: TileId): boolean
+{
+	return id === "chat" || KINDS_KEPT_WHILE_EXPANDED.has(paneKindOf(id));
+}
 
 /** Upstream cc43287c9 `hiddenTileIds`: the kept tiles other than the expanded one. */
-export function hiddenWhileExpanded(root: StackNode, expanded: PaneKind | null): ReadonlySet<TileId>
+export function hiddenWhileExpanded(root: StackNode, expanded: PaneId | null): ReadonlySet<TileId>
 {
 	if (expanded === null) return new Set();
-	return new Set(tileIds(root).filter((id) => id !== expanded && TILES_KEPT_WHILE_EXPANDED.has(id)));
+	return new Set(tileIds(root).filter((id) => id !== expanded && keptWhileExpanded(id)));
 }
 
 /** Upstream cf53e1812 `z`: a tile is hidden when in `hidden` or unmounted; a stack when every child is. */
@@ -622,14 +668,14 @@ function withClosedSlots(state: PaneLayoutState, slots: ClosedPaneSlots): PaneLa
 			};
 }
 
-function withoutSlot(slots: ClosedPaneSlots | undefined, kind: PaneKind): ClosedPaneSlots
+function withoutSlot(slots: ClosedPaneSlots | undefined, kind: PaneId): ClosedPaneSlots
 {
 	const {[kind]: _closed, ...rest} = slots ?? {};
 	return rest;
 }
 
 /** Upstream's slot capture: the closing tile's sibling, side and share of its parent stack. */
-function captureSlot(root: StackNode, kind: PaneKind): ClosedPaneSlot | null
+function captureSlot(root: StackNode, kind: PaneId): ClosedPaneSlot | null
 {
 	const path = pathTo(root, kind);
 	const index = path?.at(-1);
@@ -662,7 +708,7 @@ function commonPrefix(a: readonly number[], b: readonly number[]): number[]
  * the surviving anchors, on its old side and at its old ratio. Returns null
  * when no anchor survives, or when a row slot's far neighbour has changed.
  */
-function restoreSlot(state: PaneLayoutState, kind: PaneKind, slot: ClosedPaneSlot): StackNode | null
+function restoreSlot(state: PaneLayoutState, kind: PaneId, slot: ClosedPaneSlot): StackNode | null
 {
 	const root = structuredClone(state.root);
 	const present = new Set<TileId>();
@@ -790,7 +836,7 @@ export interface OpenFit
  */
 export function openPane(
 	state: PaneLayoutState,
-	kind: PaneKind,
+	kind: PaneId,
 	lastFlex: LastPaneFlex = {},
 	fit?: OpenFit,
 	options: OpenPaneOptions = {},
@@ -844,7 +890,7 @@ function opensAsOverlay(state: PaneLayoutState, options: OpenPaneOptions): boole
 }
 
 /** Upstream `ql`: the overlaid pane while its layout is current and nothing is expanded. */
-export function overlayTile(state: PaneLayoutState): PaneKind | null
+export function overlayTile(state: PaneLayoutState): PaneId | null
 {
 	const {overlay} = state;
 	return overlay !== undefined && overlay.root === state.root && state.expanded === null ? overlay.tileId : null;
@@ -888,7 +934,7 @@ export function settleOverlay(state: PaneLayoutState): PaneLayoutState
 }
 
 /** Upstream `syncOverlayPaneFlex`: the flex the settled split gives the overlaid pane, so it keeps its drawn width. */
-export function syncOverlayPaneFlex(state: PaneLayoutState, kind: PaneKind, paneFlex: number): PaneLayoutState
+export function syncOverlayPaneFlex(state: PaneLayoutState, kind: PaneId, paneFlex: number): PaneLayoutState
 {
 	const {overlay} = state;
 	if (overlay === undefined || overlayTile(state) !== kind || overlay.paneFlex === paneFlex) return state;
@@ -902,7 +948,7 @@ export function syncOverlayPaneFlex(state: PaneLayoutState, kind: PaneKind, pane
 	};
 }
 
-function stackPane(stackRoot: StackNode, kind: PaneKind, lastFlex: LastPaneFlex): StackNode | null
+function stackPane(stackRoot: StackNode, kind: PaneId, lastFlex: LastPaneFlex): StackNode | null
 {
 	const children = [...stackRoot.children];
 	if (tileIds(stackRoot).every((id) => id === "chat"))
@@ -910,7 +956,8 @@ function stackPane(stackRoot: StackNode, kind: PaneKind, lastFlex: LastPaneFlex)
 		const chatIndex = children.findIndex(isChat);
 		const chat = children[chatIndex];
 		if (chat === undefined) return null;
-		const paneFlex = lastFlex[kind] ?? (WIDE_PANE_KINDS.has(kind) ? FIRST_SPLIT.pane : NARROW_PANE_FLEX);
+		const paneKind = paneKindOf(kind);
+		const paneFlex = lastFlex[paneKind] ?? (WIDE_PANE_KINDS.has(paneKind) ? FIRST_SPLIT.pane : NARROW_PANE_FLEX);
 		const scaled = children.map((child) => (
 		{
 			...child,
@@ -979,7 +1026,7 @@ function sameShape(a: LayoutNode, b: LayoutNode): boolean
  * Upstream `Xc`: closing leaves only chat and default placement would rebuild
  * the closed shape, so the slot is pointless (a lone pane right of chat).
  */
-function rebuildsByDefault(remaining: StackNode, before: StackNode, kind: PaneKind): boolean
+function rebuildsByDefault(remaining: StackNode, before: StackNode, kind: PaneId): boolean
 {
 	if (!tileIds(remaining).every((id) => id === "chat")) return false;
 	const rebuilt = stackPane(remaining, kind, {});
@@ -998,25 +1045,39 @@ export interface ClosePaneOptions
  * records none and drops any old one (upstream `Xc`), so it reopens at the
  * default split; a lone pane left of chat keeps its slot.
  */
-export function closePane(state: PaneLayoutState, kind: PaneKind, options: ClosePaneOptions = {}): PaneLayoutState
+export function closePane(state: PaneLayoutState, kind: PaneId, options: ClosePaneOptions = {}): PaneLayoutState
 {
-	if (!isOpen(state, kind)) return state;
-	const root = normalizeRoot(withoutTile(state.root, kind));
+	return closePanes(state, [kind], options);
+}
+
+/** Closes panes together, each slot captured against the layout before any of them closed, as upstream's `toggleSidePane`. */
+export function closePanes(
+	state: PaneLayoutState,
+	kinds: readonly PaneId[],
+	options: ClosePaneOptions = {},
+): PaneLayoutState
+{
+	const closing: readonly TileId[] = kinds.filter((kind) => isOpen(state, kind));
+	if (closing.length === 0) return state;
+	let {root} = state;
 	let slots = state.closedSlots ?? {};
-	if (options.unprompted !== true)
+	for (const kind of kinds)
 	{
-		const slot = rebuildsByDefault(root, state.root, kind) ? null : captureSlot(state.root, kind);
-		slots = withoutSlot(state.closedSlots, kind);
+		if (!closing.includes(kind)) continue;
+		root = normalizeRoot(withoutTile(root, kind));
+		if (options.unprompted === true) continue;
+		const alone = normalizeRoot(withoutTile(state.root, kind));
+		const slot = rebuildsByDefault(alone, state.root, kind) ? null : captureSlot(state.root, kind);
+		slots = withoutSlot(slots, kind);
 		if (slot !== null) slots[kind] = slot;
 	}
 	return withClosedSlots(
 		{
 			root,
-			expanded: state.expanded === kind ? null : state.expanded,
-			focused:
-				state.focused === kind
-					? (focusNeighbour(state.root, kind, (id) => id !== kind) ?? "chat")
-					: state.focused,
+			expanded: state.expanded !== null && closing.includes(state.expanded) ? null : state.expanded,
+			focused: closing.includes(state.focused)
+				? (focusNeighbour(state.root, state.focused, (id) => !closing.includes(id)) ?? "chat")
+				: state.focused,
 		},
 		slots,
 	);
@@ -1037,7 +1098,8 @@ export function rememberPaneFlex(root: StackNode, resizedIds: readonly TileId[],
 	{
 		if (child.kind !== "tile" || child.tileId === "chat" || !resizedIds.includes(child.tileId)) continue;
 		const flex = round((2 * child.flex) / chat.flex);
-		if (lastFlex[child.tileId] !== flex) changed[child.tileId] = flex;
+		const kind = paneKindOf(child.tileId);
+		if (lastFlex[kind] !== flex) changed[kind] = flex;
 	}
 	return Object.keys(changed).length === 0
 		? lastFlex
@@ -1084,7 +1146,7 @@ export function focusNeighbour(root: StackNode, tileId: TileId, eligible: (id: T
 }
 
 /** Gives a side panel group's tile another name, in place (upstream's `Bt`, c03935b01). */
-export function renameTile(state: PaneLayoutState, from: PaneKind, to: PaneKind): PaneLayoutState
+export function renameTile(state: PaneLayoutState, from: PaneId, to: PaneId): PaneLayoutState
 {
 	const rename = (stack: StackNode): StackNode => (
 	{
@@ -1248,7 +1310,7 @@ export function movePaneToEdge(state: PaneLayoutState, tileId: TileId, edge: Pan
 	};
 }
 
-export function expandPane(state: PaneLayoutState, kind: PaneKind): PaneLayoutState
+export function expandPane(state: PaneLayoutState, kind: PaneId): PaneLayoutState
 {
 	if (!isOpen(state, kind)) return state;
 	// Upstream `Ql`: expanding settles a drawn overlay first.
@@ -1274,8 +1336,9 @@ export function collapsePane(state: PaneLayoutState): PaneLayoutState
  * The titlebar/shortcut toggle (upstream `toggleSidePane`, c03935b01): opens a
  * closed pane, and closes an open one unless a different pane is expanded, in
  * which case only the expansion collapses (its `H(n)` / `U(n, e)` branch) and
- * the toggled pane stays open. `open` lets the host open with its remembered
- * flex and fit.
+ * the toggled pane stays open. The Changes toggle stands for every repository's
+ * Changes tile: it closes them all, and opens the cwd's when none is open.
+ * `open` lets the host open with its remembered flex and fit.
  */
 export function togglePane(
 	state: PaneLayoutState,
@@ -1283,9 +1346,10 @@ export function togglePane(
 	open: (state: PaneLayoutState) => PaneLayoutState = (current) => openPane(current, kind),
 ): PaneLayoutState
 {
-	if (!isOpen(state, kind)) return open(state);
-	if (state.expanded !== null && state.expanded !== kind) return collapsePane(state);
-	return closePane(state, kind);
+	const shown = tileIds(state.root).filter((id): id is PaneId => id !== "chat" && paneKindOf(id) === kind);
+	if (shown.length === 0) return open(state);
+	if (state.expanded !== null && !shown.includes(state.expanded)) return collapsePane(state);
+	return closePanes(state, shown);
 }
 
 /**
@@ -1335,8 +1399,8 @@ export function updatePhoneView(
 	if (next === view) return state;
 	const viewIds = tileIds(view.root);
 	const nextIds = tileIds(next.root);
-	const closed = viewIds.filter((id): id is PaneKind => id !== "chat" && !nextIds.includes(id));
-	const opened = nextIds.filter((id): id is PaneKind => id !== "chat" && !viewIds.includes(id));
+	const closed = viewIds.filter((id): id is PaneId => id !== "chat" && !nextIds.includes(id));
+	const opened = nextIds.filter((id): id is PaneId => id !== "chat" && !viewIds.includes(id));
 	if (closed.length === 0 && opened.length === 0 && JSON.stringify(next.root) !== JSON.stringify(view.root))
 	{
 		return next;
@@ -1824,7 +1888,7 @@ export function loadPaneLayout(sessionId: string, storage: Storage | null = brow
  */
 function withoutClosedPanes(entry: PaneLayoutEntry): PaneLayoutEntry
 {
-	const open = (kind: PaneKind) =>
+	const open = (kind: PaneId) =>
 		tileIds(entry.root).includes(kind) || (entry.sidePanel !== undefined && holdsTab(entry.sidePanel, kind));
 	const kept: PaneLayoutEntry =
 	{
@@ -1850,7 +1914,7 @@ export function savePaneLayout(
 			{
 				...withoutOverlay(state),
 			};
-			if (entry?.changesScope !== undefined) next.changesScope = entry.changesScope;
+			if (entry?.changesScopes !== undefined) next.changesScopes = entry.changesScopes;
 			if (entry?.fileTabs !== undefined) next.fileTabs = entry.fileTabs;
 			if (entry?.subagentId !== undefined) next.subagentId = entry.subagentId;
 			// The side panel keeps its tabs while it is open, or hidden by its toggle.
@@ -1865,11 +1929,16 @@ export function savePaneLayout(
 	}
 }
 
-export function loadChangesScope(sessionId: string, storage: Storage | null = browserStorage()): string
+/** The scope a Changes tile shows (upstream's `diffScopeByTile`): a commit of one repository names nothing in another. */
+export function loadChangesScope(
+	sessionId: string,
+	tileId: DiffTileId,
+	storage: Storage | null = browserStorage(),
+): string
 {
 	try
 	{
-		return (storage && readStore(storage)[sessionId]?.changesScope) ?? DEFAULT_CHANGES_SCOPE;
+		return (storage && readStore(storage)[sessionId]?.changesScopes?.[tileId]) ?? DEFAULT_CHANGES_SCOPE;
 	}
 	catch
 	{
@@ -1877,7 +1946,12 @@ export function loadChangesScope(sessionId: string, storage: Storage | null = br
 	}
 }
 
-export function saveChangesScope(sessionId: string, scope: string, storage: Storage | null = browserStorage()): void
+export function saveChangesScope(
+	sessionId: string,
+	tileId: DiffTileId,
+	scope: string,
+	storage: Storage | null = browserStorage(),
+): void
 {
 	if (!storage) return;
 	try
@@ -1885,7 +1959,11 @@ export function saveChangesScope(sessionId: string, scope: string, storage: Stor
 		writeEntry(sessionId, storage, (entry) => (
 		{
 			...(entry ?? defaultPaneLayout()),
-			changesScope: scope,
+			changesScopes:
+			{
+				...entry?.changesScopes,
+				[tileId]: scope,
+			},
 		}));
 	}
 	catch
