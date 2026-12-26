@@ -5,6 +5,7 @@ import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {WaitingForInputNotice} from "../src/components/approval-card";
 import {showsWaitingForInputNotice} from "../src/components/waiting-for-input-notice";
+import {waitingNoticeText} from "../src/lib/waiting-notice-text";
 
 afterEach(cleanup);
 
@@ -56,6 +57,52 @@ describe("showsWaitingForInputNotice", () =>
 				},
 			),
 		]).toStrictEqual([true, false, false, false, false, false]);
+	});
+});
+
+describe("waitingNoticeText", () =>
+{
+	it("names the elicitation, else the job's needed choice, else nothing", () =>
+	{
+		const elicitation =
+		{
+			title: "my-mcp-server requests your input",
+			message: "Please provide your credentials",
+		};
+		const jobNeeds = "choose: run ultraplan in the cloud";
+
+		expect(
+			{
+				job: waitingNoticeText(
+					{
+						elicitation: null,
+						jobNeeds,
+					},
+				),
+				both: waitingNoticeText(
+					{
+						elicitation,
+						jobNeeds,
+					},
+				),
+				neither: waitingNoticeText(
+					{
+						elicitation: null,
+						jobNeeds: null,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				job:
+				{
+					title: "Waiting for your input",
+					message: "Choose: run ultraplan in the cloud",
+				},
+				both: elicitation,
+				neither: {},
+			},
+		);
 	});
 });
 

@@ -655,7 +655,7 @@ export function formatToolName(toolName: string): string
 	return toolName;
 }
 
-function capitalizeFirst(text: string): string
+export function capitalizeFirst(text: string): string
 {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }

@@ -282,6 +282,8 @@ import {pendingQuestionQueryOptions} from "../lib/api/pending-question";
 import {useLiveApproval} from "../lib/live-approval-sessions";
 import {pendingPlanQueryOptions} from "../lib/api/pending-plan";
 import {pendingElicitationsQueryOptions} from "../lib/api/pending-elicitations";
+import {jobsQueryOptions} from "../lib/api/jobs";
+import {waitingNoticeText} from "../lib/waiting-notice-text";
 import
 {
 	DeferredInlinePlanApproval,
@@ -951,6 +953,15 @@ function SessionView({
 			// Only a waiting session can have one; SSE patches the cache either way.
 			enabled: sessionSummaryState === "waiting",
 			select: (data) => data.pendingElicitations,
+		},
+	).data;
+	// A background job blocked on a CLI dialog records the choice it needs; an ordinary terminal session has none.
+	const jobNeeds = useQuery(
+		{
+			...jobsQueryOptions,
+			// Only the waiting notice reads it; SSE invalidates the cache on a job change.
+			enabled: sessionSummaryState === "waiting",
+			select: (jobs) => jobs.find((job) => job.sessionId === sessionId && job.needs !== null)?.needs ?? null,
 		},
 	).data;
 	// The CLI writes a pending ExitPlanMode to the JSONL only once answered, so its hook copy docks until then.
@@ -1632,10 +1643,16 @@ function SessionView({
 				: EMPTY_QUEUED_IDS,
 		[data.archived, approvalPresentation, approvalHeadId, approvalQueue],
 	);
-	// A form or url elicitation stays with the terminal dialog, but the waiting notice names its server.
-	const elicitationNotice = useMemo(
-		() => findElicitationWaitingNotice(pendingElicitations ?? []),
-		[pendingElicitations],
+	// A form or url elicitation stays with the terminal dialog, but the waiting notice names its server, else the job's needed choice.
+	const waitingNotice = useMemo(
+		() =>
+			waitingNoticeText(
+				{
+					elicitation: findElicitationWaitingNotice(pendingElicitations ?? []),
+					jobNeeds: jobNeeds ?? null,
+				},
+			),
+		[pendingElicitations, jobNeeds],
 	);
 	// A url elicitation docks its own Decline / Open card while the live pane can be typed into.
 	const urlElicitationCard = useMemo(
@@ -3308,9 +3325,7 @@ function SessionView({
 																		},
 																	) &&
 																		!unansweredHookQuestion && (
-																			<WaitingForInputNotice
-																				{...elicitationNotice}
-																			/>
+																			<WaitingForInputNotice {...waitingNotice} />
 																		)}
 																	{/* A url elicitation answers through the CLI's terminal dialog: Decline, or Open on the CLI's machine */}
 																	{urlElicitationCard !== null && (
