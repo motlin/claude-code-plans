@@ -34,12 +34,12 @@ export function buildSideChatPrompt(messages: SideChatMessage[], question: strin
 	return ["Earlier in this side chat:", "", ...preamble, "", question].join("\n");
 }
 
-const BTW_COMMAND = /^\/btw(?:\s+(.*))?$/s;
+const BTW_COMMAND = /^\/btw(?:[\s:,.]\s*(.*))?$/is;
 const SIDE_COMMAND = /^\/side(?:\s+(.*))?$/is;
 
 /**
  * The composer's `/btw` interception, also reached by its `/side` alias:
- * `/btw <question>` asks the side chat and a bare `/btw` just opens it. Anything else is an ordinary prompt (null).
+ * `/btw <question>` (or `/btw: <question>`) asks the side chat and a bare `/btw` just opens it. Anything else is an ordinary prompt (null).
  */
 export function parseBtwCommand(text: string):
 {

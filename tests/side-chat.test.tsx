@@ -222,7 +222,7 @@ afterEach(() =>
 
 describe("parseBtwCommand", () =>
 {
-	it("matches /btw and its /side alias with and without a question", () =>
+	it("matches /btw and its /side alias in any case, with and without a question", () =>
 	{
 		expect([
 			parseBtwCommand("/btw"),
@@ -234,6 +234,10 @@ describe("parseBtwCommand", () =>
 			parseBtwCommand("/side"),
 			parseBtwCommand("/side why?"),
 			parseBtwCommand("/sidebar"),
+			parseBtwCommand("/btw: why?"),
+			parseBtwCommand("/btw,why?"),
+			parseBtwCommand("/BTW why?"),
+			parseBtwCommand("/btw."),
 		]).toStrictEqual([
 			{
 				question: "",
@@ -254,6 +258,18 @@ describe("parseBtwCommand", () =>
 				question: "why?",
 			},
 			null,
+			{
+				question: "why?",
+			},
+			{
+				question: "why?",
+			},
+			{
+				question: "why?",
+			},
+			{
+				question: "",
+			},
 		]);
 	});
 });
