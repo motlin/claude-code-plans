@@ -1,3 +1,5 @@
+import {normalizeArtifactUrl} from "./artifact-output";
+
 /** The word "artifact" or "artifacts" a task description links to an artifact URL. */
 export interface ArtifactWordLink
 {
@@ -146,4 +148,34 @@ export function stepDescriptionSegments(
 ): TaskDescriptionSegment[] | undefined
 {
 	return hasInvisibleChars(description) ? undefined : taskDescriptionSegments(description, taskType);
+}
+
+/** An artifact URL a notice names: its href as written and the artifact's id. */
+export interface NoticeArtifact
+{
+	href: string;
+	id: string;
+}
+
+/** Upstream's `pe`: notice text split into plain strings and the artifact URLs between them. */
+export function noticeArtifactSegments(text: string): Array<string | NoticeArtifact>
+{
+	const segments: Array<string | NoticeArtifact> = [];
+	let cursor = 0;
+	for (const match of text.matchAll(URL_PATTERN))
+	{
+		const href = trimUrl(match[0]);
+		const artifact = normalizeArtifactUrl(href);
+		if (artifact === undefined) continue;
+		if (match.index > cursor) segments.push(text.slice(cursor, match.index));
+		segments.push(
+			{
+				href,
+				id: artifact.id,
+			},
+		);
+		cursor = match.index + href.length;
+	}
+	if (cursor < text.length) segments.push(text.slice(cursor));
+	return segments;
 }

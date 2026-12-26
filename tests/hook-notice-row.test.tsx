@@ -4,6 +4,7 @@ import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {HookNoticeRow} from "../src/components/hook-notice-row";
+import {CHIP_INTERACTIVE} from "../src/components/session-link-chip-classes";
 import type {HookNotice} from "../src/lib/transcript";
 
 afterEach(cleanup);
@@ -478,6 +479,45 @@ describe("HookNoticeRow", () =>
 						},
 					],
 				},
+			},
+		);
+	});
+
+	it("draws an artifact URL in a notice as upstream's Artifact chip and leaves other URLs as text", () =>
+	{
+		const href = "https://claude.ai/artifact/1A2B3C4D-1d2f-4a3b-9c8d-7e6f5a4b3c2d";
+		const notice: HookNotice =
+		{
+			message: `Artifact comment monitor for ${href} didn't resume: see https://example.com/docs`,
+			level: "warning",
+			uuid: "a-1",
+		};
+		const {container} = render(<HookNoticeRow notices={[notice]} verbose={false} />);
+		const line = container.querySelector(".epitaxy-expanding-body .select-text")!;
+		expect(
+			{
+				text: line.textContent,
+				links: Array.from(line.querySelectorAll("a"), (link) => (
+				{
+					text: link.textContent,
+					attributes: Object.fromEntries(Array.from(link.attributes, ({name, value}) => [name, value])),
+				})),
+			},
+		).toStrictEqual(
+			{
+				text: "Artifact comment monitor for Artifact · 1a2b3c4d didn't resume: see https://example.com/docs",
+				links: [
+					{
+						text: "Artifact · 1a2b3c4d",
+						attributes:
+						{
+							href,
+							target: "_blank",
+							rel: "noreferrer",
+							class: CHIP_INTERACTIVE,
+						},
+					},
+				],
 			},
 		);
 	});

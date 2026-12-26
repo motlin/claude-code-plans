@@ -1,14 +1,16 @@
 /*
  * Upstream's "Claude Code notice" row (renderer c01e7498d `d_` row, `p_` body, `l_` line): one or more
  * adjacent `system/informational` records drawn as a disclosure. Warnings start open, notices collapsed,
- * and the verbose transcript forces it open. Artifact URLs inside a message stay plain text until the
- * artifact-mark-primitive feature lands (upstream draws them as artifact link chips).
+ * and the verbose transcript forces it open. Artifact URLs inside a message are drawn as
+ * "Artifact · {shortId}" link chips (c3453114c `Mt`) that open in a new tab; other URLs stay plain text.
  */
-import {useState} from "react";
+import {Fragment, useState} from "react";
 
 import {hookNoticeText} from "../lib/hook-notice-copy";
 import {cutUnterminatedPrivateKey, maskAndCap, stripDisplayControls} from "../lib/secret-mask";
+import {noticeArtifactSegments} from "../lib/task-description-segments";
 import type {HookNotice} from "../lib/transcript";
+import {CHIP_INTERACTIVE} from "./session-link-chip-classes";
 import {DisclosureCaret} from "./ui/disclosure-caret";
 import {Icon} from "./ui/icon";
 
@@ -20,6 +22,7 @@ function WarningIcon()
 /**
  * Upstream's notice text (shared-12 `Fx`): secrets masked and capped (`AK`), cut before an unterminated
  * private key (`_h`) with a note saying so, and display controls stripped.
+ * Artifact URLs are split out last, so a chip never holds unmasked text.
  */
 function NoticeText({text}: {text: string})
 {
@@ -27,7 +30,23 @@ function NoticeText({text}: {text: string})
 	const cut = cutUnterminatedPrivateKey(masked);
 	return (
 		<>
-			{stripDisplayControls(cut)}
+			{noticeArtifactSegments(stripDisplayControls(cut)).map((segment, index) =>
+				typeof segment === "string" ? (
+					// biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and never reorder
+					<Fragment key={index}>{segment}</Fragment>
+				) : (
+					<a
+						// biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and never reorder
+						key={index}
+						href={segment.href}
+						target="_blank"
+						rel="noreferrer"
+						className={CHIP_INTERACTIVE}
+					>
+						Artifact · {segment.id.slice(0, 8).toLowerCase()}
+					</a>
+				),
+			)}
 			{cut !== masked && (
 				<span className="text-caption text-muted-as-secondary">
 					(The rest of this notice is hidden because part of it looked like a private key.)

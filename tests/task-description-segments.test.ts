@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import
 {
+	noticeArtifactSegments,
 	plainSegmentsText,
 	stepDescriptionSegments,
 	taskDescriptionSegments,
@@ -209,6 +210,43 @@ describe("stepDescriptionSegments", () =>
 				bidi: undefined,
 				zeroWidth: undefined,
 				trailing: undefined,
+			},
+		);
+	});
+});
+
+describe("noticeArtifactSegments", () =>
+{
+	it("replaces each artifact URL with its href and id and keeps everything else as text", () =>
+	{
+		const first = `https://claude.ai/artifact/${UUID}`;
+		const secondId = "1B5C6A7E-1d2f-4a3b-9c8d-7e6f5a4b3c2d";
+		const second = `https://claude.ai/code/artifact/${secondId}?v=2`;
+		const firstArtifact =
+		{
+			href: first,
+			id: UUID,
+		};
+		const secondArtifact =
+		{
+			href: second,
+			id: secondId,
+		};
+		expect(
+			{
+				one: noticeArtifactSegments(`Monitor for ${first} didn't resume: gone`),
+				two: noticeArtifactSegments(`${first} and (${second}).`),
+				otherUrl: noticeArtifactSegments("See https://example.com/docs for more"),
+				mixed: noticeArtifactSegments(`https://example.com/docs then ${first}`),
+				plain: noticeArtifactSegments("Compacted while idle"),
+			},
+		).toStrictEqual(
+			{
+				one: ["Monitor for ", firstArtifact, " didn't resume: gone"],
+				two: [firstArtifact, " and (", secondArtifact, ")."],
+				otherUrl: ["See https://example.com/docs for more"],
+				mixed: ["https://example.com/docs then ", firstArtifact],
+				plain: ["Compacted while idle"],
 			},
 		);
 	});
