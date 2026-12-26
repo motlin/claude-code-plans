@@ -75,6 +75,9 @@ const TAB_PANELS =
 	setup: SetupSettings,
 } satisfies Record<SettingsTab, ComponentType>;
 
+/** Upstream shared-19 `OQ`: the content is the container that `settings-row.tsx`'s narrow-pane classes query. */
+const SETTINGS_PANE_CONTAINER_CLASS = "max-sm:@container/settings-pane";
+
 type CustomizeDialogPanelModule = typeof import("../customize/customize-dialog-panel");
 type CustomizeDialogPanelProps = ComponentProps<CustomizeDialogPanelModule["default"]>;
 
@@ -580,7 +583,10 @@ export function SettingsDialog()
 								{closeButton}
 							</div>
 							<PhoneTabStrip isSelected={isRowSelected} onSelect={selectRow} />
-							<div aria-busy={switching || undefined} className={`min-w-0 space-y-6 pt-2${pendingClass}`}>
+							<div
+								aria-busy={switching || undefined}
+								className={`min-w-0 space-y-6 pt-2 ${SETTINGS_PANE_CONTAINER_CLASS}${pendingClass}`}
+							>
 								{content}
 							</div>
 						</div>
@@ -657,7 +663,7 @@ export function SettingsDialog()
 								<div data-perf-region="settings_panel" className="flex min-h-0 min-w-0 flex-1 flex-col">
 									<div
 										aria-busy={switching || undefined}
-										className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-gutter:stable]${pendingClass}`}
+										className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-gutter:stable] ${SETTINGS_PANE_CONTAINER_CLASS}${pendingClass}`}
 									>
 										{content}
 									</div>

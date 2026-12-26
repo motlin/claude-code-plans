@@ -369,7 +369,8 @@ describe("SettingsDialog", () =>
 				],
 				closes: 1,
 				panel: "flex min-h-0 min-w-0 flex-1 flex-col",
-				scroller: "relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-gutter:stable]",
+				scroller:
+					"relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 [scrollbar-gutter:stable] max-sm:@container/settings-pane",
 				firstScrollChildIsFade: false,
 			},
 		);
@@ -1073,7 +1074,7 @@ describe("SettingsDialog at phone width", () =>
 		);
 	});
 
-	it("scrolls the phone body as upstream's Xn dialog body, scroll-fade-y included", async () =>
+	it("scrolls the phone body as upstream's Xn dialog body, scroll-fade-y included, around a settings-pane container", async () =>
 	{
 		await renderAt("/#settings/general");
 		const dialog = await screen.findByRole(
@@ -1090,7 +1091,17 @@ describe("SettingsDialog at phone width", () =>
 			},
 		).parentElement?.parentElement;
 
-		expect(body?.className).toStrictEqual(`${DIALOG_BODY_CLASS} p-6`);
+		expect(
+			{
+				body: body?.className,
+				content: body?.lastElementChild?.className,
+			},
+		).toStrictEqual(
+			{
+				body: `${DIALOG_BODY_CLASS} p-6`,
+				content: "min-w-0 space-y-6 pt-2 max-sm:@container/settings-pane",
+			},
+		);
 	});
 
 	it("keeps the default initial focus (the first tabbable, Close) at phone width, where there is no search", async () =>
