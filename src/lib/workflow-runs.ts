@@ -491,13 +491,16 @@ const AGENT_TAIL_BYTES = 64 * 1024;
 
 interface AgentTail
 {
-	/** Input + cache read + cache creation + output (within 0.5% of the CLI's per-agent `tokens`). */
-	tokens: number;
-	/** The record's text when it is an API error message: why an agent that failed there did. */
+	/** Input + cache read + cache creation + output (within 0.5% of the CLI's per-agent `tokens`) of the last real response. */
+	tokens?: number;
+	/** The text of the API error message the transcript ends with: why an agent that failed there did. */
 	apiError?: string;
 }
 
-/** What the last assistant record with a `usage` in the transcript's final 64 KB says about its agent. */
+/**
+ * What the assistant records in the transcript's final 64 KB say about its agent. An API error
+ * message's `usage` is all zeros, so the tokens come from the last record that isn't one.
+ */
 function readAgentTail(transcriptPath: string): AgentTail | undefined
 {
 	let tail: string;
@@ -521,6 +524,7 @@ function readAgentTail(transcriptPath: string): AgentTail | undefined
 	{
 		return undefined;
 	}
+	const agentTail: AgentTail = {};
 	const lines = tail.split("\n");
 	for (let i = lines.length - 1; i >= 0; i--)
 	{
@@ -531,23 +535,21 @@ function readAgentTail(transcriptPath: string): AgentTail | undefined
 		const message = asRecord(record["message"]);
 		const usage = asRecord(message?.["usage"]);
 		if (usage === undefined) continue;
-		const count = (key: string): number => (typeof usage[key] === "number" ? usage[key] : 0);
-		const agentTail: AgentTail =
-		{
-			tokens:
-				count("input_tokens") +
-				count("cache_read_input_tokens") +
-				count("cache_creation_input_tokens") +
-				count("output_tokens"),
-		};
 		if (record["isApiErrorMessage"] === true)
 		{
 			const apiError = textBlocks(message?.["content"]).join("\n");
-			if (apiError !== "") agentTail.apiError = apiError;
+			if (apiError !== "") agentTail.apiError ??= apiError;
+			continue;
 		}
-		return agentTail;
+		const count = (key: string): number => (typeof usage[key] === "number" ? usage[key] : 0);
+		agentTail.tokens =
+			count("input_tokens") +
+			count("cache_read_input_tokens") +
+			count("cache_creation_input_tokens") +
+			count("output_tokens");
+		break;
 	}
-	return undefined;
+	return agentTail;
 }
 
 /** The phases the run's script declares; none when the launch named no script or it can't be read. */
@@ -660,7 +662,7 @@ function journalProgress(transcriptDir: string, scriptPath: string | undefined):
 		const lastProgressAt = mtimeMs(agentTranscript);
 		if (lastProgressAt !== undefined) entry.lastProgressAt = lastProgressAt;
 		const agentTail = readAgentTail(agentTranscript);
-		if (agentTail !== undefined) entry.tokens = agentTail.tokens;
+		if (agentTail?.tokens !== undefined) entry.tokens = agentTail.tokens;
 		if (agent.state === "error" && agentTail?.apiError !== undefined) entry.error = agentTail.apiError;
 		entries.push(entry);
 	}

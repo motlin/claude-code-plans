@@ -197,6 +197,7 @@ function writeAgent(
 	utimesSync(jsonlPath, lastProgressAtMs / 1000, lastProgressAtMs / 1000);
 }
 
+/** An assistant record; the CLI writes an API error message with an all-zero usage. */
 function assistantRecord(text: string, isApiErrorMessage: boolean): Record<string, unknown>
 {
 	return {
@@ -218,10 +219,10 @@ function assistantRecord(text: string, isApiErrorMessage: boolean): Record<strin
 			],
 			usage:
 			{
-				input_tokens: 1,
-				cache_read_input_tokens: 2,
-				cache_creation_input_tokens: 3,
-				output_tokens: 4,
+				input_tokens: isApiErrorMessage ? 0 : 1,
+				cache_read_input_tokens: isApiErrorMessage ? 0 : 2,
+				cache_creation_input_tokens: isApiErrorMessage ? 0 : 3,
+				output_tokens: isApiErrorMessage ? 0 : 4,
 			},
 		},
 	};
@@ -489,7 +490,6 @@ describe("readWorkflowRuns", () =>
 						phaseTitle: "Diff",
 						startedAt: 1_790_000_001_000,
 						lastProgressAt: 1_790_000_090_000,
-						tokens: 10,
 					},
 					{
 						type: "workflow_agent",
