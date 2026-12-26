@@ -125,10 +125,10 @@ describe("inline code secret cloak", () =>
 		expect(parseFileRefText(`src/${FAKE_GH}/a.ts`)).toBe(null);
 	});
 
-	it("masks link labels and drops a link whose href holds a secret", () =>
+	it("masks link labels and shows a link whose href holds a secret as words", () =>
 	{
 		expect(renderMarkdownToHtml(`[${FAKE_GH}](https://x.test/) and https://x.test/${FAKE_GH}`)).toBe(
-			`<p><a href="https://x.test/" target="_blank" rel="noreferrer">${MASKED_GH}</a> and https://x.test/${MASKED_GH}</p>\n`,
+			`<p><a href="https://x.test/" target="_blank" rel="noreferrer">${MASKED_GH}</a> and <span dir="ltr">https://x.test/${MASKED_GH}</span></p>\n`,
 		);
 	});
 

@@ -903,6 +903,18 @@ export function maskSecrets(text: string): string
 	return maskAll(text, maskSecretValue);
 }
 
+const PERCENT_ESCAPE = /%([0-7][0-9a-f])/gi;
+const BACKSLASH_ESCAPE = /\\([!-/:-@[-`{-~])/g;
+
+/** Upstream `t_`: a URL that hides a secret, once its escapes are undone, is shown as words. */
+export function urlHidesSecret(url: string): boolean
+{
+	const decoded = url
+		.replace(PERCENT_ESCAPE, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+		.replace(BACKSLASH_ESCAPE, "$1");
+	return maskSecrets(decoded) !== decoded;
+}
+
 /** J7 */
 const SEVEN_BULLETS = MASK_CHAR.repeat(7);
 /** na */

@@ -1,6 +1,6 @@
 import type {ReactNode} from "react";
 
-import {maskSecrets} from "../lib/secret-mask";
+import {urlHidesSecret} from "../lib/secret-mask";
 import {splitUrlTail} from "../lib/url-trim";
 import {ConfirmExternalLink} from "./confirm-external-link";
 
@@ -26,18 +26,6 @@ function trimUnbalancedBrackets(url: string): string
 		else if (last !== "'") break;
 	}
 	return url.slice(0, end);
-}
-
-const PERCENT_ESCAPE = /%([0-7][0-9a-f])/gi;
-const BACKSLASH_ESCAPE = /\\([!-/:-@[-`{-~])/g;
-
-/** Upstream `t_`: a URL that hides a secret, once its escapes are undone, is shown as words. */
-function urlHidesSecret(url: string): boolean
-{
-	const decoded = url
-		.replace(PERCENT_ESCAPE, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
-		.replace(BACKSLASH_ESCAPE, "$1");
-	return maskSecrets(decoded) !== decoded;
 }
 
 /**

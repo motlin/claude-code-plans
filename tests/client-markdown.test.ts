@@ -660,10 +660,24 @@ describe("renderArtifactLinkCard", () =>
 
 describe("external links", () =>
 {
-	it("open a plain external link in a new tab without a referrer", () =>
+	it("open in a new tab without a referrer, unless the URL holds a secret, raw or escaped: then only words", () =>
 	{
-		expect(renderMarkdownToHtml("[docs](https://example.com/a)")).toBe(
-			'<p><a href="https://example.com/a" target="_blank" rel="noreferrer">docs</a></p>\n',
+		const tail = `hp_${"A".repeat(36)}`;
+		const link = (url: string) => renderMarkdownToHtml(`[docs](${url})`);
+		expect(
+			{
+				clean: link("https://example.com/a"),
+				raw: link(`https://example.com/?t=g${tail}`),
+				percentEncoded: link(`https://example.com/?t=%67${tail}`),
+				backslashEscaped: link(`https://example.com/?t=ghp\\\\${tail.slice(2)}`),
+			},
+		).toEqual(
+			{
+				clean: '<p><a href="https://example.com/a" target="_blank" rel="noreferrer">docs</a></p>\n',
+				raw: '<p><span dir="ltr">docs</span></p>\n',
+				percentEncoded: '<p><span dir="ltr">docs</span></p>\n',
+				backslashEscaped: '<p><span dir="ltr">docs</span></p>\n',
+			},
 		);
 	});
 

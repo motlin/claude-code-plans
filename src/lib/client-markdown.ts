@@ -30,6 +30,7 @@ import
 	maskSecrets,
 	secretLabel,
 	secretToggleLabel,
+	urlHidesSecret,
 } from "./secret-mask";
 import {mdFileHref, resolveRelativeMdHref} from "./md-links";
 import {afterBreak, afterOpaque, newQuoteState, smartenQuotes} from "./smart-quotes";
@@ -756,7 +757,7 @@ function zonedTimes(state: StateCore): void
 	timeWithZone.splitZonedTimes(state, ZONED_TIME_TOKEN);
 }
 
-/** What a file-ref link's `link_open` left on its `link_close` to render instead of `</a>`. */
+/** What a file-ref or secret-hiding link's `link_open` left on its `link_close` to render instead of `</a>`. */
 function isFileRefClose(meta: unknown): meta is
 {
 	fileRefClose: string;
@@ -963,17 +964,18 @@ function applyPlugins(instance: MarkdownIt): void
 		const markdownEnv = envOf(env);
 		const fileRefs = markdownEnv?.fileRefs;
 		const key = fileRefs === undefined || href === null ? null : fileRefLinkKey(href);
-		if (href !== null && findSecrets(href).length > 0)
+		// Upstream `Nv`: a link whose URL hides a secret is words, not an anchor.
+		if (href !== null && urlHidesSecret(href))
 		{
-			const secretClose = tokens.slice(idx + 1).find((other) => other.type === "link_close");
-			if (secretClose !== undefined)
+			const secretClose = defined(
+				tokens.slice(idx + 1).find((other) => other.type === "link_close"),
+				"link_close token",
+			);
+			secretClose.meta =
 			{
-				secretClose.meta =
-				{
-					fileRefClose: "",
-				};
-				return "";
-			}
+				fileRefClose: "</span>",
+			};
+			return '<span dir="ltr">';
 		}
 		const close = key === null ? undefined : tokens.slice(idx + 1).find((other) => other.type === "link_close");
 		if (key !== null && close !== undefined)
