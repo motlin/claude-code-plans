@@ -6853,6 +6853,13 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	margin-inline-end: 0;
 }
 
+/* Upstream .dframe-root[data-variant=web] .dframe-sidebar{--df-rail-shift:2px}: every local sidebar root (docked,
+   peek, phone sheet, pre-hydration shell) carries data-code-list. */
+[data-code-list]
+{
+	--sb-rail-shift: 2px;
+}
+
 /* Upstream .dframe-sidebar .df-on-rail: a leading slot that follows the hub rail's shift. */
 .df-on-rail
 {

@@ -306,7 +306,7 @@ describe("collapsed sidebar peek", () =>
 				],
 				oldSize: [],
 				focusRing: ["hide-focus-ring", "focus-visible:outline-hidden", "focus-visible:shadow-focus"],
-				railShift: true,
+				railShift: false,
 				wordmarkOffset: ["ml-0.5"],
 			},
 		);

@@ -324,6 +324,18 @@ describe("sidebar group band", () =>
 	});
 });
 
+describe("sidebar rail shift (upstream web .dframe-sidebar --df-rail-shift)", () =>
+{
+	it("defines the 2px shift on every sidebar root", () =>
+	{
+		expect(tokens(block("[data-code-list]"), ["--sb-rail-shift"])).toStrictEqual(
+			{
+				"--sb-rail-shift": "2px",
+			},
+		);
+	});
+});
+
 const RTL_ROOT_BDI = ':root[dir="rtl"] .df-meta-slots .df-meta-line > bdi:dir(ltr)\n{';
 
 describe("described row meta line (upstream sidebar-row-metadata-line)", () =>

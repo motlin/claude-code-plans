@@ -275,7 +275,7 @@ export function Sidebar({
 			{
 				"--sidebar-width": `${width}px`,
 			}}
-			className="dframe-sidebar group/sidebar relative hidden [--sb-rail-shift:2px] h-full w-[var(--sidebar-width)] shrink-0 flex-col border-r-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-[color:var(--sidebar-seam)] bg-[var(--sb-bg)] min-[701px]:flex"
+			className="dframe-sidebar group/sidebar relative hidden h-full w-[var(--sidebar-width)] shrink-0 flex-col border-r-[length:max(var(--cds-toolbar-line,0px),0.5px)] border-[color:var(--sidebar-seam)] bg-[var(--sb-bg)] min-[701px]:flex"
 		>
 			<div
 				data-testid="sidebar-titlebar"
