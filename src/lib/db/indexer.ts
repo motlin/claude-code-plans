@@ -27,7 +27,6 @@ import
 	resolveFirstPrompt,
 	resolveSessionTitle,
 	TitleRecordCollector,
-	typedRecordPromptText,
 } from "../sessions";
 import {currentJsonlState, foldJsonl, IncrementalJsonlCache} from "../incremental-jsonl";
 import {bridgePushedTitle} from "../bridge-pushed-title-store";
@@ -69,6 +68,7 @@ import {KeyedMutex} from "../keyed-mutex";
 import {nonEmpty} from "../non-empty";
 import {asRecord, isRecord} from "../narrow";
 import {recapText} from "../recap-text";
+import {typedRecordPromptText} from "../typed-record-prompt";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
 

@@ -13,6 +13,7 @@ import {ruleDeclarations} from "./markdown-css";
 afterEach(() =>
 {
 	cleanup();
+	localStorage.clear();
 });
 
 const STICKY_TOP = "top-[calc(max(var(--epitaxy-top-fade-height,0px),var(--fade-top,0px))+5px)]";
@@ -216,6 +217,90 @@ describe("TranscriptAfterRows", () =>
 					class: chromeClass,
 				},
 				previous: true,
+			},
+		);
+	});
+
+	it("draws upstream's Recap card above the working line until its recap is dismissed", () =>
+	{
+		const storageKey = "epitaxy.awayRecapDismissed:session-1";
+		const afterRows = (recapAt: number) => (
+			<TranscriptAfterRows
+				chrome={<p>working line</p>}
+				awayRecap={
+				{
+					sessionId: "session-1",
+					recap: "Did X",
+					recapAt,
+				}}
+			/>
+		);
+		const {container, getByRole, unmount} = render(afterRows(1000));
+		const chrome = container.querySelector("[data-testid=transcript-tail-chrome]");
+		const card = getByRole("status");
+		const [header, body] = card.children;
+		const dismiss = getByRole(
+			"button",
+			{
+				name: "Dismiss recap",
+			},
+		);
+		const shown =
+		{
+			chrome: [...(chrome?.children ?? [])].map((child) => child.tagName),
+			card: [card.tagName, attributes(card)],
+			header: [header?.tagName, attributes(header)],
+			title: header?.firstElementChild?.outerHTML,
+			dismissIsLast: header?.lastElementChild === dismiss,
+			dismissClasses: ["-me-1.5", "text-secondary", "hover:bg-alpha-2"].filter((name) =>
+				dismiss.classList.contains(name),
+			),
+			body: body?.outerHTML,
+			// The press keeps focus where it was.
+			mouseDownPrevented: !fireEvent.mouseDown(dismiss),
+			stored: localStorage.getItem(storageKey),
+		};
+		fireEvent.click(dismiss);
+		const dismissed = [chrome?.innerHTML, localStorage.getItem(storageKey)];
+		unmount();
+		const remounted = render(afterRows(1000));
+		const afterRemount = remounted.queryByRole("status");
+		remounted.rerender(afterRows(2000));
+		expect(
+			{
+				shown,
+				dismissed,
+				afterRemount,
+				newerRecap: remounted.getByRole("status").lastElementChild?.textContent,
+			},
+		).toStrictEqual(
+			{
+				shown:
+				{
+					chrome: ["SECTION", "P"],
+					card: [
+						"SECTION",
+						{
+							role: "status",
+							class: "overflow-clip rounded-r7 border bg-surface-1 shadow-[0_1px_2px_color-mix(in_srgb,var(--cds-black)_3%,transparent)]",
+						},
+					],
+					header: [
+						"HEADER",
+						{
+							class: "flex items-center justify-between gap-2 border-b px-3 py-1.5",
+						},
+					],
+					title: '<h3 class="text-caption font-medium text-secondary">Recap</h3>',
+					dismissIsLast: true,
+					dismissClasses: ["-me-1.5", "text-secondary", "hover:bg-alpha-2"],
+					body: '<p dir="auto" class="break-words p-3 text-footnote italic text-secondary"><bdi>Did X</bdi></p>',
+					mouseDownPrevented: true,
+					stored: null,
+				},
+				dismissed: ["<p>working line</p>", "1000"],
+				afterRemount: null,
+				newerRecap: "Did X",
 			},
 		);
 	});

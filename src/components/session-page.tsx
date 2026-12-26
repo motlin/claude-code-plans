@@ -340,6 +340,7 @@ import
 	getSubagentLifecycleKey,
 } from "../lib/subagents";
 import {processTranscript} from "../lib/transcript";
+import {trailingAwayRecap} from "../lib/away-recap";
 import {PeerSendersProvider} from "./peer-senders-provider";
 import {ReinviteTipProvider} from "./reinvite-tip-provider";
 import {backgroundTasksFacts, extractBackgroundTasks} from "../lib/background-tasks";
@@ -832,6 +833,17 @@ function SessionView({
 		[transcript.records, transcript.startIndex, hiddenUuids, transcript.cuts],
 	);
 	const hasThinking = useMemo(() => sessionHasThinking(chainProcessed.lines), [chainProcessed.lines]);
+	const awayRecap = useMemo(() =>
+	{
+		const recap = trailingAwayRecap(transcript.records, hiddenUuids);
+		return (
+			recap &&
+			{
+				sessionId,
+				...recap,
+			}
+		);
+	}, [sessionId, transcript.records, hiddenUuids]);
 	const sessionGoal = useMemo(() => activeGoal(transcript.goalRows), [transcript.goalRows]);
 	const transcriptView = useTranscriptModeShortcut(
 		sessionId,
@@ -4238,6 +4250,7 @@ function SessionView({
 													)
 												}
 												actionsOutletRef={tailActions.set}
+												awayRecap={awayRecap}
 												chrome={tailChrome}
 												workingLineIsRow={transcriptTail !== null}
 												turnBoxUnderPrompt={

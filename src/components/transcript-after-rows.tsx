@@ -2,6 +2,7 @@ import type {KeyboardEvent, ReactNode, Ref} from "react";
 
 import type {RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
+import {AwayRecapCard, type AwayRecapCardProps} from "./away-recap-card";
 
 /** Upstream's sticky top (live 2026-12-19): 5px below the top fade. */
 const TRANSCRIPT_STICKY_TOP_CLASS = "top-[calc(max(var(--epitaxy-top-fade-height,0px),var(--fade-top,0px))+5px)]";
@@ -66,6 +67,7 @@ export function TranscriptAfterRows({
 	beforeCards,
 	cards,
 	turnBox,
+	awayRecap,
 	chrome,
 	afterChrome,
 	workingLineIsRow = false,
@@ -76,7 +78,9 @@ export function TranscriptAfterRows({
 	beforeCards?: ReactNode;
 	cards?: ReactNode;
 	turnBox?: ReactNode;
-	/** `undefined` draws no chrome; anything else, `null` included, draws the (possibly empty) chrome. */
+	/** Upstream's `awayRecap` tail row, drawn here at the top of the chrome, above the working line. */
+	awayRecap?: AwayRecapCardProps | undefined;
+	/** `undefined` draws no chrome without a recap; anything else, `null` included, draws the (possibly empty) chrome. */
 	chrome?: ReactNode;
 	/**
 	 * Upstream's `afterChrome`: drawn below the chrome, where --after-tail-gap tells it whether the chrome shows. Its only
@@ -93,8 +97,8 @@ export function TranscriptAfterRows({
 	actionsOutletRef?: Ref<HTMLDivElement>;
 })
 {
-	if (beforeCards == null && cards == null && turnBox == null && chrome === undefined && afterChrome == null)
-		return null;
+	const chromeShown = chrome !== undefined || awayRecap !== undefined;
+	if (beforeCards == null && cards == null && turnBox == null && !chromeShown && afterChrome == null) return null;
 	const tailClass = [
 		"epitaxy-tail-actions-shown flex flex-col [reading-flow:source-order]!",
 		workingLineIsRow ? "epitaxy-tail-row-overhang" : null,
@@ -159,8 +163,9 @@ export function TranscriptAfterRows({
 							className={PART_CLASS}
 						/>
 					</div>
-					{chrome !== undefined && (
+					{chromeShown && (
 						<div data-testid="transcript-tail-chrome" {...CONTINUES_TURN} className={CHROME_CLASS}>
+							{awayRecap !== undefined && <AwayRecapCard key={awayRecap.sessionId} {...awayRecap} />}
 							{chrome}
 						</div>
 					)}

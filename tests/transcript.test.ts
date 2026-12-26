@@ -1,5 +1,6 @@
 import {describe, it, expect} from "vite-plus/test";
 import {processTranscript, processNewRecords} from "../src/lib/transcript";
+import {trailingAwayRecap} from "../src/lib/away-recap";
 import rowSpecimens from "./fixtures/transcript-row-specimens.json";
 import {buildClientToolCall} from "../src/components/tool-renderers/types";
 import
@@ -4151,6 +4152,96 @@ describe("system record lines", () =>
 				[],
 				[],
 			]);
+		});
+
+		it("finds the newest away_summary since the last typed prompt for the Recap card", () =>
+		{
+			const recapAt = Date.parse("2000-01-01T00:00:00.000Z");
+			const away = (content: string, second: number, extra: Record<string, unknown> = {}) =>
+				sys(
+					"away_summary",
+					{
+						content,
+						timestamp: new Date(recapAt + second * 1000).toISOString(),
+						...extra,
+					},
+				);
+			const prompt = userRecord("Fix it");
+			const abandonedPrompt = userRecord(
+				"Abandoned",
+				{
+					uuid: "hidden-1",
+				},
+			);
+			const toolResult = userRecord([
+				{
+					type: "tool_result",
+					tool_use_id: "toolu_1",
+					content: "ok",
+				},
+			]);
+			const none: ReadonlySet<string> = new Set();
+			expect(
+				{
+					newest: trailingAwayRecap(
+						[prompt, away("First", 1), away("Second\n recap", 2), toolResult, assistantRecord("Done.")],
+						none,
+					),
+					beforePrompt: trailingAwayRecap([prompt, away("First", 1), prompt], none),
+					noRecap: trailingAwayRecap([prompt, assistantRecord("Done.")], none),
+					blank: trailingAwayRecap([prompt, away("First", 1), away(" \n", 2)], none),
+					sidechain: trailingAwayRecap(
+						[
+							prompt,
+							away("First", 1),
+							away(
+								"Subagent",
+								2,
+								{
+									isSidechain: true,
+								},
+							),
+						],
+						none,
+					),
+					abandonedBranch: trailingAwayRecap(
+						[
+							prompt,
+							away("First", 1),
+							abandonedPrompt,
+							away(
+								"Abandoned",
+								2,
+								{
+									uuid: "hidden-2",
+								},
+							),
+						],
+						new Set(["hidden-1", "hidden-2"]),
+					),
+				},
+			).toStrictEqual(
+				{
+					newest:
+					{
+						recap: "Second recap",
+						recapAt: recapAt + 2000,
+					},
+					beforePrompt: undefined,
+					noRecap: undefined,
+					blank: undefined,
+					sidechain:
+					{
+						recap: "First",
+						recapAt: recapAt + 1000,
+					},
+					abandonedBranch:
+					{
+						recap: "First",
+						recapAt: recapAt + 1000,
+					},
+				},
+			);
 		});
 
 		it("caps a 600-character recap at 500 characters plus an ellipsis", () =>
