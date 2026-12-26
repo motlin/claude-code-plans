@@ -3,6 +3,7 @@ import {type ReactNode, useState} from "react";
 
 import type {SessionWorkflowRun} from "../../lib/api/session-workflow-runs";
 import type {BackgroundTask} from "../../lib/background-tasks";
+import {assertNever} from "../../lib/assert-never";
 import {formatTokenCount} from "../../lib/composer-state";
 import {nonEmpty} from "../../lib/non-empty";
 import {workflowSummary} from "../../lib/workflow-name";
@@ -10,6 +11,8 @@ import
 {
 	type AgentCell,
 	agentCells,
+	type AgentState,
+	agentState,
 	buildWorkflowProgress,
 	endUnfinishedAgents,
 	phaseAriaLabel,
@@ -17,10 +20,13 @@ import
 	type WorkflowPhase,
 	type WorkflowRunStatus,
 } from "../../lib/workflow-progress";
-import {formatPaddedElapsed} from "../../lib/elapsed-format";
+import {formatElapsed, formatPaddedElapsed} from "../../lib/elapsed-format";
+import {shimmerPhaseDelay} from "../../lib/shimmer";
 import {ShimmerText} from "../shimmer-text";
 import {AgentCount} from "../tool-renderers/workflow-card";
 import {useNow} from "../../hooks/use-now";
+import {Icon} from "../ui/icon";
+import {PopoverContent, PopoverRoot, PopoverTitle, PopoverTrigger} from "../ui/popover";
 import {Tooltip} from "../ui/tooltip";
 import {WorkflowAgentCells} from "../workflow-agent-cells";
 
@@ -53,6 +59,15 @@ const AGENT_GRID =
 	"gap-x-1 grid-cols-[1rem_minmax(0,1fr)_minmax(2.5625rem,max-content)_minmax(3.5rem,max-content)] @max-[22.5rem]/agents:grid-cols-[1rem_minmax(0,1fr)_minmax(3.5rem,max-content)]";
 const HIDE_TOKENS = "@max-[22.5rem]/agents:hidden";
 const ERROR_SPAN = "col-span-2 @max-[22.5rem]/agents:col-span-1";
+
+/** Upstream `CT`: a running agent's row. */
+const RUNNING_ROW =
+	"col-span-full grid min-h-5 min-w-0 grid-cols-subgrid items-center text-footnote text-muted-as-secondary";
+/** Upstream `Nw`: the hover, focus and open paint of a running agent's row that opens its error. */
+const RUNNING_ROW_TRIGGER =
+	"relative focus-visible:outline-hidden before:pointer-events-none before:absolute before:rounded hover:before:bg-fill-ghost-hover focus-visible:before:shadow-focus active:before:bg-alpha-2 before:inset-y-0 before:-inset-x-1.5 [&[aria-haspopup][aria-expanded=true]]:before:bg-fill-ghost-hover";
+const ERROR_POPUP =
+	"epitaxy-root w-72 max-w-[calc(100vw-16px)] break-words rounded-r7 bg-[var(--menu-bg)] p-md text-body text-primary shadow-[var(--menu-shadow)] outline-none";
 
 const FOCUS = "outline-none hide-focus-ring focus-visible:ring-focus";
 
@@ -92,28 +107,121 @@ function LiveTimer({startedAt, now}: {startedAt: number; now: number})
 	return <span className="tabular-nums">{formatDuration(now - startedAt)}</span>;
 }
 
-/** Upstream `Qme`: one agent's row of the phase table. */
-function AgentRow({
-	agent,
-	running,
-	stopped,
-	now,
-}: {
-	agent: WorkflowAgentEntry;
-	running: boolean;
-	stopped: boolean;
-	now: number;
-})
+/** An agent's label, with the isolation and tools used that upstream doesn't show. */
+function AgentLabel({agent}: {agent: WorkflowAgentEntry})
+{
+	const tools = agent.toolsUsed ?? [];
+	const label = (
+		<span className="truncate" title={agent.label}>
+			{agent.label}
+		</span>
+	);
+	if (tools.length === 0 && agent.isolation === undefined) return label;
+	return (
+		<span className="flex min-w-0 gap-1">
+			{label}
+			{agent.isolation !== undefined && (
+				<span
+					className="shrink-0 whitespace-nowrap text-ink-muted"
+					title={`Ran with isolation: ${agent.isolation}`}
+				>
+					{agent.isolation}
+				</span>
+			)}
+			{tools.length > 0 && (
+				<span className="shrink-0 whitespace-nowrap text-ink-muted" title={tools.join(", ")}>
+					{tools.length === 1 ? "1 tool" : `${tools.length} tools`}
+				</span>
+			)}
+		</span>
+	);
+}
+
+/** The status cell of upstream's `wT`: a word for the agent's state, or a done agent's duration. */
+function RunningAgentStatus({agent, state, now}: {agent: WorkflowAgentEntry; state: AgentState; now: number})
+{
+	const [delay] = useState(shimmerPhaseDelay);
+	switch (state)
+	{
+		case "running":
+			return (
+				<>
+					<ShimmerText variant="secondary" delay={delay}>
+						Running
+					</ShimmerText>
+					{agent.tokens ? <span className="sr-only">{formatTokenCount(agent.tokens)} tokens</span> : null}
+				</>
+			);
+		case "stalled":
+			return (
+				<span className="text-warning">
+					{agent.lastProgressAt === undefined
+						? "Stalled"
+						: `Stalled ${formatElapsed(Math.floor((now - agent.lastProgressAt) / 60_000) * 60)}`}
+				</span>
+			);
+		case "error":
+			return <span className="text-danger">Failed</span>;
+		case "done":
+			return agent.durationMs === undefined ? null : formatDuration(agent.durationMs);
+		case "pending":
+			return "Queued";
+		case "stopped":
+			return null;
+		default:
+			return assertNever(state);
+	}
+}
+
+/** Upstream `wT`: one agent's row while its workflow runs. A failed agent's row opens its error (`ST`). */
+function RunningAgentRow({agent, now}: {agent: WorkflowAgentEntry; now: number})
+{
+	const state = agentState(
+		agent,
+		{
+			now,
+		},
+	);
+	const cells = (
+		<>
+			<span className="flex w-4 justify-center">
+				{state === "done" && <Icon name="Check" size="xs" alt="Done" className="text-muted" />}
+			</span>
+			<span className="flex min-w-0 text-start">
+				<AgentLabel agent={agent} />
+			</span>
+			<span className="ps-xs text-end tabular-nums">
+				<RunningAgentStatus agent={agent} state={state} now={now} />
+			</span>
+		</>
+	);
+	return (
+		<div role="listitem" className="col-span-full grid grid-cols-subgrid">
+			{state === "error" && agent.error ? (
+				<PopoverRoot>
+					<PopoverTrigger className={`${RUNNING_ROW} ${RUNNING_ROW_TRIGGER}`}>{cells}</PopoverTrigger>
+					<PopoverContent side="top" align="end" sideOffset={8} className={ERROR_POPUP}>
+						<div className="flex flex-col gap-sm">
+							<PopoverTitle className="text-body text-primary">{agent.label}</PopoverTitle>
+							<span className="block whitespace-pre-wrap break-words text-footnote text-secondary select-text">
+								{agent.error}
+							</span>
+						</div>
+					</PopoverContent>
+				</PopoverRoot>
+			) : (
+				<div className={RUNNING_ROW}>{cells}</div>
+			)}
+		</div>
+	);
+}
+
+/** Upstream `hT`: one agent's row of a settled run's phase table. */
+function AgentRow({agent, stopped}: {agent: WorkflowAgentEntry; stopped: boolean})
 {
 	const isDone = agent.state === "done";
-	const tools = agent.toolsUsed ?? [];
-	const hasTools = tools.length > 0;
 	let time: ReactNode = null;
-	if (running && (agent.state === "progress" || agent.state === "start") && agent.startedAt !== undefined)
-	{
-		time = <LiveTimer startedAt={agent.startedAt} now={now} />;
-	}
-	else if (stopped)
+	if (stopped)
 	{
 		time = "Stopped";
 	}
@@ -122,7 +230,7 @@ function AgentRow({
 		time = formatDuration(agent.durationMs);
 	}
 	return (
-		<li role="listitem" className={`contents ${isDone || !running ? "text-ink-muted" : "text-secondary"}`}>
+		<li role="listitem" className="contents text-ink-muted">
 			<span className="flex items-center justify-center">
 				{isDone && (
 					<span role="img" aria-label="Done" className="flex">
@@ -130,30 +238,7 @@ function AgentRow({
 					</span>
 				)}
 			</span>
-			{hasTools || agent.isolation !== undefined ? (
-				<span className="flex min-w-0 gap-1">
-					<span className="truncate" title={agent.label}>
-						{agent.label}
-					</span>
-					{agent.isolation !== undefined && (
-						<span
-							className="shrink-0 whitespace-nowrap text-ink-muted"
-							title={`Ran with isolation: ${agent.isolation}`}
-						>
-							{agent.isolation}
-						</span>
-					)}
-					{hasTools && (
-						<span className="shrink-0 whitespace-nowrap text-ink-muted" title={tools.join(", ")}>
-							{tools.length === 1 ? "1 tool" : `${tools.length} tools`}
-						</span>
-					)}
-				</span>
-			) : (
-				<span className="truncate" title={agent.label}>
-					{agent.label}
-				</span>
-			)}
+			<AgentLabel agent={agent} />
 			{agent.error ? (
 				<span className={`flex justify-end ${ERROR_SPAN}`}>
 					<Tooltip content={agent.error} multiline>
@@ -179,7 +264,7 @@ function AgentRow({
 	);
 }
 
-/** Upstream `Zme`: a phase's agents table, or its empty-phase copy. */
+/** A phase's agents: a running run's list (upstream `TT`), a settled run's table (`mT`), or the empty-phase copy. */
 function AgentsTable({
 	agents,
 	cells,
@@ -193,7 +278,18 @@ function AgentsTable({
 })
 {
 	if (agents.length === 0) return <div className="text-footnote text-ink-muted ps-2">{EMPTY_PHASE_COPY[status]}</div>;
-	const running = status === "running";
+	if (status === "running")
+	{
+		return (
+			<div className="px-2 pb-sm">
+				<div role="list" className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-1">
+					{agents.map((agent) => (
+						<RunningAgentRow key={agent.index} agent={agent} now={now} />
+					))}
+				</div>
+			</div>
+		);
+	}
 	return (
 		<div className="@container/agents px-2">
 			<div
@@ -210,13 +306,7 @@ function AgentsTable({
 				<span className="text-end text-ink-muted">Time</span>
 				<ul role="list" className="contents">
 					{agents.map((agent, i) => (
-						<AgentRow
-							key={agent.index}
-							agent={agent}
-							running={running}
-							stopped={cells[i]?.state === "stopped"}
-							now={now}
-						/>
+						<AgentRow key={agent.index} agent={agent} stopped={cells[i]?.state === "stopped"} />
 					))}
 				</ul>
 			</div>

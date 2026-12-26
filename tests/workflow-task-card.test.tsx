@@ -109,6 +109,24 @@ const COMPLETED_RUN = run(
 	},
 );
 
+/** One of `RUNNING_RUN`'s agents, writing in phase "Slow". */
+function slow(index: number, label: string, overrides: Partial<WorkflowAgentEntry>): WorkflowAgentEntry
+{
+	return {
+		type: "workflow_agent",
+		index,
+		label,
+		agentId: `a${index}`,
+		state: "progress",
+		phaseIndex: 0,
+		phaseTitle: "Slow",
+		model: "claude-opus-5-5",
+		startedAt: STARTED_AT,
+		lastProgressAt: NOW,
+		...overrides,
+	};
+}
+
 /** One agent writing in phase "Slow", 7s in. */
 const SLOW_PROGRESS: WorkflowProgressEntry[] = [
 	{
@@ -116,18 +134,7 @@ const SLOW_PROGRESS: WorkflowProgressEntry[] = [
 		index: 0,
 		title: "Slow",
 	},
-	{
-		type: "workflow_agent",
-		index: 1,
-		label: "story",
-		agentId: "a1",
-		state: "progress",
-		phaseIndex: 0,
-		phaseTitle: "Slow",
-		model: "claude-opus-5-5",
-		startedAt: STARTED_AT,
-		lastProgressAt: NOW,
-	},
+	slow(1, "story", {}),
 ];
 
 const RUNNING_RUN = run(
@@ -142,6 +149,15 @@ const RUNNING_RUN = run(
 function phaseLabels(): (string | null)[]
 {
 	return screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+}
+
+/** A running run's agent rows: the element holding each row's three cells. */
+function runningRows(): HTMLElement[]
+{
+	return screen
+		.getAllByRole("listitem")
+		.filter((item) => item.className === "col-span-full grid grid-cols-subgrid")
+		.map((item) => item.firstElementChild as HTMLElement);
 }
 
 function rowCells(row: HTMLElement): string[]
@@ -327,7 +343,7 @@ describe("WorkflowTaskCard", () =>
 		);
 	});
 
-	it("opens a running run's phases with its live agents table and timers", () =>
+	it("opens a running run's phases with each agent's status word", () =>
 	{
 		const {container} = render(
 			<WorkflowTaskCard
@@ -354,9 +370,26 @@ describe("WorkflowTaskCard", () =>
 			},
 		);
 		expect(slow.getAttribute("aria-expanded")).toBe("true");
-		const row = screen.getAllByRole("listitem").find((item) => item.className.startsWith("contents"));
-		expect(row?.className).toBe("contents text-secondary");
-		expect(rowCells(row ?? document.body)).toStrictEqual(["", "story", "", "7s"]);
+		const [row] = runningRows();
+		expect(rowCells(row ?? document.body)).toStrictEqual(["", "story", "Running"]);
+		expect(row?.className).toBe(
+			"col-span-full grid min-h-5 min-w-0 grid-cols-subgrid items-center text-footnote text-muted-as-secondary",
+		);
+		const word = row?.querySelector<HTMLElement>("[data-cds=ShimmerText]");
+		expect(
+			{
+				text: word?.textContent,
+				shimmering: word?.dataset["shimmering"],
+				variant: word?.dataset["variant"],
+			},
+		).toStrictEqual(
+			{
+				text: "Running",
+				shimmering: "true",
+				variant: "secondary",
+			},
+		);
+		expect(screen.queryByText("Agent")).toBeNull();
 		expect(
 			screen.getByRole(
 				"img",
@@ -365,6 +398,100 @@ describe("WorkflowTaskCard", () =>
 				},
 			),
 		).toBeTruthy();
+	});
+
+	it("words each state of a running run's agents, and opens a failed agent's error in a popover", () =>
+	{
+		const {container} = render(
+			<WorkflowTaskCard
+				task={task(
+					{
+						id: "wn2xo9rjo",
+					},
+				)}
+				run={
+				{
+					...RUNNING_RUN,
+					progress: [
+						slow(
+							1,
+							"counted",
+							{
+								tokens: 49_700,
+								isolation: "worktree",
+								toolsUsed: ["Read"],
+							},
+						),
+						slow(
+							2,
+							"stuck",
+							{
+								lastProgressAt: NOW - 3 * 60_000 - 20_000,
+							},
+						),
+						slow(
+							3,
+							"broken",
+							{
+								state: "error",
+								error: "Fab agent error",
+							},
+						),
+						slow(
+							4,
+							"silent",
+							{
+								state: "error",
+							},
+						),
+						done(5, "finished", 0, "Slow"),
+						{
+							type: "workflow_agent",
+							index: 6,
+							label: "waiting",
+							state: "start",
+							phaseIndex: 0,
+						},
+					],
+				}}
+			/>,
+		);
+		const rows = runningRows();
+		expect(rows.map(rowCells)).toStrictEqual([
+			["", "countedworktree1 tool", "Running49.7K tokens"],
+			["", "stuck", "Stalled 3m"],
+			["", "broken", "Failed"],
+			["", "silent", "Failed"],
+			["", "finished", "6s"],
+			["", "waiting", "Queued"],
+		]);
+		expect(rows.map((row) => row.tagName)).toStrictEqual(["DIV", "DIV", "BUTTON", "DIV", "DIV", "DIV"]);
+		expect(rows.map((row) => row.querySelector("[role=img]")?.getAttribute("aria-label") ?? null)).toStrictEqual([
+			null,
+			null,
+			null,
+			null,
+			"Done",
+			null,
+		]);
+		expect(container.querySelector(".sr-only")?.textContent).toBe("49.7K tokens");
+		expect(screen.getByText("Stalled 3m").className).toBe("text-warning");
+		expect(screen.getAllByText("Failed").map((word) => word.className)).toStrictEqual([
+			"text-danger",
+			"text-danger",
+		]);
+
+		fireEvent.click(rows[2] ?? document.body);
+		const popup = screen.getByRole(
+			"dialog",
+			{
+				name: "broken",
+			},
+		);
+		expect([...(popup.querySelector(".gap-sm")?.children ?? [])].map((child) => child.textContent)).toStrictEqual([
+			"broken",
+			"Fab agent error",
+		]);
 	});
 
 	it("shows a stopped run's stopped phase and its summary region", () =>
