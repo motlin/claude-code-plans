@@ -15,6 +15,7 @@ import
 	scopeTooltip,
 } from "../src/components/settings/setting-row-chrome-logic";
 import {SettingsRow} from "../src/components/settings/settings-row";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(() =>
 {
@@ -180,17 +181,14 @@ describe("SettingRowChrome", () =>
 			{
 				dot: container.querySelector("[data-testid=setting-modified-dot]")?.outerHTML,
 				wrapper: button.closest(`span.${CSS.escape("opacity-0")}`)?.className,
-				text: button.textContent,
-				buttonClass: button.className,
+				button: cdsButtonAnatomy(button),
 				calls: onReset.mock.calls.length,
 			},
 		).toStrictEqual(
 			{
 				dot: '<span role="img" aria-label="Changed from the default" data-testid="setting-modified-dot" class="inline-block size-1.5 shrink-0 rounded-full bg-fill-accent"></span>',
 				wrapper: RESET_WRAPPER_CLASS,
-				text: "Reset",
-				buttonClass:
-					"inline-flex h-5 items-center gap-1 rounded-r4 px-1.5 text-[12px]/[15px] text-primary outline-none hover:bg-alpha-1 focus-visible:bg-alpha-1 focus-visible:shadow-focus",
+				button: restingCdsButton("ghost", "Reset", "xxs"),
 				calls: 1,
 			},
 		);

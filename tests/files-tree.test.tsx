@@ -972,7 +972,7 @@ describe("FilesTree density", () =>
 				clear:
 				{
 					tabIndex: clear.tabIndex,
-					size: clear.className.split(" ").includes("size-[var(--fhn)]"),
+					size: clear.className.split(" ").includes("!size-[var(--fhn)]"),
 				},
 			},
 		).toStrictEqual(

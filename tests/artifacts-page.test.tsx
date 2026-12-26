@@ -37,8 +37,8 @@ import * as schema from "../src/lib/db/schema";
 import {Route as ArtifactsRoute} from "../src/routes/artifacts";
 import {artifactPreviewPath} from "../src/lib/artifact-source-paths";
 import {ToastProvider} from "../src/components/toast";
-import {TEXT_INPUT_CLEAR_CLASS} from "../src/components/ui/text-input";
 import {ARTIFACT_PIN_STORAGE_KEY} from "../src/lib/artifact-pins";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {hoverTooltip, openTooltip} from "./helpers/tooltip-hover";
 
@@ -2270,12 +2270,14 @@ describe("artifacts route", () =>
 				search: search.className,
 				box: field?.parentElement?.className,
 				field: field?.className,
-				clear: within(search).getByRole(
-					"button",
-					{
-						name: "Clear search",
-					},
-				).className,
+				clear: cdsButtonAnatomy(
+					within(search).getByRole(
+						"button",
+						{
+							name: "Clear search",
+						},
+					),
+				),
 				clearTabIndex: within(search).getByRole(
 					"button",
 					{
@@ -2291,7 +2293,13 @@ describe("artifacts route", () =>
 				box: "w-0 min-w-40 flex-1 @min-[640px]:max-w-sm",
 				// Upstream's TextInput with clearable "always": Clear always shows, so the end inset is the nested one.
 				field: "h-control ps-md rounded bg-fill-field shadow-field-ring field-fill data-[invalid]:shadow-field-invalid forced-colors:[&:not(:focus-visible)]:[outline:1px_solid_CanvasText] forced-colors:[&:not(:focus-visible)]:[outline-offset:-1px] forced-colors:data-[invalid]:[&:not(:focus-visible)]:[outline-width:2px] forced-colors:data-[invalid]:[&:not(:focus-visible)]:[outline-offset:-2px] font-sans text-body font-normal text-primary transition duration-fast pe-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)] inline-flex w-full min-w-0 cursor-text items-center gap-[var(--cds-pad-sm,6px)] has-[:focus-visible]:shadow-focus data-[invalid]:has-[:focus-visible]:shadow-focus-danger has-[input:disabled]:opacity-disabled [&:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([data-disabled])]:shadow-field-hover field-fill-hover",
-				clear: TEXT_INPUT_CLEAR_CLASS,
+				clear: restingCdsButton(
+					"ghost",
+					"",
+					"sm",
+					"!size-[var(--fhn)] !rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)]",
+					true,
+				),
 				clearTabIndex: 0,
 			},
 		);

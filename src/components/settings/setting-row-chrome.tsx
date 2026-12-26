@@ -1,5 +1,6 @@
 import {type RefObject, useLayoutEffect, useRef} from "react";
 
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {InfoTip} from "../ui/info-tip";
 import {Tooltip} from "../ui/tooltip";
@@ -19,10 +20,6 @@ const DOT_CLASS = "inline-block size-1.5 shrink-0 rounded-full bg-fill-accent";
 
 export const RESET_WRAPPER_CLASS =
 	"inline-flex opacity-0 transition-opacity group-hover/setting:opacity-100 has-[:focus-visible]:opacity-100 pointer-coarse:opacity-100";
-
-/** Upstream's cds Button `variant="ghost" size="xxs"`. */
-const RESET_BUTTON_CLASS =
-	"inline-flex h-5 items-center gap-1 rounded-r4 px-1.5 text-[12px]/[15px] text-primary outline-none hover:bg-alpha-1 focus-visible:bg-alpha-1 focus-visible:shadow-focus";
 
 const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex]";
 
@@ -149,15 +146,14 @@ function ResetButton({
 	return (
 		<span ref={ref} className={RESET_WRAPPER_CLASS}>
 			<Tooltip content={modifiedSentence(defaultLabel)}>
-				<button
-					type="button"
-					data-cds="Button"
+				<CdsButton
+					variant="ghost"
+					size="xxs"
 					aria-label={labelText === "" ? "Reset to default" : `Reset ${labelText} to default`}
-					className={RESET_BUTTON_CLASS}
 					onClick={onReset}
 				>
 					Reset
-				</button>
+				</CdsButton>
 			</Tooltip>
 		</span>
 	);

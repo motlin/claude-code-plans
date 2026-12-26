@@ -4,6 +4,8 @@ import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Field, TextInput} from "../src/components/ui/text-input";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
+import {compileAll} from "./helpers/tailwind-design-system";
 
 afterEach(cleanup);
 
@@ -42,6 +44,9 @@ const TAIL = [
 function noop()
 {
 }
+
+/** Upstream's Clear overrides, `!important` because its own size and corner would otherwise win. */
+const CLEAR_OVERRIDES = "!size-[var(--fhn)] !rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)]";
 
 const NESTED_PE = "pe-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]";
 
@@ -138,12 +143,10 @@ describe("TextInput", () =>
 				clear:
 				{
 					tabIndex: clear.tabIndex,
-					type: clear.getAttribute("type"),
-					cds: clear.getAttribute("data-cds"),
 					ghost: clear.getAttribute("data-cds-ghost"),
 					iconOnly: clear.getAttribute("data-cds-icon-only"),
 					size: clear.getAttribute("data-size"),
-					className: clear.className,
+					anatomy: cdsButtonAnatomy(clear),
 				},
 			},
 		).toStrictEqual(
@@ -155,14 +158,21 @@ describe("TextInput", () =>
 				clear:
 				{
 					tabIndex: -1,
-					type: "button",
-					cds: "Button",
 					ghost: "",
 					iconOnly: "",
 					size: "sm",
-					className:
-						"flex shrink-0 items-center justify-center size-[var(--fhn)] rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)] text-primary hover:bg-fill-ghost-hover stacks:hover:bg-fill-button-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+					anatomy: restingCdsButton("ghost", "", "sm", CLEAR_OVERRIDES, true),
 				},
+			},
+		);
+	});
+
+	it("sizes Clear from the field, over the button's own size and corner, in the compiled CSS", async () =>
+	{
+		expect(await compileAll(CLEAR_OVERRIDES.split(" "))).toStrictEqual(
+			{
+				"!size-[var(--fhn)]": String.raw`.\!size-\[var\(--fhn\)\] { width: var(--fhn) !important; height: var(--fhn) !important; }`,
+				"!rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)]": String.raw`.\!rounded-\[calc\(var\(--fr\)-\(var\(--fh\)-var\(--fhn\)\)\/2\)\] { border-radius: calc(var(--fr) - (var(--fh) - var(--fhn)) / 2) !important; }`,
 			},
 		);
 	});
