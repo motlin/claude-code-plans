@@ -1046,13 +1046,26 @@ export function groupRunningText(call: ToolLabelCall): string
 	return path === null ? running.verb : `${running.verb} ${basename(path)}`;
 }
 
+/** The CLI's short names for its MCP resource tools (upstream c6f6cf4c2 `Mc`), which upstream labels like the full ones. */
+const TOOL_NAME_ALIASES: Readonly<Record<string, string>> =
+{
+	ListMcpResources: "ListMcpResourcesTool",
+	ReadMcpResource: "ReadMcpResourceTool",
+	ReadMcpResourceDir: "ReadMcpResourceDirTool",
+};
+
 /**
  * Upstream's label record for a tool call. An errored call also carries the
  * `failedVerb` (and, for a described Bash or subagent call, the `failedLabel`)
  * upstream names it with once it failed.
  */
-export function toolLabel(call: ToolLabelCall): ToolLabel
+export function toolLabel(writtenCall: ToolLabelCall): ToolLabel
 {
+	const call: ToolLabelCall =
+	{
+		...writtenCall,
+		name: TOOL_NAME_ALIASES[writtenCall.name] ?? writtenCall.name,
+	};
 	const label = baseToolLabel(call);
 	if (call.isError !== true || label.failedVerb !== undefined) return label;
 	const failedVerb = failedVerbOf(call, label);

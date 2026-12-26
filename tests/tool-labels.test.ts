@@ -1162,6 +1162,7 @@ describe("toolLabel", () =>
 				setGoalRunning: runningToolLabel(call("SetGoal")),
 				pauseGoal: toolLabel(call("PauseGoal")),
 				offerChromeSetup: toolLabel(call("OfferChromeSetup")),
+				readMcpResourceAliasRunning: runningToolLabel(call("ReadMcpResource")),
 			},
 		).toStrictEqual(
 			{
@@ -1200,6 +1201,10 @@ describe("toolLabel", () =>
 				offerChromeSetup:
 				{
 					verb: "Used offer chrome setup",
+				},
+				readMcpResourceAliasRunning:
+				{
+					verb: "Reading resource",
 				},
 			},
 		);
@@ -2968,6 +2973,7 @@ describe("failed verbs", () =>
 				listMcpResources: failed("ListMcpResourcesTool"),
 				readMcpResource: failed("ReadMcpResourceTool"),
 				readMcpResourceDir: failed("ReadMcpResourceDirTool"),
+				readMcpResourceAlias: failed("ReadMcpResource"),
 				taskOutput: failed("TaskOutput"),
 				waitForMcpServers: failed("WaitForMcpServers"),
 				refreshMcpTools: failed("RefreshMcpTools"),
@@ -3319,6 +3325,11 @@ describe("failed verbs", () =>
 				{
 					verb: "Listed resource folder",
 					failedVerb: "Failed to list resource folder",
+				},
+				readMcpResourceAlias:
+				{
+					verb: "Read resource",
+					failedVerb: "Failed to read resource",
 				},
 				taskOutput:
 				{

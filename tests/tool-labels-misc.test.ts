@@ -412,6 +412,19 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 					},
 				),
 				readResourceDir: label("ReadMcpResourceDirTool", {}),
+				listResourcesAlias: label(
+					"ListMcpResources",
+					{
+						server: "github",
+					},
+				),
+				readResourceAlias: label(
+					"ReadMcpResource",
+					{
+						uri: "u",
+					},
+				),
+				readResourceDirAlias: label("ReadMcpResourceDir", {}),
 			},
 		).toStrictEqual(
 			{
@@ -516,6 +529,22 @@ describe("worktree, scheduling, notification and workflow labels", () =>
 					verb: "Read resource",
 				},
 				readResourceDir:
+				{
+					verb: "Listed resource folder",
+				},
+				listResourcesAlias:
+				{
+					verb: "Listed resources",
+					meta: "github",
+					metaIsCode: true,
+				},
+				readResourceAlias:
+				{
+					verb: "Read resource",
+					meta: "u",
+					metaIsCode: true,
+				},
+				readResourceDirAlias:
 				{
 					verb: "Listed resource folder",
 				},
