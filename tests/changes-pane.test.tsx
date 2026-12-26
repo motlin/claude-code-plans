@@ -154,12 +154,16 @@ function diffOf(files: SessionDiffFile[]): SessionDiffResponse
 	};
 }
 
-function renderPane(files: SessionDiffFile[])
+function renderPane(files: SessionDiffFile[], source: SessionDiffResponse["source"] = "git")
 {
 	return render(
 		<SettingsProvider>
 			<ChangesPaneView
-				diff={diffOf(files)}
+				diff={
+				{
+					...diffOf(files),
+					source,
+				}}
 				scopes={SCOPES}
 				controls={<button type="button">Close</button>}
 				onRefresh={() =>
@@ -1029,6 +1033,103 @@ describe("ChangesPaneView", () =>
 		renderPane([GREET_FILE, LOGO_FILE]);
 
 		expect(screen.getByText("Diff content unavailable for 1 file.").tagName).toBe("P");
+	});
+
+	it("says a list of session edits is partial, beside the Large diff badge, with one note open at a time", async () =>
+	{
+		const largeFile: SessionDiffFile =
+		{
+			...GREET_FILE,
+			additions: 20_001,
+		};
+		const badgesOf = (files: SessionDiffFile[], source: SessionDiffResponse["source"]) =>
+		{
+			renderPane(files, source);
+			const badges = [...document.querySelectorAll("[data-cds='InfoTipText']")].map((button) => (
+			{
+				name: button.querySelector(".max-sm\\:sr-only")?.textContent,
+				givesWayFirst: button.classList.contains("shrink-[99999]"),
+			}));
+			const {scopeFit} = largeDiffHeader();
+			cleanup();
+			return {
+				badges,
+				scopeFit,
+			};
+		};
+		const alone = ["shrink", "min-w-0"];
+		const besideBadge = ["shrink-[99999]", "min-w-[min(8rem,40%)]", "max-sm:shrink", "max-sm:min-w-0"];
+		const partial =
+		{
+			name: "Claude’s edits only",
+			givesWayFirst: false,
+		};
+		expect(
+			{
+				sessionEdits: badgesOf([GREET_FILE], "session-edits"),
+				git: badgesOf([GREET_FILE], "git"),
+				noFiles: badgesOf([], "session-edits"),
+				largeSessionEdits: badgesOf([largeFile], "session-edits"),
+			},
+		).toStrictEqual(
+			{
+				sessionEdits:
+				{
+					badges: [partial],
+					scopeFit: besideBadge,
+				},
+				git:
+				{
+					badges: [],
+					scopeFit: alone,
+				},
+				noFiles:
+				{
+					badges: [],
+					scopeFit: alone,
+				},
+				largeSessionEdits:
+				{
+					badges: [
+						partial,
+						{
+							name: "Large diff",
+							givesWayFirst: true,
+						},
+					],
+					scopeFit: besideBadge,
+				},
+			},
+		);
+
+		renderPane([largeFile], "session-edits");
+		const openNotes = () => screen.queryAllByRole("dialog").map((dialog) => dialog.textContent);
+		const clickBadge = (name: string) =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+		};
+		clickBadge("Claude’s edits only");
+		await waitFor(() =>
+		{
+			expect(openNotes()).toStrictEqual(["Only Claude’s edits are shown, not changes from commands Claude ran."]);
+		});
+		clickBadge("Large diff");
+		await waitFor(() =>
+		{
+			expect(openNotes()).toStrictEqual(["Files are collapsed for large diffs. Select a file to expand it."]);
+		});
+		clickBadge("Claude’s edits only");
+		await waitFor(() =>
+		{
+			expect(openNotes()).toStrictEqual(["Only Claude’s edits are shown, not changes from commands Claude ran."]);
+		});
 	});
 
 	it("collapses every file, shows the Large diff badge and disables Expand all with a tooltip when large", async () =>

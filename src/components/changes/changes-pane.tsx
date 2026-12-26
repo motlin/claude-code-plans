@@ -1599,6 +1599,9 @@ export function ChangesPaneView({
 		: noMarks
 			? "no-marks"
 			: null;
+	// Upstream's `tool-results` source: the list comes from the transcript, so changes made by commands are missing.
+	const partial = diff?.source === "session-edits" && hasFiles;
+	const hasListNotes = partial || largeNote !== null;
 
 	// Upstream `qd` copy effect (ungated): a copy inside one file's diff puts only its shown rows on the clipboard.
 	const copyFiles = useRef(files);
@@ -2407,16 +2410,12 @@ export function ChangesPaneView({
 									scope={scope}
 									scopes={scopes}
 									onSelectScope={onSelectScope}
-									afterBadge={largeNote !== null}
+									afterBadge={hasListNotes}
 								/>
 							)}
-							{largeNote !== null && <ListNoteBadges large={largeNote} />}
+							{hasListNotes && <ListNoteBadges partial={partial} large={largeNote} />}
 							{sessionId !== undefined && (
-								<ChangesHeaderPrChip
-									sessionId={sessionId}
-									pr={pullRequest}
-									afterBadge={largeNote !== null}
-								/>
+								<ChangesHeaderPrChip sessionId={sessionId} pr={pullRequest} afterBadge={hasListNotes} />
 							)}
 						</div>
 					}

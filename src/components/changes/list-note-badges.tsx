@@ -1,4 +1,4 @@
-import type {ReactNode} from "react";
+import {type ReactNode, useState} from "react";
 import {Icon} from "../ui/icon";
 import {InfoTipText} from "../ui/info-tip";
 
@@ -22,14 +22,28 @@ const BADGE_CLASS =
 	"inline-flex h-control-nested min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-[calc(var(--cds-h-control-nested)/2)] border border-solid border-transparent px-[calc(var(--cds-pad-sm)-1px)] font-sans text-caption leading-[15px] font-medium font-badge bg-neutral text-secondary";
 
 /** Upstream `yp`: a badge that opens its note; phones show an info icon in place of the text. */
-function NoteBadge({tip, className, children}: {tip: ReactNode; className: string; children: string})
+function NoteBadge({
+	tip,
+	className = "",
+	open,
+	onOpenChange,
+	children,
+}: {
+	tip: ReactNode;
+	className?: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	children: string;
+})
 {
 	return (
 		<InfoTipText
 			side="bottom"
 			popupClassName="max-w-[320px]"
 			content={tip}
-			className={`min-w-10 max-sm:min-w-0 max-sm:shrink-0 ${className}`}
+			open={open}
+			onOpenChange={onOpenChange}
+			className={`min-w-10 max-sm:min-w-0 max-sm:shrink-0 ${className}`.trimEnd()}
 		>
 			<span data-cds="Badge" data-cds-badge-shape="pill" className={BADGE_CLASS}>
 				<span className="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap">
@@ -44,20 +58,42 @@ function NoteBadge({tip, className, children}: {tip: ReactNode; className: strin
 }
 
 /** Upstream `Cp`: the Changes header's notes about the file list, between the scope label and the PR chip. */
-export function ListNoteBadges({large}: {large: LargeDiffNote})
+export function ListNoteBadges({partial, large}: {partial: boolean; large: LargeDiffNote | null})
 {
+	// One tip at a time: opening a badge's tip closes the other's (upstream `bp`).
+	const [openTip, setOpenTip] = useState<"partial" | "large" | null>(null);
+	const tipState = (tip: "partial" | "large") => (
+	{
+		open: openTip === tip,
+		onOpenChange: (open: boolean) =>
+		{
+			// A late close of one tip leaves the other open.
+			setOpenTip((current) => (open ? tip : current === tip ? null : current));
+		},
+	});
 	return (
 		<span className="flex min-w-0 items-center gap-1 max-sm:shrink-0">
-			<NoteBadge
-				className="shrink-[99999]"
-				tip={
-					<span className="flex flex-col gap-1">
-						<LargeDiffNoteText note={large} />
-					</span>
-				}
-			>
-				Large diff
-			</NoteBadge>
+			{partial && (
+				<NoteBadge
+					{...tipState("partial")}
+					tip="Only Claude’s edits are shown, not changes from commands Claude ran."
+				>
+					Claude’s edits only
+				</NoteBadge>
+			)}
+			{large !== null && (
+				<NoteBadge
+					{...tipState("large")}
+					className="shrink-[99999]"
+					tip={
+						<span className="flex flex-col gap-1">
+							<LargeDiffNoteText note={large} />
+						</span>
+					}
+				>
+					Large diff
+				</NoteBadge>
+			)}
 		</span>
 	);
 }

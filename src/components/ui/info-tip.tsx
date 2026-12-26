@@ -74,6 +74,8 @@ export function InfoTipText({
 	align = "start",
 	className,
 	popupClassName = "max-w-[240px]",
+	open,
+	onOpenChange,
 }: {
 	content: ReactNode;
 	children: ReactNode;
@@ -82,13 +84,16 @@ export function InfoTipText({
 	className?: string;
 	/** Takes the place of the popup's default width. */
 	popupClassName?: string;
+	/** Set with `onOpenChange` when the caller decides which tip is open. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 })
 {
 	const layer = useLayerClass("popover");
 	const triggerId = useId();
 	const contentRef = useRef<HTMLSpanElement>(null);
 	return (
-		<Popover.Root>
+		<Popover.Root open={open} onOpenChange={onOpenChange}>
 			<Popover.Trigger
 				type="button"
 				id={triggerId}
