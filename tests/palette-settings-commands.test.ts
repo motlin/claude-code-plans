@@ -1,5 +1,11 @@
 import {describe, expect, it} from "vite-plus/test";
-import {settingsCommandDescription, settingsPaletteCommands} from "../src/lib/palette-settings-commands";
+import
+{
+	settingRowPaletteCommands,
+	settingsCommandDescription,
+	settingsPaletteCommands,
+} from "../src/lib/palette-settings-commands";
+import {SETTINGS_INDEX} from "../src/lib/settings-search";
 
 describe("settingsPaletteCommands (upstream Ss)", () =>
 {
@@ -92,6 +98,70 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 			{
 				kind: "customize",
 				section: "plugins",
+			},
+		]);
+	});
+});
+
+describe("settingRowPaletteCommands (upstream js() part A)", () =>
+{
+	it("lists one command per settings row in index order, under its tab's section command, found by its search phrases", () =>
+	{
+		const commands = settingRowPaletteCommands();
+		expect(
+			{
+				first: commands[0],
+				keys: commands.map((command) => command.key),
+			},
+		).toStrictEqual(
+			{
+				first:
+				{
+					key: "setting:general:theme",
+					tab: "general",
+					rowSlug: "theme",
+					description: "Theme",
+					secondaryText: "Settings → Appearance",
+					searchHints: ["dark mode", "light mode", "dark theme", "light theme"],
+				},
+				keys: SETTINGS_INDEX.map(({tab, rowSlug}) => `setting:${tab}:${rowSlug}`),
+			},
+		);
+	});
+
+	it("drops a row titled like a section, by its new or old name in any case", () =>
+	{
+		expect(
+			settingRowPaletteCommands([
+				{
+					tab: "notifications",
+					rowSlug: "same-as-section",
+					title: "notifications",
+				},
+				{
+					tab: "general",
+					rowSlug: "same-as-new-name",
+					title: "Appearance",
+				},
+				{
+					tab: "general",
+					rowSlug: "same-as-old-name",
+					title: "General",
+				},
+				{
+					tab: "claude-code",
+					rowSlug: "example-row",
+					title: "Example row",
+				},
+			]),
+		).toStrictEqual([
+			{
+				key: "setting:claude-code:example-row",
+				tab: "claude-code",
+				rowSlug: "example-row",
+				description: "Example row",
+				secondaryText: "Settings → Code",
+				searchHints: [],
 			},
 		]);
 	});
