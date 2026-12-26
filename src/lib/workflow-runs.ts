@@ -219,6 +219,17 @@ function parseNotification(text: string): Notification | null
 	};
 }
 
+/** The text of each `text` block in a message's `content` array. */
+function textBlocks(content: unknown): string[]
+{
+	if (!Array.isArray(content)) return [];
+	return content.flatMap((block) =>
+	{
+		const text = asRecord(block)?.["type"] === "text" ? asString(asRecord(block)?.["text"]) : null;
+		return text === null ? [] : [text];
+	});
+}
+
 /** Every text a record could carry a `<task-notification>` in: a user turn, a queued_command attachment, a queue enqueue. */
 function notificationTexts(record: Readonly<Record<string, unknown>>): string[]
 {
@@ -235,13 +246,7 @@ function notificationTexts(record: Readonly<Record<string, unknown>>): string[]
 	}
 	if (record["type"] !== "user") return [];
 	const content = asRecord(record["message"])?.["content"];
-	if (typeof content === "string") return [content];
-	if (!Array.isArray(content)) return [];
-	return content.flatMap((block) =>
-	{
-		const text = asRecord(block)?.["type"] === "text" ? asString(asRecord(block)?.["text"]) : null;
-		return text === null ? [] : [text];
-	});
+	return typeof content === "string" ? [content] : textBlocks(content);
 }
 
 function launchOf(record: Readonly<Record<string, unknown>>): Launch | null
@@ -392,14 +397,19 @@ interface JournalAgent
 	state: WorkflowAgentEntry["state"];
 }
 
-/** Bytes read from the end of an agent transcript to find its latest usage. */
-const USAGE_TAIL_BYTES = 64 * 1024;
+/** Bytes read from the end of an agent transcript to find its last assistant record. */
+const AGENT_TAIL_BYTES = 64 * 1024;
 
-/**
- * An agent's tokens so far: its last assistant `usage` in the transcript's final 64 KB, input +
- * cache read + cache creation + output (within 0.5% of the CLI's per-agent `tokens`).
- */
-function agentTokens(transcriptPath: string): number | undefined
+interface AgentTail
+{
+	/** Input + cache read + cache creation + output (within 0.5% of the CLI's per-agent `tokens`). */
+	tokens: number;
+	/** The record's text when it is an API error message: why an agent that failed there did. */
+	apiError?: string;
+}
+
+/** What the last assistant record with a `usage` in the transcript's final 64 KB says about its agent. */
+function readAgentTail(transcriptPath: string): AgentTail | undefined
 {
 	let tail: string;
 	try
@@ -408,7 +418,7 @@ function agentTokens(transcriptPath: string): number | undefined
 		try
 		{
 			const {size} = fstatSync(fd);
-			const length = Math.min(size, USAGE_TAIL_BYTES);
+			const length = Math.min(size, AGENT_TAIL_BYTES);
 			const buffer = Buffer.alloc(length);
 			readSync(fd, buffer, 0, length, size - length);
 			tail = buffer.toString("utf8");
@@ -437,15 +447,24 @@ function agentTokens(transcriptPath: string): number | undefined
 			continue;
 		}
 		if (record?.["type"] !== "assistant") continue;
-		const usage = asRecord(asRecord(record["message"])?.["usage"]);
+		const message = asRecord(record["message"]);
+		const usage = asRecord(message?.["usage"]);
 		if (usage === undefined) continue;
 		const count = (key: string): number => (typeof usage[key] === "number" ? usage[key] : 0);
-		return (
-			count("input_tokens") +
-			count("cache_read_input_tokens") +
-			count("cache_creation_input_tokens") +
-			count("output_tokens")
-		);
+		const agentTail: AgentTail =
+		{
+			tokens:
+				count("input_tokens") +
+				count("cache_read_input_tokens") +
+				count("cache_creation_input_tokens") +
+				count("output_tokens"),
+		};
+		if (record["isApiErrorMessage"] === true)
+		{
+			const apiError = textBlocks(message?.["content"]).join("\n");
+			if (apiError !== "") agentTail.apiError = apiError;
+		}
+		return agentTail;
 	}
 	return undefined;
 }
@@ -473,6 +492,7 @@ function declaredPhaseTitles(scriptPath: string | undefined): string[]
  * `progress`, `result` → `done`, `failed` → `error`. The agent's meta file
  * fills in a missing label or phase; its mtime is the start time,
  * its transcript's mtime the last progress and its transcript's last usage the tokens.
+ * The journal never says why an agent failed; the API error its transcript ends with does.
  *
  * Queued agents (CLI progress `state:"start"`, `queuedAt`, no `startedAt`) are streamed only to the
  * SDK/bridge, never journaled, so a live run's total is a lower bound; the anticipate ghost cell
@@ -565,8 +585,9 @@ function journalProgress(transcriptDir: string, scriptPath: string | undefined):
 		const agentTranscript = join(transcriptDir, `agent-${agentId}.jsonl`);
 		const lastProgressAt = mtimeMs(agentTranscript);
 		if (lastProgressAt !== undefined) entry.lastProgressAt = lastProgressAt;
-		const tokens = agentTokens(agentTranscript);
-		if (tokens !== undefined) entry.tokens = tokens;
+		const agentTail = readAgentTail(agentTranscript);
+		if (agentTail !== undefined) entry.tokens = agentTail.tokens;
+		if (agent.state === "error" && agentTail?.apiError !== undefined) entry.error = agentTail.apiError;
 		entries.push(entry);
 	}
 	const phaseEntries = [...phases].map(([title, index]): WorkflowProgressEntry => (

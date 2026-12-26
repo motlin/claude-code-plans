@@ -172,14 +172,45 @@ function writeAgent(
 	meta: Record<string, unknown>,
 	startedAtMs: number,
 	lastProgressAtMs: number,
+	transcript: readonly unknown[] = [{}],
 ): void
 {
 	const metaPath = join(transcriptDir(), `agent-${agentId}.meta.json`);
 	const jsonlPath = join(transcriptDir(), `agent-${agentId}.jsonl`);
 	writeFileSync(metaPath, JSON.stringify(meta));
-	writeFileSync(jsonlPath, "{}\n");
+	writeFileSync(jsonlPath, transcript.map((record) => JSON.stringify(record)).join("\n") + "\n");
 	utimesSync(metaPath, startedAtMs / 1000, startedAtMs / 1000);
 	utimesSync(jsonlPath, lastProgressAtMs / 1000, lastProgressAtMs / 1000);
+}
+
+function assistantRecord(text: string, isApiErrorMessage: boolean): Record<string, unknown>
+{
+	return {
+		type: "assistant",
+		...(isApiErrorMessage
+			?
+				{
+					isApiErrorMessage,
+				}
+			: {}),
+		message:
+		{
+			role: "assistant",
+			content: [
+				{
+					type: "text",
+					text,
+				},
+			],
+			usage:
+			{
+				input_tokens: 1,
+				cache_read_input_tokens: 2,
+				cache_creation_input_tokens: 3,
+				output_tokens: 4,
+			},
+		},
+	};
 }
 
 const launchFields = () => (
@@ -322,6 +353,30 @@ describe("readWorkflowRuns", () =>
 					count: 3,
 				},
 			},
+			{
+				type: "started",
+				key: "v2:cc",
+				agentId: "a3",
+				label: "limited",
+				phase: "Diff",
+			},
+			{
+				type: "failed",
+				key: "v2:cc",
+				agentId: "a3",
+			},
+			{
+				type: "started",
+				key: "v2:dd",
+				agentId: "a4",
+				label: "unexplained",
+				phase: "Diff",
+			},
+			{
+				type: "failed",
+				key: "v2:dd",
+				agentId: "a4",
+			},
 		]);
 		writeAgent(
 			"a1",
@@ -349,6 +404,32 @@ describe("readWorkflowRuns", () =>
 			},
 			1_790_000_001_000,
 			1_790_000_090_000,
+			// Still running, so an API error it may yet get past is not its failure.
+			[assistantRecord("API Error: made-up overload", true)],
+		);
+		writeAgent(
+			"a3",
+			{
+				agentType: "workflow-subagent",
+			},
+			1_790_000_002_000,
+			1_790_000_091_000,
+			[
+				assistantRecord("Reading the made-up file.", false),
+				assistantRecord("You've hit your made-up limit", true),
+			],
+		);
+		writeAgent(
+			"a4",
+			{
+				agentType: "workflow-subagent",
+			},
+			1_790_000_003_000,
+			1_790_000_092_000,
+			[
+				assistantRecord("API Error: made-up overload", true),
+				assistantRecord("Waiting for the made-up gate.", false),
+			],
 		);
 
 		expect(readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
@@ -394,6 +475,32 @@ describe("readWorkflowRuns", () =>
 						phaseTitle: "Diff",
 						startedAt: 1_790_000_001_000,
 						lastProgressAt: 1_790_000_090_000,
+						tokens: 10,
+					},
+					{
+						type: "workflow_agent",
+						index: 3,
+						label: "limited",
+						agentId: "a3",
+						state: "error",
+						phaseIndex: 2,
+						phaseTitle: "Diff",
+						startedAt: 1_790_000_002_000,
+						lastProgressAt: 1_790_000_091_000,
+						tokens: 10,
+						error: "You've hit your made-up limit",
+					},
+					{
+						type: "workflow_agent",
+						index: 4,
+						label: "unexplained",
+						agentId: "a4",
+						state: "error",
+						phaseIndex: 2,
+						phaseTitle: "Diff",
+						startedAt: 1_790_000_003_000,
+						lastProgressAt: 1_790_000_092_000,
+						tokens: 10,
 					},
 				],
 			},
