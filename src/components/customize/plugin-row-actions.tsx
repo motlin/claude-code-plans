@@ -4,6 +4,7 @@ import {customizeSettingsTogglesQueryOptions, isPluginEnabled} from "../../lib/a
 import {writeClipboardText} from "../../lib/clipboard";
 import {useToast} from "../toast-context";
 import {Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
+import {CUSTOMIZE_SCROLL_MARGIN_CLASS} from "./list-row";
 import {pluginInstallCommand} from "./plugin-view";
 import {useToggleWithToast} from "./use-toggle-with-toast";
 
@@ -74,7 +75,7 @@ export function PluginRowActions({
 		<Menu>
 			<MenuTrigger
 				aria-label={triggerLabel}
-				className="inline-flex size-8 shrink-0 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
+				className={`inline-flex size-8 shrink-0 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CUSTOMIZE_SCROLL_MARGIN_CLASS}`}
 			>
 				<Ellipsis aria-hidden="true" className="size-4" />
 			</MenuTrigger>

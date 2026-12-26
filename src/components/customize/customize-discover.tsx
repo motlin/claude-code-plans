@@ -18,6 +18,7 @@ import
 	sortDiscover,
 } from "./discover-view";
 import {IconTile} from "./icon-tile";
+import {CUSTOMIZE_SCROLL_MARGIN_CLASS} from "./list-row";
 import {SectionHeader} from "./section-header";
 import {resolveOption} from "./sections";
 import {useCopyInstallCommand} from "./use-copy-install-command";
@@ -52,7 +53,8 @@ function AddButton({plugin}: {plugin: DiscoverPlugin})
 				type="button"
 				aria-label={`Copy install command for ${plugin.title}`}
 				onClick={() => void copyInstall(plugin.id)}
-				className="inline-flex size-7 shrink-0 items-center justify-center rounded-r6 border border-border bg-surface-0 text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary"
+				// Upstream puts the scroll margin on the tile's Link; this button is the local card's own control.
+				className={`inline-flex size-7 shrink-0 items-center justify-center rounded-r6 border border-border bg-surface-0 text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary ${CUSTOMIZE_SCROLL_MARGIN_CLASS}`}
 			>
 				<Plus aria-hidden="true" className="size-4" />
 			</button>

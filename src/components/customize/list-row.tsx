@@ -39,6 +39,13 @@ interface HitListRowProps extends BaseListRowProps
 
 type ListRowProps = RestingListRowProps | HitListRowProps;
 
+/**
+ * Upstream shared-m-8 `rL`, on every focusable in the Customize lists: scrolling one into view stops short of the
+ * pinned header band, whose height `#customize-pane` publishes, and of a sticky page footer.
+ */
+export const CUSTOMIZE_SCROLL_MARGIN_CLASS =
+	"[scroll-margin-top:var(--list-header-scroll-offset,0px)] [scroll-margin-bottom:var(--customize-page-footer-offset,0px)]";
+
 const MUTED_FOOTNOTE = "text-footnote leading-4 text-muted-as-secondary";
 
 function HighlightedName({title, match}: {title: string; match: readonly [number, number] | null})
@@ -161,7 +168,7 @@ export function ListRow(props: ListRowProps)
 					type="button"
 					aria-label={`View ${title}`}
 					onClick={onView}
-					className="absolute inset-0 rounded-card hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
+					className={`absolute inset-0 rounded-card hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CUSTOMIZE_SCROLL_MARGIN_CLASS}`}
 				/>
 			)}
 			<div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-4 [&_button]:pointer-events-auto">

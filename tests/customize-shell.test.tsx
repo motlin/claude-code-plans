@@ -69,6 +69,17 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
+/** Upstream's `rL` (shared-m-8): keeps a focused control clear of the pinned header and any sticky footer. */
+const SCROLL_MARGINS = [
+	"[scroll-margin-top:var(--list-header-scroll-offset,0px)]",
+	"[scroll-margin-bottom:var(--customize-page-footer-offset,0px)]",
+];
+
+function scrollMargins(element: Element | null)
+{
+	return [...(element?.classList ?? [])].filter((name) => name.startsWith("[scroll-margin-"));
+}
+
 async function flush()
 {
 	await act(async () =>
@@ -1019,11 +1030,20 @@ describe("customize shell", () =>
 						},
 					)
 					.map((button) => button.getAttribute("aria-label")),
+				margins: screen
+					.getAllByRole(
+						"button",
+						{
+							name: /^(View|More actions for) /,
+						},
+					)
+					.map(scrollMargins),
 			},
 		).toStrictEqual(
 			{
 				view: ["View deploy-checklist"],
 				kebab: ["More actions for deploy-checklist"],
+				margins: [SCROLL_MARGINS, SCROLL_MARGINS],
 			},
 		);
 	});
@@ -1060,8 +1080,12 @@ describe("customize shell", () =>
 						level: 3,
 					},
 				)
-				.map((heading) => heading.parentElement?.textContent),
-		).toStrictEqual(["Personal1", "Project · web1", "From plugins1"]);
+				.map(({parentElement}) => [parentElement?.textContent, scrollMargins(parentElement)]),
+		).toStrictEqual([
+			["Personal1", SCROLL_MARGINS],
+			["Project · web1", SCROLL_MARGINS],
+			["From plugins1", SCROLL_MARGINS],
+		]);
 		expect(screen.getAllByTestId("customize-list-row").map((row) => row.textContent)).toStrictEqual([
 			"deploy-checklistfrom Personal·Walk the release checklist before shipping.Sep 15",
 			"lintfrom web·Lint the web app.Sep 20",
@@ -1471,11 +1495,20 @@ describe("customize discover", () =>
 				calls: writeText.mock.calls,
 				toast: screen.getByText("Command copied: claude plugin install deploy@claude-plugins-official")
 					.textContent,
+				margins: screen
+					.getAllByRole(
+						"button",
+						{
+							name: /^Copy install command for /,
+						},
+					)
+					.map(scrollMargins),
 			},
 		).toStrictEqual(
 			{
 				calls: [["claude plugin install deploy@claude-plugins-official"]],
 				toast: "Command copied: claude plugin install deploy@claude-plugins-official",
+				margins: [SCROLL_MARGINS, SCROLL_MARGINS],
 			},
 		);
 	});
@@ -1774,7 +1807,7 @@ describe("UnifiedSearchResults", () =>
 				{
 					tag: "SECTION",
 					classes: ["flex", "flex-col", "gap-3", ...REVEAL_CLASSES],
-					headerClasses: ["flex", "min-h-7", "items-center", "gap-xs"],
+					headerClasses: ["flex", "min-h-7", "items-center", "gap-xs", ...SCROLL_MARGINS],
 					heading: "Yours",
 					counter: "1",
 					counterPadding: ["px-0"],
@@ -1784,7 +1817,7 @@ describe("UnifiedSearchResults", () =>
 				{
 					tag: "SECTION",
 					classes: ["flex", "flex-col", "gap-3", ...REVEAL_CLASSES],
-					headerClasses: ["flex", "min-h-7", "items-center", "gap-xs"],
+					headerClasses: ["flex", "min-h-7", "items-center", "gap-xs", ...SCROLL_MARGINS],
 					heading: "More you can add",
 					counter: "20",
 					counterPadding: ["px-[5.4px]"],
@@ -1824,7 +1857,7 @@ describe("UnifiedSearchResults", () =>
 		);
 		const dialog = layout();
 
-		const header = ["flex", "min-h-7", "items-center", "gap-xs"];
+		const header = ["flex", "min-h-7", "items-center", "gap-xs", ...SCROLL_MARGINS];
 		const root = ["flex", "flex-col", "gap-7"];
 		expect(
 			{
@@ -2739,7 +2772,7 @@ describe("unified search hit rows", () =>
 				row: ROW,
 				leading: ["gap-4"],
 				tile: TILE,
-				header: "flex min-h-7 items-center gap-xs",
+				header: ["flex min-h-7 items-center gap-xs", ...SCROLL_MARGINS].join(" "),
 				h3: "m-0 truncate text-[15px]/[20px] font-[580] text-primary",
 				trailing: ["gap-4"],
 				meta: ["text-muted-as-secondary"],
@@ -2762,6 +2795,7 @@ describe("row focus rings and kebab size", () =>
 		"transition-colors",
 		"hover:bg-fill-ghost-hover",
 		...RING,
+		...SCROLL_MARGINS,
 	];
 
 	it("rings the View overlay and gives the skill and plugin kebabs upstream's 32px text-primary control", async () =>

@@ -1,4 +1,5 @@
 import type {ReactNode} from "react";
+import {CUSTOMIZE_SCROLL_MARGIN_CLASS} from "./list-row";
 
 /** Upstream cds `Counter` (xs): 18px pill, 11px medium, neutral fill. */
 function Counter({count, inset}: {count: number; inset: boolean})
@@ -28,7 +29,7 @@ interface SectionHeaderProps
 export function SectionHeader({id, title, count, counterInset = true, trailing}: SectionHeaderProps)
 {
 	return (
-		<div id={id} className="flex min-h-7 items-center gap-xs">
+		<div id={id} className={`flex min-h-7 items-center gap-xs ${CUSTOMIZE_SCROLL_MARGIN_CLASS}`}>
 			<h3 className="m-0 truncate text-[15px]/[20px] font-[580] text-primary">{title}</h3>
 			<Counter count={count} inset={counterInset} />
 			{trailing !== undefined && <div className="ms-auto flex min-w-0 shrink items-center">{trailing}</div>}
