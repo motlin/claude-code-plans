@@ -496,9 +496,12 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			},
 		);
 	});
-	it("offers Fix merge conflicts or Merge it by whether the approved, green PR conflicts", () =>
+	it("offers Fix merge conflicts or Merge it by whether the approved, green PR conflicts and is on GitHub", () =>
 	{
-		const pressFirst = (conflicting: boolean | undefined) =>
+		const pressFirst = (
+			pr: Pick<NonNullable<NextActionsProps["session"]["prStatus"]>, "url" | "conflicting">,
+			remote: Pick<NextActionsProps["session"], "githubRemote"> = {},
+		) =>
 		{
 			const onSend = vi.fn<(text: string) => void>();
 			const {container, unmount} = renderNextActions(
@@ -506,11 +509,11 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					session:
 					{
 						...FAILING_PR,
+						...remote,
 						prStatus:
 						{
 							number: 7,
 							state: "open",
-							url: "https://github.com/fabricated/repo/pull/7",
 							checks:
 							{
 								passed: 2,
@@ -518,12 +521,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 								pending: 0,
 							},
 							review: "APPROVED",
-							...(conflicting === undefined
-								? {}
-								:
-									{
-										conflicting,
-									}),
+							...pr,
 						},
 					},
 					uncommittedFiles: 0,
@@ -540,24 +538,87 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				sent: onSend.mock.calls,
 			};
 		};
-		expect([pressFirst(true), pressFirst(false), pressFirst(undefined)]).toStrictEqual([
+		const url = "https://github.com/fabricated/repo/pull/7";
+		const onGitHub =
+		{
+			githubRemote: true,
+		};
+		expect(
 			{
-				labels: ["Fix merge conflicts"],
-				sent: [
-					[
-						"PR #7 (https://github.com/fabricated/repo/pull/7) has merge conflicts with its base branch. Merge the base branch in, resolve the conflicts, and push.",
+				conflicting: pressFirst(
+					{
+						url,
+						conflicting: true,
+					},
+				),
+				mergeable: pressFirst(
+					{
+						url,
+						conflicting: false,
+					},
+				),
+				conflictUnknown: pressFirst(
+					{
+						url,
+					},
+				),
+				branchOnlyGitHubRemote: pressFirst(
+					{
+						conflicting: false,
+					},
+					onGitHub,
+				),
+				branchOnlyNoGitHubRemote: pressFirst(
+					{
+						conflicting: false,
+					},
+				),
+				otherHostGitHubRemote: pressFirst(
+					{
+						url: "https://git.fabricated.example/fabricated/repo/pull/7",
+						conflicting: false,
+					},
+					onGitHub,
+				),
+			},
+		).toStrictEqual(
+			{
+				conflicting:
+				{
+					labels: ["Fix merge conflicts"],
+					sent: [
+						[
+							"PR #7 (https://github.com/fabricated/repo/pull/7) has merge conflicts with its base branch. Merge the base branch in, resolve the conflicts, and push.",
+						],
 					],
-				],
+				},
+				mergeable:
+				{
+					labels: ["Merge it"],
+					sent: [["The PR is approved and green. Merge it."]],
+				},
+				conflictUnknown:
+				{
+					labels: [],
+					sent: [],
+				},
+				branchOnlyGitHubRemote:
+				{
+					labels: ["Merge it"],
+					sent: [["The PR is approved and green. Merge it."]],
+				},
+				branchOnlyNoGitHubRemote:
+				{
+					labels: [],
+					sent: [],
+				},
+				otherHostGitHubRemote:
+				{
+					labels: [],
+					sent: [],
+				},
 			},
-			{
-				labels: ["Merge it"],
-				sent: [["The PR is approved and green. Merge it."]],
-			},
-			{
-				labels: [],
-				sent: [],
-			},
-		]);
+		);
 	});
 	it("offers Create PR and Verify by what the last turn did", () =>
 	{

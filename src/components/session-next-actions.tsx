@@ -61,7 +61,8 @@ function prSignals(session: BranchStripSession): PrSignals
 	const failingChecks = status?.failingChecks;
 	return {
 		prState: pr === null ? (session.ghStatus === "ok" ? "none" : "unknown") : (status?.state ?? "unknown"),
-		prOnGithub: pr?.url?.startsWith("https://github.com/") === true,
+		// A PR found only by its branch has no URL; it lives where the directory's `origin` does.
+		prOnGithub: pr?.url === undefined ? session.githubRemote === true : pr.url.startsWith("https://github.com/"),
 		conflicting: status?.conflicting,
 		ciFailed:
 			checks === undefined && failingChecks === undefined
