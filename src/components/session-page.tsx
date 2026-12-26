@@ -2287,7 +2287,9 @@ function SessionView({
 			engineVersion,
 			breakdownFetching: modBreakdownFetching,
 			working: workingMarkerState.status !== "idle",
+			sessionId,
 			homeRoot: data.homeRoot,
+			cwd: sessionDirectory,
 			mcpServers: sessionConnectors(mcpServerList ?? [], sessionDirectory),
 			compact:
 			{
@@ -2300,6 +2302,7 @@ function SessionView({
 			engineVersion,
 			modBreakdownFetching,
 			workingMarkerState.status,
+			sessionId,
 			data.homeRoot,
 			mcpServerList,
 			sessionDirectory,

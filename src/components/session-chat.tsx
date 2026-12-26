@@ -60,6 +60,7 @@ import {ExternalTextLink} from "./external-text-link";
 import {ShimmerText} from "./shimmer-text";
 import {ThinkingStep, TOGGLE_STRETCHED, TOGGLE_UNSTRETCHED} from "./thinking-step";
 import {FileRefTarget, ProseMarkdown} from "./file-refs";
+import {FileRefsContext} from "./file-refs-context";
 import {MarkdownArticle} from "./markdown-article";
 import {TruncatedContent} from "./truncated-content";
 import {PeerFallbackCard, PeerMessageRow} from "./agent-message-row";
@@ -3767,6 +3768,7 @@ function ContextUsageRow({
 	recordIndex: number;
 })
 {
+	const fileRefs = useContext(FileRefsContext);
 	return (
 		<div data-record-index={recordIndex} className={`group/msg flex flex-col w-full ${TURN_GAP_CLASS}`}>
 			{/* In-app Find passes over the card, as over any tool body. */}
@@ -3775,7 +3777,20 @@ function ContextUsageRow({
 					<ContextWindowCard
 						breakdown={breakdownFromTwin(usage, "")}
 						homeRoot={homeRoot}
+						cwd={fileRefs?.cwd ?? null}
 						mcpServers={NO_MCP_SERVERS}
+						onOpenFile={
+							fileRefs === null
+								? null
+								: (path) =>
+									{
+										fileRefs.open(
+											{
+												path,
+											},
+										);
+									}
+						}
 					/>
 				</Suspense>
 			</div>

@@ -4,7 +4,9 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {FileRefsProvider} from "../src/components/file-refs-context";
 import {SessionChat} from "../src/components/session-chat";
+import type {FileRef} from "../src/lib/file-refs";
 import type {Subagent} from "../src/lib/subagents";
 import {processTranscript} from "../src/lib/transcript";
 import {withTrailingFailedCount} from "./failed-count";
@@ -455,15 +457,26 @@ describe("local command output", () =>
 	it("draws a /context result as upstream's collapsed Context window card, whose header opens the legend", async () =>
 	{
 		const {lines, toolResultMap} = processTranscript([contextRecord(contextUsage)]);
+		const open = vi.fn<(ref: FileRef) => void>();
 		const {container, findByRole} = render(
-			<SessionChat
-				sessionId="test-session"
-				lines={lines}
-				toolResultMap={toolResultMap}
-				homeRoot="/Users/test"
-				shouldScrollToEnd={false}
-				transcriptMode="normal"
-			/>,
+			<FileRefsProvider
+				value={
+				{
+					sessionId: "test-session",
+					cwd: "/Users/test/.claude/projects/-Users-test-app",
+					sessionPaths: [],
+					open,
+				}}
+			>
+				<SessionChat
+					sessionId="test-session"
+					lines={lines}
+					toolResultMap={toolResultMap}
+					homeRoot="/Users/test"
+					shouldScrollToEnd={false}
+					transcriptMode="normal"
+				/>
+			</FileRefsProvider>,
 		);
 		const header = await findByRole(
 			"button",
@@ -507,12 +520,21 @@ describe("local command output", () =>
 				},
 			),
 		);
-		expect(
-			Array.from(container.querySelectorAll("[data-rail-context-row-name]"), (name) => [
-				name.textContent,
-				name.closest("a, [role=button]"),
-			]),
-		).toStrictEqual([["/Users/test/.claude/projects/-Users-test-app/memory/notes.md", null]]);
+		fireEvent.click(
+			await findByRole(
+				"button",
+				{
+					name: "memory/notes.md",
+				},
+			),
+		);
+		expect(open.mock.calls).toStrictEqual([
+			[
+				{
+					path: "/Users/test/.claude/projects/-Users-test-app/memory/notes.md",
+				},
+			],
+		]);
 	});
 
 	it.each([

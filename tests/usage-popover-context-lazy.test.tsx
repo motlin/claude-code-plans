@@ -49,7 +49,9 @@ describe("Usage popover context chunk", () =>
 						breakdown: null,
 						breakdownFetching: false,
 						working: false,
+						sessionId: "test-session",
 						homeRoot: "/Users/test",
+						cwd: null,
 						mcpServers: [],
 					}}
 				/>

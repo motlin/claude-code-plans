@@ -9,6 +9,7 @@ import
 } from "../lib/composer-state";
 import {type ContextBreakdown, contextRefreshHint} from "../lib/context-breakdown";
 import {resolveStaleEngine} from "../lib/stale-engine";
+import {useSessionFileOpener} from "./panes/use-session-file-opener";
 import {CompactActionRow} from "./session-rail/compact-action-row";
 import {ContextBreakdownCard, StaleEngineNotice} from "./session-rail/context-breakdown";
 import {CONTEXT_BAR_TRACK_CLASS, usageFillClass} from "./session-rail/usage-fill";
@@ -26,7 +27,11 @@ export interface UsageRingContext
 	breakdownFetching: boolean;
 	/** A turn is running: the footer says the usage refreshes when it ends. */
 	working: boolean;
+	/** The session whose Files pane the memory files open in. */
+	sessionId: string;
 	homeRoot: string;
+	/** The session's folder, which the memory files inside it are named relative to. */
+	cwd: string | null;
 	/** The connectors the session can manage. */
 	mcpServers: readonly McpServerSummary[];
 	/** The Compact session row: its availability and the `/compact` send. */
@@ -91,6 +96,7 @@ export function UsagePopoverContextSection({
 	onCompact: () => void;
 })
 {
+	const openFile = useSessionFileOpener(context?.sessionId);
 	const resolved =
 		context?.breakdown == null ? null : resolveStaleEngine(context.breakdown, context.engineVersion ?? null);
 	const breakdown = resolved?.breakdown ?? null;
@@ -131,7 +137,9 @@ export function UsagePopoverContextSection({
 						liveTokens={usage.contextTokens}
 						expanded={expanded}
 						homeRoot={context?.homeRoot ?? ""}
+						cwd={context?.cwd ?? null}
 						mcpServers={context?.mcpServers ?? []}
+						onOpenFile={openFile}
 					/>
 				)}
 			</div>

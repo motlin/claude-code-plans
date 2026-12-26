@@ -804,11 +804,16 @@ const POPOVER_GROUP =
 	rowTrail: "w-[44px] shrink-0",
 };
 
-/**
- * Upstream's popover expander (`se` without `rail`): caret, label, total tokens and count, then the rows. The cards
- * don't know the session's folder, so their memory files keep absolute paths.
- */
-function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[]})
+/** Upstream's popover expander (`se` without `rail`): caret, label, total tokens and count, then the rows. */
+function PopoverGroup({
+	label,
+	rows,
+	onOpenFile,
+}: {
+	label: string;
+	rows: readonly ExpanderRow[];
+	onOpenFile: OpenFile | null;
+})
 {
 	const [open, setOpen] = useState(false);
 	const total = rows.reduce((sum, row) => sum + row.tokens, 0);
@@ -841,7 +846,11 @@ function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[
 					{rows.map((row) => (
 						<div key={row.id} className={POPOVER_GROUP.row}>
 							<span aria-hidden className={POPOVER_GROUP.rowLead} />
-							<RowName name={row.memoryFile?.path ?? row.name} />
+							{row.memoryFile === undefined ? (
+								<RowName name={row.name} />
+							) : (
+								<MemoryFileName name={row.name} file={row.memoryFile} onOpenFile={onOpenFile} />
+							)}
 							<span className="text-secondary shrink-0 tabular-nums">{formatTokenCount(row.tokens)}</span>
 							<span aria-hidden className={POPOVER_GROUP.rowTrail} />
 						</div>
@@ -876,7 +885,11 @@ interface ContextCardProps
 {
 	breakdown: ContextBreakdown;
 	homeRoot: string;
+	/** The session's folder, which the memory files inside it are named relative to. */
+	cwd: string | null;
 	mcpServers: readonly McpServerSummary[];
+	/** Opens a listed memory file; null, without a pane host, leaves the names plain. */
+	onOpenFile: OpenFile | null;
 }
 
 /** The card layout's meter with its readout, then, once expanded, the legend rows and the popover-style groups. */
@@ -886,7 +899,9 @@ function ContextCardMeter({
 	size,
 	expanded,
 	homeRoot,
+	cwd,
 	mcpServers,
+	onOpenFile,
 }: ContextCardProps &
 {
 	contextLegend: ContextLegend;
@@ -894,7 +909,7 @@ function ContextCardMeter({
 	expanded: boolean;
 })
 {
-	const lists = expanders(breakdown, homeRoot, null, mcpServers);
+	const lists = expanders(breakdown, homeRoot, cwd, mcpServers);
 	return (
 		<StackedMeterGroup categories={meterCategories} size={size} formatValue={formatTokenCount}>
 			<StackedMeter className="shrink-0" values={meterValues} total={barTotal} readout label="Context window" />
@@ -917,7 +932,7 @@ function ContextCardMeter({
 						</div>
 					))}
 					{lists.map((list) => (
-						<PopoverGroup key={list.key} label={list.label} rows={list.rows} />
+						<PopoverGroup key={list.key} label={list.label} rows={list.rows} onOpenFile={onOpenFile} />
 					))}
 				</div>
 			</Collapse>

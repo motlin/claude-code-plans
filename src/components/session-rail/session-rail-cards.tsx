@@ -67,7 +67,8 @@ import {fileBaseName, homeRelative} from "../files/mention-path";
 import {useCopyToClipboard} from "../files/use-copy-to-clipboard";
 import {ConnectorLetterTile} from "../connector-letter-tile";
 import {FileTypeIcon} from "../file-type-icon";
-import {type PaneHostApi, useOptionalPaneHost, usePaneHost, useSidePanel} from "../panes/pane-host-context";
+import {usePaneHost, useSidePanel} from "../panes/pane-host-context";
+import {useSessionFileOpener} from "../panes/use-session-file-opener";
 import {CompactActionRow} from "./compact-action-row";
 import
 {
@@ -406,7 +407,7 @@ function compactRow(inputs: SessionRailInputs, threshold: number | null): React.
 function contextCard(
 	inputs: SessionRailInputs,
 	connectors: readonly McpServerSummary[],
-	paneHost: PaneHostApi | null,
+	openFile: ((path: string) => void) | null,
 ): RailCard
 {
 	const {usage, working} = inputs;
@@ -437,20 +438,7 @@ function contextCard(
 						cwd={inputs.cwd}
 						mcpServers={connectors}
 						openMemory={inputs.openMemoryDialog ?? null}
-						onOpenFile={
-							paneHost === null
-								? null
-								: (path) =>
-									{
-										requestFileOpen(
-											inputs.sessionId,
-											{
-												path,
-											},
-										);
-										paneHost.openPane("files");
-									}
-						}
+						onOpenFile={openFile}
 					/>
 					{compactRow(inputs, breakdown.autoCompactThreshold)}
 					{staleEngine !== null && <StaleEngineNotice staleEngine={staleEngine} inset="px-xs" />}
@@ -1450,7 +1438,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 	).data?.stats;
 	const {repoName, peers} = useRepoChanges(inputs.sessionId, inputs.cwd !== null, hideWhitespace);
 	const connectors = sessionConnectors(mcpServers ?? [], inputs.cwd);
-	const paneHost = useOptionalPaneHost();
+	const openFile = useSessionFileOpener(inputs.sessionId);
 	const goal = useLeavingValue(inputs.goal);
 	const cards = [
 		{
@@ -1464,7 +1452,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 			body: <EnvironmentBody inputs={inputs} />,
 		} satisfies RailCard,
 		goalCard(inputs.sessionId, goal.shown, goal.leaving, goal.onLeft),
-		contextCard(inputs, connectors, paneHost),
+		contextCard(inputs, connectors, openFile),
 		connectorCount === 0 && shownConnectorRows === null
 			? null
 			: connectorsCard(shownConnectorRows, rememberedConnectors?.none === true, connectorsRoom),

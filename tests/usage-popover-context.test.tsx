@@ -3,14 +3,17 @@
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {createRef} from "react";
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {type UsageRingHandle, UsageRing} from "../src/components/composer-chin";
+import {type PaneHostApi, PaneHostContext} from "../src/components/panes/pane-host-context";
 import type {UsageRingContext} from "../src/components/usage-popover-context";
 import {preloadUsagePopoverContext} from "../src/components/usage-popover-context-loader";
 import type {CompactActionState} from "../src/lib/compact-action";
 import type {ComposerUsage} from "../src/lib/composer-state";
 import type {ContextBreakdown} from "../src/lib/context-breakdown";
+import {onFileOpenRequest} from "../src/lib/file-open-requests";
+import type {FileRef} from "../src/lib/file-refs";
 
 const UPDATED_AT = "2026-11-04T12:00:00.000Z";
 
@@ -59,7 +62,9 @@ const NO_CONTEXT: UsageRingContext =
 	breakdown: null,
 	breakdownFetching: false,
 	working: false,
+	sessionId: "test-session",
 	homeRoot: "/Users/test",
+	cwd: "/Users/test/app",
 	mcpServers: [],
 };
 
@@ -94,7 +99,12 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
-function renderRing(usage: ComposerUsage | null, context?: UsageRingContext, ref?: React.Ref<UsageRingHandle>)
+function renderRing(
+	usage: ComposerUsage | null,
+	context?: UsageRingContext,
+	ref?: React.Ref<UsageRingHandle>,
+	paneHost: PaneHostApi | null = null,
+)
 {
 	const client = new QueryClient(
 		{
@@ -109,7 +119,9 @@ function renderRing(usage: ComposerUsage | null, context?: UsageRingContext, ref
 	);
 	return render(
 		<QueryClientProvider client={client}>
-			<UsageRing usage={usage} context={context} ref={ref} />
+			<PaneHostContext.Provider value={paneHost}>
+				<UsageRing usage={usage} context={context} ref={ref} />
+			</PaneHostContext.Provider>
 		</QueryClientProvider>,
 	);
 }
@@ -219,12 +231,51 @@ describe("usage popover context section", () =>
 
 	it("expands the breakdown from the toggle, rotating the caret, and collapses again when the popover reopens", () =>
 	{
+		const openPane = vi.fn<PaneHostApi["openPane"]>();
+		const requested = vi.fn<(request: FileRef) => void>();
+		onTestFinished(onFileOpenRequest("test-session", requested));
+		const context: UsageRingContext =
+		{
+			...NO_CONTEXT,
+			breakdown:
+			{
+				...BREAKDOWN,
+				memoryFiles: [
+					{
+						path: "/Users/test/.claude/CLAUDE.md",
+						type: "User",
+						tokens: 1_200,
+					},
+					{
+						path: "/Users/test/app/CLAUDE.md",
+						type: "Project",
+						tokens: 800,
+					},
+				],
+			},
+		};
+		const memoryNames = (popover: HTMLElement) =>
+		{
+			fireEvent.click(
+				within(popover).getByRole(
+					"button",
+					{
+						name: /^Memory files/,
+					},
+				),
+			);
+			return Array.from(
+				popover.querySelectorAll("[data-rail-context-row-name]"),
+				(name) => [name.textContent, name.closest("[role=button]")] as const,
+			);
+		};
 		renderRing(
 			CONTEXT_ONLY,
+			context,
+			undefined,
 			{
-				...NO_CONTEXT,
-				breakdown: BREAKDOWN,
-			},
+				openPane,
+			} as unknown as PaneHostApi,
 		);
 		const dialog = openPopover();
 		const before = toggle(dialog).getAttribute("aria-expanded");
@@ -236,18 +287,28 @@ describe("usage popover context section", () =>
 			rotate: caret?.getAttribute("data-cds-rotate"),
 			rows: Array.from(dialog.querySelectorAll("[data-context-card-row] > .flex-1"), (name) => name.textContent),
 		};
+		const memoryFiles = memoryNames(dialog);
+		for (const [, opener] of memoryFiles) if (opener !== null) fireEvent.click(opener);
 		fireEvent.keyDown(
 			dialog,
 			{
 				key: "Escape",
 			},
 		);
-		const reopened = openPopover();
+		const reopened = toggle(openPopover()).getAttribute("aria-expanded");
+		cleanup();
+		renderRing(CONTEXT_ONLY, context);
+		const withoutPanes = openPopover();
+		fireEvent.click(toggle(withoutPanes));
 		expect(
 			{
 				before,
 				opened,
-				reopened: toggle(reopened).getAttribute("aria-expanded"),
+				memoryFiles: memoryFiles.map(([name, opener]) => [name, opener !== null]),
+				requested: requested.mock.calls,
+				panes: openPane.mock.calls,
+				reopened,
+				withoutPanes: memoryNames(withoutPanes),
 			},
 		).toStrictEqual(
 			{
@@ -258,7 +319,28 @@ describe("usage popover context section", () =>
 					rotate: "",
 					rows: ["Messages", "System prompt", "Since last update", "Free space"],
 				},
+				memoryFiles: [
+					["~/.claude/CLAUDE.md", true],
+					["CLAUDE.md", true],
+				],
+				requested: [
+					[
+						{
+							path: "/Users/test/.claude/CLAUDE.md",
+						},
+					],
+					[
+						{
+							path: "/Users/test/app/CLAUDE.md",
+						},
+					],
+				],
+				panes: [["files"], ["files"]],
 				reopened: "false",
+				withoutPanes: [
+					["~/.claude/CLAUDE.md", null],
+					["CLAUDE.md", null],
+				],
 			},
 		);
 	});

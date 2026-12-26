@@ -96,6 +96,8 @@ function renderCard(expanded: boolean)
 			liveTokens={null}
 			expanded={expanded}
 			homeRoot="/Users/test"
+			cwd={null}
+			onOpenFile={null}
 			mcpServers={[]}
 		/>,
 	);
@@ -154,7 +156,7 @@ describe("ContextBreakdownCard", () =>
 		);
 		const agentRow = screen.getByText("reviewer").closest("[class~=gap-1]");
 		const memoryRow = screen
-			.getByText("/Users/test/.claude/projects/-Users-test-app/memory/notes.md")
+			.getByText("~/.claude/projects/-Users-test-app/memory/notes.md")
 			.closest("[class~=gap-1]");
 		expect(
 			{
@@ -207,7 +209,7 @@ describe("ContextBreakdownCard", () =>
 				],
 				memoryRow: [
 					"size-[10px] shrink-0",
-					"flex min-w-0 flex-1 text-secondary",
+					"flex flex-1 min-w-0 text-muted-as-secondary",
 					"text-secondary shrink-0 tabular-nums",
 					"w-[44px] shrink-0",
 				],
