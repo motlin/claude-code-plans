@@ -796,6 +796,8 @@ html[data-dyslexic-font]
 	/* Upstream claude.ai/code — typography */
 	--upstream-text-body: 14px;
 	--upstream-leading-body: 20px;
+	/* The root value under upstream's own name, which menu row heights read. */
+	--cds-leading-body: var(--upstream-leading-body);
 	/* The body size again, for controls inside .transcript-text, which resizes --upstream-text-body. */
 	--control-text-body: 14px;
 	--control-leading-body: 20px;

@@ -43,6 +43,7 @@ import
 	useMenuSizing,
 } from "./menu-internals";
 import {inlineEndSide, submenuAnchor} from "./menu-anchor";
+import {MenuBody, type MenuBodySlots} from "./menu-body";
 import type {SheetContentProps} from "./menu-sheet";
 import {loadedMenuSheet, preloadMenuSheet} from "./menu-sheet-loader";
 import {Icon} from "./icon";
@@ -120,6 +121,8 @@ const POPUP_CLASS = `relative flex max-h-[var(--available-height)] min-w-[128px]
  */
 const SCROLLER_CLASS =
 	"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1";
+const FRAMED_SCROLLER_CLASS =
+	"relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y border-b border-transparent forced-colors:border-b-0 p-1";
 
 const ITEM_VARIANT_CLASS =
 {
@@ -343,7 +346,7 @@ const CONTEXT_MENU_POINTER_OFFSET = 2;
 type MenuSide = NonNullable<ComponentProps<typeof BaseMenu.Positioner>["side"]>;
 const INLINE_SIDES: ReadonlySet<MenuSide> = new Set(["left", "right", "inline-start", "inline-end"]);
 
-export interface MenuContentProps
+export interface MenuContentProps extends MenuBodySlots
 {
 	children: ReactNode;
 	side?: ComponentProps<typeof BaseMenu.Positioner>["side"];
@@ -358,8 +361,10 @@ export interface MenuContentProps
 	/** Where focus goes when the menu closes; `false` leaves it where an action put it. */
 	finalFocus?: ComponentProps<typeof BaseMenu.Popup>["finalFocus"];
 	anchor?: ComponentProps<typeof BaseMenu.Positioner>["anchor"];
-	/** Upstream's pinned header: it sits above the scroller in the gutter, so it never scrolls away. */
-	header?: ReactNode;
+	/** Caps the anchored popup's scroller at this many rows; the rest scroll. A sheet ignores it, as upstream's does. */
+	maxVisibleItems?: number;
+	/** Grows the anchored popup's body to fill a popup held taller than its rows. A sheet's body always fills. */
+	fill?: boolean;
 	/**
 	 * Upstream's `structurallyAnchored`: the trigger keeps focus in an editor or input, so the popup stays
 	 * anchored even where the root would otherwise present a bottom sheet.
@@ -398,6 +403,9 @@ export function MenuContent({
 	finalFocus,
 	anchor,
 	header,
+	footer,
+	maxVisibleItems,
+	fill = false,
 	structurallyAnchored = false,
 	sheetSize = "lg",
 	popupProps,
@@ -421,12 +429,9 @@ export function MenuContent({
 	const parentLevel = useContext(SheetLevelContext);
 	const sheetProps =
 	{
-		children: (
-			<>
-				{header}
-				{children}
-			</>
-		),
+		children,
+		header,
+		footer,
 		className,
 		finalFocus,
 		popupProps,
@@ -436,6 +441,7 @@ export function MenuContent({
 	/* A submenu drills in only inside a sheet tree; an anchored parent keeps its fly-out. */
 	if (sheet && parentLevel !== null) return <NestedSheet {...sheetProps} treeId={parentLevel.treeId} />;
 	const sizing = sheet ? SHEET_SIZING : MENU_CLASSES;
+	const scrollerSizing = sizing.scroller === "" ? "" : ` ${sizing.scroller}`;
 	const popupClass = `${POPUP_CLASS} ${maxWidthClass} ${sizing.popup} ${sizing.text}`;
 	return (
 		<MenuLgContext.Provider value={sheet}>
@@ -492,15 +498,16 @@ export function MenuContent({
 									finalFocus,
 								})}
 					>
-						{header !== undefined && <div className="shrink-0 px-1 pt-1">{header}</div>}
-						<div
-							data-menu-scroller=""
-							data-cds-sheet-scroll=""
-							/* Under a pinned header the gutter drops its top, as upstream's `p-gutter pt-0`. */
-							className={`${SCROLLER_CLASS}${sizing.scroller === "" ? "" : ` ${sizing.scroller}`}${header === undefined ? "" : " pt-0"}`}
+						<MenuBody
+							header={header}
+							footer={footer}
+							maxVisibleItems={maxVisibleItems}
+							fill={fill}
+							plainScrollerClass={`${SCROLLER_CLASS}${scrollerSizing}`}
+							framedScrollerClass={`${FRAMED_SCROLLER_CLASS}${scrollerSizing}`}
 						>
 							{children}
-						</div>
+						</MenuBody>
 					</BaseMenu.Popup>
 				</BaseMenu.Positioner>
 			</BaseMenu.Portal>

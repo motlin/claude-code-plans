@@ -123,6 +123,31 @@ async function openDropdown()
 	return screen.getByRole("menu");
 }
 
+/** The popup body: its box, and each child's class with the scroller's marker and height cap. */
+function menuBody(menu: HTMLElement)
+{
+	const scrollers = menu.querySelectorAll<HTMLElement>("[data-cds-sheet-scroll]");
+	const box = scrollers[0]?.parentElement;
+	return {
+		scrollers: scrollers.length,
+		box: box === menu ? "popup" : box?.className,
+		children: Array.from(box?.children ?? [], (child) => [
+			child.hasAttribute("data-cds-sheet-scroll") ? "scroller" : child.textContent,
+			child.className,
+			(child as HTMLElement).style.maxHeight,
+		]),
+	};
+}
+
+const FRAMED_BODY_CLASS = "flex min-h-0 flex-col overflow-hidden rounded-[inherit]";
+const FRAMED_SCROLLER_CLASS =
+	"relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y border-b border-transparent forced-colors:border-b-0 p-1 panels-fine:p-1.5 panels-fine:border-b-0";
+const PLAIN_SCROLLER_CLASS =
+	"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1 panels-fine:p-1.5 panels-fine:border-b-0";
+const HEADER_CHILD = ["Heading", "shrink-0 px-1 pt-1", ""];
+const FOOTER_CHILD = ["Note", "-mt-1 shrink-0 px-1 pb-1", ""];
+const THREE_ROWS = "calc(3 * max(var(--cds-h-control), var(--cds-leading-body)) + ";
+
 describe("Menu", () =>
 {
 	it("renders items with menuitem, menuitemcheckbox and menuitemradio roles", async () =>
@@ -589,30 +614,79 @@ describe("Menu", () =>
 		);
 	});
 
-	it("marks the anchored scroller under a header data-cds-sheet-scroll, as upstream's f9 body", async () =>
+	it.each([
+		{
+			name: "a header",
+			props:
+			{
+				header: <span>Heading</span>,
+			},
+			box: FRAMED_BODY_CLASS,
+			children: [HEADER_CHILD, ["scroller", `${FRAMED_SCROLLER_CLASS} pt-0`, ""]],
+		},
+		{
+			name: "a footer",
+			props:
+			{
+				footer: <p>Note</p>,
+			},
+			box: FRAMED_BODY_CLASS,
+			children: [["scroller", FRAMED_SCROLLER_CLASS, ""], FOOTER_CHILD],
+		},
+		{
+			name: "maxVisibleItems",
+			props:
+			{
+				maxVisibleItems: 3,
+			},
+			box: "popup",
+			children: [["scroller", PLAIN_SCROLLER_CLASS, `${THREE_ROWS}2 * var(--cds-menu-gutter, 0.25rem))`]],
+		},
+		{
+			name: "fill",
+			props:
+			{
+				fill: true,
+			},
+			box: "popup",
+			children: [["scroller", `${PLAIN_SCROLLER_CLASS} flex-1`, ""]],
+		},
+		{
+			name: "a header, a footer, maxVisibleItems and fill",
+			props:
+			{
+				header: <span>Heading</span>,
+				footer: <p>Note</p>,
+				maxVisibleItems: 3,
+				fill: true,
+			},
+			box: `${FRAMED_BODY_CLASS} flex-1`,
+			children: [
+				HEADER_CHILD,
+				[
+					"scroller",
+					`${FRAMED_SCROLLER_CLASS} pt-0`,
+					`${THREE_ROWS}var(--cds-menu-gutter, 0.25rem) + 0.25rem)`,
+				],
+				FOOTER_CHILD,
+			],
+		},
+	])("lays out the anchored body with $name, as upstream's z0", async ({props, box, children}) =>
 	{
 		render(
 			<Menu>
 				<MenuTrigger aria-label="More options">...</MenuTrigger>
-				<MenuContent header={<span>Heading</span>}>
+				<MenuContent {...props}>
 					<RowMenuBody onCopy={vi.fn<() => void>()} onDelete={vi.fn<() => void>()} />
 				</MenuContent>
 			</Menu>,
 		);
-		const menu = await openDropdown();
-		const scroller = menu.querySelector("[data-menu-scroller]");
 
-		expect(
+		expect(menuBody(await openDropdown())).toStrictEqual(
 			{
-				sheetScroll: scroller?.getAttribute("data-cds-sheet-scroll"),
-				count: menu.querySelectorAll("[data-cds-sheet-scroll]").length,
-				ptZero: scroller?.className.endsWith(" pt-0"),
-			},
-		).toStrictEqual(
-			{
-				sheetScroll: "",
-				count: 1,
-				ptZero: true,
+				scrollers: 1,
+				box,
+				children,
 			},
 		);
 	});
@@ -2101,9 +2175,38 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				{
 					marker: true,
 					className:
-						"relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y overscroll-contain p-1",
+						"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y overscroll-contain p-1 flex-1",
 					items: 4,
 				},
+			},
+		);
+	});
+
+	it("pins a header and footer around the root sheet's scroller, as upstream's z0 with fill", async () =>
+	{
+		stubCoarseAtWidth(639);
+		render(
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent header={<span>Heading</span>} footer={<p>Note</p>}>
+					<MenuItem>Copy link</MenuItem>
+				</MenuContent>
+			</Menu>,
+		);
+
+		expect(menuBody(await openDropdown())).toStrictEqual(
+			{
+				scrollers: 1,
+				box: `${FRAMED_BODY_CLASS} flex-1`,
+				children: [
+					HEADER_CHILD,
+					[
+						"scroller",
+						"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y overscroll-contain p-1 flex-1 pt-0",
+						"",
+					],
+					FOOTER_CHILD,
+				],
 			},
 		);
 	});

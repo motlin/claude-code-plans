@@ -38,6 +38,7 @@ import
 	SubmenuControlContext,
 	useItemClass,
 } from "./menu-internals";
+import {MenuBody, type MenuBodySlots} from "./menu-body";
 import {SHEET_TALL_HEIGHT, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
 import {menuOverlayAttrs} from "../../lib/overlay";
 import {registerPopupOpener} from "../../lib/overlay-focus";
@@ -120,8 +121,31 @@ const SHEET_POPUP_STYLE =
 /** Upstream's tP: the level's content, which slides off when a submenu drills in. */
 const SHEET_CONTENT_CLASS = `flex min-h-0 flex-1 flex-col transition-[translate] ${SHEET_MOTION} group-data-[cds-sheet-drilled]/sheet:-translate-x-[calc(100%+env(safe-area-inset-left,0px))] rtl:group-data-[cds-sheet-drilled]/sheet:translate-x-[calc(100%+env(safe-area-inset-right,0px))]`;
 
-const SHEET_SCROLL_CLASS =
-	"relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y overscroll-contain p-1";
+const SHEET_SCROLL_CLASS = "relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y overscroll-contain p-1";
+const SHEET_FRAMED_SCROLL_CLASS = `${SHEET_SCROLL_CLASS} flex-1`;
+
+/** A level's rows between its pinned header and footer, filling the sheet. */
+function SheetBody({
+	header,
+	footer,
+	children,
+}: MenuBodySlots &
+{
+	children: ReactNode;
+})
+{
+	return (
+		<MenuBody
+			header={header}
+			footer={footer}
+			fill
+			plainScrollerClass={SHEET_SCROLL_CLASS}
+			framedScrollerClass={SHEET_FRAMED_SCROLL_CLASS}
+		>
+			{children}
+		</MenuBody>
+	);
+}
 
 /** Upstream's dt: the drag handle pill at the top of the sheet, hidden on a drilled level. */
 function SheetHandle({nested = false}: {nested?: boolean})
@@ -387,7 +411,7 @@ const SHEET_SIZE =
 
 type SheetPopupProps = Omit<ComponentProps<typeof BaseMenu.Popup>, "className" | "children" | "finalFocus" | "render">;
 
-export interface SheetContentProps
+export interface SheetContentProps extends MenuBodySlots
 {
 	children: ReactNode;
 	size?: SheetSize | undefined;
@@ -440,7 +464,16 @@ function popupStyle(
 }
 
 /** A root menu's sheet: scrim, bottom-pinned positioner, handle, rows and the Close row; it owns the drag detent. */
-export function RootSheetContent({children, className, finalFocus, popupProps, cds, size = "lg"}: SheetContentProps)
+export function RootSheetContent({
+	children,
+	header,
+	footer,
+	className,
+	finalFocus,
+	popupProps,
+	cds,
+	size = "lg",
+}: SheetContentProps)
 {
 	const kind = useContext(MenuKindContext);
 	const {positionerClass} = useMenuLayer();
@@ -517,12 +550,12 @@ export function RootSheetContent({children, className, finalFocus, popupProps, c
 								>
 									<SheetHandle />
 									<div className={contentClass(className)}>
-										<div data-cds-sheet-scroll="" className={SHEET_SCROLL_CLASS}>
-											<SheetLevelContext.Provider value={level}>
+										<SheetLevelContext.Provider value={level}>
+											<SheetBody header={header} footer={footer}>
 												{children}
-											</SheetLevelContext.Provider>
-											<SheetCloseRow />
-										</div>
+												<SheetCloseRow />
+											</SheetBody>
+										</SheetLevelContext.Provider>
 									</div>
 								</BaseMenu.Popup>
 							</BaseMenu.Positioner>
@@ -537,6 +570,8 @@ export function RootSheetContent({children, className, finalFocus, popupProps, c
 /** A submenu drilled into its parent's sheet: stacked over the root, with a Back header, at the root's detent. */
 export function NestedSheetContent({
 	children,
+	header,
+	footer,
 	className,
 	finalFocus,
 	popupProps,
@@ -602,9 +637,11 @@ export function NestedSheetContent({
 					>
 						<SheetHandle nested />
 						<div className={contentClass(className)}>
-							<div data-cds-sheet-scroll="" className={SHEET_SCROLL_CLASS}>
-								<SheetLevelContext.Provider value={level}>{children}</SheetLevelContext.Provider>
-							</div>
+							<SheetLevelContext.Provider value={level}>
+								<SheetBody header={header} footer={footer}>
+									{children}
+								</SheetBody>
+							</SheetLevelContext.Provider>
 							<SheetLevelHeader />
 						</div>
 					</BaseMenu.Popup>
