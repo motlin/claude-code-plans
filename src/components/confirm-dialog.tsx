@@ -1,7 +1,6 @@
 import {AlertDialog} from "@base-ui/react/alert-dialog";
 import {type ComponentProps, memo, type ReactNode, useContext, useEffect, useRef} from "react";
 import {AlertDialogPopup} from "./ui/dialog-popup";
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {PortalDocumentContext} from "./portal-document-context";
 import {DIALOG_FOOTER_BETWEEN_CLASS, DIALOG_FOOTER_CLASS} from "./ui/dialog-pad";
 import {CdsButton} from "./ui/button";
@@ -19,7 +18,7 @@ const SIZE_CLASS =
 const POPUP_BASE_CLASS = `${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`;
 
 /*
- * Upstream shared-frame ConfirmationDialog under fizzy-lake panels. Comfortable tokens:
+ * Upstream shared-frame ConfirmationDialog. Comfortable tokens:
  * pad-xl is pad-lg 16px (`_z`), band-bleed = pad-xl, toolbar-pad-block 8px, h-control 28px on a
  * fine pointer (32px otherwise), heading 15/20 (--cds-leading-heading 1.25rem).
  * - `yB`: `${Xn} m-[var(--cds-ring-inner)] [--cds-band-bleed:var(--cds-pad-xl)]`, where `Xn` is
@@ -32,14 +31,14 @@ const POPUP_BASE_CLASS = `${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1
  * - `jS` = `${Rf} -mt-[calc(toolbar-pad-block + (h-control - leading-heading) / 2)]`, `Rf` = `mx-0
  *   text-body font-normal text-secondary break-words`.
  */
-/** Upstream `_z` on the panels popup: children that bleed by pad-xl (the consent dialog's details) meet the 16px pad. */
-const PANELS_PAD_XL_CLASS = "[--cds-pad-xl:var(--cds-pad-lg)]";
-const PANELS_BODY_CLASS = `${DIALOG_BODY_CLASS} p-4 m-[var(--ring-inner)]`;
-const PANELS_BAND_CLASS =
-	"-mx-4 first:-mt-4 mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch min-h-12 panels-fine:min-h-11 ps-4 pe-2 py-2 pointer-events-none";
-const PANELS_TITLE_CLASS =
-	"pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[20px] font-semibold break-words text-primary py-[6px] panels-fine:py-[4px]";
-const PANELS_DESCRIPTION_CLASS = "text-body font-normal text-secondary break-words -mt-[14px] panels-fine:-mt-[12px]";
+/** Upstream `_z` on the popup: children that bleed by pad-xl (the consent dialog's details) meet the 16px pad. */
+const PAD_XL_CLASS = "[--cds-pad-xl:var(--cds-pad-lg)]";
+const BODY_CLASS = `${DIALOG_BODY_CLASS} p-4 m-[var(--ring-inner)]`;
+const BAND_CLASS =
+	"-mx-4 first:-mt-4 mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch min-h-12 fine-pointer:min-h-11 ps-4 pe-2 py-2 pointer-events-none";
+const TITLE_CLASS =
+	"pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[20px] font-semibold break-words text-primary py-[6px] fine-pointer:py-[4px]";
+const DESCRIPTION_CLASS = "text-body font-normal text-secondary break-words -mt-[14px] fine-pointer:-mt-[12px]";
 
 /**
  * claude.ai/code's small confirm dialog: a title, one line of body copy, and
@@ -123,10 +122,8 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 			clearTimeout(timer);
 		};
 	}, [open, confirmArmDelayMs]);
-	const panels = useFizzyLake("panels");
 	const layer = useLayerClass("modal");
 	const ownDocument = useContext(PortalDocumentContext);
-	const popupClass = `${POPUP_BASE_CLASS} ${layer} ${SIZE_CLASS[size]}`;
 	const description = bodyLive ? <span role="status">{body}</span> : body;
 	const confirmButton = (
 		<CdsButton
@@ -144,41 +141,6 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 			{confirmLabel}
 		</CdsButton>
 	);
-	const rest = (
-		<>
-			{details !== undefined && <div className="mt-2 min-h-0 overflow-y-auto">{details}</div>}
-			{children}
-			<div
-				data-cds-part="dialog-footer"
-				className={alternative === undefined ? DIALOG_FOOTER_CLASS : DIALOG_FOOTER_BETWEEN_CLASS}
-			>
-				<AlertDialog.Close
-					ref={cancelRef}
-					type="button"
-					onClick={onCancel}
-					render={<CdsButton variant={alternative === undefined ? "secondary" : "ghost"} />}
-				>
-					{cancelLabel}
-				</AlertDialog.Close>
-				{alternative === undefined ? (
-					confirmButton
-				) : (
-					<div className="flex flex-col-reverse gap-2 sm:flex-row">
-						<CdsButton
-							onClick={() =>
-							{
-								alternative.onSelect();
-								onOpenChange(false);
-							}}
-						>
-							{alternative.label}
-						</CdsButton>
-						{confirmButton}
-					</div>
-				)}
-			</div>
-		</>
-	);
 	return (
 		<AlertDialog.Root open={open} onOpenChange={onOpenChange}>
 			<AlertDialog.Portal container={ownDocument?.body}>
@@ -192,34 +154,50 @@ export const ConfirmDialog = memo(function ConfirmDialog({
 					finalFocus={finalFocus}
 					focusAfterClose={focusAfterClose}
 					data-cds="ConfirmationDialog"
-					data-cds-fizzy={panels ? "" : undefined}
-					className={panels ? `${popupClass} ${PANELS_PAD_XL_CLASS}` : `${popupClass} p-6`}
+					data-cds-fizzy=""
+					className={`${POPUP_BASE_CLASS} ${layer} ${SIZE_CLASS[size]} ${PAD_XL_CLASS}`}
 				>
-					{panels ? (
-						<div className={PANELS_BODY_CLASS}>
-							<div data-cds-part="band" data-cds-alert="" className={PANELS_BAND_CLASS}>
-								<AlertDialog.Title className={PANELS_TITLE_CLASS}>{title}</AlertDialog.Title>
-							</div>
-							{body !== undefined && (
-								<AlertDialog.Description className={PANELS_DESCRIPTION_CLASS}>
-									{description}
-								</AlertDialog.Description>
-							)}
-							{rest}
+					<div className={BODY_CLASS}>
+						<div data-cds-part="band" data-cds-alert="" className={BAND_CLASS}>
+							<AlertDialog.Title className={TITLE_CLASS}>{title}</AlertDialog.Title>
 						</div>
-					) : (
-						<>
-							<AlertDialog.Title className="text-[17px] leading-6 font-semibold break-words text-primary">
-								{title}
-							</AlertDialog.Title>
-							{body !== undefined && (
-								<AlertDialog.Description className="mt-2 text-body break-words text-secondary">
-									{description}
-								</AlertDialog.Description>
+						{body !== undefined && (
+							<AlertDialog.Description className={DESCRIPTION_CLASS}>
+								{description}
+							</AlertDialog.Description>
+						)}
+						{details !== undefined && <div className="mt-2 min-h-0 overflow-y-auto">{details}</div>}
+						{children}
+						<div
+							data-cds-part="dialog-footer"
+							className={alternative === undefined ? DIALOG_FOOTER_CLASS : DIALOG_FOOTER_BETWEEN_CLASS}
+						>
+							<AlertDialog.Close
+								ref={cancelRef}
+								type="button"
+								onClick={onCancel}
+								render={<CdsButton variant={alternative === undefined ? "secondary" : "ghost"} />}
+							>
+								{cancelLabel}
+							</AlertDialog.Close>
+							{alternative === undefined ? (
+								confirmButton
+							) : (
+								<div className="flex flex-col-reverse gap-2 sm:flex-row">
+									<CdsButton
+										onClick={() =>
+										{
+											alternative.onSelect();
+											onOpenChange(false);
+										}}
+									>
+										{alternative.label}
+									</CdsButton>
+									{confirmButton}
+								</div>
 							)}
-							{rest}
-						</>
-					)}
+						</div>
+					</div>
 				</AlertDialogPopup>
 			</AlertDialog.Portal>
 		</AlertDialog.Root>

@@ -147,7 +147,7 @@ function bashRun(ids: string[]): unknown[]
 	]);
 }
 
-function renderChat(records: unknown[], parts?: readonly ("color" | "panels" | "type")[])
+function renderChat(records: unknown[], parts?: readonly ("color" | "type")[])
 {
 	const {lines, toolResultMap} = processTranscript(records);
 	const chat = (
@@ -226,7 +226,7 @@ describe("transcript status labels fade when cut (cds-type-experiment-gate T2)",
 	// Upstream retired the type gate (live 2026-11-21): every row cut is unconditional.
 	it("fades a standalone tool row's labels with type off too", () =>
 	{
-		const {container} = renderChat(bashRun(["t1"]), ["color", "panels"]);
+		const {container} = renderChat(bashRun(["t1"]), ["color"]);
 		overflowEverything();
 		expect(cutLabels(container).some((cut) => cut.text.includes("echo long"))).toBe(true);
 	});

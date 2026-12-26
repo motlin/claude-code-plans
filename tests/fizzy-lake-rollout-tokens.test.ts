@@ -388,7 +388,7 @@ describe("fizzy-lake rollout: type", () =>
 	it("T6: under type, comfortable prose and the comfortable prompt drop one step to 14/20, 15/21 and 16/22", () =>
 	{
 		const px = (rem: string) => Number.parseFloat(rem) * 16;
-		const measure = (parts: readonly ("color" | "panels" | "type")[]) =>
+		const measure = (parts: readonly ("color" | "type")[]) =>
 			Object.fromEntries(
 				(["sm", "md", "lg"] as const).map((transcriptTextSize) =>
 				{
@@ -418,8 +418,8 @@ describe("fizzy-lake rollout: type", () =>
 		expect(
 			{
 				table: TYPE_COMFORTABLE_TEXT_SIZES,
-				type: measure(["color", "panels", "type"]),
-				preType: measure(["color", "panels"]),
+				type: measure(["color", "type"]),
+				preType: measure(["color"]),
 			},
 		).toStrictEqual(
 			{

@@ -4,11 +4,10 @@ import {useNavigate} from "@tanstack/react-router";
 import {Check} from "lucide-react";
 import {useRef, useState} from "react";
 import {useSetNavSectionPinned} from "../../lib/api/application-settings";
-import {useFizzyLake} from "../../lib/fizzy-lake";
 import type {NavSection} from "../../lib/nav-sections";
-import {useDialogBandBodyClass} from "../ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "../ui/dialog-band";
 import {DialogHeader} from "../ui/dialog-header";
-import {DIALOG_FOOTER_CLASS, useDialogPad} from "../ui/dialog-pad";
+import {DIALOG_FOOTER_CLASS, DIALOG_PAD} from "../ui/dialog-pad";
 import {DialogPopup} from "../ui/dialog-popup";
 import {Icon} from "../ui/icon";
 import {Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger} from "../ui/menu";
@@ -136,9 +135,6 @@ function EditSidebarDialog({
 	const layer = useLayerClass("modal");
 	const setPinned = useSetNavSectionPinned();
 	const visible = new Set(visibleNavSections);
-	const panels = useFizzyLake("panels");
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	// Upstream `sV`: `initialFocus` is the Done button.
 	const doneRef = useRef<HTMLButtonElement>(null);
 
@@ -152,24 +148,11 @@ function EditSidebarDialog({
 					initialFocus={doneRef}
 					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
-					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
-						<DialogHeader
-							title="Edit sidebar"
-							// Upstream drops the description under panels; the list's aria-label carries it.
-							{...(panels
-								? {}
-								:
-									{
-										description: EDIT_SIDEBAR_HINT,
-									})}
-							offHeaderClassName="mb-4 flex items-start gap-2"
-							offTitleClassName="text-[17px] leading-6 font-semibold break-words text-primary"
-						/>
-						<div
-							role="group"
-							aria-label={EDIT_SIDEBAR_HINT}
-							className={panels ? "flex flex-col" : "mt-2 flex flex-col"}
-						>
+					<div
+						className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+					>
+						<DialogHeader title="Edit sidebar" />
+						<div role="group" aria-label={EDIT_SIDEBAR_HINT} className="flex flex-col">
 							{navItems.map((item) =>
 							{
 								const Glyph = item.icon;

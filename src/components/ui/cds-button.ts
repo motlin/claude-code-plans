@@ -42,7 +42,7 @@ const CDS_BUTTON_VARIANTS =
 	brand: `bg-fill-brand data-cds-icon-only:[--upstream-fill-brand:var(--upstream-fill-brand-icon-only)] font-control text-on-brand [--shortcut-cap-ink:currentColor] hover:bg-fill-brand-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-brand-hover ${CDS_BUTTON_DISABLED_FILL} ${CDS_BUTTON_DISABLED_OPEN_FILL}`,
 } as const;
 
-/** Upstream's cds Button inline pad: pad-md, capped by --cds-button-pad-max (9px under fizzy panels). */
+/** Upstream's cds Button inline pad: pad-md, capped by --cds-button-pad-max (9px on a fine pointer). */
 export const CDS_BUTTON_PAD = "px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]";
 
 /** The 20px cds Button size (upstream xxs, or compact sm), for hand-copied buttons that paint themselves. */

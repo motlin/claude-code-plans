@@ -3625,7 +3625,7 @@ function PalettePopup({
 								)}
 								{/* Upstream renders the file input and button row as direct children of the input row, so Send sits
 							    12px from the card edge. Radius 8 = calc(var(--cds-radius) + var(--cds-button-radius-add)):
-							    7px + 1px under [data-cds-fizzy-lake~="panels"]. */}
+							    7px + 1px. */}
 								{compose && (
 									<>
 										<input

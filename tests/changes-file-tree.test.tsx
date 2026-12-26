@@ -10,9 +10,8 @@ import {DiffMarksContext} from "../src/components/changes/diff-marks-context";
 import {type DiffMarkScope, fileMarkStatus, setFileMarked} from "../src/lib/diff-file-marks";
 import {settingStorageKey} from "../src/components/settings-context";
 import {SettingsProvider} from "../src/components/settings-provider";
-import {RESIZE_GRIP_PILL, RESIZE_LINE_PILL, resizePillClass} from "../src/components/ui/resize-pill";
+import {resizePillClass} from "../src/components/ui/resize-pill";
 import {installLocalStorage} from "./fake-storage";
-import {PanelsOff} from "./fizzy-lake-off";
 import {stubColumnLayout} from "./helpers/column-layout";
 
 const FILES = [
@@ -358,25 +357,10 @@ describe("ChangedFilesSidebar", () =>
 				ringOuter: "1px",
 				zIndex: "5",
 				ring: true,
-				pill: resizePillClass(RESIZE_LINE_PILL, "vertical", false),
+				pill: resizePillClass("vertical", false),
 				tabIndex: 0,
 			},
 		);
-	});
-
-	it("uses upstream's grip pill on the file list resize handle when panels is off", () =>
-	{
-		renderSidebar({}, PanelsOff);
-		const pill = screen
-			.getByRole(
-				"separator",
-				{
-					name: "Resize file list",
-				},
-			)
-			.querySelector("[data-cds-part=resize-pill]");
-
-		expect(pill?.getAttribute("class")).toBe(resizePillClass(RESIZE_GRIP_PILL, "vertical", false));
 	});
 
 	it("marks the file list handle data-dragging while a drag runs", () =>

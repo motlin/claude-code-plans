@@ -5,7 +5,7 @@ import {MODE_LABELS} from "../../lib/launch-options";
 import {ExternalTextLink} from "../external-text-link";
 import {CdsButton} from "../ui/button";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "../ui/dialog-classes";
-import {useDialogPad} from "../ui/dialog-pad";
+import {DIALOG_PAD} from "../ui/dialog-pad";
 import {DialogPopup} from "../ui/dialog-popup";
 import {useLayerClass} from "../ui/layer-depth";
 
@@ -43,7 +43,6 @@ function AutoDefaultDialogShell({
 	children: ReactNode;
 })
 {
-	const pad = useDialogPad();
 	const layer = useLayerClass("modal");
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -52,7 +51,7 @@ function AutoDefaultDialogShell({
 					className={`fixed inset-0 ${layer} bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				/>
 				<DialogPopup role="alertdialog" initialFocus={initialFocus} className={`${POPUP_CLASS} ${layer}`}>
-					<div className={`${DIALOG_BODY_CLASS} ${pad.p}`}>
+					<div className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p}`}>
 						<div className="flex flex-col gap-3">
 							<Dialog.Title className="text-[15px] leading-5 font-[520] break-words text-primary">
 								{title}

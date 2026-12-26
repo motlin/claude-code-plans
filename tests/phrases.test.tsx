@@ -65,7 +65,7 @@ describe("Phrases (upstream shared-9 MG, live 2026-11-21: no measuring path, no 
 			).replaceAll("<!-- -->", "");
 		const expected =
 			'<span data-cds-phrases="" class="block min-w-0 max-w-full"><bdi class="block overflow-x-clip text-ellipsis whitespace-nowrap">Ran 2 commands, read a file</bdi></span>';
-		expect([markup(["color", "panels", "type"]), markup(["color", "panels"])]).toStrictEqual([expected, expected]);
+		expect([markup(["color", "type"]), markup(["color"])]).toStrictEqual([expected, expected]);
 	});
 
 	it("keeps one text node per phrase and drops empty phrases", () =>

@@ -12,7 +12,7 @@ describe("custom variants", () =>
 			"@custom-variant dark (&:is(.dark *));",
 			"@custom-variant touch",
 			"@custom-variant not-touch",
-			"@custom-variant panels-fine",
+			"@custom-variant fine-pointer",
 			"@custom-variant motion-safe",
 			"@custom-variant motion-reduce",
 			"@custom-variant vh-max-320 (:where(body[data-vh-max-320]) &);",

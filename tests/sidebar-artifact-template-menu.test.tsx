@@ -454,7 +454,7 @@ describe("sidebar Artifacts template launcher", () =>
 	// Upstream removed the fizzy-lake color fork (and its solid `pK` tile) in shared-9-7C8cOdSN.
 	it("draws the same marks when the fizzy-lake color part is off", async () =>
 	{
-		await renderSidebar(undefined, undefined, ["panels", "type"]);
+		await renderSidebar(undefined, undefined, ["type"]);
 		const menu = await openTemplateMenu();
 		expect(readMarks(menu)).toStrictEqual(MARKS);
 	});
@@ -481,7 +481,7 @@ describe("sidebar Artifacts template launcher", () =>
 		};
 		expect(
 			{
-				panels: await attributes(["color", "panels", "type"]),
+				panels: await attributes(["color", "type"]),
 				off: await attributes([]),
 			},
 		).toStrictEqual(

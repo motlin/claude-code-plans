@@ -3,7 +3,7 @@ import {describe, expect, it} from "vite-plus/test";
 import {ListPageHeader} from "../src/components/list-page-header";
 
 const TITLE_CLASS = "min-w-0 font-voice text-[24px]/[32px] font-medium text-primary";
-/** Upstream cf35aed38 PageHeader under panels: the header markers and the title-motion block around the title row. */
+/** Upstream cf35aed38 PageHeader: the header markers and the title-motion block around the title row. */
 const HEADER_OPEN = '<header data-cds="PageHeader" data-band="tall" class="@container flex flex-col pb-4 sm:-mt-1">';
 const MOTION_OPEN =
 	'<div data-cds-part="page-title-motion" class="flex min-w-0 flex-col basis-full origin-left opacity-[var(--cds-page-header-title-opacity,1)] transition-opacity duration-150 rtl:origin-right"><div data-cds-part="title-row">';

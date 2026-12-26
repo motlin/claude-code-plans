@@ -39,7 +39,7 @@ function sources():
 
 /*
  * Upstream applies `_z` and `data-cds-fizzy` in the cds Dialog primitive itself; local has no primitive,
- * so styled dialogs render their popup through DialogPopup and take their pads from useDialogPad.
+ * so styled dialogs render their popup through DialogPopup and take their pads from DIALOG_PAD.
  * ConfirmDialog is an AlertDialog with its own panels body (panels-flag-flat-look T2).
  */
 describe("styled dialog popups", () =>

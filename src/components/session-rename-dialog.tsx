@@ -2,9 +2,9 @@ import {Dialog} from "@base-ui/react/dialog";
 import {type RefObject, type SubmitEvent, useRef, useState} from "react";
 
 import {useEmojiShortcodeField} from "../hooks/use-emoji-shortcode-field";
-import {useDialogBandBodyClass} from "./ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
-import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
+import {DIALOG_FOOTER_CLASS, DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {useLayerClass} from "./ui/layer-depth";
@@ -92,8 +92,6 @@ export function SessionRenameDialog({
 	const [name, setName] = useState(initialName);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const trimmed = name.trim();
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	// Upstream's palette caller passes no copy, so its rename dialog keeps the default "Rename session" at every flag state.
 	const title = titleOverride ?? "Rename session";
 
@@ -132,13 +130,11 @@ export function SessionRenameDialog({
 							})}
 					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
-					<form className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`} onSubmit={submit}>
-						<DialogHeader
-							title={title}
-							showClose={false}
-							offHeaderClassName="mb-4 flex items-start gap-2"
-							offTitleClassName="text-[17px] leading-6 font-semibold break-words text-primary"
-						/>
+					<form
+						className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+						onSubmit={submit}
+					>
+						<DialogHeader title={title} showClose={false} />
 						<div className="grid gap-2">
 							<NameField inputRef={inputRef} label={fieldLabel} name={name} onNameChange={setName} />
 						</div>

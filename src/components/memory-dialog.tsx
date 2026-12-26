@@ -41,10 +41,10 @@ import {useSourceFileSave} from "./files/use-source-file-save";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {ToastContext} from "./toast-context";
 import {CdsButton} from "./ui/button";
-import {useDialogBandBodyClass} from "./ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "./ui/dialog-band";
 import {DIALOG_2XL_POPUP_CLASS, DIALOG_BODY_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
-import {useDialogPad} from "./ui/dialog-pad";
+import {DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {DisabledReason} from "./ui/disabled-reason";
 import {useOpenInDefaultApp} from "./use-open-in-default-app";
@@ -120,8 +120,6 @@ export function MemoryDialog({
 	const toast = useContext(ToastContext);
 	const paneHost = useOptionalPaneHost();
 	const openInDefaultApp = useOpenInDefaultApp();
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	const rows = useMemo(
 		() =>
 			memoryFiles === undefined
@@ -391,7 +389,7 @@ export function MemoryDialog({
 					className={`${POPUP_CLASS} ${layer}`}
 					onKeyDown={onKeyDown}
 				>
-					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${bandBody}`}>
+					<div className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_BAND_BODY_CLASS}`}>
 						<DialogHeader title="Memory" />
 						<div className="flex h-[min(30rem,calc(100dvh-12rem))] min-h-[14rem] gap-md">
 							<div className="flex min-w-0 flex-1 flex-col gap-md sm:w-[min(22rem,42%)] sm:flex-none">

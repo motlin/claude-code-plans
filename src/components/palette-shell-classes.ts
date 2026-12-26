@@ -1,7 +1,7 @@
 import type {CSSProperties} from "react";
 
 /**
- * Upstream's header/list divider: the 1px `--cds-toolbar-line` border under fizzy-lake panels, else a 0.5px fill
+ * Upstream's header/list divider: the 1px `--cds-toolbar-line` border when the token is set, else a 0.5px fill
  * (live 2026-11-28: 1px upstream, which with the 21px Compose Tab hint makes the card 574.4px).
  */
 export const PALETTE_DIVIDER_CLASS =

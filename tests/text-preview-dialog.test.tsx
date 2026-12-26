@@ -3,9 +3,10 @@
 import {cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {TextPreviewDialog} from "../src/components/text-preview-dialog";
+import {DIALOG_BAND_BODY_CLASS} from "../src/components/ui/dialog-band";
+import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
 import {LayerDepthContext} from "../src/components/ui/layer-depth";
 import {TEXT_PREVIEW_LIMIT, textPreviewStats} from "../src/lib/text-preview";
-import {PanelsOff} from "./fizzy-lake-off";
 
 function classes(element: Element | null): string[]
 {
@@ -21,14 +22,12 @@ afterEach(cleanup);
 
 describe("TextPreviewDialog", () =>
 {
-	it("renders an excerpt as upstream's FilePreviewModal snippet: a 520px card titled Excerpt over a blockquote (panels off)", async () =>
+	it("renders an excerpt as upstream's FilePreviewModal snippet: a 520px card titled Excerpt over a blockquote", async () =>
 	{
 		render(
-			<PanelsOff>
-				<LayerDepthContext value={2}>
-					<TextPreviewDialog open title="Excerpt" text={"a\nb"} variant="excerpt" onClose={noop} />
-				</LayerDepthContext>
-			</PanelsOff>,
+			<LayerDepthContext value={2}>
+				<TextPreviewDialog open title="Excerpt" text={"a\nb"} variant="excerpt" onClose={noop} />
+			</LayerDepthContext>,
 		);
 		const dialog = await screen.findByRole("dialog");
 		const scroll = dialog.firstElementChild;
@@ -53,13 +52,9 @@ describe("TextPreviewDialog", () =>
 				popup: classes(dialog).filter((name) =>
 					["max-w-[520px]", "rounded-dialog", "bg-surface-popover", "shadow-panel-lg"].includes(name),
 				),
-				scroll: classes(scroll ?? null),
-				header: classes(header),
-				heading:
-				{
-					text: heading?.textContent,
-					classes: classes(heading),
-				},
+				scroll: scroll?.className,
+				header: header?.getAttribute("data-cds-part"),
+				heading: heading?.textContent,
 				closeFocused: document.activeElement === close,
 				body: classes(body),
 				quote:
@@ -73,24 +68,9 @@ describe("TextPreviewDialog", () =>
 			{
 				layer: "pointer-events-auto relative z-[340]",
 				popup: ["bg-surface-popover", "max-w-[520px]", "rounded-dialog", "shadow-panel-lg"],
-				scroll: [
-					"break-words",
-					"flex",
-					"flex-1",
-					"flex-col",
-					"isolate",
-					"min-h-0",
-					"overflow-y-auto",
-					"p-6",
-					"rounded-[inherit]",
-					"scroll-fade-y",
-				],
-				header: ["flex", "gap-2", "items-start", "mb-3"],
-				heading:
-				{
-					text: "Excerpt",
-					classes: ["break-words", "font-[580]", "text-[22px]/[28px]", "text-primary"],
-				},
+				scroll: `${DIALOG_BODY_CLASS} p-4 m-[var(--ring-inner)] ${DIALOG_BAND_BODY_CLASS}`,
+				header: "band",
+				heading: "Excerpt",
 				closeFocused: true,
 				body: ["mt-3"],
 				quote:
@@ -110,13 +90,9 @@ describe("TextPreviewDialog", () =>
 		);
 	});
 
-	it("renders a file as a code box under a size line (panels off)", async () =>
+	it("renders a file as a code box under a size line", async () =>
 	{
-		render(
-			<PanelsOff>
-				<TextPreviewDialog open title="a.ts:1-3" text={"one\ntwo\nthree"} variant="file" onClose={noop} />
-			</PanelsOff>,
-		);
+		render(<TextPreviewDialog open title="a.ts:1-3" text={"one\ntwo\nthree"} variant="file" onClose={noop} />);
 		const dialog = await screen.findByRole("dialog");
 		const heading = dialog.querySelector("h2");
 		const description = dialog.querySelector("p");
@@ -143,10 +119,10 @@ describe("TextPreviewDialog", () =>
 				describedBy: true,
 				description:
 				{
-					classes: ["break-words", "font-normal", "text-body", "text-secondary"],
+					classes: ["break-words", "font-normal", "mb-4", "text-body", "text-secondary"],
 					text: "0.01 KB •3 lines•Formatting may be inconsistent from source",
 				},
-				line: ["flex", "flex-wrap", "gap-x-1.5", "gap-y-2", "items-center", "mb-3", "mt-0.5", "text-xs"],
+				line: ["flex", "flex-wrap", "gap-x-1.5", "gap-y-2", "items-center", "text-xs"],
 				body:
 				{
 					classes: [

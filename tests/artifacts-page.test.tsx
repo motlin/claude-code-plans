@@ -2208,7 +2208,7 @@ describe("artifacts route", () =>
 		storage.removeItem(ARTIFACTS_LAYOUT_STORAGE_KEY);
 		await renderArtifactsPage("/artifacts", true);
 		const panelsFine = (element: Element | null | undefined) =>
-			(element?.className ?? "").split(" ").filter((name) => name.startsWith("panels-fine:"));
+			(element?.className ?? "").split(" ").filter((name) => name.startsWith("fine-pointer:"));
 		const buttons = ["Search your artifacts", "Filter and sort", "List view"].map((name) =>
 			panelsFine(
 				screen.getByRole(
@@ -2239,7 +2239,7 @@ describe("artifacts route", () =>
 					{
 						length: 3,
 					},
-					() => ["panels-fine:size-7", "panels-fine:rounded-r6"],
+					() => ["fine-pointer:size-7", "fine-pointer:rounded-r6"],
 				),
 				field: [],
 			},

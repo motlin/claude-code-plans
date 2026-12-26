@@ -3,8 +3,7 @@
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ResizeHandle} from "../src/components/ui/resize-handle";
-import {RESIZE_GRIP_PILL, RESIZE_LINE_PILL} from "../src/components/ui/resize-pill";
-import {PanelsOff} from "./fizzy-lake-off";
+import {RESIZE_LINE_PILL} from "../src/components/ui/resize-pill";
 
 function sortedClasses(element: Element | null | undefined): string[]
 {
@@ -366,19 +365,6 @@ describe("ResizeHandle", () =>
 				keys: ["Home", "ArrowRight"],
 				calls: [["start"], ["resize", 8], ["end", true]],
 			},
-		);
-	});
-
-	it("uses the grip pill when panels is off", () =>
-	{
-		render(
-			<PanelsOff>
-				<ResizeHandle aria-label="Resize file tree" onResize={() => undefined} />
-			</PanelsOff>,
-		);
-		const pill = screen.getByRole("separator").lastElementChild;
-		expect(sortedClasses(pill)).toStrictEqual(
-			split(RESIZE_GRIP_PILL.base, RESIZE_GRIP_PILL.vertical, RESIZE_GRIP_PILL.resting, RESIZE_GRIP_PILL.focus),
 		);
 	});
 });

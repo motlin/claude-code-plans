@@ -13,7 +13,6 @@ import {DialogPopup} from "../src/components/ui/dialog-popup";
 import {shortcutSections} from "../src/components/keyboard-shortcut-sections";
 import {SHORTCUT_IDS, SHORTCUTS} from "../src/lib/shortcuts/registry";
 import {markTerminalCommand} from "../src/lib/terminal-marked-store";
-import {PanelsOff} from "./fizzy-lake-off";
 import {mockTallWindow} from "./tall-window";
 import {byLabel} from "./helpers/palette-label";
 
@@ -641,7 +640,7 @@ describe("KeyboardShortcutsDialog", () =>
 						"flex",
 						"min-h-11",
 						"min-h-12",
-						"panels-fine:min-h-11",
+						"fine-pointer:min-h-11",
 						"shrink-0",
 						"items-center",
 						"gap-1",
@@ -657,7 +656,7 @@ describe("KeyboardShortcutsDialog", () =>
 					close: pick(close, [
 						"size-7",
 						"size-8",
-						"panels-fine:size-7",
+						"fine-pointer:size-7",
 						"self-start",
 						"-me-2",
 						"-mt-2",
@@ -669,7 +668,7 @@ describe("KeyboardShortcutsDialog", () =>
 						"m-[var(--ring-inner)]",
 						"scroll-pt-[52px]",
 						"[:where([data-cds-tall-window])_&]:scroll-pt-[56px]",
-						"panels-fine:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]",
+						"fine-pointer:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]",
 						"p-6",
 						"[scroll-timeline:--sc-dialog-scroll_block]",
 						"[timeline-scope:--sc-dialog-scroll]",
@@ -710,7 +709,7 @@ describe("KeyboardShortcutsDialog", () =>
 						"mb-1",
 						"flex",
 						"min-h-12",
-						"panels-fine:min-h-11",
+						"fine-pointer:min-h-11",
 						"shrink-0",
 						"items-center",
 						"gap-1",
@@ -721,12 +720,12 @@ describe("KeyboardShortcutsDialog", () =>
 						"supports-[animation-timeline:scroll()]:after:opacity-0",
 						"[:where([data-cds-tall-window])_&]:after:border-b",
 					],
-					close: ["size-8", "panels-fine:size-7", "self-start"],
+					close: ["size-8", "fine-pointer:size-7", "self-start"],
 					scroller: [
 						"p-4",
 						"m-[var(--ring-inner)]",
 						"[:where([data-cds-tall-window])_&]:scroll-pt-[56px]",
-						"panels-fine:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]",
+						"fine-pointer:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]",
 						"[scroll-timeline:--sc-dialog-scroll_block]",
 					],
 					region: ["-mx-4", "-mb-4", "px-4", "pb-4"],
@@ -745,43 +744,6 @@ describe("KeyboardShortcutsDialog", () =>
 		{
 			media.restore();
 		}
-	});
-
-	it("keeps the band with panels off, as upstream forces comfortable on this dialog", async () =>
-	{
-		render(
-			<PanelsOff>
-				<KeyboardShortcutsDialog />
-			</PanelsOff>,
-		);
-		act(() =>
-		{
-			setKeyboardShortcutsOpen(true);
-		});
-		const dialog = await screen.findByRole(
-			"dialog",
-			{
-				name: "Keyboard shortcuts",
-			},
-		);
-		expect(
-			{
-				band: within(dialog).getByRole(
-					"heading",
-					{
-						name: "Keyboard shortcuts",
-					},
-				).parentElement?.dataset["cdsPart"],
-				fizzy: dialog.getAttribute("data-cds-fizzy"),
-				ring: dialog.firstElementChild?.className.split(" ").includes("m-[var(--ring-inner)]"),
-			},
-		).toStrictEqual(
-			{
-				band: "band",
-				fizzy: null,
-				ring: false,
-			},
-		);
 	});
 
 	it("renders sections as h3 + ul[role=list] and rows as li with an sr-only nbsp", async () =>

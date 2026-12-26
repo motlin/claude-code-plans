@@ -20,7 +20,6 @@ import {type TranscriptActions, TranscriptActionsContext} from "../src/component
 import {toggleUserChapterAt} from "../src/lib/chapter-store";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
-import {PanelsOff} from "./fizzy-lake-off";
 
 vi.mock("../src/lib/clipboard", () => (
 {
@@ -927,9 +926,7 @@ describe("UserMessageActions", () =>
 		const time = (timestamp: string) =>
 		{
 			const {container, unmount} = render(
-				<PanelsOff>
-					<UserMessageActions message={MESSAGE} text="Hi" timestamp={timestamp} details={[]} />
-				</PanelsOff>,
+				<UserMessageActions message={MESSAGE} text="Hi" timestamp={timestamp} details={[]} />,
 			);
 			const element = container.querySelector("time");
 			const result =
@@ -1032,9 +1029,7 @@ describe("UserMessageActions", () =>
 	it("spaces the receipt as a plain xs-control toolbar button in a gapless bar, overlapping nothing", () =>
 	{
 		const {container} = render(
-			<PanelsOff>
-				<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />
-			</PanelsOff>,
+			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />,
 		);
 		const iconButton = ["gap-1.5", "h-control", CDS_BUTTON_PAD, "!px-0"];
 		const spacing = (element: Element) =>
@@ -2248,9 +2243,7 @@ describe("message actions states (upstream 2026-11-01)", () =>
 	it("leads the user toolbar with the receipt (order-first me-0) and a · separator shown when something follows the time", () =>
 	{
 		const {container} = render(
-			<PanelsOff>
-				<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />
-			</PanelsOff>,
+			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />,
 		);
 
 		expect(receiptLayout(container)).toStrictEqual(

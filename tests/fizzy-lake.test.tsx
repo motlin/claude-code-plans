@@ -4,13 +4,12 @@ import {cleanup, render, screen} from "@testing-library/react";
 import {readFileSync} from "node:fs";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ruleStart} from "./css-rule";
+import {FINE_POINTER_QUERY} from "./fine-pointer-query";
 
 import
 {
 	FIZZY_LAKE_ATTRIBUTE,
 	FIZZY_LAKE_COLOR,
-	FIZZY_LAKE_PANELS,
-	FIZZY_LAKE_PANELS_FINE_POINTER_QUERY,
 	FIZZY_LAKE_PARTS,
 	FIZZY_LAKE_TYPE,
 	FizzyLakeContext,
@@ -47,25 +46,21 @@ describe("fizzy-lake switch", () =>
 		);
 	});
 
-	it("adopts all three upstream parts by default, rendered as upstream's html[data-cds-fizzy-lake]", () =>
+	it("keeps the color and type parts on by default; panels is the base look now, so html no longer names it", () =>
 	{
 		expect(
 			{
 				parts: FIZZY_LAKE_PARTS,
 				attribute: FIZZY_LAKE_ATTRIBUTE,
 				color: FIZZY_LAKE_COLOR,
-				panels: FIZZY_LAKE_PANELS,
 				type: FIZZY_LAKE_TYPE,
-				fineQuery: FIZZY_LAKE_PANELS_FINE_POINTER_QUERY,
 			},
 		).toStrictEqual(
 			{
-				parts: ["color", "panels", "type"],
-				attribute: "color panels type",
+				parts: ["color", "type"],
+				attribute: "color type",
 				color: true,
-				panels: true,
 				type: true,
-				fineQuery: "(hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)",
 			},
 		);
 	});
@@ -74,9 +69,7 @@ describe("fizzy-lake switch", () =>
 	{
 		function Probe()
 		{
-			return (
-				<span data-testid="parts">{`${useFizzyLake("color")} ${useFizzyLake("panels")} ${useFizzyLake("type")}`}</span>
-			);
+			return <span data-testid="parts">{`${useFizzyLake("color")} ${useFizzyLake("type")}`}</span>;
 		}
 		render(
 			<>
@@ -86,23 +79,20 @@ describe("fizzy-lake switch", () =>
 				</FizzyLakeContext.Provider>
 			</>,
 		);
-		expect(screen.getAllByTestId("parts").map((el) => el.textContent)).toStrictEqual([
-			"true true true",
-			"false false true",
-		]);
+		expect(screen.getAllByTestId("parts").map((el) => el.textContent)).toStrictEqual(["true true", "false true"]);
 	});
 });
 
-describe("panels-fine Tailwind variant", () =>
+describe("fine-pointer Tailwind variant", () =>
 {
-	it("wraps upstream's fine-pointer media query around a fizzy-lake panels descendant, so coarse pointers keep 32px controls", () =>
+	it("wraps upstream's fine-pointer media query alone, so coarse pointers keep 32px controls", () =>
 	{
 		const css = readFileSync("src/styles/globals.css", "utf8");
-		const start = ruleStart(css, "@custom-variant panels-fine");
+		const start = ruleStart(css, "@custom-variant fine-pointer");
 		const body = start === -1 ? "" : css.slice(start, css.indexOf("\n}", start) + 2);
 
 		expect(body.replaceAll(/\s+/g, " ")).toBe(
-			`@custom-variant panels-fine { @media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY} { &:where([data-cds-fizzy-lake~="panels"] *) { @slot; } } }`,
+			`@custom-variant fine-pointer { @media ${FINE_POINTER_QUERY} { @slot; } }`,
 		);
 	});
 });

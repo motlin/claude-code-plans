@@ -16,8 +16,7 @@ import {NAV_SECTIONS} from "../src/lib/nav-sections";
 import {readSidebarState, useSidebarState, writeSidebarState} from "../src/lib/sidebar-store";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import {installLocalStorage} from "./fake-storage";
-import {PanelsOff} from "./fizzy-lake-off";
-import {RESIZE_LINE_PILL, resizePillClass} from "../src/components/ui/resize-pill";
+import {resizePillClass} from "../src/components/ui/resize-pill";
 
 function seedQueryClient(): QueryClient
 {
@@ -96,15 +95,7 @@ function PersistedFrame()
 	);
 }
 
-async function renderFrame({
-	collapsed,
-	width = 1440,
-	panelsOff = false,
-}: {
-	collapsed: boolean;
-	width?: number;
-	panelsOff?: boolean;
-})
+async function renderFrame({collapsed, width = 1440}: {collapsed: boolean; width?: number})
 {
 	mockViewport(width);
 	writeSidebarState(
@@ -120,13 +111,7 @@ async function renderFrame({
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<SettingsProvider>
-							{panelsOff ? (
-								<PanelsOff>
-									<PersistedFrame />
-								</PanelsOff>
-							) : (
-								<PersistedFrame />
-							)}
+							<PersistedFrame />
 						</SettingsProvider>
 					</ToastProvider>
 				</QueryClientProvider>
@@ -263,46 +248,35 @@ describe("collapsed sidebar edge handle", () =>
 		expect(edgeHandle()).toBeNull();
 	});
 
-	it.each([
-		{
-			panelsOff: false,
-		},
-		{
-			panelsOff: true,
-		},
-	])(
-		"renders no tooltip whatever fizzy-lake parts are on (panelsOff: $panelsOff): the separator sits directly in the frame, marked data-trigger-disabled",
-		async ({panelsOff}) =>
-		{
-			await renderFrame(
-				{
-					collapsed: true,
-					panelsOff,
-				},
-			);
-			vi.useFakeTimers();
-			const edge = edgeHandle();
-			if (!edge) throw new Error("edge handle missing");
-			fireEvent.pointerEnter(edge);
-			act(() =>
+	it("renders no tooltip: the separator sits directly in the frame, marked data-trigger-disabled", async () =>
+	{
+		await renderFrame(
 			{
-				vi.advanceTimersByTime(1000);
-			});
-			expect(
-				{
-					tooltip: screen.queryByRole("tooltip"),
-					parent: edge.parentElement === screen.getByTestId("app-frame"),
-					triggerDisabled: edge.getAttribute("data-trigger-disabled"),
-				},
-			).toStrictEqual(
-				{
-					tooltip: null,
-					parent: true,
-					triggerDisabled: "",
-				},
-			);
-		},
-	);
+				collapsed: true,
+			},
+		);
+		vi.useFakeTimers();
+		const edge = edgeHandle();
+		if (!edge) throw new Error("edge handle missing");
+		fireEvent.pointerEnter(edge);
+		act(() =>
+		{
+			vi.advanceTimersByTime(1000);
+		});
+		expect(
+			{
+				tooltip: screen.queryByRole("tooltip"),
+				parent: edge.parentElement === screen.getByTestId("app-frame"),
+				triggerDisabled: edge.getAttribute("data-trigger-disabled"),
+			},
+		).toStrictEqual(
+			{
+				tooltip: null,
+				parent: true,
+				triggerDisabled: "",
+			},
+		);
+	});
 });
 
 describe("collapsed sidebar edge click, drag-out and keyboard", () =>
@@ -419,7 +393,7 @@ describe("collapsed sidebar edge click, drag-out and keyboard", () =>
 		expect(during).toStrictEqual(
 			{
 				dragging: "",
-				pill: resizePillClass(RESIZE_LINE_PILL, "vertical", true),
+				pill: resizePillClass("vertical", true),
 			},
 		);
 	});

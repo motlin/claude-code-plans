@@ -3,7 +3,7 @@ import {Dialog} from "@base-ui/react/dialog";
 import {type ComponentProps, type ReactNode, type Ref, type RefObject, useCallback, useContext, useRef} from "react";
 
 import {useTallWindowRef} from "./dialog-band";
-import {useDialogPad} from "./dialog-pad";
+import {DIALOG_PAD} from "./dialog-pad";
 import {LayerDepthContext, useOpenDialogDepth} from "./layer-depth";
 import {useDialogFinalFocus} from "./use-dialog-final-focus";
 import {installDialogViewportFit} from "../../lib/dialog-viewport-fit";
@@ -33,7 +33,7 @@ type DialogPopupProps = ComponentProps<typeof Dialog.Popup> &
 
 /**
  * Upstream's cds `Dialog.Popup` (shared-frame `lZ`, styled by `js`): `data-cds="Dialog"` and `data-cds-fizzy`
- * under panels (unless `unstyled`), upstream's `data-cds-overlay` marker, the `An()` tall-window ref, the
+ * (unless `unstyled`), upstream's `data-cds-overlay` marker, the `An()` tall-window ref, the
  * `l2` keyboard fit (unless `unstyled`), and the `Eo` final focus, which an explicit `finalFocus` overrides.
  * Every local dialog renders its popup through this wrapper so popup-level behaviour lives in one place.
  */
@@ -49,7 +49,6 @@ export function DialogPopup({
 	...props
 }: DialogPopupProps)
 {
-	const {popup} = useDialogPad();
 	const tallWindowRef = useTallWindowRef();
 	const viewportFitRef = useViewportFitRef(!unstyled);
 	const focus = useDialogFinalFocus(
@@ -78,7 +77,7 @@ export function DialogPopup({
 	return (
 		<Dialog.Popup
 			{...overlayAttrs}
-			{...(unstyled ? {} : popup)}
+			{...(unstyled ? {} : DIALOG_PAD.popup)}
 			{...props}
 			className={unstyled ? className : withPageBg(className)}
 			ref={mergedRef}

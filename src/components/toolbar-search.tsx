@@ -8,10 +8,10 @@ import {Tooltip} from "./ui/tooltip";
 
 /**
  * Upstream's page-toolbar icon button with an ink icon (the Artifacts and Routines toolbars): 24x24 r6, or the
- * fizzy-lake panels 28x28 r8 toolbar icon box on a fine pointer. Pressed paints accent ink on the accent tint.
+ * 28x28 r8 toolbar icon box on a fine pointer. Pressed paints accent ink on the accent tint.
  */
 export const TOOLBAR_ICON_BUTTON =
-	"flex size-6 panels-fine:size-7 shrink-0 items-center justify-center rounded-r5 panels-fine:rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus aria-pressed:bg-upstream-accent-pressed aria-pressed:text-upstream-accent [&_svg]:size-4";
+	"flex size-6 fine-pointer:size-7 shrink-0 items-center justify-center rounded-r5 fine-pointer:rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus aria-pressed:bg-upstream-accent-pressed aria-pressed:text-upstream-accent [&_svg]:size-4";
 
 /**
  * A page toolbar's inline search: an icon button with a "<label> ⌘F" tooltip that expands into a search box,

@@ -25,7 +25,6 @@ import
 import {useMenuOpensOnContextMenu} from "../src/components/ui/use-menu-opens-on-context-menu";
 import {preloadMenuSheet} from "../src/components/ui/menu-sheet-loader";
 import {submenuAnchor} from "../src/components/ui/menu-anchor";
-import {PanelsOff} from "./fizzy-lake-off";
 import {hoverTooltip} from "./helpers/tooltip-hover";
 import {hoverSubmenu} from "./helpers/submenu-hover";
 
@@ -142,9 +141,9 @@ function menuBody(menu: HTMLElement)
 
 const FRAMED_BODY_CLASS = "flex min-h-0 flex-col overflow-hidden rounded-[inherit]";
 const FRAMED_SCROLLER_CLASS =
-	"relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y border-b border-transparent forced-colors:border-b-0 p-1 panels-fine:p-1.5 panels-fine:border-b-0";
+	"relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y border-b border-transparent forced-colors:border-b-0 p-1 fine-pointer:p-1.5 fine-pointer:border-b-0";
 const PLAIN_SCROLLER_CLASS =
-	"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1 panels-fine:p-1.5 panels-fine:border-b-0";
+	"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1 fine-pointer:p-1.5 fine-pointer:border-b-0";
 const HEADER_CHILD = ["Heading", "shrink-0 px-1 pt-1", ""];
 const FOOTER_CHILD = ["Note", "-mt-1 shrink-0 px-1 pb-1", ""];
 const THREE_ROWS = "calc(3 * max(var(--cds-h-control), var(--cds-leading-body)) + ";
@@ -401,21 +400,19 @@ describe("Menu", () =>
 		);
 	});
 
-	it("pads a two-line row's bottom by upstream's formula (also under panels) and sizes its check to the 20px size-icon", () =>
+	it("pads a two-line row's bottom by upstream's formula and sizes its check to the 20px size-icon", () =>
 	{
 		render(
-			<PanelsOff>
-				<Menu defaultOpen>
-					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
-					<MenuContent>
-						<MenuRadioGroup value="auto" label="Permission mode · this session">
-							<MenuRadioItem value="auto" description="Claude handles permission decisions">
-								Auto
-							</MenuRadioItem>
-						</MenuRadioGroup>
-					</MenuContent>
-				</Menu>
-			</PanelsOff>,
+			<Menu defaultOpen>
+				<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
+				<MenuContent>
+					<MenuRadioGroup value="auto" label="Permission mode · this session">
+						<MenuRadioItem value="auto" description="Claude handles permission decisions">
+							Auto
+						</MenuRadioItem>
+					</MenuRadioGroup>
+				</MenuContent>
+			</Menu>,
 		);
 		const row = screen.getByRole(
 			"menuitemradio",
@@ -429,7 +426,7 @@ describe("Menu", () =>
 
 		expect(
 			{
-				padding: row.className.split(" ").filter((value) => /^(panels-fine:)?(py-|pb-)/.test(value)),
+				padding: row.className.split(" ").filter((value) => /^(fine-pointer:)?(py-|pb-)/.test(value)),
 				check: row.querySelector<SVGElement>('[data-cds="Icon"]')?.style.fontSize,
 				label:
 				{
@@ -443,9 +440,9 @@ describe("Menu", () =>
 			{
 				padding: [
 					"pb-[calc((var(--cds-h-control)-var(--upstream-text-body)-var(--upstream-leading-footnote)+var(--upstream-text-footnote))/2)]",
-					"panels-fine:pb-[calc((var(--cds-h-control)-var(--upstream-text-body)-var(--upstream-leading-footnote)+var(--upstream-text-footnote))/2)]",
+					"fine-pointer:pb-[calc((var(--cds-h-control)-var(--upstream-text-body)-var(--upstream-leading-footnote)+var(--upstream-text-footnote))/2)]",
 					"py-1.5",
-					"panels-fine:py-1",
+					"fine-pointer:py-1",
 				],
 				check: "calc(1.25rem * var(--cds-rem-scale, 1))",
 				label:
@@ -585,14 +582,14 @@ describe("Menu", () =>
 		expect(menu.className.split(" ").filter((c) => c.startsWith("min-w-"))).toEqual(["min-w-[128px]"]);
 	});
 
-	it("lets the scroller own upstream's gutter, edge fade and 1px transparent bottom border, both reset under panels on a fine pointer", async () =>
+	it("lets the scroller own upstream's gutter, edge fade and 1px transparent bottom border, both reset on a fine pointer", async () =>
 	{
 		renderDropdown();
 		const menu = await openDropdown();
 		const scroller = menu.querySelector("[data-menu-scroller]");
 
 		expect(scroller?.className).toBe(
-			"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1 panels-fine:p-1.5 panels-fine:border-b-0",
+			"relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b border-transparent forced-colors:border-b-0 p-1 fine-pointer:p-1.5 fine-pointer:border-b-0",
 		);
 	});
 
@@ -954,21 +951,19 @@ describe("Menu", () =>
 	it("puts a radio row's check slot before its digit, both in one first-line trailing wrapper", async () =>
 	{
 		render(
-			<PanelsOff>
-				<Menu defaultOpen>
-					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
-					<MenuContent>
-						<MenuRadioGroup value="auto">
-							<MenuRadioItem value="auto" accelerator="1">
-								Auto
-							</MenuRadioItem>
-							<MenuRadioItem value="plan" accelerator="2">
-								Plan
-							</MenuRadioItem>
-						</MenuRadioGroup>
-					</MenuContent>
-				</Menu>
-			</PanelsOff>,
+			<Menu defaultOpen>
+				<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
+				<MenuContent>
+					<MenuRadioGroup value="auto">
+						<MenuRadioItem value="auto" accelerator="1">
+							Auto
+						</MenuRadioItem>
+						<MenuRadioItem value="plan" accelerator="2">
+							Plan
+						</MenuRadioItem>
+					</MenuRadioGroup>
+				</MenuContent>
+			</Menu>,
 		);
 		await flush();
 
@@ -1029,18 +1024,16 @@ describe("Menu", () =>
 	it("spaces a comfortable radio row's check slot and digit at upstream's gap-xs and ms-md", async () =>
 	{
 		render(
-			<PanelsOff>
-				<Menu defaultOpen>
-					<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
-					<MenuContent>
-						<MenuRadioGroup value="auto">
-							<MenuRadioItem value="auto" accelerator="1">
-								Auto
-							</MenuRadioItem>
-						</MenuRadioGroup>
-					</MenuContent>
-				</Menu>
-			</PanelsOff>,
+			<Menu defaultOpen>
+				<MenuTrigger aria-label="Mode">Mode</MenuTrigger>
+				<MenuContent>
+					<MenuRadioGroup value="auto">
+						<MenuRadioItem value="auto" accelerator="1">
+							Auto
+						</MenuRadioItem>
+					</MenuRadioGroup>
+				</MenuContent>
+			</Menu>,
 		);
 		await flush();
 
@@ -1062,17 +1055,15 @@ describe("Menu", () =>
 	it("reserves a plain radio row's empty check slot when unchecked, behind upstream's ms-md gap", async () =>
 	{
 		render(
-			<PanelsOff>
-				<Menu defaultOpen>
-					<MenuTrigger aria-label="Style">Style</MenuTrigger>
-					<MenuContent>
-						<MenuRadioGroup value="a">
-							<MenuRadioItem value="a">Normal</MenuRadioItem>
-							<MenuRadioItem value="b">Verbose</MenuRadioItem>
-						</MenuRadioGroup>
-					</MenuContent>
-				</Menu>
-			</PanelsOff>,
+			<Menu defaultOpen>
+				<MenuTrigger aria-label="Style">Style</MenuTrigger>
+				<MenuContent>
+					<MenuRadioGroup value="a">
+						<MenuRadioItem value="a">Normal</MenuRadioItem>
+						<MenuRadioItem value="b">Verbose</MenuRadioItem>
+					</MenuRadioGroup>
+				</MenuContent>
+			</Menu>,
 		);
 		await flush();
 
@@ -1117,21 +1108,19 @@ describe("Menu", () =>
 	{
 		const onValueChange = vi.fn<(value: string) => void>();
 		render(
-			<PanelsOff>
-				<Menu defaultOpen>
-					<MenuTrigger aria-label="Model">Model</MenuTrigger>
-					<MenuContent>
-						<MenuRadioGroup value="opus" onValueChange={onValueChange}>
-							<MenuRadioItem value="opus" accelerator="1" acceleratorInSlot>
-								Opus
-							</MenuRadioItem>
-							<MenuRadioItem value="fable" accelerator="2" acceleratorInSlot>
-								Fable
-							</MenuRadioItem>
-						</MenuRadioGroup>
-					</MenuContent>
-				</Menu>
-			</PanelsOff>,
+			<Menu defaultOpen>
+				<MenuTrigger aria-label="Model">Model</MenuTrigger>
+				<MenuContent>
+					<MenuRadioGroup value="opus" onValueChange={onValueChange}>
+						<MenuRadioItem value="opus" accelerator="1" acceleratorInSlot>
+							Opus
+						</MenuRadioItem>
+						<MenuRadioItem value="fable" accelerator="2" acceleratorInSlot>
+							Fable
+						</MenuRadioItem>
+					</MenuRadioGroup>
+				</MenuContent>
+			</Menu>,
 		);
 		await flush();
 
@@ -3708,10 +3697,10 @@ describe("Menu under fizzy-lake panels on a fine pointer", () =>
 		vi.unstubAllGlobals();
 	});
 
-	/** The classes a panels-fine (fizzy-lake panels, fine pointer) media rule adds. */
+	/** The classes the fine-pointer: media rule adds. */
 	function panelsFine(element: Element | null | undefined): string[]
 	{
-		return (element?.className ?? "").split(" ").filter((name) => name.startsWith("panels-fine:"));
+		return (element?.className ?? "").split(" ").filter((name) => name.startsWith("fine-pointer:"));
 	}
 
 	function anatomy()
@@ -3757,13 +3746,13 @@ describe("Menu under fizzy-lake panels on a fine pointer", () =>
 
 		expect(anatomy()).toStrictEqual(
 			{
-				popup: ["panels-fine:rounded-menu-comfortable"],
-				scroller: ["panels-fine:p-1.5", "panels-fine:border-b-0"],
+				popup: ["fine-pointer:rounded-menu-comfortable"],
+				scroller: ["fine-pointer:p-1.5", "fine-pointer:border-b-0"],
 				rows: Array.from(
 					{
 						length: 3,
 					},
-					() => ["panels-fine:h-7", "panels-fine:py-1"],
+					() => ["fine-pointer:h-7", "fine-pointer:py-1"],
 				),
 			},
 		);

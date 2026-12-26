@@ -276,6 +276,7 @@ const ALLOWLIST: Record<string, string> =
 	"epitaxy-pane-close-control": HOOK,
 	"epitaxy-root": HOOK,
 	"epitaxy-status-control": HOOK,
+	"epitaxy-titlebar-end": "upstream's titlebar trail class; it only carries desktop app-region rules",
 	"epitaxy-toc": HOOK,
 	"epitaxy-transcript-typography":
 		"upstream's transcript typography scope on the sticky prompt bubble's row; its rules reach only descendants the bubble does not have",

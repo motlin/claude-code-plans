@@ -284,7 +284,7 @@ beforeEach(() =>
 
 describe("sidebar Group and sort menu", () =>
 {
-	it("puts Group and sort on every section header at full width even with panels off, and no New session + on any (the New nav row has it)", async () =>
+	it("puts Group and sort on every section header at full width even with fizzy-lake parts off, and no New session + on any (the New nav row has it)", async () =>
 	{
 		storePrefs(
 			{

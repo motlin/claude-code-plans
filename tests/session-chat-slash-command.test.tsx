@@ -86,7 +86,7 @@ function renderRecords(records: unknown[], options: RenderOptions = {}): HTMLEle
 	).container;
 }
 
-const WITHOUT_FIZZY_COLOR: readonly FizzyLakePart[] = ["panels", "type"];
+const WITHOUT_FIZZY_COLOR: readonly FizzyLakePart[] = ["type"];
 
 const LOOP_PROMPT =
 {

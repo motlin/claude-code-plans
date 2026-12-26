@@ -12,7 +12,6 @@ import
 	WaitingUserTurn,
 } from "../src/components/waiting-user-turn";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
-import {PanelsOff} from "./fizzy-lake-off";
 import {installWidthObservers} from "./helpers/width-observer";
 import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, REPLY_PROMPT, replyBubble} from "./pending-attachments";
 
@@ -141,7 +140,7 @@ describe("WaitingUserTurn", () =>
 	it("a stacked row the CLI holds has no at-rest receipt, a hover-only toolbar, and leads its reveal group with Delivered", () =>
 	{
 		const {container} = render(
-			<PanelsOff>
+			<>
 				<WaitingUserTurn
 					entryId="queued-1"
 					text="one"
@@ -152,7 +151,7 @@ describe("WaitingUserTurn", () =>
 					}}
 				/>
 				<WaitingUserTurn entryId="queued-2" text="two" head={false} hostHasIt />
-			</PanelsOff>,
+			</>,
 		);
 		expect(
 			[...container.querySelectorAll("[data-take-back-entry]")].map((row) =>

@@ -475,7 +475,7 @@ describe("Composer skill chip", () =>
 
 		it("keeps the pre-rollout opaque bg-accent highlight without fizzy-lake color", () =>
 		{
-			const textarea = setup(["panels", "type"]);
+			const textarea = setup(["type"]);
 			accept(textarea, "/mo");
 			fireEvent.change(
 				textarea,

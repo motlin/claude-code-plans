@@ -1,6 +1,5 @@
 import {type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState} from "react";
 
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {useReducedMotion} from "../lib/reduced-motion";
 import {pinnedHeightCache} from "./page-header-pinned-height";
 import {findScrollContainer, toObserverRoot} from "./scroll-container";
@@ -10,10 +9,9 @@ import {findScrollContainer, toObserverRoot} from "./scroll-container";
  * title at y=32 (y=48 below sm, past the sidebar trigger), then a row with the tabs on the left and the toolbar right-aligned on it.
  *
  * With `sticky`, it renders upstream's cds Page header band: an `h-0` sentinel, then a
- * `sticky top-0` band (z 20) holding the content-width `box` (with `pb-6`), under panels a frosted
- * `data-cds-part=page-header-ground` (85% page colour + 12px blur, in globals.css; `bg-page` without panels), and a
- * separator: under fizzy-lake panels a 1px `data-cds-part=line` border at the band's bottom edge,
- * otherwise a `data-cds-part=fade` strip that hangs 32px below it. The separator stays invisible
+ * `sticky top-0` band (z 20) holding the content-width `box` (with `pb-6`), a frosted
+ * `data-cds-part=page-header-ground` (85% page colour + 12px blur, in globals.css), and a
+ * separator: a 1px `data-cds-part=line` border at the band's bottom edge. The separator stays invisible
  * until the sentinel scrolls out of the scroller, i.e. until the band pins over scrolled content. The sentinel
  * (and so the band) rises over RootTopRow's empty 36px (48px phone) spacer and pads it back, so pinned it keeps the
  * whitespace upstream's 64px title row has above the title instead of pinning the title flush at the top.
@@ -47,10 +45,9 @@ export function CodePageHeader({
 	children?: ReactNode;
 })
 {
-	const panels = useFizzyLake("panels");
 	// Upstream's tall band with a tabs row (cf35aed38 PageHeader + c193cfc9b Page): from md (where the title travels away) it
 	// lays out as the live 116px header, a 64px bottom-aligned title row, 24px to a 28px tabs row, so it pins 44px.
-	const tabsRow = panels && tabs !== undefined;
+	const tabsRow = tabs !== undefined;
 	const tallTabs = tabsRow && sticky !== undefined;
 	const heading = <h1 className="min-w-0 font-voice text-[24px]/[32px] font-medium text-primary">{title}</h1>;
 	const caption = subtitle !== undefined && <p className="mt-1 text-footnote text-t6">{subtitle}</p>;
@@ -66,19 +63,12 @@ export function CodePageHeader({
 						: "@container flex flex-col sm:-mt-1"
 			}
 		>
-			{panels ? (
-				<div data-cds-part="page-title-motion" className={TITLE_MOTION_CLASS}>
-					<div data-cds-part="title-row" className={tallTabs ? TALL_TITLE_ROW_CLASS : undefined}>
-						{heading}
-					</div>
-					{caption}
-				</div>
-			) : (
-				<>
+			<div data-cds-part="page-title-motion" className={TITLE_MOTION_CLASS}>
+				<div data-cds-part="title-row" className={tallTabs ? TALL_TITLE_ROW_CLASS : undefined}>
 					{heading}
-					{caption}
-				</>
-			)}
+				</div>
+				{caption}
+			</div>
 			{(tabs !== undefined || toolbar !== undefined) && (
 				<div
 					className={
@@ -120,7 +110,7 @@ export function CodePageHeader({
 }
 
 /**
- * Upstream cf35aed38 PageHeader `ce`/`le` under panels: the title block PageHeaderMotion fades (opacity var, upstream's
+ * Upstream cf35aed38 PageHeader `ce`/`le`: the title block PageHeaderMotion fades (opacity var, upstream's
  * duration-fast) and the tabs row it shifts past the collapsed sidebar toggle. Local Tabs have no `-mx-2 px-2` bleed,
  * so the tabs row takes the plain margin pair rather than upstream's `calc(var(...) - 0.5rem)` variant for bare Tabs.
  */
@@ -143,9 +133,7 @@ const TABS_HEADER_ROW_CLASS = "mt-4 md:mt-6 flex flex-wrap items-center gap-x-4 
 const CONTROLS_CLASS =
 	"ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 [&[data-search-open]]:min-w-min [&[data-search-open]]:flex-nowrap @min-[640px]:[&[data-search-open]]:grow-[3] @min-[640px]:[&[data-search-open]]:basis-0 @max-[640px]:[&[data-search-open]]:basis-full @max-[640px]:[&[data-search-open]>:not([role=search])]:hidden";
 
-/** Upstream's `page-fade-t` strip; `transition-[opacity,visibility]` runs at upstream's duration-fast (60ms). */
-const FADE_CLASS = "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast";
-/** Upstream c193cfc9b cds Page `data-cds-part: E ? "line" : "fade"`: the panels separator, a 1px `--cds-border-line` rule. */
+/** Upstream c193cfc9b cds Page `data-cds-part="line"`: the separator, a 1px `--cds-border-line` rule. */
 const LINE_CLASS =
 	"pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] duration-fast";
 
@@ -179,15 +167,14 @@ function StickyBand({
 	const [scrolled, setScrolled] = useState(false);
 	const [rowIsLevel, setRowIsLevel] = useState(false);
 	const [sentinelGone, setSentinelGone] = useState(false);
-	const panels = useFizzyLake("panels");
 	useEffect(() =>
 	{
-		// Upstream c193cfc9b Page: under panels the stuck-mark is the "stuck" sentinel, the level-mark reports rowIsLevel and the
-		// h-0 sentinel titleGone; without panels the h-0 sentinel alone is "stuck".
-		const stuckTarget = (panels ? stuckMarkRef : sentinelRef).current;
+		// Upstream c193cfc9b Page: the stuck-mark is the "stuck" sentinel, the level-mark reports rowIsLevel and the
+		// h-0 sentinel titleGone.
+		const stuckTarget = stuckMarkRef.current;
 		if (stuckTarget === null || typeof IntersectionObserver === "undefined") return undefined;
 		const levelMark = levelMarkRef.current;
-		const sentinel = panels ? sentinelRef.current : null;
+		const sentinel = sentinelRef.current;
 		const observer = new IntersectionObserver(
 			(entries) =>
 			{
@@ -212,7 +199,7 @@ function StickyBand({
 		{
 			observer.disconnect();
 		};
-	}, [panels]);
+	}, []);
 
 	const [height, setHeight] = useState(0);
 	const [travel, setTravel] = useState(0);
@@ -227,7 +214,7 @@ function StickyBand({
 		const measure = () =>
 		{
 			setHeight(band.offsetHeight);
-			const tabsRow = panels ? band.querySelector(TABS_ROW_SELECTOR) : null;
+			const tabsRow = band.querySelector(TABS_ROW_SELECTOR);
 			if (tabsRow !== null && tabsRow !== observedTabsRow)
 			{
 				observer.observe(tabsRow);
@@ -279,7 +266,7 @@ function StickyBand({
 		{
 			observer.disconnect();
 		};
-	}, [panels]);
+	}, []);
 
 	useEffect(() =>
 	{
@@ -287,7 +274,7 @@ function StickyBand({
 	}, [onTitleTravel, travel]);
 
 	// Upstream c193cfc9b Page root vars `ne`/`te`: the band's pinned height B (all of it, or below the travelled title) and
-	// the row scroll offset B+16 (B+48 without panels), which cd75b47e6 maps to --list-header-scroll-offset in the content.
+	// the row scroll offset B+16, which cd75b47e6 maps to --list-header-scroll-offset in the content.
 	useEffect(() =>
 	{
 		const page = bandRef.current?.parentElement?.closest<HTMLElement>('[data-cds="Page"]');
@@ -295,17 +282,14 @@ function StickyBand({
 		const measured = height > 0 ? height - travel : undefined;
 		if (measured !== undefined) pinnedHeightCache.set(cacheKey, measured);
 		const pinned = measured ?? pinnedHeightCache.get(cacheKey);
-		page.style.setProperty(
-			SCROLL_OFFSET_VAR,
-			pinned === undefined ? (panels ? "8rem" : "10rem") : `${pinned + (panels ? 16 : 48)}px`,
-		);
+		page.style.setProperty(SCROLL_OFFSET_VAR, pinned === undefined ? "8rem" : `${pinned + 16}px`);
 		page.style.setProperty(PINNED_HEIGHT_VAR, pinned === undefined ? "7rem" : `${pinned}px`);
 		return () =>
 		{
 			page.style.removeProperty(SCROLL_OFFSET_VAR);
 			page.style.removeProperty(PINNED_HEIGHT_VAR);
 		};
-	}, [height, travel, panels, cacheKey]);
+	}, [height, travel, cacheKey]);
 
 	const levelHeight = travel > 0 ? Math.max(0, travel + 8 - (tabsRowHeight + 16)) : 0;
 	const moves = travel > 0 && shift > 0;
@@ -342,36 +326,32 @@ function StickyBand({
 			{/* Upstream c193cfc9b `Page` stuck-mark/`top:-L`: on desktop the band rises by the title's travel L, so only the tabs
 			    row pins, and the stuck-mark (L tall) leaves exactly when it does. L comes from the measured rects, so it already
 			    covers the -mt-9/pt-9 RootTopRow compensation. */}
-			{panels ? (
-				<div
-					ref={stuckMarkRef}
-					data-cds-part="stuck-mark"
-					className="pointer-events-none shrink-0"
-					style={
-					{
-						height: travel,
-						marginBottom: -travel,
-					}}
-				/>
-			) : null}
-			{panels ? (
-				<div
-					ref={levelMarkRef}
-					data-cds-part="level-mark"
-					className="pointer-events-none max-w-full shrink-0"
-					style={
-					{
-						height: levelHeight,
-						marginBottom: -levelHeight,
-						width: START_CLEARANCE_WIDTH,
-					}}
-				/>
-			) : null}
-			{/* Upstream c193cfc9b cds Page `D?"sticky top-0":"sticky top-0 bg-page"` + page-header-ground, with D = translucentHeader &&
-			    panels; cd75b47e6 passes `translucentHeader: band !== "compact"`, and the web band is always tall. */}
+			<div
+				ref={stuckMarkRef}
+				data-cds-part="stuck-mark"
+				className="pointer-events-none shrink-0"
+				style={
+				{
+					height: travel,
+					marginBottom: -travel,
+				}}
+			/>
+			<div
+				ref={levelMarkRef}
+				data-cds-part="level-mark"
+				className="pointer-events-none max-w-full shrink-0"
+				style={
+				{
+					height: levelHeight,
+					marginBottom: -levelHeight,
+					width: START_CLEARANCE_WIDTH,
+				}}
+			/>
+			{/* Upstream c193cfc9b cds Page: a translucent header has no `bg-page` of its own; the page-header-ground paints it.
+			    cd75b47e6 passes `translucentHeader: band !== "compact"`, and the web band is always tall. */}
 			<div
 				ref={bandRef}
-				className={panels ? "sticky top-0" : "sticky top-0 bg-page"}
+				className="sticky top-0"
 				style={
 				{
 					zIndex: 20,
@@ -394,20 +374,12 @@ function StickyBand({
 				>
 					{children}
 				</div>
-				{panels ? <div aria-hidden="true" data-cds-part="page-header-ground" /> : null}
-				{panels ? (
-					<div
-						aria-hidden="true"
-						data-cds-part="line"
-						className={`${LINE_CLASS} ${scrolled ? "opacity-100" : "invisible opacity-0"}`}
-					/>
-				) : (
-					<div
-						aria-hidden="true"
-						data-cds-part="fade"
-						className={`${FADE_CLASS} ${scrolled ? "opacity-100" : "invisible opacity-0"}`}
-					/>
-				)}
+				<div aria-hidden="true" data-cds-part="page-header-ground" />
+				<div
+					aria-hidden="true"
+					data-cds-part="line"
+					className={`${LINE_CLASS} ${scrolled ? "opacity-100" : "invisible opacity-0"}`}
+				/>
 			</div>
 			{moves ? (
 				<PageHeaderMotion

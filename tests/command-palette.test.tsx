@@ -643,12 +643,12 @@ describe("CommandPalette shell", () =>
 	{
 		const dialog = await openPalette();
 		const styles = readFileSync("src/styles/globals.css", "utf8");
-		const panels = /:root\[data-cds-fizzy-lake~="panels"\]\s*\{([^}]*)\}/.exec(styles)?.[1] ?? "";
+		const root = [...styles.matchAll(/^:root\s*\{([^}]*)\}/gm)].map((match) => match[1]).join("");
 
 		expect(
 			{
 				className: footer(dialog)?.className,
-				token: /--cds-toolbar-line:\s*1px;/.test(panels),
+				token: /--cds-toolbar-line:\s*1px;/.test(root),
 			},
 		).toStrictEqual(
 			{
@@ -8981,7 +8981,7 @@ describe("CommandPalette filter values", () =>
 
 	it("keeps the pre-rollout filled hint badge without fizzy-lake color", async () =>
 	{
-		const dialog = await openPalette(undefined, undefined, undefined, ["panels", "type"]);
+		const dialog = await openPalette(undefined, undefined, undefined, ["type"]);
 
 		typeQuery(dialog, "/");
 
@@ -9197,7 +9197,7 @@ describe("CommandPalette committed filter chips", () =>
 			label: "min-w-0 overflow-x-clip pb-0 text-ellipsis whitespace-nowrap",
 		},
 		{
-			parts: ["panels", "type"] as const,
+			parts: ["type"] as const,
 			label: "min-w-0 overflow-x-clip pb-[0.05em] text-ellipsis whitespace-nowrap",
 		},
 	])("drops the chip label's 0.05em bottom pad under fizzy-lake color (parts $parts)", async ({parts, label}) =>

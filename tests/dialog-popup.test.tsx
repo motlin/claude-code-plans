@@ -7,7 +7,6 @@ import {createRef} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {AlertDialogPopup, DialogPopup} from "../src/components/ui/dialog-popup";
-import {PanelsOff} from "./fizzy-lake-off";
 import {mockTallWindow} from "./tall-window";
 
 let restore: (() => void) | undefined;
@@ -17,7 +16,7 @@ afterEach(() =>
 	restore = undefined;
 });
 
-function popupFor(ref?: React.Ref<HTMLDivElement>, panelsOff = false, unstyled = false)
+function popupFor(ref?: React.Ref<HTMLDivElement>, unstyled = false)
 {
 	const node = (
 		<Dialog.Root open>
@@ -28,12 +27,12 @@ function popupFor(ref?: React.Ref<HTMLDivElement>, panelsOff = false, unstyled =
 			</Dialog.Portal>
 		</Dialog.Root>
 	);
-	render(panelsOff ? <PanelsOff>{node}</PanelsOff> : node);
+	render(node);
 }
 
 describe("DialogPopup (upstream styled cds Dialog.Popup js + lZ)", () =>
 {
-	it("marks the popup data-cds and data-cds-fizzy under panels, tracks the tall window and forwards its ref", async () =>
+	it("marks the popup data-cds and data-cds-fizzy, tracks the tall window and forwards its ref", async () =>
 	{
 		restore = mockTallWindow(true).restore;
 		const ref = createRef<HTMLDivElement>();
@@ -63,10 +62,10 @@ describe("DialogPopup (upstream styled cds Dialog.Popup js + lZ)", () =>
 		);
 	});
 
-	it("drops data-cds-fizzy with panels off and the tall-window mark in a short window", async () =>
+	it("drops the tall-window mark in a short window", async () =>
 	{
 		restore = mockTallWindow(false).restore;
-		popupFor(undefined, true);
+		popupFor();
 		const popup = await screen.findByRole(
 			"dialog",
 			{
@@ -82,7 +81,7 @@ describe("DialogPopup (upstream styled cds Dialog.Popup js + lZ)", () =>
 		).toStrictEqual(
 			{
 				cds: "Dialog",
-				fizzy: null,
+				fizzy: "",
 				tall: null,
 			},
 		);
@@ -90,7 +89,7 @@ describe("DialogPopup (upstream styled cds Dialog.Popup js + lZ)", () =>
 
 	it("leaves the unstyled popup without markers or the page-bg override", async () =>
 	{
-		popupFor(undefined, false, true);
+		popupFor(undefined, true);
 		const popup = await screen.findByRole(
 			"dialog",
 			{

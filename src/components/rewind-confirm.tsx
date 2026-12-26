@@ -3,11 +3,10 @@ import {useRef, useState} from "react";
 
 import type {RewindChoice, RewindPreview} from "../hooks/use-rewind-request";
 import {DiffStats} from "./tool-renderers/shared";
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {CdsButton} from "./ui/button";
-import {useDialogBandBodyClass} from "./ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
-import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
+import {DIALOG_FOOTER_CLASS, DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Select} from "./ui/select";
 import {DIALOG_BODY_CLASS, DIALOG_NESTED_SCRIM_BLUR_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
@@ -56,9 +55,6 @@ export function RewindConfirm({text, preview, conversation, onClose, onConfirm}:
 	const pending = preview === "pending";
 	const files = typeof preview === "object" ? preview : null;
 	const choices = conversation ? ALL_CHOICES : (["code"] as const);
-	const panels = useFizzyLake("panels");
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	const confirm = () =>
 	{
 		setRunning(true);
@@ -84,15 +80,12 @@ export function RewindConfirm({text, preview, conversation, onClose, onConfirm}:
 					initialFocus={cancelRef}
 					className={`${DIALOG_NESTED_SCRIM_BLUR_CLASS} epitaxy-root fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col break-words ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
-					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
-						<DialogHeader
-							title="Rewind to this message?"
-							showClose={false}
-							offHeaderClassName="flex items-start gap-2"
-							offTitleClassName="text-[17px] leading-6 font-semibold break-words text-primary"
-						/>
+					<div
+						className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+					>
+						<DialogHeader title="Rewind to this message?" showClose={false} />
 						{/* Upstream `aDe`: the body `flex flex-col gap-md` sits straight under the band's mb-1. */}
-						<div className={`${panels ? "" : "mt-3 "}flex flex-col gap-3`}>
+						<div className="flex flex-col gap-3">
 							<div className="rounded-card bg-alpha-1 px-4 py-3 text-[15px]/[20px] text-primary">
 								<span className="sr-only">You</span>
 								<p className="line-clamp-2 whitespace-pre-wrap [unicode-bidi:plaintext]">

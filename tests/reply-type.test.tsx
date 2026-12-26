@@ -128,7 +128,7 @@ describe("assistant reply prose carries upstream's flat Prose attributes (cds-ty
 
 	it("marks the reply prose the same with type off (upstream retired the gate)", () =>
 	{
-		expect(rowMarkers(["color", "panels"])).toStrictEqual([
+		expect(rowMarkers(["color"])).toStrictEqual([
 			{
 				kind: "human",
 				replyType: null,

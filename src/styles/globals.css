@@ -39,17 +39,13 @@
 		@slot;
 	}
 }
-/* Upstream's fizzy-lake `panels` control sizes (28px comfortable controls, the toolbar icon box, the
-   6px menu gutter) sit in this fine-pointer query, so a coarse device keeps the classic 32px controls.
-   The query is FIZZY_LAKE_PANELS_FINE_POINTER_QUERY in src/lib/fizzy-lake.ts. */
-@custom-variant panels-fine
+/* Upstream's 28px controls, toolbar icon box and 6px menu gutter sit in this fine-pointer query, so a coarse
+   device keeps the 32px controls. Unlike `not-touch`, it also covers a hovering device with no pointer. */
+@custom-variant fine-pointer
 {
 	@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 	{
-		&:where([data-cds-fizzy-lake~="panels"] *)
-		{
-			@slot;
-		}
+		@slot;
 	}
 }
 /* Upstream's motion variants: html[data-reduce-motion=true] (Settings ▸ Motion ▸ Reduced or the OS
@@ -182,31 +178,6 @@
 	--color-cds-red-200: #f7a7a7;
 	--color-cds-red-600: #a42528;
 	--color-cds-red-700: #761a1c;
-}
-
-/* Fizzy-lake `panels` rollout: upstream's toolbar hairline token, 1px under panels (read live 2026-11-01);
-   borders use max(var(--cds-toolbar-line,0px),0.5px) so they fall back to 0.5px without it. */
-:root[data-cds-fizzy-lake~="panels"]
-{
-	--cds-toolbar-line: 1px;
-}
-
-/* Upstream's cds Toolbar tokens (.cds-root base, then the shared-styles panels rules, read 2026-11-03):
-   the panels pads apply on every pointer; the strip and the 28px icon box are fine-pointer only.
-   The base values sit in the :root block below. */
-:root[data-cds-fizzy-lake~="panels"]
-{
-	--cds-toolbar-pad-block: calc(0.5rem * var(--cds-rem-scale, 1));
-	--cds-toolbar-pad-inline: calc(0.5rem * var(--cds-rem-scale, 1));
-	--cds-toolbar-icon-box: calc(2rem * var(--cds-rem-scale, 1));
-}
-@media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
-{
-	:root[data-cds-fizzy-lake~="panels"]
-	{
-		--cds-toolbar-strip: 1px;
-		--cds-toolbar-icon-box: calc(1.75rem * var(--cds-rem-scale, 1));
-	}
 }
 
 /* Fizzy-lake `type` rollout: upstream `.cds-root:is([data-cds-fizzy-lake~=type], …)`
@@ -557,7 +528,7 @@ html[data-dyslexic-font]
 	--cds-solid-muted: #878787;
 	/* Upstream --df-ease-out-cubic, the dframe chrome's transition curve. */
 	--df-ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
-	/* Upstream .cds-root control height, 1.75rem on a fine pointer under panels (below). */
+	/* Upstream .cds-root control height, 1.75rem on a fine pointer (below). */
 	--cds-h-control: calc(2rem * var(--cds-rem-scale, 1));
 	/* Upstream --cds-h-control-nested, a control nested in a field (TextInput's Clear). */
 	--cds-h-control-nested: calc(1.375rem * var(--cds-rem-scale, 1));
@@ -577,12 +548,12 @@ html[data-dyslexic-font]
 	--upstream-leading-prose--xs: 1.25rem;
 	/* Upstream --cds-switch-h, the size-less (xxs) Switch's height. */
 	--cds-switch-h: calc(1.25rem * var(--cds-rem-scale, 1));
-	/* Upstream .cds-root toolbar tokens; the fizzy-lake panels toolbar rules earlier in this file override them. */
-	--cds-toolbar-pad-block: calc(0.25rem * var(--cds-rem-scale, 1));
-	--cds-toolbar-pad-inline: calc(0rem * var(--cds-rem-scale, 1));
+	/* Upstream .cds-root toolbar tokens; the strip and the icon box change on a fine pointer, with --cds-h-control. */
+	--cds-toolbar-pad-block: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-toolbar-pad-inline: calc(0.5rem * var(--cds-rem-scale, 1));
 	--cds-toolbar-title-pad: calc(0.25rem * var(--cds-rem-scale, 1));
-	--cds-toolbar-icon-box: calc(0rem * var(--cds-rem-scale, 1));
-	--cds-toolbar-line: 0px;
+	--cds-toolbar-icon-box: calc(2rem * var(--cds-rem-scale, 1));
+	--cds-toolbar-line: 1px;
 	--cds-toolbar-strip: 0px;
 	/* Upstream .cds-root --cds-icon: the size-icon box and `auto` Icon size. */
 	--cds-icon: calc(1.25rem * var(--cds-rem-scale, 1));
@@ -2668,12 +2639,6 @@ input.cds-input::-webkit-search-cancel-button
 	}
 }
 
-/* Upstream `page-fade-t`: the sticky page header's scroll fade, page bg to transparent downward. */
-@utility page-fade-t
-{
-	background-image: linear-gradient(var(--color-page), transparent);
-}
-
 /* Upstream `page-fade-t-soft` (c6a992d55, live 2026-11-21): the eased twin of page-fade-t, over the nearest `--cds-ground`. */
 @utility page-fade-t-soft
 {
@@ -2688,7 +2653,7 @@ input.cds-input::-webkit-search-cancel-button
 	pointer-events: none;
 }
 
-/* Upstream c6a992d55 page-header ground: under panels the sticky page header band is frosted (85% page colour + 12px
+/* Upstream c6a992d55 page-header ground: the sticky page header band is frosted (85% page colour + 12px
    backdrop blur) instead of an opaque bg-page slab, and falls back to opaque when transparency is unwanted or
    unsupported. `--cds-page-bg` (default surface-0) maps to the local `--color-page`. Upstream shares these rules with
    `[data-cds=Toolbar]>[data-cds-part=toolbar-ground]`; the desktop-only `[data-cds-opaque-toolbars]` rule is left out. */
@@ -4428,7 +4393,7 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 
 /*
  * Upstream's chin touch-size row (c6a992d55, unlayered so it beats the row's own custom-property utilities). On a coarse
- * pointer upstream's control is 2rem, and panels' 28px sizes are fine-only, so the
+ * pointer upstream's control is 2rem, and the 28px sizes are fine-only, so the
  * grow is (32px - the row's 24px) / 2 = 4px. Each chin control takes that back as a negative block margin, so the
  * row stays 24px, and the row's pads lose it too: calc(8px - 4px) / calc(12px - 4px) = 4px / 8px. --cmp-chin-end is the
  * glyph end, 8 + (32 - 24) / 2.
@@ -5353,16 +5318,18 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--cds-assistant-message-text-stop: 0px;
 }
 
-/* Upstream --cds-h-control under fizzy-lake panels: controls are 28px on a fine (or no) pointer;
-   a coarse pointer keeps 32px. The query equals FIZZY_LAKE_PANELS_FINE_POINTER_QUERY.
+/* Upstream --cds-h-control: controls are 28px on a fine (or no) pointer; a coarse pointer keeps 32px.
+   The query equals the `fine-pointer` variant's.
    --cds-button-pad-max caps a cds Button's inline pad (pad-md 12px) at 9px there and an xs one's at 8px (below);
    it is unset elsewhere. */
 @media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 {
-	:root[data-cds-fizzy-lake~="panels"]
+	:root
 	{
 		--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));
 		--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));
+		--cds-toolbar-strip: 1px;
+		--cds-toolbar-icon-box: calc(1.75rem * var(--cds-rem-scale, 1));
 	}
 }
 
@@ -5504,7 +5471,7 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--cds-switch-h: var(--cds-switch-h--xs);
 }
 
-/* Upstream's fine-pointer [data-size=xs], with no fizzy-lake panels qualifier: an xs control keeps the xs height and
+/* Upstream's fine-pointer [data-size=xs]: an xs control keeps the xs height and
    caps its pad at 8px (the composer chin narrows its own pad-md to 6px on the trailing wrapper). */
 @media (hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)
 {
@@ -6333,42 +6300,36 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	box-shadow: none;
 }
 
-/* Upstream's wide title row (shared-styles, under fizzy-lake panels; gate in src/lib/wide-title-row.ts): the row is a
+/* Upstream's wide title row (shared-styles; gate in src/lib/wide-title-row.ts): the row is a
    pane toolbar tall (45px on a fine pointer). While the header is lifted
    into it, the vertical dividers' hairline, hit area, accent line and keyboard focus strip start below the row; local draws the hairline
    as the divider's background, so the background is cut down instead. The short variant drops the pane header rows
    to a .25rem block pad (upstream's `[data-pane-corner-row] > .cds-root` is local's toolbar). Unlayered
    so it beats the divider's bg-seam and inset utilities. */
-[data-cds-fizzy-lake~="panels"] [data-under-wide-title-row]
+[data-under-wide-title-row]
 {
 	--wide-title-row-h: calc(
 		var(--cds-h-control) + 2 * var(--cds-toolbar-pad-block, 0.5rem) + var(--cds-toolbar-strip, 0px)
 	);
 }
 
-[data-cds-fizzy-lake~="panels"] [data-under-wide-title-row="short"] [data-pane-corner-row] > [role="toolbar"]
+[data-under-wide-title-row="short"] [data-pane-corner-row] > [role="toolbar"]
 {
 	--cds-toolbar-pad-block: calc(0.25rem * var(--cds-rem-scale, 1));
 	--cds-panel-header-pad-block: calc(0.25rem * var(--cds-rem-scale, 1));
 }
 
-[data-cds-fizzy-lake~="panels"]
-	[data-under-wide-title-row]
-	[data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])
+[data-under-wide-title-row] [data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])
 {
 	background: linear-gradient(var(--color-seam), var(--color-seam)) 0 var(--wide-title-row-h) / 100%
 		calc(100% - var(--wide-title-row-h)) no-repeat;
 }
 
-[data-cds-fizzy-lake~="panels"]
-	[data-under-wide-title-row]
-	[data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])::before,
-[data-cds-fizzy-lake~="panels"]
-	[data-under-wide-title-row]
+[data-under-wide-title-row] [data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])::before,
+[data-under-wide-title-row]
 	[data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])
 	[data-tile-divider-line],
-[data-cds-fizzy-lake~="panels"]
-	[data-under-wide-title-row]
+[data-under-wide-title-row]
 	[data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])
 	[data-tile-divider-focus]
 {
@@ -6630,8 +6591,8 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 
 /* Upstream's title row pe (shared-41 `uh`) is --titlebar-end-inset + --rail-row-end - .5rem, which in line mode is the
    chat panel's --rail-row-lane: the transcript's per-edge scrollbar lane (11px classic, 0 overlay), published on the
-   tile by useScrollGutterVar. Card mode and phone keep the header's own 16px/12px. The header or, under panels, the
-   titlebar trail pads by --session-header-end (sessionStickyHeaderClass). */
+   tile by useScrollGutterVar. Card mode and phone keep the header's own 16px/12px. The
+   titlebar trail pads by --session-header-end (SESSION_TRAIL_END_CLASS). */
 [data-tiles-viewport] [data-session-tile] [data-transcript-sticky-header]
 {
 	--session-header-end: var(--rail-row-lane, 0px);
@@ -6686,7 +6647,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
  * Upstream .dframe-root[data-variant="web"] .dframe-sidebar-body [data-row]: every row in the
  * sidebar body ends one 2px stack gap above the next (a 34px nav pitch). Session rows already
  * stack by the same gap (gap-[var(--sb-row-stack-gap)]), so this covers the New and nav blocks.
- * The pre-panels Search field keeps its own wrapper margin; the panels Search row stacks like New.
+ * The Search field keeps its own wrapper margin; the Search row stacks like New.
  */
 [data-nav-block] [data-row]:not(.df-search-field)
 {

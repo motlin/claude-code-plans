@@ -16,7 +16,6 @@ import {activeSessionsQueryOptions, recentSessionsQueryOptions} from "../src/lib
 import {installLocalStorage} from "./fake-storage";
 import {NAV_SECTIONS} from "../src/lib/nav-sections";
 import {ToastProvider} from "../src/components/toast";
-import {PanelsOff} from "./fizzy-lake-off";
 
 function seedQueryClient(): QueryClient
 {
@@ -78,12 +77,11 @@ async function renderSidebar(
 		collapsed?: boolean;
 		phoneSheet?: boolean;
 		palette?: boolean;
-		panelsOff?: boolean;
 	} = {},
 )
 {
 	const queryClient = seedQueryClient();
-	const docked = (
+	const sidebar = (
 		<Sidebar
 			collapsed={props.collapsed ?? false}
 			{...(props.phoneSheet
@@ -96,7 +94,6 @@ async function renderSidebar(
 				: {})}
 		/>
 	);
-	const sidebar = props.panelsOff === true ? <PanelsOff>{docked}</PanelsOff> : docked;
 	const rootRoute = createRootRoute(
 		{
 			component: () => (
@@ -417,8 +414,8 @@ describe("sidebar Search row", () =>
 });
 
 // Upstream's aside (2026-11-21) carries no data-flat-look; the nav keeps data-hub-rail for its .df-hub-rail class, and its
-// graduated header has no Search field above New, whatever fizzy-lake parts are on.
-describe("sidebar root attributes with fizzy-lake panels off", () =>
+// graduated header has no Search field above New.
+describe("sidebar root attributes", () =>
 {
 	it.each([
 		{
@@ -441,12 +438,7 @@ describe("sidebar root attributes with fizzy-lake panels off", () =>
 		},
 	])("marks the $mode nav data-hub-rail but no data-flat-look, with no Search field", async ({props}) =>
 	{
-		await renderSidebar(
-			{
-				...props,
-				panelsOff: true,
-			},
-		);
+		await renderSidebar(props);
 		const nav = sidebarNav();
 
 		expect(

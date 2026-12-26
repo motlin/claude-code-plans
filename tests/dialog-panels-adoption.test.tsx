@@ -12,7 +12,6 @@ import {SessionRenameDialog} from "../src/components/session-rename-dialog";
 import {TextPreviewDialog} from "../src/components/text-preview-dialog";
 import {DIALOG_BAND_BODY_CLASS} from "../src/components/ui/dialog-band";
 import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
-import {PanelsOff} from "./fizzy-lake-off";
 import {mockTallWindow} from "./tall-window";
 
 let restore: (() => void) | undefined;
@@ -29,7 +28,7 @@ function noop()
 const pick = (element: Element | null | undefined, names: string[]) =>
 	names.filter((name) => (element?.className.split(" ") ?? []).includes(name));
 
-/* Upstream yB: m-[var(--cds-ring-inner)] on the body under panels only. */
+/* Upstream yB: m-[var(--cds-ring-inner)] on the body. */
 const RING = "m-[var(--ring-inner)]";
 
 const DIALOGS: Record<
@@ -107,99 +106,51 @@ describe("dialog bodies carry upstream's Xn scroll-fade-y (menu-scroll-fade-util
 	}
 });
 
-describe("dialog popups and pads under panels (dialog-panels-pad-lg)", () =>
+describe("dialog popups and pads (dialog-panels-pad-lg)", () =>
 {
 	for (const [name, {node, body}] of Object.entries(DIALOGS))
 	{
-		it(`${name}: data-cds markers and a 16px ring-inset body; 24px (20px picker) with panels off`, async () =>
+		it(`${name}: data-cds markers and a 16px ring-inset body`, async () =>
 		{
 			restore = mockTallWindow(true).restore;
-			const on = await popupOf(node());
-			const onResult =
-			{
-				cds: on.getAttribute("data-cds"),
-				fizzy: on.getAttribute("data-cds-fizzy"),
-				tall: on.getAttribute("data-cds-tall-window"),
-				pad: pick(body(on), ["p-4", "p-5", "p-6", RING]),
-				popupPad: pick(on, ["p-4", "p-5", "p-6"]),
-			};
-			cleanup();
-			const off = await popupOf(<PanelsOff>{node()}</PanelsOff>);
+			const popup = await popupOf(node());
 			expect(
 				{
-					on: onResult,
-					off:
-					{
-						cds: off.getAttribute("data-cds"),
-						fizzy: off.getAttribute("data-cds-fizzy"),
-						pad: pick(body(off), ["p-4", "p-5", "p-6", RING]),
-					},
+					cds: popup.getAttribute("data-cds"),
+					fizzy: popup.getAttribute("data-cds-fizzy"),
+					tall: popup.getAttribute("data-cds-tall-window"),
+					pad: pick(body(popup), ["p-4", "p-5", "p-6", RING]),
+					popupPad: pick(popup, ["p-4", "p-5", "p-6"]),
 				},
 			).toStrictEqual(
 				{
-					on:
-					{
-						cds: "Dialog",
-						fizzy: "",
-						tall: "",
-						pad: ["p-4", RING],
-						popupPad: [],
-					},
-					off:
-					{
-						cds: "Dialog",
-						fizzy: null,
-						pad: [name === "Rewind picker" ? "p-5" : "p-6"],
-					},
+					cds: "Dialog",
+					fizzy: "",
+					tall: "",
+					pad: ["p-4", RING],
+					popupPad: [],
 				},
 			);
 		});
 	}
 
-	it("Rewind picker: the 16px list bleed and last-row scroll margin; 20px with panels off", async () =>
+	it("Rewind picker: the 16px list bleed and last-row scroll margin", async () =>
 	{
-		const read = () => (
-		{
-			list: pick(screen.getByRole("listbox"), [
-				"-mx-4",
-				"-mb-4",
-				"px-4",
-				"pb-4",
-				"max-h-[calc(50vh+16px)]",
-				"-mx-5",
-				"-mb-5",
-				"px-5",
-				"pb-5",
-				"max-h-[calc(50vh+20px)]",
-			]),
-			option: pick(screen.getByRole("option"), ["last:scroll-mb-4", "last:scroll-mb-5"]),
-		});
 		await popupOf(DIALOGS["Rewind picker"]?.node());
-		const on = read();
-		cleanup();
-		await popupOf(<PanelsOff>{DIALOGS["Rewind picker"]?.node()}</PanelsOff>);
 		expect(
 			{
-				on,
-				off: read(),
+				list: pick(screen.getByRole("listbox"), ["-mx-4", "-mb-4", "px-4", "pb-4", "max-h-[calc(50vh+16px)]"]),
+				option: pick(screen.getByRole("option"), ["last:scroll-mb-4"]),
 			},
 		).toStrictEqual(
 			{
-				on:
-				{
-					list: ["-mx-4", "-mb-4", "px-4", "pb-4", "max-h-[calc(50vh+16px)]"],
-					option: ["last:scroll-mb-4"],
-				},
-				off:
-				{
-					list: ["-mx-5", "-mb-5", "px-5", "pb-5", "max-h-[calc(50vh+20px)]"],
-					option: ["last:scroll-mb-5"],
-				},
+				list: ["-mx-4", "-mb-4", "px-4", "pb-4", "max-h-[calc(50vh+16px)]"],
+				option: ["last:scroll-mb-4"],
 			},
 		);
 	});
 
-	it("puts every footer 16px below the body at either flag state (upstream RQ mt-pad-lg)", async () =>
+	it("puts every footer 16px below the body (upstream RQ mt-pad-lg)", async () =>
 	{
 		const footers: Record<string, string[]> = {};
 		const footerOf = (label: string) =>
@@ -230,26 +181,13 @@ describe("dialog popups and pads under panels (dialog-panels-pad-lg)", () =>
 			);
 			footers[name] = pick(footerOf(label), ["mt-4", "mt-6"]);
 			cleanup();
-			render(<PanelsOff>{node()}</PanelsOff>);
-			await screen.findByRole(
-				"button",
-				{
-					name: label,
-				},
-			);
-			footers[`${name} off`] = pick(footerOf(label), ["mt-4", "mt-6"]);
-			cleanup();
 		}
 		expect(footers).toStrictEqual(
 			{
 				"New section": ["mt-4"],
-				"New section off": ["mt-4"],
 				Rename: ["mt-4"],
-				"Rename off": ["mt-4"],
 				"Rewind confirm": ["mt-4"],
-				"Rewind confirm off": ["mt-4"],
 				Confirm: ["mt-4"],
-				"Confirm off": ["mt-4"],
 			},
 		);
 	});
@@ -277,9 +215,9 @@ function bandSummary(popup: HTMLElement)
 	};
 }
 
-describe("dialog header band under panels (dialog-header-panels-band)", () =>
+describe("dialog header band (dialog-header-panels-band)", () =>
 {
-	it("Rename and New section: a title-only band in a band body; flag-off keeps today's title", async () =>
+	it("Rename and New section: a title-only band in a band body", async () =>
 	{
 		const rename = await popupOf(DIALOGS["Rename"]?.node());
 		const renameOn =
@@ -297,19 +235,10 @@ describe("dialog header band under panels (dialog-header-panels-band)", () =>
 			children: bandSummary(group).children,
 			title: bandSummary(group).title,
 		};
-		cleanup();
-		const renameOff = await popupOf(<PanelsOff>{DIALOGS["Rename"]?.node()}</PanelsOff>);
-		const heading = renameOff.querySelector("h2");
 		expect(
 			{
 				renameOn,
 				groupOn,
-				off:
-				{
-					band: bandSummary(renameOff).part,
-					title: heading?.textContent,
-					classes: heading?.className,
-				},
 			},
 		).toStrictEqual(
 			{
@@ -325,12 +254,6 @@ describe("dialog header band under panels (dialog-header-panels-band)", () =>
 					band: "band",
 					children: ["H2"],
 					title: "New section",
-				},
-				off:
-				{
-					band: null,
-					title: "Rename session",
-					classes: "text-[17px] leading-6 font-semibold break-words text-primary",
 				},
 			},
 		);
@@ -387,25 +310,6 @@ describe("dialog header band under panels (dialog-header-panels-band)", () =>
 				close: null,
 				next: "DIV",
 				nextClass: "flex flex-col gap-3",
-			},
-		);
-	});
-
-	it("Rewind confirm with panels off keeps the 17/24 title and the body's mt-3", async () =>
-	{
-		const popup = await popupOf(<PanelsOff>{DIALOGS["Rewind confirm"]?.node()}</PanelsOff>);
-		const heading = popup.querySelector("h2");
-		expect(
-			{
-				band: popup.querySelector("[data-cds-part=band]"),
-				title: heading?.className,
-				body: heading?.parentElement?.parentElement?.nextElementSibling?.className,
-			},
-		).toStrictEqual(
-			{
-				band: null,
-				title: "text-[17px] leading-6 font-semibold break-words text-primary",
-				body: "mt-3 flex flex-col gap-3",
 			},
 		);
 	});

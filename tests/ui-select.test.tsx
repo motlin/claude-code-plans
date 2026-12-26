@@ -48,7 +48,7 @@ describe("Select", () =>
 			)
 		)[0];
 		const heights = (className: string | undefined) =>
-			(className ?? "").split(" ").filter((name) => /^(min-)?h-|^panels-fine:(min-)?h-/.test(name));
+			(className ?? "").split(" ").filter((name) => /^(min-)?h-|^fine-pointer:(min-)?h-/.test(name));
 		expect(
 			{
 				control: heights(control?.className),
@@ -58,8 +58,8 @@ describe("Select", () =>
 			},
 		).toStrictEqual(
 			{
-				control: ["h-8", "panels-fine:h-7"],
-				item: ["min-h-8", "panels-fine:min-h-7"],
+				control: ["h-8", "fine-pointer:h-7"],
+				item: ["min-h-8", "fine-pointer:min-h-7"],
 				field: "flex w-full flex-col gap-xs font-sans",
 				label: "Letter",
 			},

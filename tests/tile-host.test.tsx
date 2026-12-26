@@ -7073,12 +7073,12 @@ describe("TileHost wide title row (upstream shared-20 pv7 / xk Fp, cc43287c9 tFe
 			.replaceAll(/\s+/g, " ")
 			.replaceAll("( ", "(")
 			.replaceAll(" )", ")");
-		const scope = '[data-cds-fizzy-lake~="panels"] [data-under-wide-title-row]';
+		const scope = "[data-under-wide-title-row]";
 		const divider = `${scope} [data-tile-divider][aria-orientation="vertical"]:not([data-starts-at-divider])`;
 		expect(
 			[
 				`${scope} { --wide-title-row-h: calc(var(--cds-h-control) + 2 * var(--cds-toolbar-pad-block, 0.5rem) + var(--cds-toolbar-strip, 0px)); }`,
-				`[data-cds-fizzy-lake~="panels"] [data-under-wide-title-row="short"] [data-pane-corner-row] > [role="toolbar"] { --cds-toolbar-pad-block: calc(0.25rem * var(--cds-rem-scale, 1)); --cds-panel-header-pad-block: calc(0.25rem * var(--cds-rem-scale, 1)); }`,
+				`[data-under-wide-title-row="short"] [data-pane-corner-row] > [role="toolbar"] { --cds-toolbar-pad-block: calc(0.25rem * var(--cds-rem-scale, 1)); --cds-panel-header-pad-block: calc(0.25rem * var(--cds-rem-scale, 1)); }`,
 				`${divider} { background: linear-gradient(var(--color-seam), var(--color-seam)) 0 var(--wide-title-row-h) / 100% calc(100% - var(--wide-title-row-h)) no-repeat; }`,
 				`${divider}::before, ${divider} [data-tile-divider-line], ${divider} [data-tile-divider-focus] { inset-block-start: var(--wide-title-row-h) !important; }`,
 			].filter((rule) => !styles.includes(rule)),

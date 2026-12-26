@@ -2,11 +2,10 @@ import {Dialog} from "@base-ui/react/dialog";
 import {useContext, useRef} from "react";
 
 import {TEXT_PREVIEW_LIMIT, textPreviewStats} from "../lib/text-preview";
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {PortalDocumentContext} from "./portal-document-context";
-import {useDialogBandBodyClass} from "./ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
-import {useDialogPad} from "./ui/dialog-pad";
+import {DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {useLayerClass} from "./ui/layer-depth";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
@@ -39,9 +38,6 @@ export function TextPreviewDialog({
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const shown = text.slice(0, TEXT_PREVIEW_LIMIT);
 	const {size: sizeLabel, lines} = textPreviewStats(shown, size);
-	const panels = useFizzyLake("panels");
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	const ownDocument = useContext(PortalDocumentContext);
 	return (
 		<Dialog.Root
@@ -64,7 +60,9 @@ export function TextPreviewDialog({
 								})}
 						className={`fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[520px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body font-normal text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100`}
 					>
-						<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
+						<div
+							className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+						>
 							<DialogHeader
 								title={title}
 								closeRef={closeRef}
@@ -72,9 +70,7 @@ export function TextPreviewDialog({
 									?
 										{
 											description: (
-												<span
-													className={`${panels ? "" : "mb-3 mt-0.5 "}flex flex-wrap items-center gap-x-1.5 gap-y-2 text-xs`}
-												>
+												<span className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-xs">
 													<span>
 														<span>{sizeLabel}&nbsp;</span>
 														<span className="mx-1 opacity-50">•</span>

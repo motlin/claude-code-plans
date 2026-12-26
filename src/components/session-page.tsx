@@ -74,8 +74,7 @@ import {sessionHasThinking} from "../lib/transcript-mode";
 import {SessionTitlebar} from "./session-titlebar";
 import {sessionTitlePending} from "../lib/session-stand-in-title";
 import {SessionAiTitleLine} from "./session-ai-title-line";
-import {sessionLiftedHeaderClass, sessionStickyHeaderClass} from "./titlebar-classes";
-import {useFizzyLake} from "../lib/fizzy-lake";
+import {SESSION_LIFTED_HEADER_CLASS, SESSION_STICKY_HEADER_CLASS} from "./titlebar-classes";
 import {LiftedHeader} from "./panes/wide-title-row";
 import {syncUnseenFromSummaries} from "../lib/unread-store";
 import
@@ -472,7 +471,7 @@ type RailTileFrameProps = Omit<ComponentProps<typeof SessionTileFrame>, "rail" |
 	runningBackgroundLaunches: ReadonlyMap<string, string>;
 };
 
-/** The chat tile with the session rail docked at its end while shown and fitting (≥800px beside a side pane under panels). */
+/** The chat tile with the session rail docked at its end while shown and fitting (≥800px beside a side pane). */
 function RailTileFrame(props: RailTileFrameProps)
 {
 	const fit = useSessionRailFitState();
@@ -1319,7 +1318,6 @@ function SessionView({
 	const [generating, setGenerating] = useState(false);
 	const summaryMutation = useRequestSummary(sessionId);
 	const chromeHidden = settings.chromeHidden;
-	const panels = useFizzyLake("panels");
 	const setChromeHidden = useCallback(
 		(v: boolean) =>
 		{
@@ -3265,10 +3263,10 @@ function SessionView({
 												{!chromeHidden && (
 													<div
 														data-transcript-sticky-header
-														className={sessionStickyHeaderClass(panels)}
+														className={SESSION_STICKY_HEADER_CLASS}
 													>
 														{/* Upstream `xk`: under the wide title row the titlebar lifts over every top tile. */}
-														<LiftedHeader rowClassName={sessionLiftedHeaderClass(panels)}>
+														<LiftedHeader rowClassName={SESSION_LIFTED_HEADER_CLASS}>
 															<SessionTitlebar
 																sessionId={sessionId}
 																data={data}

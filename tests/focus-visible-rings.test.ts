@@ -91,7 +91,7 @@ describe("hand-rolled focus rings", () =>
 				),
 				chevron: has(
 					"src/components/session-titlebar.tsx",
-					`"} transition-colors hover:bg-fill-ghost-hover ${SHADOW_FOCUS} data-[popup-open]`,
+					`text-primary transition-colors hover:bg-fill-ghost-hover ${SHADOW_FOCUS} data-[popup-open]`,
 				),
 				segmented: has(
 					"src/components/settings/segmented-control.tsx",

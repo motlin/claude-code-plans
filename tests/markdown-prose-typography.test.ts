@@ -5,7 +5,7 @@ import {markdownCss, ruleDeclarations} from "./markdown-css";
 
 const TRANSCRIPT_PROSE = ":global(.transcript-text) .markdown";
 /** Fizzy-lake without `type`: the pre-rollout comfortable steps (tests/fizzy-lake-rollout-tokens.test.ts covers type). */
-const PRE_TYPE_PARTS = ["color", "panels"] as const;
+const PRE_TYPE_PARTS = ["color"] as const;
 
 /** Resolves `var(--name, fallback)` against `vars`, then a `calc(a * b)` of a unitless factor and a rem length, to px. */
 function resolvePx(value: string, vars: Record<string, string | null>, rootPx = 16): number

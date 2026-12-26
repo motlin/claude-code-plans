@@ -12,7 +12,7 @@ import
 	PLACE_CHIP_CLASS,
 } from "../src/components/composer-tokens";
 import {SESSION_DOCK_COLUMN_CLASS} from "../src/components/dock-tokens";
-import {FIZZY_LAKE_PANELS_FINE_POINTER_QUERY} from "../src/lib/fizzy-lake";
+import {FINE_POINTER_QUERY} from "./fine-pointer-query";
 import {blockEnd, ruleStart, withoutComments} from "./css-rule";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
@@ -124,24 +124,22 @@ describe("base scale", () =>
 
 describe("control height token", () =>
 {
-	it("copies upstream's --cds-h-control: 32px on :root, 28px under panels on a fine pointer, where cds Buttons cap their pad at 9px", () =>
+	it("copies upstream's --cds-h-control: 32px on :root, 28px on a fine pointer, where cds Buttons cap their pad at 9px", () =>
 	{
-		const mediaStart = styles.indexOf(
-			`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t:root[data-cds-fizzy-lake~="panels"]\n\t{\n\t\t--cds-h-control`,
-		);
-		const panels =
+		const mediaStart = styles.indexOf(`@media ${FINE_POINTER_QUERY}\n{\n\t:root\n\t{\n\t\t--cds-h-control`);
+		const finePointer =
 			mediaStart === -1 ? "" : styles.slice(mediaStart, blockEnd(styles, styles.indexOf("{", mediaStart) + 1));
 
 		expect(
 			{
 				root: token(block(":root"), "--cds-h-control"),
-				panelsRoot: panels.slice(panels.indexOf("{\n\t") + 3),
+				finePointerRoot: finePointer.slice(finePointer.indexOf("{\n\t") + 3),
 			},
 		).toStrictEqual(
 			{
 				root: "calc(2rem * var(--cds-rem-scale, 1))",
-				panelsRoot:
-					':root[data-cds-fizzy-lake~="panels"]\n\t{\n\t\t--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));\n\t\t--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));\n\t',
+				finePointerRoot:
+					":root\n\t{\n\t\t--cds-h-control: calc(1.75rem * var(--cds-rem-scale, 1));\n\t\t--cds-button-pad-max: calc(0.5625rem * var(--cds-rem-scale, 1));\n\t\t--cds-toolbar-strip: 1px;\n\t\t--cds-toolbar-icon-box: calc(1.75rem * var(--cds-rem-scale, 1));\n\t",
 			},
 		);
 	});
@@ -182,8 +180,8 @@ describe("xs control tokens", () =>
 		};
 		const declarations = (source: string) =>
 			[...source.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]);
-		// Upstream's fine-pointer .cds-root [data-size=xs] has no fizzy-lake panels qualifier.
-		const fineXsStart = styles.indexOf(`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-size="xs"]\n`);
+		// Upstream's fine-pointer .cds-root [data-size=xs].
+		const fineXsStart = styles.indexOf(`@media ${FINE_POINTER_QUERY}\n{\n\t[data-size="xs"]\n`);
 		const fineXs = fineXsStart === -1 ? "" : styles.slice(fineXsStart, blockEnd(styles, fineXsStart));
 
 		expect(

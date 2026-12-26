@@ -10,7 +10,6 @@ import {ApprovalActionButton} from "../src/components/approval-action-button";
 import {NoticeBanner} from "../src/components/notice-banner";
 import {FizzyLakeContext, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
-import {PanelsOff} from "./fizzy-lake-off";
 
 afterEach(() =>
 {
@@ -19,7 +18,7 @@ afterEach(() =>
 	vi.restoreAllMocks();
 });
 
-const WITHOUT_COLOR: readonly FizzyLakePart[] = ["panels", "type"];
+const WITHOUT_COLOR: readonly FizzyLakePart[] = ["type"];
 
 function metrics(wrap: (banner: ReactNode) => ReactNode, keyline?: "glyph" | "text")
 {
@@ -78,27 +77,25 @@ const CARD =
 describe("NoticeBanner composer keyline", () =>
 {
 	// Upstream's dock cards always pass composerCalibration (`rB()`), so `ah` takes its keyline branch.
-	// The current `ah` reads neither fizzy-lake panels nor colour: one card.
-	it("draws upstream's one keyline card whatever the panels and colour", () =>
+	// The current `ah` reads no fizzy-lake colour: one card.
+	it("draws upstream's one keyline card whatever the colour", () =>
 	{
 		const wraps: Record<string, (banner: ReactNode) => ReactNode> =
 		{
 			default: (banner): ReactNode => banner,
-			panelsOff: (banner) => <PanelsOff>{banner}</PanelsOff>,
 			colorOff: (banner) => <FizzyLakeContext.Provider value={WITHOUT_COLOR}>{banner}</FizzyLakeContext.Provider>,
 		};
 		expect(Object.fromEntries(Object.entries(wraps).map(([name, wrap]) => [name, metrics(wrap)]))).toStrictEqual(
 			{
 				default: CARD,
-				panelsOff: CARD,
 				colorOff: CARD,
 			},
 		);
 	});
 
-	it("uses the text keyline's body offset for a composer with no leading item, panels off", () =>
+	it("uses the text keyline's body offset for a composer with no leading item", () =>
 	{
-		expect(metrics((banner) => <PanelsOff>{banner}</PanelsOff>, "text")).toStrictEqual(
+		expect(metrics((banner): ReactNode => banner, "text")).toStrictEqual(
 			{
 				...CARD,
 				keyline: "text",
@@ -178,21 +175,18 @@ describe("NoticeBanner action slot", () =>
 		);
 	});
 
-	it("gives a keyline action with no Dismiss the -2px end margin, panels on or off", () =>
+	it("gives a keyline action with no Dismiss the -2px end margin", () =>
 	{
-		const withoutDismiss = (wrap: (banner: ReactNode) => ReactNode) =>
+		expect(
 			actionMetrics(
-				wrap(
-					<NoticeBanner icon={<Gauge />} action={<button type="button">A</button>}>
-						Notice
-					</NoticeBanner>,
-				),
-			).bodyChildren[1];
-		expect(withoutDismiss((banner) => <PanelsOff>{banner}</PanelsOff>)).toBe(`span.${ACTION_BASE} -me-[2px]`);
-		expect(withoutDismiss((banner): ReactNode => banner)).toBe(`span.${ACTION_BASE} -me-[2px]`);
+				<NoticeBanner icon={<Gauge />} action={<button type="button">A</button>}>
+					Notice
+				</NoticeBanner>,
+			).bodyChildren[1],
+		).toBe(`span.${ACTION_BASE} -me-[2px]`);
 	});
 
-	it("draws the uncalibrated Banner (px-lg, rounded-card, !py-lg, b9 action margin) with a role override, panels off", () =>
+	it("draws the uncalibrated Banner (px-lg, rounded-card, !py-lg, b9 action margin) with a role override", () =>
 	{
 		expect(
 			actionMetrics(

@@ -34,7 +34,6 @@ import {redirectLegacyPlugins} from "../src/routes/plugins";
 import {ToastProvider} from "../src/components/toast";
 import {onHomeComposerFocusRequest} from "../src/lib/home-composer-focus";
 import {plansQueryOptions} from "../src/lib/api/plans";
-import {PanelsOff} from "./fizzy-lake-off";
 
 function seedQueryClient(): QueryClient
 {
@@ -114,11 +113,7 @@ function seedQueryClient(): QueryClient
 	return queryClient;
 }
 
-async function renderSidebarAt(
-	path: string,
-	queryClient = seedQueryClient(),
-	{panelsOff = false, phoneSheet = false} = {},
-)
+async function renderSidebarAt(path: string, queryClient = seedQueryClient(), {phoneSheet = false} = {})
 {
 	const sidebar = (
 		<Sidebar
@@ -139,7 +134,7 @@ async function renderSidebarAt(
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<SettingsProvider>
-							{panelsOff ? <PanelsOff>{sidebar}</PanelsOff> : sidebar}
+							{sidebar}
 							<Outlet />
 						</SettingsProvider>
 					</ToastProvider>
@@ -1035,28 +1030,20 @@ describe("sidebar New row", () =>
 		);
 	});
 
-	it("keeps New and Search in the scroller whatever fizzy-lake parts are on, as upstream's graduated shell does", async () =>
+	it("keeps New and Search in the scroller as upstream's graduated shell does", async () =>
 	{
-		async function render(panelsOff: boolean)
-		{
-			await renderSidebarAt(
-				"/tasks",
-				seedQueryClient(),
+		await renderSidebarAt("/tasks");
+		await waitFor(() =>
+			screen.getByRole(
+				"link",
 				{
-					panelsOff,
+					name: "Tasks",
 				},
-			);
-			await waitFor(() =>
-				screen.getByRole(
-					"link",
-					{
-						name: "Tasks",
-					},
-				),
-			);
-			const scroller = screen.getByTestId("nav-scroll");
-			const header = scroller.firstElementChild;
-			const result =
+			),
+		);
+		const scroller = screen.getByTestId("nav-scroll");
+		const header = scroller.firstElementChild;
+		expect(
 			{
 				fixedLinks: navLinks()
 					.filter((link) => !scroller.contains(link))
@@ -1088,28 +1075,14 @@ describe("sidebar New row", () =>
 						},
 					)
 					.getAttribute("data-flat-look"),
-			};
-			cleanup();
-			return result;
-		}
-		const expected =
-		{
-			fixedLinks: [],
-			newInScroller: true,
-			searchRowInScroller: true,
-			navBlockClass: "-mt-1 shrink-0",
-			flatLook: null,
-		};
-
-		expect(
-			{
-				on: await render(false),
-				off: await render(true),
 			},
 		).toStrictEqual(
 			{
-				on: expected,
-				off: expected,
+				fixedLinks: [],
+				newInScroller: true,
+				searchRowInScroller: true,
+				navBlockClass: "-mt-1 shrink-0",
+				flatLook: null,
 			},
 		);
 	});

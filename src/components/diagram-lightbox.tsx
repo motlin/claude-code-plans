@@ -12,10 +12,10 @@ import
 import {CdsButton} from "./ui/button";
 import {ButtonGroup} from "./ui/button-group";
 import {Icon, type IconName} from "./ui/icon";
-import {useDialogBandBodyClass} from "./ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "./ui/dialog-band";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
-import {useDialogPad} from "./ui/dialog-pad";
+import {DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 
 /*
@@ -166,8 +166,6 @@ export function DiagramLightbox({store}: {store: DiagramLightboxStore})
 		setZoomFor(diagram);
 		setZoom(null);
 	}
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	if (diagram === null) return null;
 	const {width, height} = diagram;
 	const zoomBy = (factor: number) =>
@@ -231,7 +229,7 @@ export function DiagramLightbox({store}: {store: DiagramLightboxStore})
 						onContextMenu={stopPropagation}
 						className={`fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body font-normal text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none motion-reduce:data-[ending-style]:scale-100 motion-reduce:data-[starting-style]:scale-100 epitaxy-root w-max min-w-[min(720px,90vw)] max-w-[90vw] break-words`}
 					>
-						<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${bandBody}`}>
+						<div className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_BAND_BODY_CLASS}`}>
 							<DialogHeader title={<span className="sr-only">Diagram</span>} actions={actions} />
 							<DiagramStage
 								hostRef={hostRef}

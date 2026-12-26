@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
-import {FIZZY_LAKE_PANELS_FINE_POINTER_QUERY} from "../src/lib/fizzy-lake";
+import {FINE_POINTER_QUERY} from "./fine-pointer-query";
 import {blockEnd, ruleStart} from "./css-rule";
 import {compileAll} from "./helpers/tailwind-design-system";
 
@@ -202,9 +202,7 @@ describe("cds spacing utilities", () =>
 			{
 				sm: controls(ruleStart(styles, '[data-size="sm"]')),
 				lg: controls(ruleStart(styles, '[data-size="lg"]')),
-				fineLg: controls(
-					styles.indexOf(`@media ${FIZZY_LAKE_PANELS_FINE_POINTER_QUERY}\n{\n\t[data-size="lg"]\n`),
-				),
+				fineLg: controls(styles.indexOf(`@media ${FINE_POINTER_QUERY}\n{\n\t[data-size="lg"]\n`)),
 			},
 		).toStrictEqual(
 			{

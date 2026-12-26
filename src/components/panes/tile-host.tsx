@@ -24,7 +24,6 @@ import {X} from "lucide-react";
 import {useCodeThemeVars} from "../../hooks/use-code-theme-background";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {popTaskAgent} from "../../lib/background-task-focus";
-import {FIZZY_LAKE_PANELS} from "../../lib/fizzy-lake";
 import {codeSurfaceStyle} from "./code-surface";
 import {PaneChromeHeader} from "./deferred-pane-status";
 import {PaneCornersContext} from "./pane-corners-context";
@@ -1980,10 +1979,10 @@ const BELOW_WIDE_ROW_STYLE =
 	top: "var(--wide-title-row-h)",
 } as const satisfies CSSProperties;
 
-/** Whether the chat gets upstream's line-mode shell: on desktop under panels, else once a pane shares the layout. */
+/** Whether the chat gets upstream's line-mode shell: always on desktop. */
 function lineShell(host: InternalHost): boolean
 {
-	return !host.phone && (FIZZY_LAKE_PANELS || tileIdsOf(host.layout.root).length > 1);
+	return !host.phone;
 }
 
 /** The chat tile's content: its Move grip (once a pane shares the row) above the transcript. */

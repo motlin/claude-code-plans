@@ -34,7 +34,6 @@ import {useSessionRenameRequest} from "../src/lib/session-rename-request";
 import {__awaitingAckTesting, ackedAt} from "../src/lib/awaiting-ack-store";
 import {clearAll, hasUnseenWork, isExplicitUnread, markUnseen} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
-import {PanelsOff} from "./fizzy-lake-off";
 
 const renameRequests: string[] = [];
 
@@ -102,7 +101,6 @@ async function openPalette(
 	seed: (queryClient: QueryClient) => void = () =>
 	{
 	},
-	panels = false,
 )
 {
 	const queryClient = new QueryClient(
@@ -169,7 +167,7 @@ async function openPalette(
 	);
 	await router.load();
 	const app = <RouterProvider router={router} />;
-	render(panels ? app : <PanelsOff>{app}</PanelsOff>);
+	render(app);
 	const composer = await screen.findByRole(
 		"textbox",
 		{
@@ -209,9 +207,9 @@ async function openPalette(
 	};
 }
 
-async function openCard(panels = false)
+async function openCard()
 {
-	const opened = await openPalette(undefined, undefined, panels);
+	const opened = await openPalette();
 	fireEvent.keyDown(
 		opened.input,
 		{
@@ -927,9 +925,9 @@ describe("palette row actions card", () =>
 		);
 	});
 
-	it("titles the palette Rename dialog's band Rename session under panels", async () =>
+	it("titles the palette Rename dialog's band Rename session", async () =>
 	{
-		const {card} = await openCard(true);
+		const {card} = await openCard();
 		fireEvent.click(
 			within(card).getByRole(
 				"menuitem",

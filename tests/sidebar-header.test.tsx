@@ -14,7 +14,6 @@ import {approvalsQueryOptions} from "../src/lib/api/approvals";
 import {notificationsQueryOptions} from "../src/lib/api/notifications";
 import {activeSessionsQueryOptions} from "../src/lib/api/sessions";
 import {installLocalStorage} from "./fake-storage";
-import {PanelsOff} from "./fizzy-lake-off";
 import {NAV_SECTIONS} from "../src/lib/nav-sections";
 import {ToastProvider} from "../src/components/toast";
 
@@ -60,12 +59,7 @@ function seedQueryClient(): QueryClient
 	return queryClient;
 }
 
-async function renderSidebar({
-	panelsOff = false,
-}:
-{
-	panelsOff?: boolean;
-} = {})
+async function renderSidebar()
 {
 	const queryClient = seedQueryClient();
 	const rootRoute = createRootRoute(
@@ -74,13 +68,7 @@ async function renderSidebar({
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<SettingsProvider>
-							{panelsOff ? (
-								<PanelsOff>
-									<Sidebar collapsed={false} />
-								</PanelsOff>
-							) : (
-								<Sidebar collapsed={false} />
-							)}
+							<Sidebar collapsed={false} />
 							<Outlet />
 						</SettingsProvider>
 					</ToastProvider>
@@ -179,56 +167,42 @@ describe("sidebar header", () =>
 
 describe("sidebar resize handle", () =>
 {
-	it.each([
-		{
-			panelsOff: false,
-		},
-		{
-			panelsOff: true,
-		},
-	])(
-		"renders no tooltip on hover whatever fizzy-lake parts are on (panelsOff: $panelsOff), marked data-trigger-disabled",
-		async ({panelsOff}) =>
-		{
-			await renderSidebar(
+	it("renders no tooltip on hover, marked data-trigger-disabled", async () =>
+	{
+		await renderSidebar();
+		const handle = await waitFor(() =>
+			screen.getByRole(
+				"separator",
 				{
-					panelsOff,
+					name: "Resize sidebar",
+				},
+			),
+		);
+		vi.useFakeTimers();
+		try
+		{
+			fireEvent.pointerEnter(handle);
+			act(() =>
+			{
+				vi.advanceTimersByTime(1000);
+			});
+			expect(
+				{
+					tooltip: screen.queryByRole("tooltip"),
+					triggerDisabled: handle.getAttribute("data-trigger-disabled"),
+				},
+			).toStrictEqual(
+				{
+					tooltip: null,
+					triggerDisabled: "",
 				},
 			);
-			const handle = await waitFor(() =>
-				screen.getByRole(
-					"separator",
-					{
-						name: "Resize sidebar",
-					},
-				),
-			);
-			vi.useFakeTimers();
-			try
-			{
-				fireEvent.pointerEnter(handle);
-				act(() =>
-				{
-					vi.advanceTimersByTime(1000);
-				});
-				expect(
-					{
-						tooltip: screen.queryByRole("tooltip"),
-						triggerDisabled: handle.getAttribute("data-trigger-disabled"),
-					},
-				).toStrictEqual(
-					{
-						tooltip: null,
-						triggerDisabled: "",
-					},
-				);
-			}
-			finally
-			{
-				vi.useRealTimers();
-			}
-		},
-	);
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
+	});
 
 	it("persists the width to the sidebar store and exposes it as --sidebar-width", async () =>
 	{

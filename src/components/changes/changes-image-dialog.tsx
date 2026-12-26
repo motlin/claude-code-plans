@@ -4,10 +4,10 @@ import {useState} from "react";
 
 import {type SessionDiffFile, sessionDiffFileImagesQueryOptions} from "../../lib/api/session-diff";
 import {formatFileSize} from "../../lib/file-preview";
-import {useDialogBandBodyClass} from "../ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "../ui/dialog-band";
 import {DIALOG_2XL_POPUP_CLASS, DIALOG_BODY_CLASS} from "../ui/dialog-classes";
 import {DialogHeader} from "../ui/dialog-header";
-import {useDialogPad} from "../ui/dialog-pad";
+import {DIALOG_PAD} from "../ui/dialog-pad";
 import {DialogPopup} from "../ui/dialog-popup";
 import {useLayerClass} from "../ui/layer-depth";
 import {Skeleton} from "../ui/skeleton";
@@ -35,8 +35,6 @@ export function ChangesImageDialog({
 })
 {
 	const layer = useLayerClass("modal");
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 	const {path} = viewed.file;
 	const nameStart = path.lastIndexOf("/") + 1;
 	const directory = nameStart > 0 ? path.slice(0, nameStart - 1) : undefined;
@@ -57,7 +55,9 @@ export function ChangesImageDialog({
 					className={`fixed inset-0 ${layer} bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				/>
 				<DialogPopup className={`${DIALOG_2XL_POPUP_CLASS} ${layer}`}>
-					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
+					<div
+						className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+					>
 						<DialogHeader title={path.slice(nameStart)} description={directory} />
 						<ImageSides {...viewed} />
 					</div>

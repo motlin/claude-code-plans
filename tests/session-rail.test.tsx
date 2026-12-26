@@ -1495,7 +1495,7 @@ describe("session rail fit by chat-panel width", () =>
 		);
 	});
 
-	it("docks beside an open pane once the tile is 800px, as upstream under panels", async () =>
+	it("docks beside an open pane once the tile is 800px", async () =>
 	{
 		registerKinds("changes");
 		setSessionRailShown(true);
@@ -1603,7 +1603,7 @@ describe("session rail fit by chat-panel width", () =>
 		);
 	});
 
-	it("doesn't dock beside an open pane at a 799px tile under panels", async () =>
+	it("doesn't dock beside an open pane at a 799px tile", async () =>
 	{
 		registerKinds("changes");
 		setSessionRailShown(true);

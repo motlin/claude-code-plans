@@ -203,7 +203,7 @@ type SplitSize = NonNullable<SplitDropdownButtonProps["size"]>;
 
 /*
  * Upstream's control scale: compact 24px, sm 20px, the coarse-pointer comfortable 28px, and `control`, which follows
- * the density tokens like upstream's cds Button (28px comfortable under fizzy panels, 24px compact). Its caret is the
+ * the density tokens like upstream's cds Button (28px on a fine pointer). Its caret is the
  * icon-only Button's square (`caretW`); the fixed sizes' carets are already square at w-auto.
  */
 const SIZES: Record<

@@ -19,7 +19,6 @@ import
 } from "../src/lib/file-mentions";
 import {findUserFileMentions} from "../src/lib/file-refs";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
-import {PanelsOff} from "./fizzy-lake-off";
 import {MentionMenu} from "../src/components/mention-menu";
 import
 {
@@ -562,11 +561,7 @@ function setup(
 )
 {
 	const onSend = vi.fn<(prompt: string) => void>();
-	render(
-		<PanelsOff>
-			<Composer variant="session" draftKey="session-alice" onSend={onSend} mentionSessionId={mentionSessionId} />
-		</PanelsOff>,
-	);
+	render(<Composer variant="session" draftKey="session-alice" onSend={onSend} mentionSessionId={mentionSessionId} />);
 	const textarea = screen.getByRole<HTMLTextAreaElement>(
 		"textbox",
 		{
@@ -3016,11 +3011,7 @@ describe("Composer mention providers", () =>
 {
 	function renderWith(providers: readonly MentionProvider[], onSend = vi.fn<(prompt: string) => void>())
 	{
-		render(
-			<PanelsOff>
-				<Composer variant="session" draftKey="session-alice" onSend={onSend} mentionProviders={providers} />
-			</PanelsOff>,
-		);
+		render(<Composer variant="session" draftKey="session-alice" onSend={onSend} mentionProviders={providers} />);
 		return screen.getByRole<HTMLTextAreaElement>(
 			"textbox",
 			{
@@ -3251,20 +3242,18 @@ describe("Composer @ outputs", () =>
 		responses.set(searchUrl("rep"), search("rep", ["src/rep.ts"]));
 		responses.set(TOP_URL, listing([]));
 		render(
-			<PanelsOff>
-				<Composer
-					variant="session"
-					draftKey="session-alice"
-					onSend={() => undefined}
-					mentionSessionId="session-alice"
-					mentionOutputs={[
-						{
-							path: "/tmp/report.pdf",
-							shownPath: "/tmp/report.pdf",
-						},
-					]}
-				/>
-			</PanelsOff>,
+			<Composer
+				variant="session"
+				draftKey="session-alice"
+				onSend={() => undefined}
+				mentionSessionId="session-alice"
+				mentionOutputs={[
+					{
+						path: "/tmp/report.pdf",
+						shownPath: "/tmp/report.pdf",
+					},
+				]}
+			/>,
 		);
 		const textarea = screen.getByRole<HTMLTextAreaElement>(
 			"textbox",

@@ -7,7 +7,6 @@ import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {DIALOG_BAND_BODY_CLASS, GHOST_ICON_BUTTON, useTallWindowRef} from "../src/components/ui/dialog-band";
 import {DialogHeader} from "../src/components/ui/dialog-header";
-import {PanelsOff} from "./fizzy-lake-off";
 import {mockTallWindow} from "./tall-window";
 
 let restore: (() => void) | undefined;
@@ -48,7 +47,7 @@ const BAND_CLASSES = [
 	"self-stretch",
 	"justify-self-stretch",
 	"min-h-12",
-	"panels-fine:min-h-11",
+	"fine-pointer:min-h-11",
 	"ps-4",
 	"pe-2",
 	"py-2",
@@ -71,7 +70,7 @@ const BAND_CLASSES = [
 	"after:[animation-range:0px_4px]",
 ];
 
-describe("DialogHeader under panels (upstream JH → aj when qF)", () =>
+describe("DialogHeader (upstream JH → aj)", () =>
 {
 	it("renders the sticky band with the title and a 28/32px ghost close", async () =>
 	{
@@ -98,7 +97,7 @@ describe("DialogHeader under panels (upstream JH → aj when qF)", () =>
 				classes: BAND_CLASSES,
 				children: ["H2", "BUTTON"],
 				title: "pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[20px] font-[520] break-words text-primary",
-				close: `${GHOST_ICON_BUTTON} pointer-events-auto self-start aspect-square size-8 panels-fine:size-7 rounded-r6`,
+				close: `${GHOST_ICON_BUTTON} pointer-events-auto self-start aspect-square size-8 fine-pointer:size-7 rounded-r6`,
 				icon: "lucide lucide-x h-5 w-5",
 				sibling: null,
 			},
@@ -150,97 +149,12 @@ describe("DialogHeader under panels (upstream JH → aj when qF)", () =>
 	});
 });
 
-describe("DialogHeader with panels off (upstream JH flag-off)", () =>
-{
-	it("renders the flag-off header with a flush 32px close", async () =>
-	{
-		render(<PanelsOff>{inDialog(<DialogHeader title="t" description="d" />)}</PanelsOff>);
-		await screen.findByRole("dialog");
-		const title = screen.getByRole(
-			"heading",
-			{
-				name: "t",
-			},
-		);
-		const column = title.parentElement;
-		const header = column?.parentElement;
-		const close = screen.getByRole(
-			"button",
-			{
-				name: "Close",
-			},
-		);
-		expect(
-			{
-				band: document.querySelector("[data-cds-part=band]"),
-				header: header?.className,
-				column: column?.className,
-				title: title.className,
-				description: column?.querySelector("p")?.className,
-				close: close.className,
-				closeParent: close.parentElement === header,
-			},
-		).toStrictEqual(
-			{
-				band: null,
-				header: "mb-3 flex items-start gap-2",
-				column: "-mt-1 flex min-w-0 flex-1 flex-col gap-1",
-				title: "text-[22px]/[28px] font-[580] break-words text-primary",
-				description: "text-body font-normal text-secondary break-words",
-				close: `-me-2 -mt-2 flex aspect-square h-8 w-8 shrink-0 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus`,
-				closeParent: true,
-			},
-		);
-	});
-
-	it("takes the dialog's own flag-off title and header classes and drops the close", async () =>
-	{
-		render(
-			<PanelsOff>
-				{inDialog(
-					<DialogHeader
-						title="t"
-						showClose={false}
-						offHeaderClassName="mb-4 flex items-start gap-2"
-						offTitleClassName="text-[17px] leading-6 font-semibold break-words text-primary"
-					/>,
-				)}
-			</PanelsOff>,
-		);
-		await screen.findByRole("dialog");
-		const title = screen.getByRole(
-			"heading",
-			{
-				name: "t",
-			},
-		);
-		expect(
-			{
-				header: title.parentElement?.parentElement?.className,
-				title: title.className,
-				close: screen.queryByRole(
-					"button",
-					{
-						name: "Close",
-					},
-				),
-			},
-		).toStrictEqual(
-			{
-				header: "mb-4 flex items-start gap-2",
-				title: "text-[17px] leading-6 font-semibold break-words text-primary",
-				close: null,
-			},
-		);
-	});
-});
-
 describe("DIALOG_BAND_BODY_CLASS (upstream JK)", () =>
 {
 	it("hoists the scroll timeline, hides the top fade under a band and pads scrolling in a tall window", () =>
 	{
 		expect(DIALOG_BAND_BODY_CLASS).toBe(
-			"[scroll-timeline:--sc-dialog-scroll_block] [:where([data-cds-tall-window])_&]:has-[[data-cds-part=band]]:scroll-fade-hide-top [:where([data-cds-tall-window])_&]:scroll-pt-[56px] panels-fine:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]",
+			"[scroll-timeline:--sc-dialog-scroll_block] [:where([data-cds-tall-window])_&]:has-[[data-cds-part=band]]:scroll-fade-hide-top [:where([data-cds-tall-window])_&]:scroll-pt-[56px] fine-pointer:[:where([data-cds-tall-window])_&]:scroll-pt-[52px]",
 		);
 	});
 });

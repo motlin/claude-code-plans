@@ -6,9 +6,9 @@ import {revealFileInFinder} from "../lib/api/file";
 import {ConfirmDialog} from "./confirm-dialog";
 import {CdsButton} from "./ui/button";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
-import {useDialogBandBodyClass} from "./ui/dialog-band";
+import {DIALOG_BAND_BODY_CLASS} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
-import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
+import {DIALOG_FOOTER_CLASS, DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogPopup} from "./ui/dialog-popup";
 import {useLayerClass} from "./ui/layer-depth";
 
@@ -74,8 +74,6 @@ export function NewOutputStyleDialog({
 	const [done, setDone] = useState<Done | null>(null);
 	const [notFound, setNotFound] = useState(false);
 	const [discarding, setDiscarding] = useState(false);
-	const pad = useDialogPad();
-	const bandBody = useDialogBandBodyClass();
 
 	// Unmounting also cancels an in-flight draft.
 	useEffect(
@@ -178,7 +176,9 @@ export function NewOutputStyleDialog({
 					initialFocus={descriptionRef}
 					className={`fixed top-1/2 left-1/2 ${layer} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col ${DIALOG_SURFACE_CLASS} text-body text-primary outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				>
-					<div className={`${DIALOG_BODY_CLASS} ${pad.p} ${pad.ring} ${bandBody}`}>
+					<div
+						className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+					>
 						<DialogHeader title="New output style" />
 						{done === null ? (
 							<form

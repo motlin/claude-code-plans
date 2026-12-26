@@ -77,7 +77,7 @@ function pick(group: string, option: string)
 }
 
 /** The fizzy-lake rollout without its `type` part. */
-const PRE_TYPE_PARTS: readonly FizzyLakePart[] = ["color", "panels"];
+const PRE_TYPE_PARTS: readonly FizzyLakePart[] = ["color"];
 
 /** Picks an option from a settings ThemedCombobox (the fizzy `type` Interface font control). */
 function choose(name: string, option: string)

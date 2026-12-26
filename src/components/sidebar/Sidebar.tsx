@@ -29,11 +29,10 @@ import {ARTIFACTS_CREATE_AT_REST} from "../../lib/artifacts-create-at-rest";
 import {approvalsQueryOptions} from "../../lib/api/approvals";
 import {notificationsQueryOptions, useMarkNotificationsRead} from "../../lib/api/notifications";
 import {activeSessionsQueryOptions} from "../../lib/api/sessions";
-import {useFizzyLake} from "../../lib/fizzy-lake";
 import {TOUCH_QUERY} from "../../lib/touch-reveal";
 import {useMediaQuery} from "../../lib/use-phone-sheet";
 import {ResizeHandle} from "../ui/resize-handle";
-import {RESIZE_GRIP_PILL, RESIZE_HANDLE_HALF_CLIP_CLASS, RESIZE_LINE_PILL, resizePillClass} from "../ui/resize-pill";
+import {RESIZE_HANDLE_HALF_CLIP_CLASS, resizePillClass} from "../ui/resize-pill";
 import
 {
 	clearPeekSuppression,
@@ -281,7 +280,7 @@ export function Sidebar({
 				data-testid="sidebar-titlebar"
 				className="relative z-[1] -mb-1 flex h-[45px] touch:h-12 shrink-0 items-center px-2 before:block before:w-[var(--sb-rail-shift)] before:flex-none before:content-['']"
 			>
-				{/* Upstream `$3`/`oF`: docked → cds ghost Button `sm` (comfortable 28px, r7 + 1px panels radius-add) centred
+				{/* Upstream `$3`/`oF`: docked → cds ghost Button `sm` (28px, r7 + 1px radius-add) centred
 					    in the `w-[32px]` slot, which the 2px rail-shift `::before` pushes to x=10 → button at 12,8. */}
 				<div data-testid="sidebar-toggle-slot" className="flex w-8 shrink-0 justify-center">
 					<div className="flex opacity-70 transition-opacity duration-[120ms] ease-[cubic-bezier(.32,.72,0,1)] group-hover/sidebar:opacity-100 has-[:focus-visible]:opacity-100 touch:opacity-100 motion-reduce:transition-none">
@@ -357,9 +356,8 @@ function SidebarResizeHandle({width, onHide}: {width: number; onHide: () => void
 
 /**
  * Upstream's collapsed-sidebar edge (`.dframe-sidebar-edge`): an 8px `separator` at the frame's left
- * edge, with no tooltip wrapper (shared-21 renders `JP` directly; the tooltip graduated). Its pill is
- * still panels-gated: under panels hover fades in the full-height 2px accent line; otherwise a 3x48
- * grip pill fades in after 200ms (accent and full height when focus-visible). A click expands the
+ * edge, with no tooltip wrapper (shared-21 renders `JP` directly; the tooltip graduated). Hover
+ * fades in the full-height 2px accent line. A click expands the
  * sidebar, a drag past half the floor expands it live, and ArrowRight expands it and focuses Hide.
  */
 /** Upstream's `mF`: pointer travel (px) below which a press on the edge is a click. */
@@ -475,7 +473,6 @@ function onEdgeKeyDown(event: ReactKeyboardEvent<HTMLElement>): void
 
 export function SidebarEdgeHandle()
 {
-	const pill = useFizzyLake("panels") ? RESIZE_LINE_PILL : RESIZE_GRIP_PILL;
 	const [dragging, setDragging] = useState(false);
 	return (
 		<div
@@ -502,11 +499,7 @@ export function SidebarEdgeHandle()
 				aria-hidden="true"
 				className="absolute inset-y-0 left-1/2 w-3 -translate-x-1/2 cursor-col-resize rounded-full transition-shadow duration-[60ms] group-focus-visible/resize:shadow-focus"
 			/>
-			<div
-				aria-hidden="true"
-				data-cds-part="resize-pill"
-				className={resizePillClass(pill, "vertical", dragging)}
-			/>
+			<div aria-hidden="true" data-cds-part="resize-pill" className={resizePillClass("vertical", dragging)} />
 		</div>
 	);
 }
@@ -517,7 +510,7 @@ const PEEK_ID = "sidebar-peek-popover";
  * Collapsed desktop sidebar, like claude.ai/code: a transparent 28×28 r7 trigger at 12,8 (upstream
  * `.df-compact-trigger[data-size=sm]` in a 32px box at 10,6; 12,10 on touch) whose hover (or the invisible bridge beneath it)
  * slides in upstream's `#frame-peek-popover`: a 288px full-height panel at the left edge whose
- * top padding (45px under panels, 48px otherwise) leaves room for the still-visible trigger beside the wordmark.
+ * top padding (upstream's `--frame-row-h`: 45px, 48px on touch) leaves room for the still-visible trigger beside the wordmark.
  * In the forced-collapse regime (640px to the narrow threshold) a click toggles the peek open instead of expanding
  * the persisted preference.
  */
@@ -543,8 +536,6 @@ function isPeekInUse(peek: HTMLElement | null): boolean
 
 function CollapsedSidebar({narrowViewport, children}: {narrowViewport: boolean; children: ReactNode})
 {
-	// The peek's top padding follows upstream's `--frame-row-h`, which is still panels-gated in upstream CSS.
-	const panels = useFizzyLake("panels");
 	// Upstream's `wf()` (`!isTouch`): the narrow trigger keeps `sm` only with a fine pointer.
 	const touch = useMediaQuery(TOUCH_QUERY);
 	const [hovering, setHovering] = useState(false);
@@ -786,7 +777,7 @@ function CollapsedSidebar({narrowViewport, children}: {narrowViewport: boolean; 
 				data-focus-region="navigation"
 				aria-hidden={hovering ? undefined : true}
 				inert={!hovering}
-				className={`pointer-events-none fixed inset-y-0 left-0 flex h-dvh w-[288px] -translate-x-1 flex-col overflow-hidden rounded-none border-r-[0.5px] border-border bg-surface-popover ${panels ? "pt-[45px] touch:pt-12" : "pt-12"} pb-1.5 opacity-0 shadow-[0_0_0_.5px_rgba(0,0,0,.06),0_4px_12px_rgba(0,0,0,.06),0_16px_40px_rgba(0,0,0,.08)] sidebar-peek-motion group-data-[hovering]/peek:pointer-events-auto group-data-[hovering]/peek:translate-x-0 group-data-[hovering]/peek:opacity-100`}
+				className={`pointer-events-none fixed inset-y-0 left-0 flex h-dvh w-[288px] -translate-x-1 flex-col overflow-hidden rounded-none border-r-[0.5px] border-border bg-surface-popover pt-[45px] touch:pt-12 pb-1.5 opacity-0 shadow-[0_0_0_.5px_rgba(0,0,0,.06),0_4px_12px_rgba(0,0,0,.06),0_16px_40px_rgba(0,0,0,.08)] sidebar-peek-motion group-data-[hovering]/peek:pointer-events-auto group-data-[hovering]/peek:translate-x-0 group-data-[hovering]/peek:opacity-100`}
 			>
 				{/* The header row: the trigger stays put over the empty 32px slot, the wordmark sits beside it. */}
 				<div data-testid="sidebar-peek-header" className="absolute inset-x-0 top-0 flex h-11 items-center px-2">

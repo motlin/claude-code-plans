@@ -11,7 +11,6 @@ import {PopoverContent, PopoverRoot} from "../src/components/ui/popover";
 import {Select} from "../src/components/ui/select";
 import {Tooltip} from "../src/components/ui/tooltip";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
-import {PanelsOff} from "./fizzy-lake-off";
 
 afterEach(cleanup);
 
@@ -99,7 +98,7 @@ describe("ConfirmDialog", () =>
 		});
 	});
 
-	it("renders upstream's panels ConfirmationDialog: a 16px body and the alert band title row (shared-frame jl/nf/jS/_z)", async () =>
+	it("renders upstream's ConfirmationDialog: a 16px body and the alert band title row (shared-frame jl/nf/jS/_z)", async () =>
 	{
 		render(dialog());
 		expect(await anatomy()).toStrictEqual(
@@ -113,15 +112,15 @@ describe("ConfirmDialog", () =>
 				{
 					alert: "",
 					className:
-						"-mx-4 first:-mt-4 mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch min-h-12 panels-fine:min-h-11 ps-4 pe-2 py-2 pointer-events-none",
+						"-mx-4 first:-mt-4 mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch min-h-12 fine-pointer:min-h-11 ps-4 pe-2 py-2 pointer-events-none",
 				},
-				title: "pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[20px] font-semibold break-words text-primary py-[6px] panels-fine:py-[4px]",
-				description: "text-body font-normal text-secondary break-words -mt-[14px] panels-fine:-mt-[12px]",
+				title: "pointer-events-auto min-w-0 flex-1 last:me-2 text-[15px]/[20px] font-semibold break-words text-primary py-[6px] fine-pointer:py-[4px]",
+				description: "text-body font-normal text-secondary break-words -mt-[14px] fine-pointer:-mt-[12px]",
 			},
 		);
 	});
 
-	it("draws Cancel and confirm as upstream's cds Buttons in the dialog-footer part (28px, 9px pad on a fine pointer under panels), the danger confirm on the same geometry", async () =>
+	it("draws Cancel and confirm as upstream's cds Buttons in the dialog-footer part (28px, 9px pad on a fine pointer), the danger confirm on the same geometry", async () =>
 	{
 		const {unmount} = render(dialog());
 		const footer = (
@@ -170,23 +169,6 @@ describe("ConfirmDialog", () =>
 					confirm: restingCdsButton("primary", "Delete"),
 				},
 				danger: restingCdsButton("danger", "Remove"),
-			},
-		);
-	});
-
-	it("keeps the pre-rollout layout without panels: a 24px popup pad, a plain 17/24 title and no band", async () =>
-	{
-		render(<PanelsOff>{dialog()}</PanelsOff>);
-		expect(await anatomy()).toStrictEqual(
-			{
-				cds: "ConfirmationDialog",
-				fizzy: null,
-				popupPad: ["p-6"],
-				surface: ["rounded-dialog", "bg-surface-popover"],
-				body: "popup",
-				band: null,
-				title: "text-[17px] leading-6 font-semibold break-words text-primary",
-				description: "mt-2 text-body break-words text-secondary",
 			},
 		);
 	});

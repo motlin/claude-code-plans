@@ -12,8 +12,8 @@ import {confirmSessionName, sessionTitlePending} from "../src/lib/session-stand-
 import {ToastProvider} from "../src/components/toast";
 import
 {
-	sessionLiftedHeaderClass,
-	sessionStickyHeaderClass,
+	SESSION_LIFTED_HEADER_CLASS,
+	SESSION_STICKY_HEADER_CLASS,
 	TITLEBAR_ICON_BUTTON_CLASS,
 } from "../src/components/titlebar-classes";
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -1078,7 +1078,7 @@ describe("SessionTitlebar chrome", () =>
 				name: `${TITLE}, rename session`,
 			},
 		);
-		const headerClasses = sessionStickyHeaderClass(false).split(" ");
+		const headerClasses = SESSION_STICKY_HEADER_CLASS.split(" ");
 		const endPadding = (classes: string) =>
 			classes.split(" ").filter((name) => /^(sm:)?(pe-|\[--session-header-end:)/.test(name));
 
@@ -1090,11 +1090,9 @@ describe("SessionTitlebar chrome", () =>
 				),
 				headerBorder: headerClasses.filter((name) => /^border(-|$)/.test(name)),
 				headerBottomPadding: headerClasses.filter((name) => /^(pb|py|p)-/.test(name)),
-				headerEndPadding: endPadding(sessionStickyHeaderClass(false)),
-				liftedEndPadding: endPadding(sessionLiftedHeaderClass(false)),
-				// Under panels the titlebar's trail takes the end clearance, so the toolbar and its hairline reach the column edge.
-				panelsHeaderEndPadding: endPadding(sessionStickyHeaderClass(true)),
-				panelsLiftedEndPadding: endPadding(sessionLiftedHeaderClass(true)),
+				// The titlebar's trail takes the end clearance, so the toolbar and its hairline reach the column edge.
+				headerEndPadding: endPadding(SESSION_STICKY_HEADER_CLASS),
+				liftedEndPadding: endPadding(SESSION_LIFTED_HEADER_CLASS),
 				// Upstream's title row pe in line mode is --rail-row-end, the transcript's per-edge scrollbar lane.
 				lineGutterEndPadding: ruleDeclarations(
 					readFileSync("src/styles/globals.css", "utf8").replace(/\s+/g, " "),
@@ -1106,18 +1104,8 @@ describe("SessionTitlebar chrome", () =>
 				titleType: [true, true, false],
 				headerBorder: [],
 				headerBottomPadding: [],
-				headerEndPadding: [
-					"[--session-header-end:1rem]",
-					"sm:[--session-header-end:0.75rem]",
-					"pe-[var(--session-header-end)]",
-				],
-				liftedEndPadding: [
-					"[--session-header-end:1rem]",
-					"sm:[--session-header-end:0.75rem]",
-					"pe-[var(--session-header-end)]",
-				],
-				panelsHeaderEndPadding: ["[--session-header-end:1rem]", "sm:[--session-header-end:0.75rem]"],
-				panelsLiftedEndPadding: ["[--session-header-end:1rem]", "sm:[--session-header-end:0.75rem]"],
+				headerEndPadding: ["[--session-header-end:1rem]", "sm:[--session-header-end:0.75rem]"],
+				liftedEndPadding: ["[--session-header-end:1rem]", "sm:[--session-header-end:0.75rem]"],
 				lineGutterEndPadding:
 				{
 					"--session-header-end": "var(--rail-row-lane, 0px)",
@@ -1175,26 +1163,6 @@ describe("SessionTitlebar title and chevron", () =>
 				chevron: ["size-7", "rounded-r6", "text-primary"],
 			},
 		);
-	});
-
-	it("keeps the chevron's text-secondary ink without fizzy-lake panels, as upstream's lu = Hj", async () =>
-	{
-		await renderTitlebar(
-			baseDetail,
-			{
-				fizzyLake: [],
-			},
-		);
-		const chevron = screen.getByRole(
-			"button",
-			{
-				name: `More options for ${TITLE}`,
-			},
-		);
-
-		expect([...chevron.classList].filter((name) => /^text-(primary|secondary)$/.test(name))).toStrictEqual([
-			"text-secondary",
-		]);
 	});
 
 	it("wraps the title in upstream's h2 inside the cc-lined-title-group with the chevron", async () =>
@@ -2322,15 +2290,9 @@ describe("SessionTitlebar Session tools toolbar (upstream cds Toolbar with tu ro
 
 describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens)", () =>
 {
-	const PANELS = ["cds-toolbar", "cds-toolbar-row", "cds-rest-ring", "cds-toolbar-line"];
-	const LOOK = [
-		"min-h-[min(var(--cds-h-control,0px)_+_2_*_var(--cds-toolbar-pad-block,0.25rem),var(--cds-toolbar-line,0px)_*_1000)]",
-		"border-[color:var(--color-border-line)]",
-		"border-b-[length:var(--cds-toolbar-line,0px)]",
-		"pb-[calc(var(--cds-toolbar-pad-block,0.25rem)_-_var(--cds-toolbar-line,0px))]",
-	];
+	const TOOLBAR = ["cds-toolbar", "cds-toolbar-row", "cds-rest-ring", "cds-toolbar-line"];
 
-	// The sticky header's end clearance, which the trail takes under panels.
+	// The sticky header's end clearance, which the trail takes.
 	const TRAIL_END = "pe-[var(--session-header-end,0px)]";
 
 	function has(element: Element, names: readonly string[])
@@ -2345,59 +2307,25 @@ describe("SessionTitlebar toolbar geometry (upstream Toolbar dividers and tokens
 		return trail;
 	}
 
-	it("draws the inside divider with padded geometry under panels, without a fixed height", async () =>
+	it("draws the inside divider with padded geometry, without a fixed height", async () =>
 	{
 		const titlebar = await renderTitlebar(baseDetail);
 
 		expect(
 			{
-				panels: has(titlebar, PANELS),
-				look: has(titlebar, LOOK),
+				toolbar: has(titlebar, TOOLBAR),
 				divider: titlebar.getAttribute("data-cds-divider"),
 				tabsOnLine: titlebar.getAttribute("data-cds-tabs-on-line"),
-				flush: titlebar.getAttribute("data-flush"),
 				fixedHeight: titlebar.classList.contains("h-8"),
 				trailEnd: has(trailOf(titlebar), [TRAIL_END]),
 			},
 		).toStrictEqual(
 			{
-				panels: PANELS,
-				look: [],
+				toolbar: TOOLBAR,
 				divider: "",
 				tabsOnLine: "",
-				flush: null,
 				fixedHeight: false,
 				trailEnd: [TRAIL_END],
-			},
-		);
-	});
-
-	it("uses the flush look divider without panels", async () =>
-	{
-		const titlebar = await renderTitlebar(
-			baseDetail,
-			{
-				fizzyLake: ["color", "type"],
-			},
-		);
-
-		expect(
-			{
-				panels: has(titlebar, PANELS),
-				look: has(titlebar, LOOK),
-				divider: titlebar.getAttribute("data-cds-divider"),
-				flush: titlebar.getAttribute("data-flush"),
-				fixedHeight: titlebar.classList.contains("h-8"),
-				trailEnd: has(trailOf(titlebar), [TRAIL_END]),
-			},
-		).toStrictEqual(
-			{
-				panels: ["cds-rest-ring"],
-				look: LOOK,
-				divider: null,
-				flush: "",
-				fixedHeight: false,
-				trailEnd: [],
 			},
 		);
 	});

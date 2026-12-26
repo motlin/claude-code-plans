@@ -5,7 +5,6 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {CodePageHeader} from "../src/components/code-page-header";
 import {resetPinnedHeightCache} from "../src/components/page-header-pinned-height";
-import {PanelsOff} from "./fizzy-lake-off";
 
 afterEach(cleanup);
 
@@ -72,7 +71,7 @@ describe("CodePageHeader", () =>
 		).toBe("@container flex flex-col pb-4 sm:-mt-1");
 	});
 
-	it("marks upstream's PageHeader parts under panels: a page-title-motion block around the title row, and a tabs-row whose margins carry the shift vars (cf35aed38)", () =>
+	it("marks upstream's PageHeader parts: a page-title-motion block around the title row, and a tabs-row whose margins carry the shift vars (cf35aed38)", () =>
 	{
 		render(
 			<CodePageHeader
@@ -146,44 +145,6 @@ describe("CodePageHeader", () =>
 						"flex min-w-0 items-center ms-[var(--cds-page-header-tabs-shift-start,0px)] me-[var(--cds-page-header-tabs-shift-end,0px)]",
 					row: "mt-4 md:mt-6 flex flex-wrap items-center gap-x-4 gap-y-2",
 				},
-			},
-		);
-	});
-
-	it("keeps the static header without panels: no motion block, no tabs-row, no shift classes", () =>
-	{
-		const {container} = render(
-			<PanelsOff>
-				<CodePageHeader
-					title="Artifacts"
-					tabs={<div role="tablist" aria-label="Views" />}
-					toolbar={<button type="button">Search</button>}
-				/>
-			</PanelsOff>,
-		);
-		const title = screen.getByRole(
-			"heading",
-			{
-				level: 1,
-				name: "Artifacts",
-			},
-		);
-		expect(
-			{
-				titleParent: title.parentElement?.tagName,
-				tabsParent: screen.getByRole(
-					"tablist",
-					{
-						name: "Views",
-					},
-				).parentElement?.className,
-				parts: [...container.querySelectorAll("[data-cds-part]")].map((el) => el.getAttribute("data-cds-part")),
-			},
-		).toStrictEqual(
-			{
-				titleParent: "HEADER",
-				tabsParent: "mt-5 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2",
-				parts: ["controls"],
 			},
 		);
 	});
@@ -325,7 +286,7 @@ describe("CodePageHeader sticky", () =>
 		);
 	});
 
-	it("frosts the band under panels: no bg-page, an aria-hidden page-header-ground between the box and the line (upstream c193cfc9b)", () =>
+	it("frosts the band: no bg-page, an aria-hidden page-header-ground between the box and the line (upstream c193cfc9b)", () =>
 	{
 		render(
 			<CodePageHeader
@@ -375,116 +336,6 @@ describe("CodePageHeader sticky", () =>
 						cls: "pointer-events-none absolute inset-x-0 bottom-0 border-b border-[color:var(--color-border-line)] transition-[opacity,visibility] duration-fast invisible opacity-0",
 					},
 				],
-			},
-		);
-	});
-
-	it("keeps the opaque bg-page band with no ground without panels", () =>
-	{
-		const {container} = render(
-			<PanelsOff>
-				<CodePageHeader
-					title="Artifacts"
-					sticky={
-					{
-						box: "max-w-5xl",
-					}}
-				/>
-			</PanelsOff>,
-		);
-		expect(
-			{
-				bandClass: screen
-					.getByRole(
-						"heading",
-						{
-							level: 1,
-							name: "Artifacts",
-						},
-					)
-					.closest(".sticky")?.className,
-				grounds: container.querySelectorAll('[data-cds-part="page-header-ground"]').length,
-			},
-		).toStrictEqual(
-			{
-				bandClass: "sticky top-0 bg-page",
-				grounds: 0,
-			},
-		);
-	});
-
-	it("keeps the pre-rollout page-fade-t strip without panels (upstream c193cfc9b cds Page data-cds-part=fade)", () =>
-	{
-		const {container} = render(
-			<PanelsOff>
-				<CodePageHeader
-					title="Artifacts"
-					sticky={
-					{
-						box: "mx-auto w-full px-md md:px-8 max-w-5xl",
-					}}
-				/>
-			</PanelsOff>,
-		);
-		const header = screen
-			.getByRole(
-				"heading",
-				{
-					level: 1,
-					name: "Artifacts",
-				},
-			)
-			.closest("header");
-		const box = header?.parentElement;
-		const band = box?.parentElement;
-		const fade = container.querySelector('[data-cds-part="fade"]');
-		const sentinel = band?.previousElementSibling;
-		const scrolled = (isIntersecting: boolean) =>
-		{
-			act(() =>
-			{
-				observed[0]?.callback(
-					[
-						{
-							isIntersecting,
-						} as IntersectionObserverEntry,
-					],
-					{} as IntersectionObserver,
-				);
-			});
-			return fade?.className;
-		};
-		expect(
-			{
-				header: header?.className,
-				box: box?.className,
-				band: band?.className,
-				bandZ: band instanceof HTMLElement ? band.style.zIndex : null,
-				sentinel: sentinel?.className,
-				observes: observed.map((record) => record.targets.map((target) => target === sentinel)),
-				fadeParent: fade?.parentElement === band,
-				fadeHidden: fade?.getAttribute("aria-hidden"),
-				atRest: fade?.className,
-				afterScroll: scrolled(false),
-				backAtTop: scrolled(true),
-			},
-		).toStrictEqual(
-			{
-				header: "@container flex flex-col sm:-mt-1",
-				// The sentinel (so the band) rises over RootTopRow's 36px (48px phone) spacer and pads it back, so the pinned band keeps
-				// upstream's whitespace above the title (its 64px title row) instead of pinning the title flush at the top.
-				box: "mx-auto w-full px-md md:px-8 max-w-5xl pt-9 max-sm:pt-12 pb-6",
-				band: "sticky top-0 bg-page",
-				bandZ: "20",
-				sentinel: "h-0 -mt-9 max-sm:-mt-12",
-				observes: [[true]],
-				fadeParent: true,
-				fadeHidden: "true",
-				atRest: "page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast invisible opacity-0",
-				afterScroll:
-					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast opacity-100",
-				backAtTop:
-					"page-fade-t absolute inset-x-0 -bottom-8 h-8 transition-[opacity,visibility] duration-fast invisible opacity-0",
 			},
 		);
 	});
@@ -1019,25 +870,8 @@ describe("CodePageHeader sticky geometry (upstream c193cfc9b Page + pe)", () =>
 	{
 		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(0);
 	}
-	function renderPanelsOff()
-	{
-		const view = render(
-			<PanelsOff>
-				<div data-cds="Page">
-					<CodePageHeader
-						title="Artifacts"
-						sticky={
-						{
-							box: "max-w-5xl",
-						}}
-					/>
-				</div>
-			</PanelsOff>,
-		);
-		return view.container.querySelector<HTMLElement>('[data-cds="Page"]')!;
-	}
 
-	it("publishes upstream's c193cfc9b Page vars: B+16 under panels, 8rem/7rem before the first measurement", () =>
+	it("publishes upstream's c193cfc9b Page vars: B+16, 8rem/7rem before the first measurement", () =>
 	{
 		stubGeometry(
 			{
@@ -1064,39 +898,6 @@ describe("CodePageHeader sticky geometry (upstream c193cfc9b Page + pe)", () =>
 				unmeasured:
 				{
 					offset: "8rem",
-					pinned: "7rem",
-				},
-			},
-		);
-	});
-
-	it("without panels offsets by B+48, or 10rem before the first measurement", () =>
-	{
-		stubGeometry(
-			{
-				desktop: false,
-				headerLeft: 20,
-			},
-		);
-		const measured = pageVars(renderPanelsOff());
-		cleanup();
-		resetPinnedHeightCache();
-		unmeasured();
-		expect(
-			{
-				measured,
-				unmeasured: pageVars(renderPanelsOff()),
-			},
-		).toStrictEqual(
-			{
-				measured:
-				{
-					offset: "188px",
-					pinned: "140px",
-				},
-				unmeasured:
-				{
-					offset: "10rem",
 					pinned: "7rem",
 				},
 			},

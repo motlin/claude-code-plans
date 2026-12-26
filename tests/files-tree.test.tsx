@@ -16,13 +16,12 @@ import
 } from "../src/components/files/files-tree-layout";
 import {TileRowEndContext} from "../src/components/panes/tile-row-end-context";
 import {SettingsProvider} from "../src/components/settings-provider";
-import {RESIZE_GRIP_PILL, RESIZE_LINE_PILL, resizePillClass} from "../src/components/ui/resize-pill";
+import {resizePillClass} from "../src/components/ui/resize-pill";
 import type {SessionFilesResponse} from "../src/lib/api/session-files";
 import type {AttachContextHandler} from "../src/lib/context-attach";
 import {dropFileContext} from "../src/lib/file-context-drag";
 import {installLocalStorage} from "./fake-storage";
 import {stubColumnLayout} from "./helpers/column-layout";
-import {PanelsOff} from "./fizzy-lake-off";
 
 class FakeObserver
 {
@@ -1275,27 +1274,10 @@ describe("FilesTreeColumn resize", () =>
 				ringOuter: "1px",
 				zIndex: "5",
 				ring: true,
-				pill: resizePillClass(RESIZE_LINE_PILL, "vertical", false),
+				pill: resizePillClass("vertical", false),
 				tabIndex: 0,
 			},
 		);
-	});
-
-	it("uses upstream's grip pill when panels is off", () =>
-	{
-		responses.set(
-			key("", ""),
-			{
-				kind: "listing",
-				dir: "",
-				entries: [],
-				partial: false,
-			},
-		);
-		renderTree(undefined, PanelsOff);
-		const pill = separator().querySelector("[data-cds-part=resize-pill]");
-
-		expect(pill?.getAttribute("class")).toBe(resizePillClass(RESIZE_GRIP_PILL, "vertical", false));
 	});
 
 	it("shows no tooltip on hover or focus", () =>

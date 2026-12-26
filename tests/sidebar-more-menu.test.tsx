@@ -22,7 +22,6 @@ import {activeSessionsQueryOptions} from "../src/lib/api/sessions";
 import type {NavSection} from "../src/lib/nav-sections";
 import {ToastProvider} from "../src/components/toast";
 import {installLocalStorage} from "./fake-storage";
-import {PanelsOff} from "./fizzy-lake-off";
 
 const BASE_SETTINGS =
 {
@@ -93,7 +92,6 @@ function stubFetch()
 async function renderSidebar(
 	visibleNavSections: NavSection[] = ["artifacts", "plans", "memories", "customize"],
 	initialPath = "/plans",
-	panelsOff = false,
 )
 {
 	const queryClient = seedQueryClient(visibleNavSections);
@@ -111,7 +109,7 @@ async function renderSidebar(
 						</ToastProvider>
 					</QueryClientProvider>
 				);
-				return panelsOff ? <PanelsOff>{app}</PanelsOff> : app;
+				return app;
 			},
 		},
 	);
@@ -519,26 +517,6 @@ describe("Edit sidebar dialog", () =>
 				footer: ["mt-4"],
 				fizzy: "",
 				focused: true,
-			},
-		);
-	});
-
-	it("keeps the flag-off header and description with panels off", async () =>
-	{
-		await renderSidebar(undefined, undefined, true);
-		const dialog = await openEditSidebar();
-		const description = within(dialog).getByText("Choose which items appear in your sidebar.");
-		expect(
-			{
-				band: dialog.querySelector("[data-cds-part=band]"),
-				tag: description.tagName,
-				describedBy: dialog.getAttribute("aria-describedby") === description.id,
-			},
-		).toStrictEqual(
-			{
-				band: null,
-				tag: "P",
-				describedBy: true,
 			},
 		);
 	});

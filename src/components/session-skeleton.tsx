@@ -2,7 +2,7 @@ import type {ReactNode, Ref} from "react";
 import {WIDE_TITLE_ROW} from "../lib/wide-title-row";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {SESSION_TILE_CLASS} from "./dock-tokens";
-import {ORIGIN_SLOT_CLASS, sessionLiftedHeaderClass, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
+import {ORIGIN_SLOT_CLASS, SESSION_LIFTED_HEADER_CLASS, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
 import {Icon} from "./ui/icon";
 
 const BAR_CLASS = "motion-safe:animate-pulse bg-fill-ghost-hover";
@@ -12,7 +12,7 @@ const BAR_CLASS = "motion-safe:animate-pulse bg-fill-ghost-hover";
  * the titlebar is lifted into the wide title row, whose px-2 the side margins stand in for. The negative end margin
  * keeps the flow height at 24px, so the transcript bars' offset does not depend on the density.
  */
-const HEADER_CLASS = `flex items-center sm:mx-2 pt-[var(--cds-toolbar-pad-block,0.25rem)] mb-[calc(1.5rem-var(--cds-h-control)-var(--cds-toolbar-pad-block,0.25rem))] ${sessionLiftedHeaderClass(false)}`;
+const HEADER_CLASS = `flex items-center sm:mx-2 pt-[var(--cds-toolbar-pad-block,0.25rem)] mb-[calc(1.5rem-var(--cds-h-control)-var(--cds-toolbar-pad-block,0.25rem))] ${SESSION_LIFTED_HEADER_CLASS} pe-[var(--session-header-end)]`;
 
 /** Upstream's paragraph bars, as widths of the column's 760px text area: three groups on a 20px pitch. */
 const PARAGRAPH_WIDTHS = [

@@ -3,7 +3,6 @@ import {Link} from "@tanstack/react-router";
 import {AppWindow, ArrowLeft, Bot, ChevronDown, CircleDollarSign, Cpu, GitFork, Tag, Users} from "lucide-react";
 import {type ComponentProps, lazy, type ReactElement, type ReactNode, Suspense, useCallback, useState} from "react";
 
-import {useFizzyLake} from "../lib/fizzy-lake";
 import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../lib/use-roving-toolbar";
 
 import {useSessionRename} from "../hooks/use-session-rename";
@@ -65,24 +64,19 @@ const TITLE_CLASS =
 	"-mx-[5px] h-[var(--cds-h-control)] min-w-0 cursor-text truncate rounded-r6 border-0 bg-transparent px-[5px] text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
 /*
- * Upstream `Y2`'s geometry (`Am`/`Qn`): under panels the root carries the cds Toolbar component classes (globals.css)
- * with the `inside` divider, a strip of padding and a hairline drawn by `::after`; otherwise the `look` divider, flush.
+ * Upstream `Y2`'s geometry (`Am`/`Qn`): the root carries the cds Toolbar component classes (globals.css)
+ * with the `inside` divider, a strip of padding and a hairline drawn by `::after`.
  * The negative inline margin stands in for upstream's `epitaxy-titlebar` `-ms-2 -me-2`, so the content keeps its place
  * as the row's pad grows. `cds-rest-ring` is upstream `qh`, the ring shown when focus parks on the root.
  */
-const TOOLBAR_PANELS_CLASS =
+const TOOLBAR_CLASS =
 	"cds-toolbar cds-toolbar-row cds-rest-ring cds-toolbar-line -mx-[var(--cds-toolbar-pad-block,0px)]";
-const TOOLBAR_FLUSH_CLASS = "cds-rest-ring flex items-center gap-1 pt-[var(--cds-toolbar-pad-block,0.25rem)]";
 /* Upstream `WE` gains `min-h-control` under the `inside` divider; local has no wrapper, so the lead and trail carry it. */
 const CONTROL_ROW_CLASS = "min-h-[var(--cds-h-control)]";
-const TOOLBAR_LOOK_CLASS =
-	"relative min-h-[min(var(--cds-h-control,0px)_+_2_*_var(--cds-toolbar-pad-block,0.25rem),var(--cds-toolbar-line,0px)_*_1000)] border-[color:var(--color-border-line)] border-b-[length:var(--cds-toolbar-line,0px)] pb-[calc(var(--cds-toolbar-pad-block,0.25rem)_-_var(--cds-toolbar-line,0px))]";
 
-/* Upstream `MY`'s chevron: `lu("text-secondary")`, where `lu = Hj` drops the ink under fizzy-lake panels and the ghost button's text-primary shows. */
-function chevronClass(panels: boolean): string
-{
-	return `flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r6 ${panels ? "text-primary" : "text-secondary"} transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus data-[popup-open]:bg-fill-ghost-hover`;
-}
+/* Upstream `MY`'s chevron, in the ghost button's own text-primary. */
+const CHEVRON_CLASS =
+	"flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus data-[popup-open]:bg-fill-ghost-hover";
 
 /* Upstream's `cc-lined-title-group`: gap pad-md - 6px (2 / 6), min-width 32 + h-control + gap, 8 + h-control + gap while the pills are compact. */
 /** Upstream's h2 around the title, and around the preview while the title loads. */
@@ -445,7 +439,6 @@ export function SessionTitlebar({
 {
 	const rename = useSessionRename(sessionId, data.title, data.titleIsStandIn === true);
 	const headless = sessionIsHeadless(useQuery(herdrPanesQueryOptions).data?.panes, sessionId);
-	const panels = useFizzyLake("panels");
 	const cwd = data.cwd ?? data.projectPath;
 	useSessionTitleShortcuts(
 		{
@@ -507,19 +500,11 @@ export function SessionTitlebar({
 				data-cds="Toolbar"
 				onFocus={roving.onFocus}
 				onKeyDown={roving.onKeyDown}
-				{...(panels
-					?
-						{
-							"data-cds-divider": "",
-							"data-cds-tabs-on-line": "",
-						}
-					:
-						{
-							"data-flush": "",
-						})}
+				data-cds-divider=""
+				data-cds-tabs-on-line=""
 				data-testid="session-titlebar"
 				data-perf-region="header"
-				className={`${panels ? TOOLBAR_PANELS_CLASS : `${TOOLBAR_FLUSH_CLASS} ${TOOLBAR_LOOK_CLASS}`} min-w-0`}
+				className={`${TOOLBAR_CLASS} min-w-0`}
 			>
 				<div
 					data-titlebar-lead=""
@@ -529,7 +514,7 @@ export function SessionTitlebar({
 								"data-pills-compact": "",
 							}
 						: {})}
-					className={`group/lead flex min-w-0 items-center ${panels ? CONTROL_ROW_CLASS : ""}`}
+					className={`group/lead flex min-w-0 items-center ${CONTROL_ROW_CLASS}`}
 				>
 					<SessionOriginGlyph
 						sessionId={sessionId}
@@ -607,7 +592,7 @@ export function SessionTitlebar({
 									<Tooltip content={menuTooltipLabel(rename.title)} side="bottom">
 										<MenuTrigger
 											aria-label={`More options for ${rename.title}`}
-											className={chevronClass(panels)}
+											className={CHEVRON_CLASS}
 										>
 											<ChevronDown aria-hidden className="size-4" />
 										</MenuTrigger>
@@ -704,7 +689,7 @@ export function SessionTitlebar({
 				    upstream, so they are markers here. The lifted row is the lifted-start-row container. */}
 				<div
 					data-titlebar-trail=""
-					className={`relative z-[1] epitaxy-titlebar-end ms-auto flex shrink-0 items-center gap-1 ps-[24px] code-clear-of-overlay @max-[12rem]/lifted-start-row:ps-0 draggable-none text-secondary ${panels ? `${CONTROL_ROW_CLASS} ${SESSION_TRAIL_END_CLASS}` : ""}`}
+					className={`relative z-[1] epitaxy-titlebar-end ms-auto flex shrink-0 items-center gap-1 ps-[24px] code-clear-of-overlay @max-[12rem]/lifted-start-row:ps-0 draggable-none text-secondary ${CONTROL_ROW_CLASS} ${SESSION_TRAIL_END_CLASS}`}
 				>
 					{paneToggles}
 				</div>

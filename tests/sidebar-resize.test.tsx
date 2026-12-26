@@ -15,8 +15,7 @@ import {activeSessionsQueryOptions, recentSessionsInfiniteQueryOptions} from "..
 import {installLocalStorage} from "./fake-storage";
 import {NAV_SECTIONS} from "../src/lib/nav-sections";
 import {ToastProvider} from "../src/components/toast";
-import {RESIZE_LINE_PILL, resizePillClass} from "../src/components/ui/resize-pill";
-import {PanelsOff} from "./fizzy-lake-off";
+import {resizePillClass} from "../src/components/ui/resize-pill";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
@@ -81,7 +80,7 @@ function StoreBackedSidebar()
 	return <Sidebar collapsed={collapsed} />;
 }
 
-async function renderSidebar(panelsOff = false): Promise<HTMLElement>
+async function renderSidebar(): Promise<HTMLElement>
 {
 	const queryClient = seedQueryClient();
 	const rootRoute = createRootRoute(
@@ -90,13 +89,7 @@ async function renderSidebar(panelsOff = false): Promise<HTMLElement>
 				<QueryClientProvider client={queryClient}>
 					<ToastProvider>
 						<SettingsProvider>
-							{panelsOff ? (
-								<PanelsOff>
-									<StoreBackedSidebar />
-								</PanelsOff>
-							) : (
-								<StoreBackedSidebar />
-							)}
+							<StoreBackedSidebar />
 							<Outlet />
 						</SettingsProvider>
 					</ToastProvider>
@@ -208,37 +201,7 @@ describe("sidebar resize handle", () =>
 					.split(" ")
 					.toSorted(),
 				ring: true,
-				pill: resizePillClass(RESIZE_LINE_PILL, "vertical", false),
-			},
-		);
-	});
-
-	it("shows no tooltip with panels off either", async () =>
-	{
-		const handle = await renderSidebar(true);
-		vi.useFakeTimers(
-			{
-				toFake: ["setTimeout", "clearTimeout"],
-			},
-		);
-		fireEvent.pointerEnter(handle);
-		act(() =>
-		{
-			handle.focus();
-		});
-		act(() =>
-		{
-			vi.advanceTimersByTime(1000);
-		});
-		expect(
-			{
-				tooltip: screen.queryByRole("tooltip"),
-				describedBy: handle.getAttribute("aria-describedby"),
-			},
-		).toStrictEqual(
-			{
-				tooltip: null,
-				describedBy: null,
+				pill: resizePillClass("vertical", false),
 			},
 		);
 	});

@@ -11,8 +11,7 @@ import
 	useState,
 } from "react";
 
-import {useFizzyLake} from "../../lib/fizzy-lake";
-import {RESIZE_GRIP_PILL, RESIZE_LINE_PILL, resizePillClass} from "./resize-pill";
+import {resizePillClass} from "./resize-pill";
 
 export type ResizeHandleSide = "inline-start" | "inline-end" | "top" | "bottom";
 
@@ -83,7 +82,7 @@ interface Drag
 
 /**
  * Upstream's cds ResizeHandle (shared-38 `_G`): a 12px `separator` with a focus-ring sibling and a
- * pill (the panels line `IJ`, or the grip `Tw` without panels). A drag reports cumulative deltas,
+ * pill (the line `IJ`). A drag reports cumulative deltas,
  * sets `data-dragging` and locks the body cursor; Arrow keys step 8px (Shift 32px) and Enter/Space
  * act as a click. The host's `onKeyDown` runs after these keys, so it can add Home/End or a reset.
  */
@@ -103,7 +102,6 @@ export function ResizeHandle({
 }: ResizeHandleProps)
 {
 	const vertical = orientation === "vertical";
-	const pill = useFizzyLake("panels") ? RESIZE_LINE_PILL : RESIZE_GRIP_PILL;
 	const [dragging, setDragging] = useState(false);
 	const dragRef = useRef<Drag | null>(null);
 	const callbacks = useRef(
@@ -243,11 +241,7 @@ export function ResizeHandle({
 				aria-hidden="true"
 				className={`absolute rounded-full transition-shadow duration-[60ms] group-focus-visible/resize:shadow-focus ${ringClass}`}
 			/>
-			<div
-				aria-hidden="true"
-				data-cds-part="resize-pill"
-				className={resizePillClass(pill, orientation, dragging)}
-			/>
+			<div aria-hidden="true" data-cds-part="resize-pill" className={resizePillClass(orientation, dragging)} />
 		</div>
 	);
 }

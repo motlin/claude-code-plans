@@ -1550,7 +1550,7 @@ describe("WorkingMarker", () =>
 			ink: "text-secondary",
 		},
 		{
-			parts: ["panels", "type"] as const,
+			parts: ["type"] as const,
 			ink: "text-ink-muted",
 		},
 	])("inks the stats and separator $ink at rest (fizzy-lake parts $parts), as upstream's KH()", ({parts, ink}) =>

@@ -1,6 +1,6 @@
 /**
- * Upstream's titlebar trail controls, ghost icon-only cds Buttons: the control-token square (24px default, 28px
- * comfortable on a fine pointer under panels, 32px comfortable otherwise) at the density radius, primary ink,
+ * Upstream's titlebar trail controls, ghost icon-only cds Buttons: the control-token square (28px on a fine
+ * pointer, 32px otherwise) at the density radius, primary ink,
  * ghost-selected with primary ink when pressed, and a squish on press. Under fizzy-lake `color` the paint is the
  * ghost-button hover for hover and press alike, and only box-shadow transitions (upstream bcb2865eb1).
  */
@@ -9,22 +9,16 @@ export const TITLEBAR_ICON_BUTTON_CLASS =
 
 /**
  * The session header's inline insets: sidebar clearance at the start, relative to the tile inset, and the end clearance
- * as `--session-header-end` (16px, 12px from sm; line mode's per-edge scrollbar lane in globals.css). Without panels
- * the header pads its own end. Under panels the titlebar's trail takes the clearance (`SESSION_TRAIL_END_CLASS`), like
- * upstream's `pe-[var(--rail-row-end)]` row inside an unpadded `epitaxy-titlebar`, so the toolbar box and its hairline
- * reach the column's end edge while the trail buttons stay put.
+ * as `--session-header-end` (16px, 12px from sm; line mode's per-edge scrollbar lane in globals.css). The titlebar's
+ * trail takes the end clearance (`SESSION_TRAIL_END_CLASS`), like upstream's `pe-[var(--rail-row-end)]` row inside an
+ * unpadded `epitaxy-titlebar`, so the toolbar box and its hairline reach the column's end edge while the trail buttons
+ * stay put.
  */
-export function sessionLiftedHeaderClass(panels: boolean): string
-{
-	const insets = "ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem]";
-	return panels ? insets : `${insets} pe-[var(--session-header-end)]`;
-}
+export const SESSION_LIFTED_HEADER_CLASS =
+	"ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem]";
 
 /** Session chrome sits above its scrollport with the lifted header's inline insets. */
-export function sessionStickyHeaderClass(panels: boolean): string
-{
-	return `relative z-10 shrink-0 bg-surface-2 ${sessionLiftedHeaderClass(panels)}`;
-}
+export const SESSION_STICKY_HEADER_CLASS = `relative z-10 shrink-0 bg-surface-2 ${SESSION_LIFTED_HEADER_CLASS}`;
 
 /** The environment icon's slot before the session title, 6px clear of the title's text. */
 export const ORIGIN_SLOT_CLASS = "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5";
@@ -39,5 +33,5 @@ export const TITLE_TEXT_START_CLASS =
 /** Upstream's `span[data-slot=title-preview]`: the title's text classes without the button chrome. */
 export const TITLE_PREVIEW_CLASS = "truncate text-body font-control-regular text-primary select-none";
 
-/** The titlebar trail's end clearance under panels; 0 outside a session header. */
+/** The titlebar trail's end clearance; 0 outside a session header. */
 export const SESSION_TRAIL_END_CLASS = "pe-[var(--session-header-end,0px)]";

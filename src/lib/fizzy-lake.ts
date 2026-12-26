@@ -1,36 +1,25 @@
 import {createContext, useContext} from "react";
 
 /*
- * Upstream's fizzy-lake rollout (GrowthBook `fizzy_lake_rollout`), which renders
- * `html[data-cds-fizzy-lake="color panels type"]` on the live account:
+ * What is left of upstream's fizzy-lake rollout (GrowthBook `fizzy_lake_rollout`). Upstream has made it all the base
+ * look; locally the `panels` part is folded into the base too, and these two parts still key on the attribute:
  * - `color`: the rollout colour tokens.
- * - `panels`: the flat panel look (unconditional now: upstream retired `data-flat-look`, 2026-11-21).
- *   Its smaller control sizes apply on a fine pointer only.
  * - `type`: the type-led Settings rows (upstream `B("type")` in c0db37792 `on()`). Upstream
  *   retired its transcript uses (cds-type-experiment-gate live check, 2026-11-21): row cuts and
  *   the flat reply prose are unconditional.
  * Local follows the whole rollout (upstream-sync Q1, 2026-11-02); drop a part here to
  * fall back to the pre-rollout look for it.
  */
-export type FizzyLakePart = "color" | "panels" | "type";
+export type FizzyLakePart = "color" | "type";
 
-export const FIZZY_LAKE_PARTS: readonly FizzyLakePart[] = ["color", "panels", "type"];
+export const FIZZY_LAKE_PARTS: readonly FizzyLakePart[] = ["color", "type"];
 
 /** The `data-cds-fizzy-lake` value on `<html>`; omitted when no part is on. */
 export const FIZZY_LAKE_ATTRIBUTE: string | undefined =
 	FIZZY_LAKE_PARTS.length === 0 ? undefined : FIZZY_LAKE_PARTS.join(" ");
 
 export const FIZZY_LAKE_COLOR = FIZZY_LAKE_PARTS.includes("color");
-export const FIZZY_LAKE_PANELS = FIZZY_LAKE_PARTS.includes("panels");
 export const FIZZY_LAKE_TYPE = FIZZY_LAKE_PARTS.includes("type");
-
-/*
- * Upstream `sF`: panels control sizes (28px comfortable controls, toolbar icon box and
- * strip, the flat-look row heights) sit inside this media query, so a coarse device keeps
- * the classic 32px controls. Any JS mirror takes its touch flag from TOUCH_QUERY.
- */
-export const FIZZY_LAKE_PANELS_FINE_POINTER_QUERY =
-	"(hover: hover) and (pointer: fine), (hover: hover) and (pointer: none)";
 
 /* Upstream's `Y3` context; a subtree can provide its own parts (`experimental.fizzyLake.parts`). */
 export const FizzyLakeContext = createContext<readonly FizzyLakePart[]>(FIZZY_LAKE_PARTS);

@@ -66,7 +66,7 @@ describe("dialog bodies under a header band", () =>
 			sources()
 				.filter(
 					({source}) =>
-						source.includes("useDialogBandBodyClass()") && !source.includes("${DIALOG_BODY_CLASS}"),
+						source.includes("DIALOG_BAND_BODY_CLASS}") && !source.includes("${DIALOG_BODY_CLASS}"),
 				)
 				.map(({file}) => file),
 		).toStrictEqual([]);
