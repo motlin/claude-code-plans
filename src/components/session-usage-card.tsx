@@ -3,10 +3,8 @@ import {useNavigate} from "@tanstack/react-router";
 import {type ReactNode, useContext, useEffect, useId, useRef, useState} from "react";
 
 import {useIsOverflowing} from "../hooks/use-is-overflowing";
-import {useTimedFlag} from "../hooks/use-timed-flag";
 import {sessionQueryKeys, sessionUsageStatsQueryOptions} from "../lib/api/sessions";
 import {usagePeriodQueryOptions, usageQueryOptions} from "../lib/api/usage";
-import {writeClipboardText} from "../lib/clipboard";
 import {formatResetLabel, WEEKLY_LABEL} from "../lib/composer-state";
 import {formatModelName} from "../lib/model-name";
 import
@@ -24,16 +22,13 @@ import
 	type UsageReportWindow,
 } from "../lib/session-usage-stats";
 import {type UsageSummary, type UsageVariant, type UsageWindow, usageVariant} from "../lib/usage";
-import {GhostCopyButton} from "./session-status-card";
+import {CardChoiceMenu, ReportCardHeader, ShowMoreButton} from "./report-card-parts";
 import {cdsButtonClass} from "./ui/cds-button";
 import {DisabledReason} from "./ui/disabled-reason";
-import {Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger} from "./ui/menu";
 import {Tooltip} from "./ui/tooltip";
 import {TranscriptRevisionContext} from "./transcript-revision-context";
 import {UsageMeter} from "./usage-limit-row";
 
-/** How long the Copy report button shows "Copied" with a check. */
-const COPIED_MS = 1200;
 /** Upstream's `JB`: attribution rows shown before "Show N more". */
 const VISIBLE_ROWS = 5;
 /** Upstream's `Zg` label for the five-hour window (the composer chin says "Session limit" instead). */
@@ -805,59 +800,16 @@ function ShareRows({rows, tagged}: {rows: readonly ShareRow[]; tagged: boolean})
 				<ShareRowView key={row.id} row={row} tagged={tagged} />
 			))}
 			{(hidden > 0 || (expanded && rows.length > VISIBLE_ROWS)) && (
-				<button
-					type="button"
-					aria-expanded={expanded}
-					className={`${cdsButtonClass("ghost", "sm")} -ms-1.5 self-start`}
-					onClick={() =>
+				<ShowMoreButton
+					expanded={expanded}
+					hidden={hidden}
+					onToggle={() =>
 					{
 						setExpanded((open) => !open);
 					}}
-				>
-					{expanded ? "Show less" : `Show ${hidden} more`}
-				</button>
+				/>
 			)}
 		</div>
-	);
-}
-
-/** Upstream's header picker (`D`): a ghost trigger reading the current choice over a radio menu. */
-function ScopePicker<Value extends string>({
-	label,
-	options,
-	value,
-	onPick,
-}: {
-	label: string;
-	options: readonly (readonly [Value, string])[];
-	value: Value;
-	onPick: (value: Value) => void;
-})
-{
-	const [open, setOpen] = useState(false);
-	const current = options.find(([option]) => option === value)?.[1];
-	return (
-		<Menu open={open} onOpenChange={setOpen}>
-			<MenuTrigger aria-label={label} className={cdsButtonClass("ghost", "sm")}>
-				{current}
-			</MenuTrigger>
-			<MenuContent side="bottom" align="end">
-				<MenuRadioGroup
-					value={value}
-					onValueChange={(next: Value) =>
-					{
-						setOpen(false);
-						onPick(next);
-					}}
-				>
-					{options.map(([option, optionLabel]) => (
-						<MenuRadioItem key={option} value={option}>
-							{optionLabel}
-						</MenuRadioItem>
-					))}
-				</MenuRadioGroup>
-			</MenuContent>
-		</Menu>
 	);
 }
 
@@ -939,13 +891,13 @@ function AttributionSection({
 				<div className="flex items-center justify-between gap-1.25">
 					<span className="text-primary min-w-0">What’s using your usage limits?</span>
 					<div className="flex items-center gap-0.75 shrink-0">
-						<ScopePicker
+						<CardChoiceMenu
 							label="Contribution scope"
 							options={SCOPES.map((option) => [option, SCOPE_LABEL[option]] as const)}
 							value={scope}
 							onPick={setScope}
 						/>
-						<ScopePicker
+						<CardChoiceMenu
 							label="Filter sources by category"
 							options={[
 								["all", "All"],
@@ -1040,7 +992,6 @@ export function SessionUsageCard({
 	onNewSession,
 }: SessionUsageCardProps)
 {
-	const [copied, showCopied] = useTimedFlag(COPIED_MS);
 	const windows = planWindows(usage);
 	const sessionUsage = stats?.usage ?? {};
 	const result = stats?.result ?? null;
@@ -1048,9 +999,8 @@ export function SessionUsageCard({
 	const hasModels = Object.keys(sessionUsage).length > 0;
 	const nowMs = Date.now();
 	const loadingWithNone = usageLoading && windows.length === 0;
-	const copyReport = () =>
-	{
-		const report = usageReport(
+	const report = () =>
+		usageReport(
 			{
 				generatedAt: new Date().toISOString(),
 				userAgent: navigator.userAgent,
@@ -1069,11 +1019,6 @@ export function SessionUsageCard({
 							},
 			},
 		);
-		void writeClipboardText(report).then((ok) =>
-		{
-			if (ok) showCopied();
-		});
-	};
 	const attribution = stats?.attribution;
 	return (
 		<div
@@ -1086,17 +1031,7 @@ export function SessionUsageCard({
 				<>
 					{showPlan && (
 						<div className="flex flex-col gap-md">
-							<span className="flex items-center justify-between text-footnote text-primary pb-xs">
-								Usage
-								{!loadingWithNone && (
-									<GhostCopyButton
-										size="base"
-										copied={copied}
-										label="Copy report"
-										onCopy={copyReport}
-									/>
-								)}
-							</span>
+							<ReportCardHeader title="Usage" report={loadingWithNone ? null : report} />
 							{loadingWithNone ? (
 								<span className="text-footnote text-muted-as-secondary">Loading usage…</span>
 							) : (

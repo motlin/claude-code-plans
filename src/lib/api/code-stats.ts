@@ -1,4 +1,6 @@
+import {queryOptions} from "@tanstack/react-query";
 import {z} from "zod";
+import {apiFetch} from "./client";
 
 const ModelUsageSchema = z.strictObject(
 	{
@@ -71,3 +73,12 @@ export const CodeStatsSchema = z.strictObject(
 
 export type CodeStats = z.infer<typeof CodeStatsSchema>;
 export type ModelUsage = z.infer<typeof ModelUsageSchema>;
+
+/** The `/stats` card's payload: upstream's `["epitaxy","code-stats"]` query, five minutes stale. */
+export const codeStatsQueryOptions = queryOptions(
+	{
+		queryKey: ["code-stats"] as const,
+		queryFn: async () => apiFetch("/api/code-stats", CodeStatsSchema),
+		staleTime: 300_000,
+	},
+);

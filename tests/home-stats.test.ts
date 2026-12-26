@@ -12,7 +12,6 @@ import
 {
 	computeHomeStats,
 	formatPeakHour,
-	formatTokenCount,
 	mergeStatsCacheTokens,
 	UsageCollector,
 	type HomeStatsDay,
@@ -306,16 +305,6 @@ describe("formatters", () =>
 	it("formats the peak hour on a 12-hour clock", () =>
 	{
 		expect([0, 9, 12, 23].map(formatPeakHour)).toStrictEqual(["12 AM", "9 AM", "12 PM", "11 PM"]);
-	});
-
-	it("formats token counts compactly", () =>
-	{
-		expect([950, 4600, 1_250_000, 3_400_000_000].map(formatTokenCount)).toStrictEqual([
-			"950",
-			"4.6K",
-			"1.3M",
-			"3.4B",
-		]);
 	});
 });
 

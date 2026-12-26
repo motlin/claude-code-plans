@@ -508,6 +508,7 @@ describe("formatTokenCount rollover (upstream vj)", () =>
 			formatTokenCount(999),
 			formatTokenCount(12_345),
 			formatTokenCount(1_000),
-		]).toStrictEqual(["412K", "1.2M", "999", "12.3K", "1K"]);
+			formatTokenCount(3_400_000_000),
+		]).toStrictEqual(["412K", "1.2M", "999", "12.3K", "1K", "3.4B"]);
 	});
 });

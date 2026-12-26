@@ -1,6 +1,6 @@
 import type {ReactNode} from "react";
 
-import {formatTokenCount} from "../lib/home-stats";
+import {formatTokenCount} from "../lib/composer-state";
 import {formatModelName} from "../lib/model-name";
 import {formatUsd, type SessionCostState} from "../lib/session-cost";
 import {formatDuration} from "../lib/format-duration";

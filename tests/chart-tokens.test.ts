@@ -23,6 +23,10 @@ const CHART_TOKENS = [
 	"--chart-categorical-6",
 	"--chart-categorical-7",
 	"--chart-categorical-8",
+	"--chart-sequential-2",
+	"--chart-sequential-3",
+	"--chart-sequential-4",
+	"--chart-sequential-6",
 	"--chart-status-good",
 	"--chart-status-warning",
 	"--chart-status-serious",
@@ -68,6 +72,22 @@ const DARK_CATEGORICAL = categorical([
 	"#eb6263",
 ]);
 
+/* The /stats heatmap's levels: blue-200/300/400/600, reversed in dark. */
+const LIGHT_SEQUENTIAL =
+{
+	"--chart-sequential-2": "#9dc8f7",
+	"--chart-sequential-3": "#6aabf1",
+	"--chart-sequential-4": "#338ced",
+	"--chart-sequential-6": "#1757ac",
+} as const;
+const DARK_SEQUENTIAL =
+{
+	"--chart-sequential-2": "#1757ac",
+	"--chart-sequential-3": "#2370cd",
+	"--chart-sequential-4": "#338ced",
+	"--chart-sequential-6": "#9dc8f7",
+} as const;
+
 function tokens(selector: string): Record<string, string | null>
 {
 	const body = block(selector);
@@ -86,6 +106,7 @@ describe("chart tokens", () =>
 				"--chart-muted": "#c2c2c2",
 				"--chart-reference-tint": "hsl(from var(--chart-reference) h s l / 15%)",
 				...LIGHT_CATEGORICAL,
+				...LIGHT_SEQUENTIAL,
 				...STATUS,
 			},
 		);
@@ -99,6 +120,7 @@ describe("chart tokens", () =>
 				"--chart-muted": "#5e5e5e",
 				"--chart-reference-tint": "hsl(from var(--chart-reference) h s l / 15%)",
 				...DARK_CATEGORICAL,
+				...DARK_SEQUENTIAL,
 				...STATUS,
 			},
 		);

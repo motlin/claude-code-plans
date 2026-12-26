@@ -992,6 +992,11 @@ html[data-interface-font="dyslexic"]
 	--chart-categorical-6: #008a17;
 	--chart-categorical-7: #6a4ce2;
 	--chart-categorical-8: #ec4647;
+	/* sequential (the /stats heatmap): blue-200, 300, 400 and 600 of the same ramp, reversed in dark. */
+	--chart-sequential-2: #9dc8f7;
+	--chart-sequential-3: #6aabf1;
+	--chart-sequential-4: #338ced;
+	--chart-sequential-6: #1757ac;
 	--chart-status-good: #0aac23;
 	--chart-status-warning: #fbb315;
 	--chart-status-serious: #f18a59;
@@ -1285,6 +1290,11 @@ html[data-interface-font="dyslexic"]
 	--chart-categorical-6: #0aac23;
 	--chart-categorical-7: #9887ef;
 	--chart-categorical-8: #eb6263;
+	/* sequential (the /stats heatmap): blue-200, 300, 400 and 600 of the same ramp, reversed in dark. */
+	--chart-sequential-2: #1757ac;
+	--chart-sequential-3: #2370cd;
+	--chart-sequential-4: #338ced;
+	--chart-sequential-6: #9dc8f7;
 	--chart-status-good: #0aac23;
 	--chart-status-warning: #fbb315;
 	--chart-status-serious: #f18a59;

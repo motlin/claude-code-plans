@@ -207,19 +207,6 @@ export function formatPeakHour(hour: number): string
 	return `${clock} ${suffix}`;
 }
 
-const COMPACT = new Intl.NumberFormat(
-	"en-US",
-	{
-		notation: "compact",
-		maximumFractionDigits: 1,
-	},
-);
-
-export function formatTokenCount(tokens: number): string
-{
-	return COMPACT.format(tokens);
-}
-
 /** The fields of `~/.claude/stats-cache.json` the card reads. */
 export interface StatsCacheTokens
 {

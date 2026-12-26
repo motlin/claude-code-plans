@@ -527,6 +527,13 @@ const LiveSessionUsageCard = lazy(async () =>
 		default: module.LiveSessionUsageCard,
 	})),
 );
+// The `/stats` card loads when a session first shows one.
+const LiveStatsCard = lazy(async () =>
+	import("./stats-card").then((module) => (
+	{
+		default: module.LiveStatsCard,
+	})),
+);
 // The "Rewind to this message?" confirm loads when a rewind first needs it.
 const RewindConfirm = lazy(async () =>
 	import("./rewind-confirm").then((module) => (
@@ -2412,18 +2419,32 @@ function SessionView({
 	const usageCardOnCompact = usageCardCompact.kind === "hidden" ? undefined : compactFromRail;
 	const renderClientRowCard = useCallback(
 		(row: ClientRow) =>
-			row.kind === "status" ? (
-				<LiveSessionStatusCard sessionId={sessionId} />
-			) : (
-				<Suspense fallback={null}>
-					<LiveSessionUsageCard
-						sessionId={sessionId}
-						onCompact={usageCardOnCompact}
-						compactDisabledReason={usageCardCompactReason}
-						onNewSession={coldResumeNewSession}
-					/>
-				</Suspense>
-			),
+		{
+			switch (row.kind)
+			{
+				case "status":
+					return <LiveSessionStatusCard sessionId={sessionId} />;
+				case "usage":
+					return (
+						<Suspense fallback={null}>
+							<LiveSessionUsageCard
+								sessionId={sessionId}
+								onCompact={usageCardOnCompact}
+								compactDisabledReason={usageCardCompactReason}
+								onNewSession={coldResumeNewSession}
+							/>
+						</Suspense>
+					);
+				case "stats":
+					return (
+						<Suspense fallback={null}>
+							<LiveStatsCard />
+						</Suspense>
+					);
+				default:
+					return assertNever(row.kind);
+			}
+		},
 		[sessionId, usageCardOnCompact, usageCardCompactReason, coldResumeNewSession],
 	);
 	const sendErrorRecoveryPrompt = liveHerdrPrompt.send;

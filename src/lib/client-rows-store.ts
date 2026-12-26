@@ -7,7 +7,7 @@ import {useCallback, useSyncExternalStore} from "react";
  * Locally they sit after the transcript line that was last when they were sent (`afterUuid`), so later
  * turns draw below them; a null or vanished anchor draws them at the end.
  */
-export type ClientRowKind = "status" | "usage";
+export type ClientRowKind = "status" | "usage" | "stats";
 
 export interface ClientRow
 {
