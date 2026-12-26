@@ -405,6 +405,8 @@ interface ComposerProps
 	 * (the session composer registers its attach through ChatFileDropContext).
 	 */
 	dropScope?: "page" | "chat-panel";
+	/** Upstream's isPlanApproval: the chat tile's drop zone is off while a plan waits for approval. */
+	planApprovalPending?: boolean;
 	deliveryHint?: string | undefined;
 	/** Mode / model / effort / usage readouts; the chin stays empty without them. */
 	chin?: ComposerState | undefined;
@@ -1214,6 +1216,7 @@ export function Composer({
 	stopAskedAt = null,
 	disabled = false,
 	dropScope = "page",
+	planApprovalPending = false,
 	deliveryHint,
 	chin,
 	usageContext,
@@ -3533,12 +3536,12 @@ export function Composer({
 	useEffect(() =>
 	{
 		// Upstream's attachmentsLocked: the tile's drop zone is disabled until the uploads in flight settle.
-		if (!chatPanelDrop || uploading || registerChatDrop === null) return undefined;
+		if (!chatPanelDrop || planApprovalPending || uploading || registerChatDrop === null) return undefined;
 		return registerChatDrop((files) =>
 		{
 			dropFromChatPanel(files);
 		});
-	}, [chatPanelDrop, uploading, registerChatDrop]);
+	}, [chatPanelDrop, planApprovalPending, uploading, registerChatDrop]);
 
 	function handlePaste(e: React.ClipboardEvent)
 	{

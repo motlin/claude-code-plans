@@ -415,12 +415,12 @@ describe("Composer attachments", () =>
 		);
 	});
 
-	it("hands a chat-panel composer's attach to the chat tile's drop zone instead of the page scrim, except while an upload is pending", async () =>
+	it("hands a chat-panel composer's attach to the chat tile's drop zone instead of the page scrim, except while a plan approval or an upload is pending", async () =>
 	{
 		const pending = deferUploads();
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
-		const {unmount} = render(
+		const composerWith = (planApprovalPending: boolean) => (
 			<QueryClientProvider client={queryClient}>
 				<ToastContext.Provider value={toasts}>
 					<ChatFileDropContext.Provider value={registerChatDrop}>
@@ -431,11 +431,15 @@ describe("Composer attachments", () =>
 							{
 							}}
 							dropScope="chat-panel"
+							planApprovalPending={planApprovalPending}
 						/>
 					</ChatFileDropContext.Provider>
 				</ToastContext.Provider>
-			</QueryClientProvider>,
+			</QueryClientProvider>
 		);
+		const {rerender, unmount} = render(composerWith(true));
+		const registeredWhilePlanWaits = chatDropHandlers.length;
+		rerender(composerWith(false));
 
 		const pageDragNotPrevented = fireEvent.dragOver(
 			document.body,
@@ -469,6 +473,7 @@ describe("Composer attachments", () =>
 			{
 				pageDragNotPrevented,
 				scrim,
+				registeredWhilePlanWaits,
 				registered,
 				registeredWhilePending,
 				registeredAfterUpload,
@@ -479,6 +484,7 @@ describe("Composer attachments", () =>
 			{
 				pageDragNotPrevented: true,
 				scrim: null,
+				registeredWhilePlanWaits: 0,
 				registered: 1,
 				registeredWhilePending: 0,
 				registeredAfterUpload: 1,

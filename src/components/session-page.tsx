@@ -1161,14 +1161,15 @@ function SessionView({
 		}),
 		[turnActive, sessionId, transcript.records, openSettings],
 	);
+	// The CLI writes ExitPlanMode to the JSONL only once it is answered, so the hook's docked plan counts too.
+	const planApprovalPending = dockedPlan !== null || pendingCall?.name === "ExitPlanMode";
 	// Upstream lets the user comment on the plan in plan mode or while a plan waits for approval.
 	useRegisterPlanPane(
 		data.planFilename,
 		planModel,
 		{
 			sessionId,
-			commentsEnabled:
-				composerChin.mode?.id === "plan" || dockedPlan !== null || pendingCall?.name === "ExitPlanMode",
+			commentsEnabled: composerChin.mode?.id === "plan" || planApprovalPending,
 		},
 	);
 	// The CLI hides its own /fast for a third-party provider or CLAUDE_CODE_DISABLE_FAST_MODE; a policy block still lists it.
@@ -3358,6 +3359,9 @@ function SessionView({
 																					variant="session"
 																					draftKey={sessionId}
 																					dropScope="chat-panel"
+																					planApprovalPending={
+																						planApprovalPending
+																					}
 																					onSend={(
 																						prompt,
 																						launchOptions,
