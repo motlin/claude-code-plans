@@ -214,6 +214,14 @@ function pinnedSessions(count: number)
 	);
 }
 
+/** Each header's `data-no-row` in the section, its own first: "" when it shows no rows, null otherwise. */
+function noRowMarks(section: HTMLElement | null): (string | null)[]
+{
+	return [...(section?.querySelectorAll("[data-sidebar-group-label]") ?? [])].map((label) =>
+		label.getAttribute("data-no-row"),
+	);
+}
+
 function pinnedSection(container: HTMLElement): HTMLElement
 {
 	const section = container.querySelector('[data-testid="sidebar-pinned"]');
@@ -422,14 +430,28 @@ describe("sidebar Pinned section", () =>
 		const section = pinnedSection(container);
 		const toggle = section.querySelector("[data-group-toggle]");
 		if (!(toggle instanceof HTMLElement)) throw new Error("no Pinned toggle");
+		const whileExpanded = noRowMarks(section);
 		fireEvent.click(toggle);
 
 		await waitFor(() =>
 		{
 			expect(rowTitles(section)).toEqual([]);
 		});
-		expect(readSidebarState().collapsedGroups).toEqual(["routines", "pinned"]);
-		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(
+			{
+				collapsedGroups: readSidebarState().collapsedGroups,
+				expanded: toggle.getAttribute("aria-expanded"),
+				whileExpanded,
+				whileCollapsed: noRowMarks(section),
+			},
+		).toStrictEqual(
+			{
+				collapsedGroups: ["routines", "pinned"],
+				expanded: "false",
+				whileExpanded: [null],
+				whileCollapsed: [""],
+			},
+		);
 	});
 
 	it("caps Pinned at 20 rows and pages it 20 at a time with Show more", async () =>
@@ -933,6 +955,7 @@ describe("sidebar Scheduled section", () =>
 			label: section?.querySelector("[data-group-name]")?.textContent,
 			expanded: scheduledToggle(container).getAttribute("aria-expanded"),
 			rowless: section?.querySelector("[data-sidebar-group-label]")?.hasAttribute("data-rowless"),
+			noRow: noRowMarks(section),
 			rows: scheduledRowNames(container),
 			afterPinned: pinnedSection(container).nextElementSibling === section,
 		};
@@ -943,6 +966,7 @@ describe("sidebar Scheduled section", () =>
 		const expanded =
 		{
 			expanded: scheduledToggle(container).getAttribute("aria-expanded"),
+			noRow: noRowMarks(section),
 			rows: scheduledRowNames(container),
 			href: link?.getAttribute("href"),
 			tail: tail?.textContent,
@@ -975,12 +999,14 @@ describe("sidebar Scheduled section", () =>
 					label: "Scheduled",
 					expanded: "false",
 					rowless: true,
+					noRow: [""],
 					rows: [],
 					afterPinned: true,
 				},
 				expanded:
 				{
 					expanded: "true",
+					noRow: [null],
 					rows: ["Routine cron Running"],
 					href: "/session/w1/source/record-cron",
 					tail: "Every day at 9:00 AM",
@@ -1136,6 +1162,7 @@ describe("sidebar Scheduled section", () =>
 			),
 		]);
 		const collapsed = scheduledRowNames(container);
+		const collapsedNoRow = noRowMarks(scheduledSection(container));
 
 		fireEvent.click(scheduledToggle(container));
 		const firstPage = scheduledRowNames(container).length;
@@ -1160,6 +1187,7 @@ describe("sidebar Scheduled section", () =>
 		expect(
 			{
 				collapsed,
+				collapsedNoRow,
 				firstPage,
 				allRows,
 				afterShowLess: scheduledRowNames(container).length,
@@ -1167,6 +1195,7 @@ describe("sidebar Scheduled section", () =>
 		).toStrictEqual(
 			{
 				collapsed: ["Routine open Running"],
+				collapsedNoRow: [null],
 				firstPage: 20,
 				allRows: 22,
 				afterShowLess: 20,
@@ -1327,6 +1356,12 @@ describe("sidebar Scheduled section", () =>
 		const groupBy = await openSubmenu(/^Group by/);
 		choose(groupBy, "Status");
 		const byStatus = rows();
+		fireEvent.click(scheduledSection(container)!.querySelectorAll("[data-group-toggle]")[1]!);
+		const workingFolded =
+		{
+			rows: rows(),
+			noRow: noRowMarks(scheduledSection(container)),
+		};
 		await closeSubmenu(groupBy);
 		fireEvent.click(
 			screen.getByRole(
@@ -1369,6 +1404,7 @@ describe("sidebar Scheduled section", () =>
 				top,
 				byName,
 				byStatus,
+				workingFolded,
 				showItems,
 				metadataDisabled: metadata.getAttribute("aria-disabled"),
 				metadataReason,
@@ -1380,6 +1416,11 @@ describe("sidebar Scheduled section", () =>
 				top: ["Group byNone", "Sort byLast updated", "Show", "New section", "Reset to defaults", "View all"],
 				byName: ["Scheduled", "Routine a", "Routine b", "Routine c Running"],
 				byStatus: ["Scheduled", "Working", "Routine c Running", "Idle", "Routine a", "Routine b"],
+				workingFolded:
+				{
+					rows: ["Scheduled", "Working", "Idle", "Routine a", "Routine b"],
+					noRow: [null, "", null],
+				},
 				showItems: ["Metadata", "Scheduled"],
 				metadataDisabled: "true",
 				metadataReason: "Metadata is shown for sessions only.",

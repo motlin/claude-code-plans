@@ -145,6 +145,7 @@ export function ScheduledSubList({
 			<div
 				data-sidebar-group-label
 				data-rowless={expanded || holdsOpenRow(group.sorted) ? undefined : ""}
+				data-no-row={expanded || holdsOpenRow(group.sorted) ? undefined : ""}
 				className={SECTION_LABEL_CLASS}
 			>
 				<ScheduledHeaderContextMenu unreadIds={unreadIds} sectionKeys={sectionKeys}>
@@ -176,6 +177,7 @@ export function ScheduledSubList({
 							<div
 								data-sidebar-group-label
 								data-rowless={subgroupExpanded || holdsOpenRow(subgroup.sorted) ? undefined : ""}
+								data-no-row={subgroupExpanded || holdsOpenRow(subgroup.sorted) ? undefined : ""}
 								className={SECTION_LABEL_CLASS}
 							>
 								<SectionToggle

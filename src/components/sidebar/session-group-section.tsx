@@ -650,6 +650,7 @@ export function GroupSection({
 				data-sidebar-group-label
 				data-drop-hot={dropHot ? "" : undefined}
 				data-rowless={expanded || openRows.length > 0 ? undefined : ""}
+				data-no-row={expanded || openRows.length > 0 ? undefined : ""}
 				className={SECTION_LABEL_CLASS}
 			>
 				{customGroupId === null ? (

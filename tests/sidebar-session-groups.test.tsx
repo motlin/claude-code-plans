@@ -755,7 +755,7 @@ describe("sidebar SessionGroups", () =>
 		expect(readSidebarState().collapsedGroups).toEqual(["routines"]);
 	});
 
-	// Upstream `SH`/`sP`: a collapsed header is `data-rowless` and carries `[data-group-badge]` with the most urgent hidden state.
+	// Upstream `SH`/`sP`: a collapsed header is `data-rowless` and `data-no-row`, and carries `[data-group-badge]` with the most urgent hidden state.
 	// Upstream `tF`: a Status or Date bucket (`onlyBlocked`) marks only awaiting rows, and no header marks running ones.
 	it("badges a collapsed section with its hidden rows' most urgent state, naming failed sessions, and a Status bucket only when awaiting", async () =>
 	{
@@ -860,6 +860,7 @@ describe("sidebar SessionGroups", () =>
 			const badge = label.querySelector("[data-group-toggle] > [data-group-badge]");
 			return {
 				rowless: label.getAttribute("data-rowless"),
+				noRow: label.getAttribute("data-no-row"),
 				// Upstream always keeps one stack gap under the label, rowless or not.
 				rowlessGap: label.classList.contains("mb-[var(--sb-row-stack-gap)]"),
 				badgeClass: badge?.getAttribute("class") ?? null,
@@ -872,6 +873,7 @@ describe("sidebar SessionGroups", () =>
 		expect(snapshot("state-done")).toEqual(
 			{
 				rowless: null,
+				noRow: null,
 				rowlessGap: true,
 				badgeClass: null,
 				badge: [],
@@ -886,6 +888,7 @@ describe("sidebar SessionGroups", () =>
 		const unbadged =
 		{
 			rowless: "",
+			noRow: "",
 			rowlessGap: true,
 			badgeClass: null,
 			badge: [],
