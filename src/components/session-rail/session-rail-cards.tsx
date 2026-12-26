@@ -1,6 +1,6 @@
 import {useQueries, useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {type Ref, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import
 {
 	AppWindow,
@@ -42,7 +42,7 @@ import {requestFileOpen} from "../../lib/file-open-requests";
 import {gitHubBranchUrl} from "../../lib/git-branch";
 import {formatCount} from "../../lib/pluralize";
 import {useConnectorsRoom, useRememberedConnectors} from "../../lib/rail-no-connectors";
-import {useHoldNonzero} from "../../lib/use-hold-nonzero";
+import {useFirstWindow, useHoldNonzero} from "../../lib/use-hold-nonzero";
 import
 {
 	type ConnectorRow,
@@ -51,6 +51,14 @@ import
 	connectorRows,
 	connectorsSummary,
 } from "../../lib/session-rail-connectors";
+import
+{
+	PR_ENTRIES_RECORD_DEBOUNCE_MS,
+	PR_ENTRIES_RESERVE_MAX_MS,
+	railPrEntriesSplit,
+	readRailPrEntriesHeight,
+	recordRailPrEntriesHeight,
+} from "../../lib/session-rail-store";
 import type {OutputFile} from "../../lib/session-outputs";
 import {loopCronChip, loopNextRunText, loopsByNextRun, loopTitle, type SessionLoop} from "../../lib/routines";
 import {goalTurnsSummary, type SessionGoal} from "../../lib/session-goal";
@@ -85,6 +93,7 @@ import {Skeleton} from "../ui/skeleton";
 import {openInFinderWithToast} from "../open-in-finder-with-toast";
 import {useMenuOpensOnContextMenu} from "../ui/use-menu-opens-on-context-menu";
 import {RailChangesPrRow, RailChangesRow} from "./rail-changes-row";
+import {RailPrEntriesReserve} from "./rail-pr-entries-reserve";
 import
 {
 	ENVIRONMENT_MENU_BUTTON_CLASS,
@@ -151,10 +160,10 @@ export interface SessionRailInputs
 /** Upstream lists four background tasks before its Show more row. */
 const BACKGROUND_TASKS_SHOWN = 4;
 
-function Rows({children}: {children: React.ReactNode})
+function Rows({children, ref}: {children: React.ReactNode; ref?: Ref<HTMLDivElement>})
 {
 	return (
-		<div data-testid="rail-rows" className="flex flex-col">
+		<div ref={ref} data-testid="rail-rows" className="flex flex-col">
 			{children}
 		</div>
 	);
@@ -856,6 +865,7 @@ function ChangesBody({
 	branch,
 	repoName,
 	peers,
+	bodyRef,
 }: {
 	pr: NonNullable<SessionDetailData["pr"]> | null;
 	prStatus: PrStatus | null;
@@ -864,6 +874,7 @@ function ChangesBody({
 	/** The cwd's repository, named only when the session has others. */
 	repoName: string | undefined;
 	peers: readonly PeerChanges[];
+	bodyRef: Ref<HTMLDivElement>;
 })
 {
 	const host = usePaneHost();
@@ -874,7 +885,7 @@ function ChangesBody({
 		host.openPane("changes");
 	};
 	return (
-		<Rows>
+		<Rows ref={bodyRef}>
 			{prUrl !== undefined && prNumber !== undefined ? (
 				<RailChangesPrRow
 					url={prUrl}
@@ -911,16 +922,69 @@ function ChangesBody({
 	);
 }
 
+/**
+ * Upstream's `Ii`: once the diff has settled, the Changes card body's height is recorded after it has held still for
+ * 1000ms, for the next load's reserve. A session with no Changes card records 0; a folded card records nothing.
+ */
+function useRecordPrEntriesHeight(
+	sessionId: string,
+	settled: boolean,
+	empty: boolean,
+): (node: HTMLDivElement | null) => void
+{
+	const [node, setNode] = useState<HTMLDivElement | null>(null);
+	useEffect(() =>
+	{
+		if (!settled || (!empty && node === null)) return undefined;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const schedule = () =>
+		{
+			clearTimeout(timer);
+			timer = setTimeout(() =>
+			{
+				recordRailPrEntriesHeight(sessionId, node?.offsetHeight ?? 0);
+			}, PR_ENTRIES_RECORD_DEBOUNCE_MS);
+		};
+		if (node === null)
+		{
+			schedule();
+			return () =>
+			{
+				clearTimeout(timer);
+			};
+		}
+		const observer = new ResizeObserver(schedule);
+		observer.observe(node);
+		return () =>
+		{
+			clearTimeout(timer);
+			observer.disconnect();
+		};
+	}, [sessionId, settled, empty, node]);
+	return setNode;
+}
+
+/** The Changes card held at its remembered height while the diff loads; null when nothing is remembered. */
+function changesReserveCard(sessionId: string): RailCard | null
+{
+	const heightPx = readRailPrEntriesHeight(sessionId) ?? 0;
+	if (heightPx === 0) return null;
+	return {
+		id: "pullRequests",
+		body: <RailPrEntriesReserve heightPx={heightPx} {...railPrEntriesSplit(heightPx)} />,
+	};
+}
+
 function changesCard(
 	inputs: SessionRailInputs,
 	diff: DiffStats | null,
 	repoName: string | undefined,
 	peers: readonly PeerChanges[],
-): RailCard | null
+	bodyRef: Ref<HTMLDivElement>,
+): RailCard
 {
 	const hasPr = inputs.pr !== null || inputs.prStatus !== null;
 	const liveDiff = diff !== null && diff.files > 0 ? diff : null;
-	if (!hasPr && liveDiff === null && peers.length === 0) return null;
 	return {
 		id: "pullRequests",
 		...(hasPr
@@ -937,6 +1001,7 @@ function changesCard(
 				branch={inputs.gitBranch}
 				repoName={repoName}
 				peers={peers}
+				bodyRef={bodyRef}
 			/>
 		),
 	};
@@ -1424,7 +1489,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 	const devServers = useQuery(sessionDevServersQueryOptions(inputs.sessionId, inputs.cwd !== null)).data?.servers;
 	// The Changes panes' own setting, so the rail and the panes share one cached diff.
 	const hideWhitespace = useSettings().settings.diffHideWhitespace;
-	const diff = useQuery(
+	const diffQuery = useQuery(
 		{
 			...sessionDiffQueryOptions(
 				inputs.sessionId,
@@ -1435,8 +1500,18 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 			),
 			enabled: inputs.cwd !== null,
 		},
-	).data?.stats;
+	);
+	const diff = diffQuery.data?.stats ?? null;
+	const reserveChanges = useFirstWindow(diffQuery.isLoading, PR_ENTRIES_RESERVE_MAX_MS);
 	const {repoName, peers} = useRepoChanges(inputs.sessionId, inputs.cwd !== null, hideWhitespace);
+	const changesEmpty =
+		inputs.pr === null && inputs.prStatus === null && (diff?.files ?? 0) === 0 && peers.length === 0;
+	const changesBodyRef = useRecordPrEntriesHeight(inputs.sessionId, diffQuery.isSuccess, changesEmpty);
+	const changes = changesEmpty
+		? reserveChanges
+			? changesReserveCard(inputs.sessionId)
+			: null
+		: changesCard(inputs, diff, repoName, peers, changesBodyRef);
 	const connectors = sessionConnectors(mcpServers ?? [], inputs.cwd);
 	const openFile = useSessionFileOpener(inputs.sessionId);
 	const goal = useLeavingValue(inputs.goal);
@@ -1457,7 +1532,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 			? null
 			: connectorsCard(shownConnectorRows, rememberedConnectors?.none === true, connectorsRoom),
 		outputsCard(inputs),
-		changesCard(inputs, diff ?? null, repoName, peers),
+		changes,
 		serversCard(devServers ?? []),
 		backgroundTasksCard(inputs),
 	].filter((card) => card !== null);

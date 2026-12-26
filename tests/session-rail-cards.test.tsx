@@ -46,7 +46,13 @@ import {outsideProvider} from "../src/lib/outside-provider";
 import {changesTileId} from "../src/lib/pane-layout";
 import {RAIL_NO_CONNECTORS_KEY} from "../src/lib/rail-no-connectors";
 import type {SessionLoop} from "../src/lib/routines";
-import {DEFAULT_RAIL_SECTIONS_STATE, RAIL_SECTIONS_STORAGE_KEY} from "../src/lib/session-rail-store";
+import
+{
+	DEFAULT_RAIL_SECTIONS_STATE,
+	RAIL_SECTIONS_STORAGE_KEY,
+	readRailPrEntriesHeight,
+	recordRailPrEntriesHeight,
+} from "../src/lib/session-rail-store";
 import {installLocalStorage} from "./fake-storage";
 import {stubSettings} from "./helpers/fake-settings";
 import {installFrameQueue, stubReducedMotion} from "./helpers/frame-queue";
@@ -2137,6 +2143,184 @@ describe("cards from local data", () =>
 				},
 			);
 		}
+
+		describe("while the diff loads", () =>
+		{
+			beforeEach(() =>
+			{
+				vi.useFakeTimers(
+					{
+						toFake: ["setTimeout", "clearTimeout"],
+					},
+				);
+			});
+
+			afterEach(() =>
+			{
+				vi.useRealTimers();
+			});
+
+			async function renderPending(): Promise<QueryClient>
+			{
+				const clients: QueryClient[] = [];
+				await renderCards(NO_PR, (client) =>
+				{
+					seed(client);
+					client.removeQueries(
+						{
+							queryKey: DIFF_KEY,
+						},
+					);
+					clients.push(client);
+				});
+				const [client] = clients;
+				if (client === undefined) throw new Error("no query client");
+				return client;
+			}
+
+			async function landDiff(client: QueryClient, files: number)
+			{
+				await act(async () =>
+				{
+					client.setQueryData(
+						DIFF_KEY,
+						{
+							scope: "uncommitted",
+							source: "git",
+							root: "/repo",
+							stats:
+							{
+								files,
+								additions: files * 5,
+								deletions: files,
+							},
+							files: [],
+						},
+					);
+					await vi.advanceTimersByTimeAsync(0);
+				});
+			}
+
+			function advance(ms: number)
+			{
+				act(() =>
+				{
+					vi.advanceTimersByTime(ms);
+				});
+			}
+
+			/** The Changes card's body: its reserve's look, or its stat button's name; null without a card. */
+			function changesBody()
+			{
+				const body = document.querySelector("[data-rail-section='pullRequests'] [data-rail-body]");
+				if (body === null) return null;
+				const reserve = body.querySelector<HTMLElement>("[data-rail-pr-entries-reserve]");
+				if (reserve === null)
+					return body.querySelector("button[aria-label^='Open changes']")?.getAttribute("aria-label");
+				return {
+					first: body.firstElementChild === reserve,
+					height: reserve.style.height,
+					className: reserve.className,
+					bars: [...reserve.querySelectorAll("[data-rail-placeholder]")].map((each) => [
+						each.getAttribute("data-rail-placeholder"),
+						each.querySelectorAll("[data-skeleton]").length,
+					]),
+					statuses: body.querySelectorAll("[role='status']").length,
+				};
+			}
+
+			const RESERVE =
+			{
+				first: true,
+				height: "82px",
+				className: "relative shrink-0 overflow-hidden",
+				bars: [
+					["entry", 3],
+					["row", 2],
+				],
+				statuses: 0,
+			};
+
+			it("reserves the remembered height until the diff lands, then records the settled body's height after 1000ms", async () =>
+			{
+				const resizes: Array<() => void> = [];
+				vi.stubGlobal(
+					"ResizeObserver",
+					class extends FakeObserver
+					{
+						constructor(callback: ResizeObserverCallback)
+						{
+							super();
+							resizes.push(() =>
+							{
+								callback([], this);
+							});
+						}
+					},
+				);
+				vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(32);
+				recordRailPrEntriesHeight(SESSION_ID, 82);
+				const client = await renderPending();
+				const pending = changesBody();
+				advance(2000);
+				const unsettled = readRailPrEntriesHeight(SESSION_ID);
+				await landDiff(client, 1);
+				const landed = changesBody();
+				for (const resize of resizes) resize();
+				advance(999);
+				const early = readRailPrEntriesHeight(SESSION_ID);
+				advance(1);
+				const settled = readRailPrEntriesHeight(SESSION_ID);
+				await landDiff(client, 0);
+				advance(1000);
+
+				expect(
+					{
+						pending,
+						unsettled,
+						landed,
+						early,
+						settled,
+						emptied: [changesBody(), readRailPrEntriesHeight(SESSION_ID)],
+					},
+				).toStrictEqual(
+					{
+						pending: RESERVE,
+						unsettled: 82,
+						landed: "Open changes, 5 added, 1 removed",
+						early: 82,
+						settled: 32,
+						emptied: [null, 0],
+					},
+				);
+			});
+
+			it("drops the reserve after 6000ms, and shows no card when no height is remembered", async () =>
+			{
+				await renderPending();
+				const unremembered = changesBody();
+				cleanup();
+				recordRailPrEntriesHeight(SESSION_ID, 82);
+				await renderPending();
+				advance(5999);
+				const late = changesBody();
+				advance(1);
+
+				expect(
+					{
+						unremembered,
+						late,
+						timedOut: changesBody(),
+					},
+				).toStrictEqual(
+					{
+						unremembered: null,
+						late: RESERVE,
+						timedOut: null,
+					},
+				);
+			});
+		});
 
 		it("renders upstream's animated rail stat with the Open changes label", async () =>
 		{

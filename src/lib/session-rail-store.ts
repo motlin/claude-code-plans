@@ -546,6 +546,10 @@ const PR_ENTRY_PX = 46;
 const PR_ROW_PX = 32;
 const PR_ENTRIES_GAP_PX = 4;
 const PR_ENTRIES_MAX_PX = 462;
+/** Upstream's `Pi` (`c390f938b`): the body's height is recorded once it has held still this long. */
+export const PR_ENTRIES_RECORD_DEBOUNCE_MS = 1000;
+/** Upstream's `Ni` (`c390f938b`): the reserve is dropped when its data takes longer than this. */
+export const PR_ENTRIES_RESERVE_MAX_MS = 6000;
 
 export interface RailPrEntriesSplit
 {

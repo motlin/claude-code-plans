@@ -5,7 +5,7 @@ import type {SkeletonHold} from "../ui/skeleton-hold";
 import {RAIL_CARD_RING_CLASS} from "./rail-card-ring";
 
 /** One cds Skeleton bar inside a wave group; `index` staggers its breathe 90ms per step. */
-function Bar({className, index, height}: {className: string; index: number; height?: number})
+export function Bar({className, index, height}: {className: string; index: number; height?: number})
 {
 	return (
 		<div
