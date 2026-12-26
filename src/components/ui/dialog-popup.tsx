@@ -1,11 +1,12 @@
 import {AlertDialog} from "@base-ui/react/alert-dialog";
 import {Dialog} from "@base-ui/react/dialog";
-import {type ComponentProps, type ReactNode, type Ref, type RefObject, useCallback, useContext} from "react";
+import {type ComponentProps, type ReactNode, type Ref, type RefObject, useCallback, useContext, useRef} from "react";
 
 import {useTallWindowRef} from "./dialog-band";
 import {useDialogPad} from "./dialog-pad";
 import {LayerDepthContext, useOpenDialogDepth} from "./layer-depth";
 import {useDialogFinalFocus} from "./use-dialog-final-focus";
+import {installDialogViewportFit} from "../../lib/dialog-viewport-fit";
 import {overlayAttrs} from "../../lib/overlay";
 
 interface PopupFocusProps
@@ -32,9 +33,9 @@ type DialogPopupProps = ComponentProps<typeof Dialog.Popup> &
 
 /**
  * Upstream's cds `Dialog.Popup` (shared-frame `lZ`, styled by `js`): `data-cds="Dialog"` and `data-cds-fizzy`
- * under panels (unless `unstyled`), upstream's `data-cds-overlay` marker, the `An()` tall-window ref, and the
- * `Eo` final focus, which an explicit `finalFocus` overrides. Every local dialog renders its popup through
- * this wrapper so popup-level behaviour lives in one place.
+ * under panels (unless `unstyled`), upstream's `data-cds-overlay` marker, the `An()` tall-window ref, the
+ * `l2` keyboard fit (unless `unstyled`), and the `Eo` final focus, which an explicit `finalFocus` overrides.
+ * Every local dialog renders its popup through this wrapper so popup-level behaviour lives in one place.
  */
 export function DialogPopup({
 	ref,
@@ -50,6 +51,7 @@ export function DialogPopup({
 {
 	const {popup} = useDialogPad();
 	const tallWindowRef = useTallWindowRef();
+	const viewportFitRef = useViewportFitRef(!unstyled);
 	const focus = useDialogFinalFocus(
 		{
 			open: true,
@@ -63,9 +65,10 @@ export function DialogPopup({
 		{
 			popupRef(element);
 			tallWindowRef(element);
+			viewportFitRef(element);
 			assignRef(ref, element);
 		},
-		[popupRef, tallWindowRef, ref],
+		[popupRef, tallWindowRef, viewportFitRef, ref],
 	);
 	const hookFinalFocus = focus.finalFocus;
 	const gatedFinalFocus = useCallback<typeof hookFinalFocus>(
@@ -114,6 +117,7 @@ export function AlertDialogPopup({
 }: ComponentProps<typeof AlertDialog.Popup> & Omit<PopupFocusProps, "modal" | "restoreFocus">)
 {
 	const tallWindowRef = useTallWindowRef();
+	const viewportFitRef = useViewportFitRef(true);
 	const focus = useDialogFinalFocus(
 		{
 			open: true,
@@ -126,9 +130,10 @@ export function AlertDialogPopup({
 		{
 			popupRef(element);
 			tallWindowRef(element);
+			viewportFitRef(element);
 			assignRef(ref, element);
 		},
-		[popupRef, tallWindowRef, ref],
+		[popupRef, tallWindowRef, viewportFitRef, ref],
 	);
 	const usualFinalFocus = focus.finalFocus;
 	const chosenFinalFocus = useCallback<typeof usualFinalFocus>(
@@ -139,6 +144,20 @@ export function AlertDialogPopup({
 		<AlertDialog.Popup {...overlayAttrs} {...props} ref={mergedRef} finalFocus={finalFocus ?? chosenFinalFocus}>
 			<NextLayer>{children}</NextLayer>
 		</AlertDialog.Popup>
+	);
+}
+
+/** Upstream's `l2(fitVisualViewport)`: keeps the popup above the phone keyboard while a field in it has focus. */
+function useViewportFitRef(enabled: boolean): (element: HTMLElement | null) => void
+{
+	const cleanupRef = useRef<(() => void) | null>(null);
+	return useCallback(
+		(element: HTMLElement | null) =>
+		{
+			cleanupRef.current?.();
+			cleanupRef.current = element === null || !enabled ? null : installDialogViewportFit(element);
+		},
+		[enabled],
 	);
 }
 

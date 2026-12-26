@@ -1,5 +1,6 @@
 import {createContext, type PointerEvent, useContext, useMemo, useRef} from "react";
 
+import {TEXT_ENTRY_SELECTOR} from "../../lib/overlay-focus";
 import {isMotionReduced} from "../../lib/reduced-motion";
 import {rawAt, release, type SheetDetent, type SheetGeometry, follow, sheetGeometry} from "../../lib/sheet-drag";
 
@@ -14,10 +15,6 @@ const SHEET_OFFSCREEN = "calc(100% + 1.5rem)";
 
 /** Never start a drag on a control: rows, links and fields keep their own press. */
 const NO_DRAG_TARGET = 'button, a, input, textarea, [role="menuitem"], [role="option"], [data-cds-sheet-control]';
-
-/** Upstream's td: the text-entry controls that floor a sheet at half height and summon the keyboard. */
-export const SHEET_TEXT_ENTRY =
-	'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
 
 /** The root sheet's frame: its tree, how to close it, and the detent the drag can move it to. */
 export interface SheetDragFrame
@@ -105,7 +102,7 @@ function availableHeight(popup: HTMLElement): number
 /** Upstream's Hi: a level holding a text field, or whose rows overflow, can open the tall detent. */
 function contentGrows(popup: HTMLElement): boolean
 {
-	if (popup.querySelector(SHEET_TEXT_ENTRY) !== null) return true;
+	if (popup.querySelector(TEXT_ENTRY_SELECTOR) !== null) return true;
 	return Array.from(popup.querySelectorAll("[data-cds-sheet-scroll]")).some(
 		(scroll) => scroll.scrollHeight > scroll.clientHeight + 1,
 	);

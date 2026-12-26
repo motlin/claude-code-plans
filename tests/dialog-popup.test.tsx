@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
+import {AlertDialog} from "@base-ui/react/alert-dialog";
 import {Dialog} from "@base-ui/react/dialog";
 import {render, screen} from "@testing-library/react";
 import {createRef} from "react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
-import {DialogPopup} from "../src/components/ui/dialog-popup";
+import {AlertDialogPopup, DialogPopup} from "../src/components/ui/dialog-popup";
 import {PanelsOff} from "./fizzy-lake-off";
 import {mockTallWindow} from "./tall-window";
 
@@ -105,6 +106,72 @@ describe("DialogPopup (upstream styled cds Dialog.Popup js + lZ)", () =>
 			{
 				cds: null,
 				className: "c",
+			},
+		);
+	});
+});
+
+describe("dialog popups above the phone keyboard (upstream l2)", () =>
+{
+	afterEach(() =>
+	{
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it("fits a styled dialog and every alert dialog to the visual viewport, but not an unstyled dialog", () =>
+	{
+		vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800);
+		vi.stubGlobal(
+			"visualViewport",
+			Object.assign(
+				new EventTarget(),
+				{
+					height: 500,
+					offsetTop: 0,
+					scale: 1,
+				},
+			),
+		);
+		const topOf = (node: React.ReactNode) =>
+		{
+			const view = render(node);
+			const field = screen.getByRole("textbox");
+			field.focus();
+			const popup = field.closest<HTMLElement>("[role]:not(input)");
+			const top = popup?.style.top;
+			view.unmount();
+			return top;
+		};
+		const dialog = (unstyled: boolean) => (
+			<Dialog.Root open>
+				<Dialog.Portal>
+					<DialogPopup unstyled={unstyled}>
+						<input />
+					</DialogPopup>
+				</Dialog.Portal>
+			</Dialog.Root>
+		);
+		const fitted = "calc(254px - max(8px, env(safe-area-inset-bottom, 0px)) / 2)";
+		expect(
+			{
+				styled: topOf(dialog(false)),
+				unstyled: topOf(dialog(true)),
+				alert: topOf(
+					<AlertDialog.Root open>
+						<AlertDialog.Portal>
+							<AlertDialogPopup>
+								<input />
+							</AlertDialogPopup>
+						</AlertDialog.Portal>
+					</AlertDialog.Root>,
+				),
+			},
+		).toStrictEqual(
+			{
+				styled: fitted,
+				unstyled: "",
+				alert: fitted,
 			},
 		);
 	});

@@ -3,9 +3,9 @@ import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from 
 
 import type {SheetDetent} from "../../lib/sheet-drag";
 import {useCloseWatcher} from "../../lib/use-close-watcher";
-import {SHEET_TALL_HEIGHT, SHEET_TEXT_ENTRY, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
+import {SHEET_TALL_HEIGHT, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
 import {overlayAttrs} from "../../lib/overlay";
-import {registerPopupOpener} from "../../lib/overlay-focus";
+import {registerPopupOpener, TEXT_ENTRY_SELECTOR} from "../../lib/overlay-focus";
 import {useLayerClass} from "./layer-depth";
 
 /* Upstream's gM: `duration-sheet ease-out`, which compute to 0.3s and the phone-sheet curve. */
@@ -126,7 +126,7 @@ function sheetPositionerStyle(keyboard: SheetKeyboard | null)
 
 function isTextEntry(target: EventTarget | null): boolean
 {
-	return target instanceof Element && target.matches(SHEET_TEXT_ENTRY);
+	return target instanceof Element && target.matches(TEXT_ENTRY_SELECTOR);
 }
 
 /** Upstream's ht: a text field, or a TextInput frame or label wrapping one. */
@@ -137,7 +137,7 @@ function isTextEntryPress(target: EventTarget | null): boolean
 	const frame = target.closest('[data-cds="TextInput"], label');
 	if (frame === null) return false;
 	const control = frame instanceof HTMLLabelElement ? frame.control : null;
-	return isTextEntry(control) || frame.querySelector(SHEET_TEXT_ENTRY) !== null;
+	return isTextEntry(control) || frame.querySelector(TEXT_ENTRY_SELECTOR) !== null;
 }
 
 /**
@@ -416,7 +416,7 @@ export function PopoverSheetContent({
 		if (next === null) setDetent("default");
 		else
 			setFloor(
-				next.querySelector(`[data-cds-popover-body] :is(${SHEET_TEXT_ENTRY})`) === null ? "content" : "half",
+				next.querySelector(`[data-cds-popover-body] :is(${TEXT_ENTRY_SELECTOR})`) === null ? "content" : "half",
 			);
 	}, []);
 	const textEntryFocused = useTextEntryFocus(popup, setDetent);

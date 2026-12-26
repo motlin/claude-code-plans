@@ -13,6 +13,10 @@ export const MAX_CHAIN = 8;
 export const EDITABLE_SELECTOR =
 	"input:not([type='hidden']):not([disabled]),[contenteditable]:not([contenteditable='false']),textarea:not([disabled])";
 
+/** Upstream `X6`/`td`: the text-entry controls that summon the phone keyboard. */
+export const TEXT_ENTRY_SELECTOR =
+	'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+
 const INERT_SELECTOR = '[aria-hidden="true"], [inert]';
 
 const dialogs = new WeakMap<Element, boolean>();
