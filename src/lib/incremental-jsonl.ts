@@ -17,7 +17,8 @@ export interface JsonlFold<S>
 	add(state: S, line: string): void;
 }
 
-interface Entry<S>
+/** One file's parse state and what tells whether the file still starts with the bytes it was parsed from. */
+export interface JsonlEntry<S>
 {
 	state: S;
 	/** Byte offset just past the last newline the state has consumed. */
@@ -34,7 +35,7 @@ interface Entry<S>
  */
 export class IncrementalJsonlCache<S>
 {
-	private readonly entries = new Map<string, Entry<S>>();
+	private readonly entries = new Map<string, JsonlEntry<S>>();
 	private readonly mutex = new KeyedMutex();
 
 	constructor(private readonly maxEntries: number)
@@ -50,7 +51,7 @@ export class IncrementalJsonlCache<S>
 		return this.mutex.run(path, fn);
 	}
 
-	get(path: string): Entry<S> | undefined
+	get(path: string): JsonlEntry<S> | undefined
 	{
 		const entry = this.entries.get(path);
 		if (entry !== undefined)
@@ -61,7 +62,7 @@ export class IncrementalJsonlCache<S>
 		return entry;
 	}
 
-	set(path: string, entry: Entry<S>): void
+	set(path: string, entry: JsonlEntry<S>): void
 	{
 		this.entries.delete(path);
 		this.entries.set(path, entry);

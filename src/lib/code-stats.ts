@@ -2,6 +2,8 @@ import type {Dirent} from "node:fs";
 import {readdir} from "node:fs/promises";
 import {join} from "node:path";
 import type {CodeStats, ModelUsage} from "./api/code-stats";
+import {CodeStatsStore, type TranscriptState} from "./code-stats-store";
+import {getCacheDir} from "./db/connection";
 import {localDateKey} from "./home-stats";
 import {currentJsonlState, foldJsonl, IncrementalJsonlCache, type JsonlFold} from "./incremental-jsonl";
 import {mapLimit} from "./map-limit";
@@ -13,6 +15,7 @@ import {defaultClaudeDir} from "./settings-file";
 // Server-side port of the desktop app's `/stats` aggregation (heavyWorkWorker.js `Kp`/`Qp`/`Zp`/`rm`). Two things
 // differ: nothing is seeded from ~/.claude/stats-cache.json, which goes stale, so every transcript counts however old
 // it is; and a transcript is folded once and then only from its last read byte on, so none is skipped for its size.
+// What was folded outlives the server in a store of its own.
 
 const DETAIL_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,28 +34,6 @@ const USAGE_FIELDS =
 const USAGE_KEYS = objectKeys(USAGE_FIELDS);
 
 type DetailDay = NonNullable<CodeStats["detail"]>["days"][number];
-
-interface MessageUsage extends ModelUsage
-{
-	day: string;
-	model: string;
-}
-
-/** What one transcript adds to the stats. */
-interface TranscriptState
-{
-	firstTimestamp: string | undefined;
-	lastTimestamp: string | undefined;
-	days: Map<
-		string,
-		{
-			messageCount: number;
-			toolCallCount: number;
-		}
-	>;
-	/** By `message.id`, else `uuid`: each API response's usage on the day its first line was written. */
-	usage: Map<string, MessageUsage>;
-}
 
 function emptyUsage(): ModelUsage
 {
@@ -152,8 +133,7 @@ function transcriptFold(isSubagent: boolean): JsonlFold<TranscriptState>
 const SESSION_FOLD = transcriptFold(false);
 const SUBAGENT_FOLD = transcriptFold(true);
 
-/** Unbounded: every request needs every transcript, so evicting one would only make the next request reread it. */
-const cache = new IncrementalJsonlCache<TranscriptState>(Number.POSITIVE_INFINITY);
+type TranscriptCache = IncrementalJsonlCache<TranscriptState>;
 
 interface TranscriptFile
 {
@@ -229,20 +209,36 @@ async function listTranscripts(projectsDir: string): Promise<TranscriptFile[]>
 }
 
 /** The transcript's folded state, or undefined when it was deleted since it was listed. */
-async function readTranscript({path, isSubagent}: TranscriptFile): Promise<TranscriptState | undefined>
+async function readTranscript(
+	{path, isSubagent}: TranscriptFile,
+	cache: TranscriptCache,
+	store: CodeStatsStore,
+): Promise<TranscriptState | undefined>
 {
-	try
+	// A run that failed leaves its other reads going, so the next run can reach a transcript that is still being folded.
+	return cache.exclusive(path, async () =>
 	{
-		return (
-			(await currentJsonlState(cache, path)) ??
-			(await foldJsonl(path, isSubagent ? SUBAGENT_FOLD : SESSION_FOLD, cache))
-		);
-	}
-	catch (error)
-	{
-		if (errnoCode(error) === "ENOENT") return undefined;
-		throw error;
-	}
+		if (cache.get(path) === undefined)
+		{
+			const stored = store.get(path);
+			if (stored !== undefined) cache.set(path, stored);
+		}
+		try
+		{
+			const current = await currentJsonlState(cache, path);
+			if (current !== undefined) return current;
+			const state = await foldJsonl(path, isSubagent ? SUBAGENT_FOLD : SESSION_FOLD, cache);
+			// Not cached while its last line is unfinished; the row from before that line is still right.
+			const folded = cache.get(path);
+			if (folded !== undefined) store.set(path, folded);
+			return state;
+		}
+		catch (error)
+		{
+			if (errnoCode(error) === "ENOENT") return undefined;
+			throw error;
+		}
+	});
 }
 
 function addUsage(total: ModelUsage, added: ModelUsage): void
@@ -329,13 +325,19 @@ function streaksOf(dates: readonly string[], now: Date): CodeStats["streaks"]
 	};
 }
 
-async function computeCodeStats(projectsDir: string, now: Date): Promise<CodeStats>
+async function computeCodeStats(
+	projectsDir: string,
+	now: Date,
+	cache: TranscriptCache,
+	store: CodeStatsStore,
+): Promise<CodeStats>
 {
 	const files = await listTranscripts(projectsDir);
+	for (const deleted of store.keepOnly(new Set(files.map((file) => file.path)))) cache.delete(deleted);
 	const stateByPath = new Map<string, TranscriptState>();
 	await mapLimit(files, READ_CONCURRENCY, async (file) =>
 	{
-		const state = await readTranscript(file);
+		const state = await readTranscript(file, cache, store);
 		if (state !== undefined) stateByPath.set(file.path, state);
 	});
 
@@ -442,23 +444,44 @@ async function computeCodeStats(projectsDir: string, now: Date): Promise<CodeSta
 	};
 }
 
-const running = new Map<string, Promise<CodeStats>>();
-
 /**
- * Upstream's `/stats` payload over every transcript in `projectsDir`, subagents included. Requests that arrive while
- * one runs share its result: two runs at once would fold the same appended lines into the cached states twice.
+ * Reads upstream's `/stats` payload over every transcript in `projectsDir`, subagents included, keeping what each
+ * transcript adds in memory and in the store at `storePath`, which the first read opens.
  */
-export async function readCodeStats(
-	projectsDir: string = join(defaultClaudeDir(), "projects"),
-	now: Date = new Date(),
-): Promise<CodeStats>
+export class CodeStatsReader
 {
-	const current = running.get(projectsDir);
-	if (current !== undefined) return current;
-	const run = computeCodeStats(projectsDir, now).finally(() =>
+	/** Unbounded: every read needs every transcript, so evicting one would only make the next read reload it. */
+	private readonly cache: TranscriptCache = new IncrementalJsonlCache(Number.POSITIVE_INFINITY);
+	private store: CodeStatsStore | undefined;
+	private running: Promise<CodeStats> | undefined;
+
+	constructor(
+		private readonly projectsDir: string,
+		private readonly storePath: string,
+	)
 	{
-		running.delete(projectsDir);
-	});
-	running.set(projectsDir, run);
-	return run;
+	}
+
+	/** Calls that arrive while one runs share its result. */
+	async read(now: Date = new Date()): Promise<CodeStats>
+	{
+		this.store ??= new CodeStatsStore(this.storePath);
+		this.running ??= computeCodeStats(this.projectsDir, now, this.cache, this.store).finally(() =>
+		{
+			this.running = undefined;
+		});
+		return this.running;
+	}
+
+	/** Resolves once the store holds everything that was read. */
+	async close(): Promise<void>
+	{
+		await this.store?.close();
+	}
 }
+
+/** The user's own stats, open for as long as the server runs. */
+export const codeStatsReader = new CodeStatsReader(
+	join(defaultClaudeDir(), "projects"),
+	join(getCacheDir(), "code-stats.db"),
+);

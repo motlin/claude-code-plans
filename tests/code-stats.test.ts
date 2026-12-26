@@ -1,10 +1,11 @@
-import {appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync} from "node:fs";
+import Database from "better-sqlite3";
+import {appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {dirname, join} from "node:path";
-import {afterEach, beforeEach, expect, it} from "vite-plus/test";
+import {afterEach, beforeEach, expect, it, vi} from "vite-plus/test";
 
 import {CodeStatsSchema, type CodeStats} from "../src/lib/api/code-stats";
-import {readCodeStats} from "../src/lib/code-stats";
+import {CodeStatsReader} from "../src/lib/code-stats";
 import {SIGNATURE_BYTES} from "../src/lib/incremental-jsonl";
 import {currentPerfCounters, withPerfScope} from "../src/lib/perf/server-scope";
 
@@ -12,22 +13,45 @@ const NOW = new Date(2026, 10, 18, 12);
 const SESSION = "00000000-0000-4000-8000-000000000001";
 const FORK = "00000000-0000-4000-8000-000000000002";
 
+let root: string;
 let projectsDir: string;
+let storePath: string;
+let readers: CodeStatsReader[];
 
 beforeEach(() =>
 {
-	projectsDir = mkdtempSync(join(tmpdir(), "code-stats-"));
+	root = mkdtempSync(join(tmpdir(), "code-stats-"));
+	projectsDir = join(root, "projects");
+	storePath = join(root, "cache", "code-stats.db");
+	readers = [];
 });
 
-afterEach(() =>
+afterEach(async () =>
 {
+	vi.unstubAllEnvs();
+	await stopReaders();
 	rmSync(
-		projectsDir,
+		root,
 		{
 			recursive: true,
 		},
 	);
 });
+
+/** A reader as a server that just started has it: nothing in memory, only the store. */
+function startReader(): CodeStatsReader
+{
+	const reader = new CodeStatsReader(projectsDir, storePath);
+	readers.push(reader);
+	return reader;
+}
+
+/** Closes every reader, as a server that stops does. */
+async function stopReaders(): Promise<void>
+{
+	for (const reader of readers) await reader.close();
+	readers = [];
+}
 
 /** A moment on 2026-11-`day` in local time, as transcripts store it. */
 function at(day: number, hour: number, minute = 0): string
@@ -192,11 +216,29 @@ const FIXTURE_STATS: CodeStats =
 	},
 };
 
+/** The fixture's stats once messages without usage were appended on the same day. */
+function statsWithMessages(messageCount: number): CodeStats
+{
+	return {
+		...FIXTURE_STATS,
+		totalMessages: messageCount,
+		dailyActivity: [
+			{
+				date: "2026-11-17",
+				messageCount,
+				sessionCount: 1,
+				toolCallCount: 1,
+			},
+		],
+	};
+}
+
 it("computes upstream's payload, counting a message split over lines once and synthetic usage never", async () =>
 {
-	const missing = await readCodeStats(join(projectsDir, "missing"), NOW);
+	const reader = startReader();
+	const missing = await reader.read(NOW);
 	const path = transcript(`${SESSION}.jsonl`, FIXTURE);
-	const stats = await readCodeStats(projectsDir, NOW);
+	const stats = await reader.read(NOW);
 	appendFileSync(
 		path,
 		lines([
@@ -210,7 +252,7 @@ it("computes upstream's payload, counting a message split over lines once and sy
 			),
 		]),
 	);
-	const withSynthetic = await readCodeStats(projectsDir, NOW);
+	const withSynthetic = await reader.read(NOW);
 
 	expect(
 		{
@@ -244,19 +286,7 @@ it("computes upstream's payload, counting a message split over lines once and sy
 				},
 			},
 			stats: FIXTURE_STATS,
-			withSynthetic:
-			{
-				...FIXTURE_STATS,
-				totalMessages: 4,
-				dailyActivity: [
-					{
-						date: "2026-11-17",
-						messageCount: 4,
-						sessionCount: 1,
-						toolCallCount: 1,
-					},
-				],
-			},
+			withSynthetic: statsWithMessages(4),
 		},
 	);
 });
@@ -332,7 +362,7 @@ it("adds subagent usage and tool calls, a fork's copied messages once, and only 
 		cacheReadInputTokens: 6,
 		cacheCreationInputTokens: 8,
 	};
-	expect(await readCodeStats(projectsDir, NOW)).toStrictEqual(
+	expect(await startReader().read(NOW)).toStrictEqual(
 		{
 			totalSessions: 3,
 			totalMessages: 6,
@@ -425,35 +455,140 @@ it("adds subagent usage and tool calls, a fork's copied messages once, and only 
 	);
 });
 
-it("shares one run between simultaneous requests and later reads only appended bytes", async () =>
+async function bytesReadBy(run: () => Promise<unknown>): Promise<number | undefined>
+{
+	return withPerfScope("code-stats", async () =>
+	{
+		await run();
+		return currentPerfCounters()?.jsonl.bytesRead;
+	});
+}
+
+/** The bytes a server that just started reads for its first request. */
+async function bytesReadAfterRestart(): Promise<number | undefined>
+{
+	await stopReaders();
+	return bytesReadBy(async () => startReader().read(NOW));
+}
+
+async function editStore(sql: string): Promise<void>
+{
+	await stopReaders();
+	const store = new Database(storePath);
+	store.exec(sql);
+	store.close();
+}
+
+function storedPaths(): unknown[]
+{
+	const store = new Database(storePath);
+	const paths = store.prepare("SELECT path FROM transcripts ORDER BY path").pluck().all();
+	store.close();
+	return paths;
+}
+
+it("shares one run between simultaneous requests and later, or after a restart, reads only appended bytes", async () =>
 {
 	const path = transcript(`${SESSION}.jsonl`, FIXTURE);
-	const bytesReadBy = async (run: () => Promise<unknown>) =>
-		withPerfScope("code-stats", async () =>
-		{
-			await run();
-			return currentPerfCounters()?.jsonl.bytesRead;
-		});
+	const reader = startReader();
 	const size = statSync(path).size;
-	const simultaneous = await bytesReadBy(async () =>
-		Promise.all([readCodeStats(projectsDir, NOW), readCodeStats(projectsDir, NOW)]),
-	);
-	const unchanged = await bytesReadBy(async () => readCodeStats(projectsDir, NOW));
-	const appended = lines([user(at(17, 9, 40))]);
+	const simultaneous = await bytesReadBy(async () => Promise.all([reader.read(NOW), reader.read(NOW)]));
+	const unchanged = await bytesReadBy(async () => reader.read(NOW));
+	const appended = lines([user(at(17, 9, 30))]);
 	appendFileSync(path, appended);
-	const grown = await bytesReadBy(async () => readCodeStats(projectsDir, NOW));
+	const grown = await bytesReadBy(async () => reader.read(NOW));
+	const restarted = await bytesReadAfterRestart();
+	const restartedStats = await startReader().read(NOW);
+	appendFileSync(path, appended);
+	const grownThenRestarted = await bytesReadAfterRestart();
+	const grownStats = await startReader().read(NOW);
 
 	expect(
 		{
 			simultaneous,
 			unchanged,
 			grown,
+			restarted,
+			restartedStats,
+			grownThenRestarted,
+			grownStats,
 		},
 	).toStrictEqual(
 		{
 			simultaneous: size,
 			unchanged: 0,
 			grown: SIGNATURE_BYTES + Buffer.byteLength(appended),
+			restarted: 0,
+			restartedStats: statsWithMessages(4),
+			grownThenRestarted: SIGNATURE_BYTES + Buffer.byteLength(appended),
+			grownStats: statsWithMessages(5),
 		},
 	);
+});
+
+it("reads everything again after a restart when the store doesn't match, and forgets deleted transcripts", async () =>
+{
+	const path = transcript(`${SESSION}.jsonl`, FIXTURE);
+	const fork = transcript(`${FORK}.jsonl`, FIXTURE);
+	const size = statSync(path).size;
+	await bytesReadAfterRestart();
+	await editStore("UPDATE metadata SET version = 'other'");
+	const otherVersion = await bytesReadAfterRestart();
+	await editStore("ALTER TABLE transcripts ADD COLUMN extra TEXT");
+	const otherColumns = await bytesReadAfterRestart();
+	await editStore(`UPDATE transcripts SET state = '{}' WHERE path = '${path}'`);
+	const otherState = await bytesReadAfterRestart();
+	await stopReaders();
+	writeFileSync(storePath, "Not a database, though long enough to hold the header one would start with.".repeat(20));
+	const notADatabase = await bytesReadAfterRestart();
+	// Stored days are local dates, so they are only right in the time zone they were computed in.
+	vi.stubEnv("TZ", "Pacific/Kiritimati");
+	const otherTimeZone = await bytesReadAfterRestart();
+	const settled = await bytesReadAfterRestart();
+	await stopReaders();
+	const pathsBefore = storedPaths();
+	rmSync(path);
+	const deleted = await bytesReadAfterRestart();
+	await stopReaders();
+
+	expect(
+		{
+			otherVersion,
+			otherColumns,
+			otherState,
+			notADatabase,
+			otherTimeZone,
+			settled,
+			pathsBefore,
+			deleted,
+			pathsAfter: storedPaths(),
+		},
+	).toStrictEqual(
+		{
+			otherVersion: 2 * size,
+			otherColumns: 2 * size,
+			otherState: size,
+			notADatabase: 2 * size,
+			otherTimeZone: 2 * size,
+			settled: 0,
+			pathsBefore: [path, fork],
+			deleted: 0,
+			pathsAfter: [fork],
+		},
+	);
+});
+
+it("keeps what a first read that never finished had already read", async () =>
+{
+	const path = transcript(`${SESSION}.jsonl`, FIXTURE);
+	const unreadable = transcript(`${FORK}.jsonl`, [user(at(17, 9))]);
+	chmodSync(unreadable, 0o000);
+	await expect(startReader().read(NOW)).rejects.toThrow("EACCES");
+	await vi.waitFor(() =>
+	{
+		expect(storedPaths()).toStrictEqual([path]);
+	});
+	chmodSync(unreadable, 0o600);
+
+	expect(await bytesReadAfterRestart()).toBe(statSync(unreadable).size);
 });

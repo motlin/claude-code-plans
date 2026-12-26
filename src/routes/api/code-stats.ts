@@ -10,9 +10,9 @@ export const Route = createFileRoute("/api/code-stats")(
 				{
 					GET: async () =>
 					{
-						const {readCodeStats} = await import("../../lib/code-stats");
+						const {codeStatsReader} = await import("../../lib/code-stats");
 						return Response.json(
-							CodeStatsSchema.parse(await readCodeStats()),
+							CodeStatsSchema.parse(await codeStatsReader.read()),
 							{
 								headers:
 								{
