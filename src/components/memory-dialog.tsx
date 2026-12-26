@@ -284,21 +284,30 @@ export function MemoryDialog({
 	{
 		(primaryFor(row) ?? editorFor(row))?.();
 	};
+	/** Upstream `ot`: the path to open once the guard has let the selection move to it. */
+	const pendingOpen = useRef<string | null>(null);
 	/** Upstream `Z`: a row with the dirty file's path moves freely; any other goes through the guard. */
-	const select = (index: number) =>
+	const select = (index: number, openAfter: boolean) =>
 	{
 		if (index === selectedIndex) return;
 		if (rows[index]?.path === selected?.path) anchorTo(index);
 		else
 			guard(() =>
 			{
+				if (openAfter) pendingOpen.current = rows[index]?.path ?? null;
 				anchorTo(index);
 			});
 	};
-	/** Upstream `dt`: with the detail shown a click selects; on a phone a tap selects and opens. */
+	useEffect(() =>
+	{
+		if (pendingOpen.current === null || pendingOpen.current !== selected?.path) return;
+		pendingOpen.current = null;
+		openRow(selected);
+	});
+	/** Upstream `dt`: on a wide screen a click selects; on a phone a tap selects and opens, after the guard when dirty. */
 	const choose = (index: number) =>
 	{
-		if (paneShown) select(index);
+		if (paneShown) select(index, !wide);
 		else if (index === selectedIndex) openRow(selected);
 		else
 		{
@@ -330,12 +339,12 @@ export function MemoryDialog({
 		if (event.key === "ArrowDown")
 		{
 			event.preventDefault();
-			select(Math.min(selectedIndex + 1, Math.max(rows.length - 1, 0)));
+			select(Math.min(selectedIndex + 1, Math.max(rows.length - 1, 0)), false);
 		}
 		else if (event.key === "ArrowUp")
 		{
 			event.preventDefault();
-			select(Math.max(selectedIndex - 1, 0));
+			select(Math.max(selectedIndex - 1, 0), false);
 		}
 		else if (event.key === "Enter" && !event.repeat && element.closest(INTERACTIVE) === null)
 		{

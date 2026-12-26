@@ -768,6 +768,118 @@ describe("MemoryDialog editor", () =>
 		);
 	});
 
+	it.each([
+		{
+			answer: "Discard",
+			host: "no pane host",
+			expected:
+			{
+				requests: [],
+				openPane: [],
+				opened: [LOCAL_FILE],
+				closed: 1,
+				selected: "memory-opt-2",
+			},
+		},
+		{
+			answer: "Discard",
+			host: "a pane host",
+			expected:
+			{
+				requests: [
+					[
+						{
+							path: LOCAL_FILE,
+						},
+					],
+				],
+				openPane: [["files"]],
+				opened: [],
+				closed: 1,
+				selected: "memory-opt-2",
+			},
+		},
+		{
+			answer: "Keep editing",
+			host: "a pane host",
+			expected:
+			{
+				requests: [],
+				openPane: [],
+				opened: [],
+				closed: 0,
+				selected: "memory-opt-0",
+			},
+		},
+	])("answers a narrow tap away from a dirty file with $answer and $host", async ({answer, host, expected}) =>
+	{
+		putReplies.push(() =>
+			Response.json(
+				{
+					error: "boom",
+				},
+				{
+					status: 500,
+				},
+			),
+		);
+		const openPane = vi.fn<PaneHostApi["openPane"]>();
+		const requested = vi.fn<(request: FileRef) => void>();
+		const unsubscribe = onFileOpenRequest("abc", requested);
+		const options =
+		{
+			memoryFiles: MEMORY_FILES,
+			load: "ready" as const,
+		};
+		const {onClose} = renderDialog(
+			host === "a pane host"
+				?
+					{
+						...options,
+						paneHost:
+						{
+							openPane,
+						} as unknown as PaneHostApi,
+					}
+				: options,
+		);
+		const view = await editorView();
+		// The window narrows under the open editor; the dirty file keeps the detail column shown.
+		wide = false;
+		await typeAndAutosave(view, "more\n");
+		fireEvent.click(
+			screen.getByRole(
+				"option",
+				{
+					name: "CLAUDE.local.md",
+				},
+			),
+		);
+		fireEvent.click(
+			within(await screen.findByRole("alertdialog")).getByRole(
+				"button",
+				{
+					name: answer,
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
+		await flush();
+		unsubscribe();
+		expect(
+			{
+				requests: requested.mock.calls,
+				openPane: openPane.mock.calls,
+				opened,
+				closed: onClose.mock.calls.length,
+				selected: listbox().getAttribute("aria-activedescendant"),
+			},
+		).toStrictEqual(expected);
+	});
+
 	it("guards a plain Escape in a dirty editor, swallows a modified one, and closes on Escape when clean", async () =>
 	{
 		putReplies.push(() =>
