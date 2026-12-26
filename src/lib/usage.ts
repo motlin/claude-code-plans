@@ -278,12 +278,34 @@ function formatParts(resetsAt: number, timeZone: string | undefined, weekday?: "
 		.replace(",", "");
 }
 
-/** Upstream's `wV` meter variant: ≥90% danger, ≥75% warning, else accent. */
 export type UsageVariant = "accent" | "warning" | "danger";
 
-export function usageVariant(percent: number): UsageVariant
+/** Upstream's `fH`: the meter variant for each severity the server sends with a limit. */
+const SEVERITY_VARIANTS =
 {
-	return percent >= 90 ? "danger" : percent >= 75 ? "warning" : "accent";
+	normal: "accent",
+	warning: "warning",
+	critical: "danger",
+} as const satisfies Record<string, UsageVariant>;
+
+type UsageSeverity = keyof typeof SEVERITY_VARIANTS;
+
+/** Upstream's `T3`. */
+function isUsageSeverity(severity: string | undefined): severity is UsageSeverity
+{
+	return severity !== undefined && Object.hasOwn(SEVERITY_VARIANTS, severity);
+}
+
+/** Upstream's `iv`: the severity of a limit whose own is missing or unknown. */
+function percentSeverity(percent: number): UsageSeverity
+{
+	return percent >= 90 ? "critical" : percent >= 75 ? "warning" : "normal";
+}
+
+/** Upstream's `wV` meter variant: the server's severity wins over the percent. */
+export function usageVariant(percent: number, severity?: string): UsageVariant
+{
+	return SEVERITY_VARIANTS[isUsageSeverity(severity) ? severity : percentSeverity(percent)];
 }
 
 /** Upstream's `LV`: a reset this many minutes away is named by its date. */

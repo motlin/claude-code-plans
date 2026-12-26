@@ -826,4 +826,22 @@ describe("usageVariant", () =>
 	{
 		expect(usageVariant(percent)).toBe(expected);
 	});
+
+	it("follows the server's severity, falling back to the percent when it is missing or unknown", () =>
+	{
+		const limits: Array<[number, string | undefined]> = [
+			[60, "warning"],
+			[80, "normal"],
+			[50, "critical"],
+			[80, "bogus"],
+			[95, undefined],
+		];
+		expect(limits.map(([percent, severity]) => usageVariant(percent, severity))).toStrictEqual([
+			"warning",
+			"accent",
+			"danger",
+			"warning",
+			"danger",
+		]);
+	});
 });
