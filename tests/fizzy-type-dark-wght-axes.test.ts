@@ -75,23 +75,37 @@ describe("dark-mode wght axis tokens (T1)", () =>
 		);
 	});
 
-	it(".dark thins regular/medium/semibold/bold to 360/460/540/560 and turns every wght token into a list axis", () =>
+	it(".dark and the tooltip's [data-dark-scope] thin regular/medium/semibold/bold to 360/460/540/560 and turn every wght token into a list axis", () =>
 	{
-		expect(pickDeclarations(cssDeclarations(globals, ".dark"), AXIS_TOKENS)).toStrictEqual(
+		const tokens =
+		{
+			"--cds-font-wght-regular": '"wght" 360',
+			"--cds-font-wght-medium": '"wght" 460',
+			"--cds-font-wght-semibold": '"wght" 540',
+			"--cds-font-wght-bold": '"wght" 560',
+			"--cds-font-axis-wght-regular": "var(--cds-font-wght-regular),",
+			"--cds-font-axis-wght-medium": "var(--cds-font-wght-medium),",
+			"--cds-font-axis-wght-semibold": "var(--cds-font-wght-semibold),",
+			"--cds-font-axis-wght-bold": "var(--cds-font-wght-bold),",
+			"--cds-font-axis-wght-body": "var(--cds-font-wght-body),",
+			"--cds-font-axis-wght-control": "var(--cds-font-wght-control),",
+			"--cds-font-axis-wght-header": "var(--cds-font-wght-header),",
+			"--cds-font-axis-wght-badge": "var(--cds-font-wght-badge),",
+			"--cds-prose-axis-wght-heading-serif": '"wght" 480,',
+		};
+		expect(
 			{
-				"--cds-font-wght-regular": '"wght" 360',
-				"--cds-font-wght-medium": '"wght" 460',
-				"--cds-font-wght-semibold": '"wght" 540',
-				"--cds-font-wght-bold": '"wght" 560',
-				"--cds-font-axis-wght-regular": "var(--cds-font-wght-regular),",
-				"--cds-font-axis-wght-medium": "var(--cds-font-wght-medium),",
-				"--cds-font-axis-wght-semibold": "var(--cds-font-wght-semibold),",
-				"--cds-font-axis-wght-bold": "var(--cds-font-wght-bold),",
-				"--cds-font-axis-wght-body": "var(--cds-font-wght-body),",
-				"--cds-font-axis-wght-control": "var(--cds-font-wght-control),",
-				"--cds-font-axis-wght-header": "var(--cds-font-wght-header),",
-				"--cds-font-axis-wght-badge": "var(--cds-font-wght-badge),",
-				"--cds-prose-axis-wght-heading-serif": '"wght" 480,',
+				dark: pickDeclarations(cssDeclarations(globals, ".dark"), AXIS_TOKENS),
+				scope: cssDeclarations(globals, "[data-dark-scope]"),
+			},
+		).toStrictEqual(
+			{
+				dark: tokens,
+				scope:
+				{
+					...tokens,
+					...axis("var(--cds-font-axis-wght-body, var(--cds-font-axis-wght-regular))"),
+				},
 			},
 		);
 	});
@@ -164,13 +178,14 @@ describe("root consumer and per-weight axis re-declaration (T2)", () =>
 	{
 		const rules =
 		{
-			normal: ":where(.dark) :is(.font-normal, .font-control-regular)",
-			medium: ":where(.dark) :is(.font-medium, .font-control)",
-			semibold: ":where(.dark) :is(.font-semibold, .text-body-semibold)",
-			bold: ":where(.dark) .font-bold",
-			bInWeight: ":where(.dark) :is(.font-normal, .font-medium, .font-semibold) :is(b, strong)",
-			bareB: ':where(.dark) :is(b, strong):where(:not([class*="font"]))',
-			classedB: ':where(.dark) :is(b, strong):where([class*="font"])',
+			normal: ":where(.dark, [data-dark-scope]) :is(.font-normal, .font-control-regular)",
+			medium: ":where(.dark, [data-dark-scope]) :is(.font-medium, .font-control)",
+			semibold: ":where(.dark, [data-dark-scope]) :is(.font-semibold, .text-body-semibold)",
+			bold: ":where(.dark, [data-dark-scope]) .font-bold",
+			bInWeight:
+				":where(.dark, [data-dark-scope]) :is(.font-normal, .font-medium, .font-semibold) :is(b, strong)",
+			bareB: ':where(.dark, [data-dark-scope]) :is(b, strong):where(:not([class*="font"]))',
+			classedB: ':where(.dark, [data-dark-scope]) :is(b, strong):where([class*="font"])',
 			role: ".font-control-regular",
 			badgeRole: ".font-badge",
 		};

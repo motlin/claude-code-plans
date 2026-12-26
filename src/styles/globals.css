@@ -1344,6 +1344,26 @@ html[data-dyslexic-font]
 	--cds-prose-axis-wght-heading-serif: "wght" 480,;
 }
 
+/* Upstream `.cds-dark-scope[data-mode=dark]` (c6a992d55): a tooltip is dark in both modes, so its text thins in
+   light mode too. The same tokens as `.dark` above. Upstream's colour tokens are left out on purpose: tooltip inks
+   already come from `--tooltip-*`. */
+/* prettier-ignore */
+[data-dark-scope] {
+	--cds-font-wght-regular: "wght" 360;
+	--cds-font-wght-medium: "wght" 460;
+	--cds-font-wght-semibold: "wght" 540;
+	--cds-font-wght-bold: "wght" 560;
+	--cds-font-axis-wght-regular: var(--cds-font-wght-regular),;
+	--cds-font-axis-wght-medium: var(--cds-font-wght-medium),;
+	--cds-font-axis-wght-semibold: var(--cds-font-wght-semibold),;
+	--cds-font-axis-wght-bold: var(--cds-font-wght-bold),;
+	--cds-font-axis-wght-body: var(--cds-font-wght-body),;
+	--cds-font-axis-wght-control: var(--cds-font-wght-control),;
+	--cds-font-axis-wght-header: var(--cds-font-wght-header),;
+	--cds-font-axis-wght-badge: var(--cds-font-wght-badge),;
+	--cds-prose-axis-wght-heading-serif: "wght" 480,;
+}
+
 /* Fizzy-lake `color` rollout (src/lib/fizzy-lake.ts puts data-cds-fizzy-lake on <html>): upstream's
    `.cds-root:is([data-cds-fizzy-lake~=color], …)` light block and its `[data-mode=dark]` twin
    (dumps/upstream-survey-root-vars.css). The base blocks above keep the pre-rollout values, so
@@ -1766,8 +1786,8 @@ html[data-dyslexic-font]
 }
 
 /* Upstream's variable wght axes: font-variation-settings is inherited and its "wght" beats font-weight, so the
-   root applies the body axis and every weight utility re-declares its own (dark only, where the axes are set).
-   Light mode computes `"GRAD" 0`, which Inter and SF Pro ignore. */
+   root applies the body axis and every weight utility re-declares its own (only in `.dark` or a dark scope, where the
+   axes are set). Light mode computes `"GRAD" 0`, which Inter and SF Pro ignore. */
 @property --_cds-font-axis-wght-role
 {
 	syntax: "*";
@@ -1779,6 +1799,14 @@ html[data-dyslexic-font]
 	:root
 	{
 		--cds-font-axis-wght: var(--cds-font-axis-wght-body, var(--cds-font-axis-wght-regular,));
+		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
+	}
+
+	/* Upstream `:where(.cds-root,.cds-dark-scope[data-mode=dark])`: the scope applies its own dark body axis, since
+	   the inherited value was already resolved outside it. */
+	[data-dark-scope]
+	{
+		--cds-font-axis-wght: var(--cds-font-axis-wght-body, var(--cds-font-axis-wght-regular));
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
@@ -1847,19 +1875,19 @@ html[data-dyslexic-font]
 		--_cds-font-axis-wght-role: var(--cds-font-axis-wght-badge);
 	}
 
-	:where(.dark) :is(b, strong):where([class*="font"])
+	:where(.dark, [data-dark-scope]) :is(b, strong):where([class*="font"])
 	{
 		--cds-font-axis-wght: initial;
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
-	:where(.dark) :is(b, strong):where(:not([class*="font"]))
+	:where(.dark, [data-dark-scope]) :is(b, strong):where(:not([class*="font"]))
 	{
 		--cds-font-axis-wght: var(--cds-font-axis-wght-bold);
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
-	:where(.dark) :is(.font-normal, .font-control-regular)
+	:where(.dark, [data-dark-scope]) :is(.font-normal, .font-control-regular)
 	{
 		--cds-font-axis-wght: var(
 			--_cds-font-axis-wght-role,
@@ -1868,7 +1896,7 @@ html[data-dyslexic-font]
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
-	:where(.dark) :is(.font-medium, .font-control)
+	:where(.dark, [data-dark-scope]) :is(.font-medium, .font-control)
 	{
 		--cds-font-axis-wght: var(
 			--_cds-font-axis-wght-role,
@@ -1877,7 +1905,7 @@ html[data-dyslexic-font]
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
-	:where(.dark) :is(.font-semibold, .text-body-semibold)
+	:where(.dark, [data-dark-scope]) :is(.font-semibold, .text-body-semibold)
 	{
 		--cds-font-axis-wght: var(
 			--_cds-font-axis-wght-role,
@@ -1886,13 +1914,13 @@ html[data-dyslexic-font]
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
-	:where(.dark) .font-bold
+	:where(.dark, [data-dark-scope]) .font-bold
 	{
 		--cds-font-axis-wght: var(--_cds-font-axis-wght-role, var(--cds-font-axis-wght-bold));
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
 	}
 
-	:where(.dark) :is(.font-normal, .font-medium, .font-semibold) :is(b, strong)
+	:where(.dark, [data-dark-scope]) :is(.font-normal, .font-medium, .font-semibold) :is(b, strong)
 	{
 		--cds-font-axis-wght: var(--cds-font-axis-wght-bold);
 		font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);
