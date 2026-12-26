@@ -552,7 +552,7 @@ describe("SideChat", () =>
 		);
 	});
 
-	it("queues what is sent while Claude answers in a band above the card, offers Send now once the answer fails, and ignores Stop for 500ms after a click on Send", async () =>
+	it("queues what is sent while Claude answers in a band above the card, offers Send now once the answer fails, and ignores Stop for 500ms after a click on Send or Stop", async () =>
 	{
 		vi.useFakeTimers(
 			{
@@ -727,6 +727,17 @@ describe("SideChat", () =>
 		{
 			expect(requests).toHaveLength(3);
 		});
+		const stopped = stopping();
+		vi.setSystemTime(10_999);
+		press("Stop");
+		await act(async () => Promise.resolve());
+		const stopDoubleClicked = stopping();
+		vi.setSystemTime(11_000);
+		press("Stop");
+		await waitFor(() =>
+		{
+			expect(face()).toBe("Send");
+		});
 
 		const band = ["Edit in composer", "Remove from queue"];
 		const idle =
@@ -753,7 +764,9 @@ describe("SideChat", () =>
 				failed,
 				sent,
 				doubleClicked,
-				stopped: stopping(),
+				stopped,
+				stopDoubleClicked,
+				stoppedAgain: stopping(),
 				requests: requests.map(({question}) => question),
 			},
 		).toStrictEqual(
@@ -833,6 +846,17 @@ describe("SideChat", () =>
 				{
 					...idle,
 					aborted: [false, true, false],
+				},
+				stopDoubleClicked:
+				{
+					...idle,
+					aborted: [false, true, false],
+				},
+				stoppedAgain:
+				{
+					...idle,
+					face: "Send",
+					aborted: [false, true, true],
 				},
 				requests: ["Where is config?", "three", "four"],
 			},

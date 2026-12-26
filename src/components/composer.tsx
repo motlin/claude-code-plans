@@ -873,6 +873,7 @@ const SendSlot = memo(function SendSlot({
 	/*
 	 * Upstream's `R`: a click this soon after the nested face appears, or after it hands over to the own Stop,
 	 * is the same press landing on a face it wasn't meant for (a double-click on Stop as the turn ends).
+	 * A click on Send starts it too: Stop takes its place once the draft goes, under a double-click's second click.
 	 */
 	const stopGuard = useTapGuard();
 	const wasNestedRef = useRef<boolean | null>(null);
@@ -941,6 +942,7 @@ const SendSlot = memo(function SendSlot({
 						onClick={(event) =>
 						{
 							if (sendGuard.blocks()) return;
+							stopGuard.arm();
 							onSubmit(event);
 						}}
 						disabled={!canSend}
@@ -976,6 +978,7 @@ const SendSlot = memo(function SendSlot({
 	};
 	const cancel = () =>
 	{
+		if (stopGuard.blocks()) return;
 		stopAskedAtRef.current = Date.now();
 		onCancel?.();
 	};
@@ -1006,6 +1009,7 @@ const SendSlot = memo(function SendSlot({
 			finalFocus={editorRef}
 			onPrimaryClick={() =>
 			{
+				stopGuard.arm();
 				onTouchSubmit("send");
 			}}
 		/>

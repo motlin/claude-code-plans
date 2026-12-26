@@ -196,8 +196,14 @@ describe("Composer touch split Send while working", () =>
 		);
 	});
 
-	it("sends (steers) from the primary segment", () =>
+	it("sends (steers) from the primary segment, and ignores Stop for 500ms after it", () =>
 	{
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+			},
+		);
+		vi.setSystemTime(10_000);
 		const {handlers, textarea} = renderWorking(true);
 		fireEvent.click(
 			screen.getByRole(
@@ -207,16 +213,25 @@ describe("Composer touch split Send while working", () =>
 				},
 			),
 		);
+		vi.setSystemTime(10_499);
+		clickStop();
+		const earlyStops = handlers.onStop.mock.calls.length;
+		vi.setSystemTime(10_500);
+		clickStop();
 
 		expect(
 			{
 				sent: handlers.onSend.mock.calls,
 				draft: textarea.value,
+				earlyStops,
+				stops: handlers.onStop.mock.calls.length,
 			},
 		).toStrictEqual(
 			{
 				sent: [["Alice's note"]],
 				draft: "",
+				earlyStops: 0,
+				stops: 1,
 			},
 		);
 	});

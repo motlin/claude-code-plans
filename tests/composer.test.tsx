@@ -2,7 +2,7 @@
 
 import {readFileSync} from "node:fs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import type {ReactNode} from "react";
+import type {ComponentProps, ReactNode} from "react";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
@@ -778,33 +778,87 @@ describe("Composer", () =>
 		);
 	});
 
-	it("swaps Send for Stop while streaming", () =>
+	it.each([
+		{
+			turn: "a streamed turn",
+			isStreaming: true,
+		},
+		{
+			turn: "a turn in the live pane",
+			isStreaming: false,
+		},
+	])("swaps Send for Stop in $turn, and ignores Stop for 500ms after a click on Send", ({isStreaming}) =>
 	{
-		const onCancel = vi.fn<() => void>();
-		render(
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+			},
+		);
+		vi.setSystemTime(10_000);
+		const onSend = vi.fn<(prompt: string) => void>();
+		const onStop = vi.fn<() => void>();
+		const working = isStreaming
+			?
+				{
+					isStreaming,
+					onCancel: onStop,
+				}
+			:
+				{
+					onStop,
+				};
+		const element = (props: Partial<ComponentProps<typeof Composer>>) => (
 			<Composer
 				variant="session"
 				draftKey="session-alice"
-				onSend={() =>
+				onSend={(prompt) =>
 				{
+					onSend(prompt);
 				}}
-				onCancel={onCancel}
-				isStreaming
-			/>,
+				{...props}
+			/>
 		);
-
+		const {rerender} = render(element({}));
+		fireEvent.change(
+			screen.getByRole(
+				"textbox",
+				{
+					name: "Prompt",
+				},
+			),
+			{
+				target:
+				{
+					value: "Alice's prompt",
+				},
+			},
+		);
 		fireEvent.click(
 			screen.getByRole(
 				"button",
 				{
-					name: "Stop",
+					name: "Send",
 				},
 			),
 		);
+		rerender(element(working));
+		const stop = screen.getByRole(
+			"button",
+			{
+				name: "Stop",
+			},
+		);
+		vi.setSystemTime(10_499);
+		fireEvent.click(stop);
+		const earlyStops = onStop.mock.calls.length;
+		vi.setSystemTime(10_500);
+		fireEvent.click(stop);
 
 		expect(
 			{
-				cancels: onCancel.mock.calls.length,
+				sent: onSend.mock.calls,
+				earlyStops,
+				stops: onStop.mock.calls.length,
 				send: screen.queryByRole(
 					"button",
 					{
@@ -814,7 +868,9 @@ describe("Composer", () =>
 			},
 		).toStrictEqual(
 			{
-				cancels: 1,
+				sent: [["Alice's prompt"]],
+				earlyStops: 0,
+				stops: 1,
 				send: null,
 			},
 		);

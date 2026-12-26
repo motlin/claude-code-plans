@@ -69,7 +69,8 @@ export function SideChatComposer({
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
 	const canSend = draft.trim() !== "";
 	const sendVariant = canSend ? "brand" : "ghost";
-	// Stop takes a clicked Send's place at once, so a double-click's second click lands on it.
+	// Stop takes a clicked Send's place at once, and stays when stopping sends the queue, so a double-click's second
+	// click lands on it.
 	const stopGuard = useTapGuard();
 
 	// Once the buttons sit under the text they stay there until the box is empty, so typing never flips them back.
@@ -256,7 +257,10 @@ export function SideChatComposer({
 											onClick={() =>
 											{
 												if (pendingEntry !== undefined && !stopGuard.blocks())
+												{
+													stopGuard.arm();
 													void stopEntry(sessionId, pendingEntry.id);
+												}
 												// Send takes the pressed Stop's place; focus stays in the side chat.
 												inputRef.current?.focus();
 											}}
