@@ -409,8 +409,8 @@ export async function resolveFileSearchRoots(
  * The roots a file may be read, written, linked or revealed under: explicit
  * `file_roots`, or every indexed project folder. Unlike the search roots,
  * which keep only the narrowest repositories so indexing skips umbrella repos,
- * a project that contains another project, or is not a git repository, stays a
- * root here, so a session's own folder never counts as outside it.
+ * a project that contains another project stays a root here, so a session's
+ * own folder never counts as outside it.
  */
 export async function resolveFileAccessRoots(
 	indexDatabase: BetterSQLite3Database<typeof schema>,
@@ -420,10 +420,13 @@ export async function resolveFileAccessRoots(
 	const configuredRoots = readConfig(configPath)?.file_roots;
 	if (configuredRoots !== undefined)
 	{
-		return resolveFileRootsCached(configuredRoots);
+		return resolveFileRootsCached(configuredRoots.filter(isGitRepository));
 	}
 
-	return resolveFileRootsCached(listFileSearchProjectPathsFromDb(indexDatabase), "inferred-widest");
+	return resolveFileRootsCached(
+		listFileSearchProjectPathsFromDb(indexDatabase).filter(isGitRepository),
+		"inferred-widest",
+	);
 }
 
 /** Real paths of the home, filesystem root and temporary directories, which are never inferred as roots. */

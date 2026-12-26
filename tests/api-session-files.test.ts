@@ -3,7 +3,6 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import {folderMentionsUrl, SessionFilesResponseSchema, sessionFilesQueryOptions} from "../src/lib/api/session-files";
-import {resolveFileAccessRoots} from "../src/lib/config";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {fuzzyFilePaths, gitCheckIgnored, listDir, walkWorkspace, WorkspacePathError} from "../src/lib/workspace-files";
@@ -35,7 +34,7 @@ function insertSession(cwd: string | null): void
 			{
 				id: "project-files-100",
 				name: "example",
-				projectPath: cwd,
+				projectPath: "/example",
 				updatedAt: 0,
 			},
 		)
@@ -382,11 +381,10 @@ describe("fuzzyFilePaths", () =>
 
 describe("GET /api/sessions/$id/files", () =>
 {
-	it("lists the working directory root of a project that is not a git repository", async () =>
+	it("lists the working directory root", async () =>
 	{
 		insertSession(root);
-		const accessRoots = await resolveFileAccessRoots(db.index, join(base, "no-config.json"));
-		expect(await request({}, accessRoots)).toStrictEqual(
+		expect(await request({})).toStrictEqual(
 			{
 				status: 200,
 				body:
