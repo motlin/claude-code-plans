@@ -102,14 +102,16 @@ describe("prompt jump", () =>
 		);
 	});
 
-	it("⌥⌘↓ skips the prompt already aligned with the viewport top", () =>
+	it("⌥⌘↓ skips the prompt already aligned with the viewport top, or landed 20px below it", () =>
 	{
-		expect(jumps(400, "ArrowDown")).toStrictEqual(
-			{
-				scrolledTo: [[7]],
-				prevented: true,
-			},
-		);
+		const next =
+		{
+			scrolledTo: [[7]],
+			prevented: true,
+		};
+		const aligned = jumps(400, "ArrowDown");
+		cleanup();
+		expect([aligned, jumps(380, "ArrowDown")]).toStrictEqual([next, next]);
 	});
 
 	it("is a no-op above the first prompt", () =>

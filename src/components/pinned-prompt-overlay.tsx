@@ -199,7 +199,7 @@ export function PinnedPromptOverlay({
 	hasEarlier: boolean;
 	/** The first loaded entry, which changes as an earlier page lands. */
 	oldestKey: string | undefined;
-	scrollToEntry: (index: number, behavior: ScrollBehavior) => void;
+	scrollToEntry: (index: number) => void;
 })
 {
 	const [pinnedKey, setPinnedKey] = useState<string>();
@@ -373,7 +373,7 @@ export function PinnedPromptOverlay({
 			scroller={getScroller}
 			onOpen={() =>
 			{
-				scrollToEntry(pinned.index, "smooth");
+				scrollToEntry(pinned.index);
 			}}
 		/>
 	);

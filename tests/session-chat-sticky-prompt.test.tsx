@@ -264,6 +264,7 @@ describe("SessionChat sticky prompt bubble", () =>
 				firstWrites: writes.slice(0, 3),
 				last: writes.at(-1),
 				scrollTo: scrollTo.mock.calls,
+				flashes: document.querySelectorAll(".epitaxy-reply-flash-accent").length,
 			},
 		).toStrictEqual(
 			{
@@ -272,6 +273,7 @@ describe("SessionChat sticky prompt bubble", () =>
 				firstWrites: [2370, 1897.5, 1543.125],
 				last: 480,
 				scrollTo: [],
+				flashes: 0,
 			},
 		);
 	});

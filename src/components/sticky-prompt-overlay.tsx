@@ -79,7 +79,7 @@ export function StickyPromptOverlay({
 	scroller: () => Element | null;
 	/** Upstream `scrollKey`: a new key re-runs detection, clearing the bubble first, with no scroll needed. */
 	scrollKey: string;
-	scrollToEntry: (index: number, behavior: ScrollBehavior) => void;
+	scrollToEntry: (index: number) => void;
 })
 {
 	const [shownKey, setShownKey] = useState<string | null>(null);
@@ -145,7 +145,7 @@ export function StickyPromptOverlay({
 					type="button"
 					onClick={() =>
 					{
-						scrollToEntry(shown.index, "smooth");
+						scrollToEntry(shown.index);
 					}}
 					aria-label="Scroll to your message"
 					className="epitaxy-sticky-prompt-clip hide-focus-ring pointer-events-auto max-w-[85%] min-w-0"

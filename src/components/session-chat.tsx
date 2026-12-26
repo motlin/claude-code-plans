@@ -227,7 +227,8 @@ import {inlinePathImages} from "./inline-path-images";
 import {type AttachedImage, UserAttachments} from "./user-attachments";
 import {isEditableTarget} from "../lib/shortcuts/match";
 import {findScrollContainer} from "./scroll-container";
-import {usePromptJump} from "../hooks/use-prompt-jump";
+import {PromptFlashContext, usePromptFlash} from "../hooks/use-prompt-flash";
+import {PROMPT_LANDING_OFFSET, usePromptJump} from "../hooks/use-prompt-jump";
 import
 {
 	isCardDrawn,
@@ -3531,9 +3532,6 @@ function pinnedPromptCandidates(entries: readonly SessionListEntry[], hasEarlier
 }
 
 /** Height of the sticky session header that covers the top of the scroller. */
-/** Upstream c1c1ec7b9 `Fe`: a smooth jump lands the row's content this far below the scroller's top. */
-const SMOOTH_ENTRY_LANDING_OFFSET = 20;
-
 function stickyHeaderInset(scroller: Element): number
 {
 	return scroller.querySelector("[data-transcript-sticky-header]")?.getBoundingClientRect().height ?? 0;
@@ -5255,6 +5253,7 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 	isLast,
 	runs,
 	tail,
+	flashNonce,
 	onArrowKey,
 }: {
 	entry: SessionListEntry;
@@ -5265,6 +5264,8 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 	runs: boolean;
 	/** The transcript tail draws inside this, the last, row. */
 	tail: boolean;
+	/** Set while the row flashes after a prompt jump landed on it. */
+	flashNonce: number | undefined;
 	onArrowKey: (event: React.KeyboardEvent<HTMLDivElement>, index: number) => void;
 })
 {
@@ -5304,7 +5305,9 @@ const TranscriptFeedRow = memo(function TranscriptFeedRow({
 						announce
 						resetOn={`${entry.startRecordIndex}:${entry.endRecordIndex}`}
 					>
-						<FocusRunningRowContext.Provider value={runs}>{entry.element}</FocusRunningRowContext.Provider>
+						<FocusRunningRowContext.Provider value={runs}>
+							<PromptFlashContext value={flashNonce}>{entry.element}</PromptFlashContext>
+						</FocusRunningRowContext.Provider>
 						{entry.focusArrivals !== undefined && (
 							// Outside the element, so the row keeps its state when the first arrival lands. It takes back
 							// the turn gap the element ends with, to sit where the finished turn's list does.
@@ -5862,27 +5865,18 @@ function VirtualizedSessionEntries({
 	);
 
 	const promptIndices = useMemo(() => entries.flatMap((entry, index) => (entry.isPrompt ? [index] : [])), [entries]);
+	const [promptFlash, flashPrompt] = usePromptFlash();
 	/**
-	 * Brings an entry's top to the scroller's top edge for ⌥⌘↑ / ⌥⌘↓. From the sticky prompt
-	 * ("smooth"), upstream c1c1ec7b9 `Fe` lands the row's content 20px below the top instead: a
-	 * glide re-aimed every frame, or one jump under reduced motion or once the row unmounts.
+	 * Upstream c1c1ec7b9 `Fe`, for ⌥⌘↑ / ⌥⌘↓ and the sticky prompt: lands the row's content 20px below the
+	 * scroller's top with a glide re-aimed every frame, or one jump under reduced motion or once the row unmounts.
 	 */
-	const scrollToEntry = (index: number, behavior?: ScrollBehavior) =>
+	const scrollToEntry = (index: number) =>
 	{
 		const list = listRef.current;
 		const scroller = scrollerRef.current;
 		if (!list || !scroller) return;
 		const viewport = scrollerViewport(scroller);
 		const listOffset = list.getBoundingClientRect().top - viewport.top + scroller.scrollTop;
-		if (behavior !== "smooth")
-		{
-			scroller.scrollTop = Math.max(
-				0,
-				listOffset + prefixHeightAt(prefixHeights, index) - stickyHeaderInset(scroller),
-			);
-			updateVisibleRange();
-			return;
-		}
 		const clamp = (top: number) =>
 			Math.max(0, Math.min(Math.max(0, scroller.scrollHeight - scroller.clientHeight), top));
 		const landing = () =>
@@ -5891,13 +5885,13 @@ function VirtualizedSessionEntries({
 			if (row === null) return null;
 			const content = row.firstElementChild ?? row;
 			return clamp(
-				scroller.scrollTop + content.getBoundingClientRect().top - viewport.top - SMOOTH_ENTRY_LANDING_OFFSET,
+				scroller.scrollTop + content.getBoundingClientRect().top - viewport.top - PROMPT_LANDING_OFFSET,
 			);
 		};
 		const jump = () =>
 		{
 			scroller.scrollTop = clamp(
-				landing() ?? listOffset + prefixHeightAt(prefixHeights, index) - SMOOTH_ENTRY_LANDING_OFFSET,
+				landing() ?? listOffset + prefixHeightAt(prefixHeights, index) - PROMPT_LANDING_OFFSET,
 			);
 			updateVisibleRange();
 		};
@@ -5927,6 +5921,9 @@ function VirtualizedSessionEntries({
 			},
 			scrollToEntry: (index) =>
 			{
+				const entry = entries[index];
+				if (entry === undefined) throw new Error(`No transcript entry at ${index}`);
+				flashPrompt(entry.key);
 				scrollToEntry(index);
 			},
 		},
@@ -6065,6 +6062,7 @@ function VirtualizedSessionEntries({
 							isLast={isLast}
 							runs={index === runningIndex}
 							tail={isLast && tailInline}
+							flashNonce={promptFlash?.entryKey === entry.key ? promptFlash.nonce : undefined}
 							onArrowKey={focusNeighbour}
 						/>
 					);
@@ -6766,7 +6764,6 @@ function classifyUserContent(line: MessageSessionLine): UserContentKind
 	return "text";
 }
 
-/** The human prompt's bubble, which flashes upstream's accent when a promoted queued prompt lands as it. */
 function UserEntry({
 	line,
 	sessionId,

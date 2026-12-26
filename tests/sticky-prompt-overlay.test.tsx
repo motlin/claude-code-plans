@@ -168,7 +168,7 @@ const CANDIDATES: StickyPromptCandidate[] = [
 function renderOverlay(
 	scroller: Element,
 	candidates = CANDIDATES,
-	scrollToEntry = vi.fn<(index: number, behavior: ScrollBehavior) => void>(),
+	scrollToEntry = vi.fn<(index: number) => void>(),
 	scrollKey = "fabricated-session",
 )
 {
@@ -384,7 +384,7 @@ describe("StickyPromptOverlay (upstream $w)", () =>
 		);
 		const {scrollToEntry} = renderOverlay(scroller);
 		fireEvent.click(button()!);
-		expect(scrollToEntry.mock.calls).toStrictEqual([[0, "smooth"]]);
+		expect(scrollToEntry.mock.calls).toStrictEqual([[0]]);
 	});
 
 	it("forwards a wheel over the overlay to the scroller, in lines, unless ctrl is held", () =>
@@ -712,7 +712,7 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 		const host = document.createElement("div");
 		region.append(scroller, host);
 		document.body.append(region);
-		const scrollToEntry = vi.fn<(index: number, behavior: ScrollBehavior) => void>();
+		const scrollToEntry = vi.fn<(index: number) => void>();
 		const utils = render(
 			<QueryClientProvider client={new QueryClient()}>
 				<PinnedPromptOverlay
@@ -834,7 +834,7 @@ describe("PinnedPromptOverlay (upstream Ga + Ha)", () =>
 					bubble: "UserMessage",
 				},
 				keepsFocus: true,
-				scrolled: [[0, "smooth"]],
+				scrolled: [[0]],
 				wheeled: [
 					[
 						{

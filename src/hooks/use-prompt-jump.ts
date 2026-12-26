@@ -9,9 +9,12 @@ export interface PromptJumpVirtualizer
 	entryOffset(index: number): number;
 	/** Top edge of the visible transcript, in pixels from the top of the list. */
 	viewportOffset(): number;
-	/** Scroll so the entry's top sits at the top of the visible transcript. */
+	/** Scroll so the entry's content lands {@link PROMPT_LANDING_OFFSET} below the top of the visible transcript. */
 	scrollToEntry(index: number): void;
 }
+
+/** Upstream c1c1ec7b9 `Fe`: a jump lands the prompt this many pixels below the top of the visible transcript. */
+export const PROMPT_LANDING_OFFSET = 20;
 
 type Direction = "previous" | "next";
 
@@ -28,7 +31,9 @@ function promptJumpTarget(virtualizer: PromptJumpVirtualizer, direction: Directi
 			.toReversed()
 			.find((index) => virtualizer.entryOffset(index) < viewportTop - ALIGNMENT_TOLERANCE_PIXELS);
 	}
-	return promptIndices.find((index) => virtualizer.entryOffset(index) > viewportTop + ALIGNMENT_TOLERANCE_PIXELS);
+	// The prompt the last jump landed on sits just below the top; it is the current one, not the next.
+	const landingBottom = viewportTop + PROMPT_LANDING_OFFSET + ALIGNMENT_TOLERANCE_PIXELS;
+	return promptIndices.find((index) => virtualizer.entryOffset(index) > landingBottom);
 }
 
 function jump(virtualizer: PromptJumpVirtualizer, direction: Direction): boolean
