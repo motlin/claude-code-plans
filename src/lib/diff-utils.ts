@@ -5,6 +5,7 @@
  */
 
 import type {FileDiffMetadata} from "@pierre/diffs";
+import {structuredPatch} from "diff";
 import {defined} from "./defined";
 
 // File links and file views read the language table on the cold load; the diff builders load with the views that draw diffs.
@@ -135,6 +136,26 @@ export function computeDiffData(oldStr: string, newStr: string): DiffData
 		added,
 		removed,
 	};
+}
+
+/** Upstream's edit distance, in added plus removed lines, past which it stops diffing. */
+const MAX_EDIT_LENGTH = 1000;
+
+/** Whether upstream would give up on diffing this edit and show the removed and added text separately. */
+export function editTooLarge(oldText: string, newText: string): boolean
+{
+	const patch = structuredPatch(
+		"file",
+		"file",
+		oldText,
+		newText,
+		undefined,
+		undefined,
+		{
+			maxEditLength: MAX_EDIT_LENGTH,
+		},
+	);
+	return patch === undefined;
 }
 
 /**

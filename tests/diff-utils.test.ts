@@ -4,6 +4,7 @@ import
 	buildUnifiedHunk,
 	computeDiffData,
 	diffReserveRows,
+	editTooLarge,
 	extractLineNumbers,
 	reservePx,
 	textReserveRows,
@@ -108,6 +109,40 @@ describe("computeDiffData", () =>
 				lastOperation: ["add", "shared-500"],
 				operationCount: 1004,
 				removed: 502,
+			},
+		);
+	});
+
+	it("calls an edit too large once its edit distance passes 1,000 lines, however long the text is", () =>
+	{
+		const numberedLines = (label: string, length: number) =>
+			Array.from(
+				{
+					length,
+				},
+				(_, index) => `${label}-${index}`,
+			);
+		const longText = numberedLines("line", 2000);
+
+		expect(
+			{
+				allLinesRewritten: editTooLarge(
+					numberedLines("old", 1100).join("\n"),
+					numberedLines("new", 1100).join("\n"),
+				),
+				tenLineChange: editTooLarge(numberedLines("old", 10).join("\n"), numberedLines("new", 10).join("\n")),
+				oneLineOfLongText: editTooLarge(longText.join("\n"), longText.with(1000, "changed").join("\n")),
+				// Each rewritten line is one removal and one addition.
+				atLimit: editTooLarge(numberedLines("old", 500).join("\n"), numberedLines("new", 500).join("\n")),
+				pastLimit: editTooLarge(numberedLines("old", 501).join("\n"), numberedLines("new", 501).join("\n")),
+			},
+		).toStrictEqual(
+			{
+				allLinesRewritten: true,
+				tenLineChange: false,
+				oneLineOfLongText: false,
+				atLimit: false,
+				pastLimit: true,
 			},
 		);
 	});
