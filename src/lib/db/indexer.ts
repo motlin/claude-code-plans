@@ -44,6 +44,7 @@ import {readWorkflowAgentInfo} from "./workflow-agent-info";
 import {deleteRoutinesForSessions, replaceRoutines} from "./routine-index";
 import {RoutineCollector} from "../routines";
 import {UsageCollector} from "../home-stats";
+import {mapLimit} from "../map-limit";
 import {unwrapPastedContent} from "../session-utils";
 import {deleteUsageDailyForSessions, replaceUsageDaily} from "./usage-index";
 import
@@ -2510,23 +2511,6 @@ export function getIndexingStatus():
 
 /** Max concurrent session files indexed during a full scan. */
 const SCAN_CONCURRENCY = 8;
-
-/** Run `fn` over `items` with at most `limit` in flight at once. */
-async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void>
-{
-	// One shared iterator: each worker pulls the next unclaimed item.
-	const remaining = items.values();
-	const workers = Array.from(
-		{
-			length: Math.min(limit, items.length),
-		},
-		async () =>
-		{
-			for (const item of remaining) await fn(item);
-		},
-	);
-	await Promise.all(workers);
-}
 
 /** Snapshot of indexed_files mtimes, so the scan can detect changes in memory. */
 function loadIndexedFileMtimes(db: IndexDb): Map<string, number>
