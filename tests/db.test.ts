@@ -4713,7 +4713,7 @@ describe("subagents", () =>
 		);
 	});
 
-	it("indexSubagentFile marks an errored slow command failed and counts background-command notifications", async () =>
+	it("indexSubagentFile marks an errored slow command failed and counts notifications of shell tasks, by task type or Monitor summary", async () =>
 	{
 		const projectDir = join(testDir, "-Users-craig-projects-app");
 		const sessionDir = join(projectDir, "sess-1", "subagents");
@@ -4758,7 +4758,7 @@ describe("subagents", () =>
 				],
 			},
 		});
-		const notification = (id: string, at: string, status: string, command: string) => (
+		const notification = (id: string, at: string, status: string, summary: string, taskType = "") => (
 		{
 			type: "attachment",
 			timestamp: at,
@@ -4766,7 +4766,7 @@ describe("subagents", () =>
 			{
 				type: "queued_command",
 				commandMode: "task-notification",
-				prompt: `<task-notification>\n<task-id>b-${id}</task-id>\n<tool-use-id>${id}</tool-use-id>\n<status>${status}</status>\n<summary>Background command "${command}" ${status} (exit code 0)</summary>\n</task-notification>`,
+				prompt: `<task-notification>\n<task-id>b-${id}</task-id>\n<tool-use-id>${id}</tool-use-id>\n${taskType}<status>${status}</status>\n<summary>${summary}</summary>\n</task-notification>`,
 			},
 		});
 
@@ -4784,7 +4784,12 @@ describe("subagents", () =>
 					},
 				),
 				result("toolu_suite", "1999-12-31T00:02:00.000Z"),
-				notification("toolu_suite", "1999-12-31T00:02:30.000Z", "completed", "vp test"),
+				notification(
+					"toolu_suite",
+					"1999-12-31T00:02:30.000Z",
+					"completed",
+					'Background command "vp test" completed (exit code 0)',
+				),
 				bash(
 					"toolu_fetch",
 					"1999-12-31T00:03:00.000Z",
@@ -4802,7 +4807,26 @@ describe("subagents", () =>
 					},
 				),
 				result("toolu_dev", "1999-12-31T00:04:00.100Z"),
-				notification("toolu_dev", "1999-12-31T00:05:00.000Z", "failed", "just dev"),
+				notification(
+					"toolu_dev",
+					"1999-12-31T00:05:00.000Z",
+					"failed",
+					'Background command "just dev" failed (exit code 1)',
+				),
+				notification(
+					"toolu_typed",
+					"1999-12-31T00:06:00.000Z",
+					"completed",
+					'Shell "Typed command" done',
+					"<task-type>local_bash</task-type>\n",
+				),
+				notification(
+					"toolu_monitor",
+					"1999-12-31T00:07:00.000Z",
+					"completed",
+					'Monitor "Example log" stream ended',
+				),
+				notification("toolu_agent", "1999-12-31T00:08:00.000Z", "completed", 'Agent "Example agent" finished'),
 			),
 		);
 
@@ -4839,6 +4863,16 @@ describe("subagents", () =>
 				finishedAt: "1999-12-31T00:05:00.000Z",
 				description: "just dev",
 				status: "failed",
+			},
+			{
+				finishedAt: "1999-12-31T00:06:00.000Z",
+				description: "Typed command",
+				status: "completed",
+			},
+			{
+				finishedAt: "1999-12-31T00:07:00.000Z",
+				description: "Example log",
+				status: "completed",
 			},
 		]);
 	});

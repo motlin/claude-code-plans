@@ -325,7 +325,6 @@ describe("parseTaskNotification", () =>
 				taskId: "b1x2y3",
 				toolUseId: "toolu_bash",
 				status: "completed",
-				command: true,
 				agent: false,
 				taskType: "local_bash",
 				description: "Run the test suite",
@@ -349,7 +348,6 @@ describe("parseTaskNotification", () =>
 				taskId: "b1x2y3",
 				toolUseId: "toolu_bash",
 				status: "completed",
-				command: true,
 				agent: false,
 				taskType: "local_bash",
 				description: "make 2>&1 | tail",
@@ -367,7 +365,6 @@ describe("parseTaskNotification", () =>
 				taskId: "b1x2y3",
 				toolUseId: "toolu_bash",
 				status: "stopped",
-				command: false,
 				agent: true,
 				taskType: "local_agent",
 				description: "Fetch reminders",
@@ -388,7 +385,6 @@ describe("parseTaskNotification", () =>
 				taskId: null,
 				toolUseId: "toolu_agent",
 				status: "completed",
-				command: false,
 				agent: true,
 				taskType: "local_agent",
 				description: "Commit crank sensitivity change",
@@ -444,6 +440,7 @@ describe("parseTaskNotification", () =>
 	{
 		const kinds = [
 			["local_bash", null],
+			["local_bash", 'Agent "Run the suite" finished'],
 			["local_agent", null],
 			["remote_agent", null],
 			["in_process_teammate", null],
@@ -464,6 +461,7 @@ describe("parseTaskNotification", () =>
 			return noticeKind(parsed);
 		});
 		expect(kinds).toStrictEqual([
+			"shell",
 			"shell",
 			"agent",
 			"agent",

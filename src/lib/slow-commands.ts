@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {parseTaskNotification} from "./background-tasks";
+import {noticeKind, parseTaskNotification} from "./background-tasks";
 import {isRecord} from "./narrow";
 
 /**
@@ -13,7 +13,7 @@ const SLOW_COMMAND_MS = 3750;
 
 /**
  * A slow foreground command a subagent ran, which upstream tracks as a task of
- * its own, or a background command whose task notification reached it.
+ * its own, or a background shell task (a command or a Monitor) whose task notification reached it.
  */
 export const SlowCommandSchema = z.strictObject(
 	{
@@ -34,7 +34,7 @@ interface StartedCommand
 }
 
 /**
- * Every slow foreground Bash call and every background-command task
+ * Every slow foreground Bash call and every shell task's finishing
  * notification, fed one transcript record at a time. A command the 2-minute
  * timeout moved to the background counts twice, as upstream does: once when
  * its foreground call ends and again when its notification arrives.
@@ -102,13 +102,13 @@ export class SlowCommandCollector
 		}
 	}
 
-	/** A queued background-command `<task-notification>`, which upstream counts as that task finishing. */
+	/** A queued shell `<task-notification>`, which upstream counts as that task finishing. */
 	private addNotification(attachment: Readonly<Record<string, unknown>>, timestamp: string): void
 	{
 		const {type, prompt} = attachment;
 		if (type !== "queued_command" || typeof prompt !== "string") return;
 		const notification = parseTaskNotification(prompt);
-		if (notification?.command !== true) return;
+		if (notification === null || noticeKind(notification) !== "shell") return;
 		const description =
 			(notification.toolUseId === null ? undefined : this.descriptions.get(notification.toolUseId)) ??
 			notification.description;

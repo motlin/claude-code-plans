@@ -336,8 +336,6 @@ export interface TaskNotification
 	taskId: string | null;
 	toolUseId: string | null;
 	status: Exclude<BackgroundTaskStatus, "running">;
-	/** A `run_in_background` Bash command rather than an agent or monitor. */
-	command: boolean;
 	/** A background Agent, whose completion upstream settles on its own "Ran agent" row. */
 	agent: boolean;
 	/** The `<task-type>` tag, else the type the summary's leading noun implies, as upstream reads it. */
@@ -383,7 +381,6 @@ export function parseTaskNotification(text: string): TaskNotification | null
 		taskId: tag(trimmed, "task-id"),
 		toolUseId: tag(trimmed, "tool-use-id"),
 		status,
-		command: summary.startsWith("Background command"),
 		agent: summary.startsWith("Agent "),
 		taskType: tag(trimmed, "task-type") ?? summaryTaskType(summary),
 		description: /"([^"]*)"/.exec(summary)?.[1] ?? summary,
