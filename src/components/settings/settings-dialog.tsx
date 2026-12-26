@@ -46,6 +46,7 @@ import {SettingsFlashContext, type SettingsFlash, SettingsTabContext} from "./se
 import {type SettingsSearchChoice, SettingsSearch} from "./settings-search";
 import {targetHash} from "../customize/customize-navigation";
 import {CUSTOMIZE_SECTION_ICONS, SETTINGS_TAB_ICONS} from "./settings-tab-icons";
+import {StorageSettings} from "./storage-settings";
 import {UsageSettings} from "./usage-settings";
 import {SETTINGS_PHONE_QUERY, useMediaQuery} from "../../lib/use-phone-sheet";
 import {CDS_TAB_CLASS, CDS_TAB_LIST_CLASS} from "../ui/cds-tabs";
@@ -73,6 +74,7 @@ const TAB_PANELS =
 	"ai-features": AiFeaturesSettings,
 	"claude-config": ClaudeConfigSettings,
 	setup: SetupSettings,
+	storage: StorageSettings,
 } satisfies Record<SettingsTab, ComponentType>;
 
 /** Upstream shared-19 `OQ`: the content is the container that `settings-row.tsx`'s narrow-pane classes query. */

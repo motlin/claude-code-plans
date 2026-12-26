@@ -30,10 +30,24 @@ import
 } from "../src/lib/api/customize";
 import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
 import {pluginsQueryOptions, userCommandsQueryOptions} from "../src/lib/api/plugins";
+import {type StorageUsage, storageUsageQueryOptions} from "../src/lib/api/storage-usage";
 import {PALETTE_OVERLAY_SELECTOR} from "../src/lib/palette-close-hold";
 import {PHONE_SHEET_QUERY, SETTINGS_PHONE_QUERY, SETTINGS_WIDE_QUERY} from "../src/lib/use-phone-sheet";
 import {redirectToSettingsDialog} from "../src/routes/settings";
 import {installLocalStorage} from "./fake-storage";
+
+class FakeResizeObserver
+{
+	observe()
+	{
+	}
+	unobserve()
+	{
+	}
+	disconnect()
+	{
+	}
+}
 
 /** Stub matchMedia so exactly the given queries match. */
 function stubBrowser(matching: readonly string[] = [])
@@ -489,7 +503,7 @@ describe("SettingsDialog", () =>
 		).toStrictEqual(
 			Array.from(
 				{
-					length: 11,
+					length: 12,
 				},
 				() => "svg",
 			),
@@ -585,6 +599,11 @@ describe("SettingsDialog", () =>
 				{
 					testId: "setup-settings",
 					label: "Setup",
+					selected: null,
+				},
+				{
+					testId: "storage-settings",
+					label: "Storage",
 					selected: null,
 				},
 			],
@@ -1067,6 +1086,10 @@ describe("SettingsDialog at phone width", () =>
 						label: "Setup",
 						selected: "false",
 					},
+					{
+						label: "Storage",
+						selected: "false",
+					},
 				],
 				search: 0,
 				scrollForward: 1,
@@ -1411,6 +1434,7 @@ describe("SettingsDialog at phone width", () =>
 			["ai-features-settings", "AI features", "false"],
 			["claude-config-settings", "Claude Config", "false"],
 			["setup-settings", "Setup", "false"],
+			["storage-settings", "Storage", "false"],
 		]);
 	});
 
@@ -3036,5 +3060,175 @@ describe("SettingsDialog local tabs", () =>
 			"Setup",
 			"Hook Configuration",
 		]);
+	});
+
+	describe("Storage", () =>
+	{
+		beforeEach(() =>
+		{
+			vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+		});
+
+		const usage = (incomplete: boolean): StorageUsage => (
+		{
+			code:
+			{
+				transcriptsBytes: 400,
+				fileHistoryBytes: 300,
+				todosBytes: 200,
+				shellSnapshotsBytes: 100,
+				sessionCount: 1,
+			},
+			runtime:
+			{
+				claudeCodeBytes: 3000,
+				claudeCodeVersionCount: 1,
+			},
+			app:
+			{
+				indexBytes: 500,
+				logsBytes: 40,
+				otherCachesBytes: 10,
+			},
+			incomplete,
+			computedAt: Date.now() - 300_000,
+		});
+
+		async function storageTab(seed?: (queryClient: QueryClient) => void): Promise<HTMLElement>
+		{
+			await renderAt("/#settings/storage", seed);
+			return screen.findByRole(
+				"dialog",
+				{
+					name: "Settings",
+				},
+			);
+		}
+
+		/** The one row's title, description markup and control markup. */
+		function diskRow(dialog: HTMLElement)
+		{
+			const row = within(dialog).getByRole(
+				"group",
+				{
+					name: "Disk space used",
+				},
+			);
+			return {
+				description: row.querySelector("[data-settings-desc]")?.innerHTML,
+				control: row.querySelector("[data-settings-control]")?.innerHTML ?? null,
+			};
+		}
+
+		it("shows the total over a Storage by area meter and its legend", async () =>
+		{
+			const dialog = await storageTab((queryClient) =>
+			{
+				queryClient.setQueryData(storageUsageQueryOptions.queryKey, usage(false));
+			});
+			const legend = within(
+				within(dialog).getByRole(
+					"group",
+					{
+						name: "Disk space used",
+					},
+				),
+			).getByRole("list");
+
+			expect(
+				{
+					current: currentTabs(),
+					row: diskRow(dialog),
+					meter: within(dialog).getByRole("img").getAttribute("aria-label"),
+					legend: legend.className,
+					items: [...legend.children].map((item) => [
+						item.className,
+						...[...item.children].map((part) => [part.className, part.textContent]),
+					]),
+				},
+			).toStrictEqual(
+				{
+					current: ["Storage"],
+					row:
+					{
+						description: "Checked 5 minutes ago.",
+						control: '<span class="text-body-medium text-primary tabular-nums">4.4 KB</span>',
+					},
+					meter: "Storage by area: Code sessions and worktrees: 1000 B, 22%; Runtime: 2.9 KB, 66%; App caches and logs: 550 B, 12%",
+					legend: "flex flex-wrap items-center gap-x-lg gap-y-xs",
+					items: [
+						["Code sessions and worktrees", "1000 B"],
+						["Runtime", "2.9 KB"],
+						["App caches and logs", "550 B"],
+					].map(([label, size]) => [
+						"inline-flex items-center gap-xs whitespace-nowrap text-footnote",
+						["shrink-0 forced-color-adjust-none", ""],
+						["text-secondary", label],
+						["tabular-nums text-muted-as-secondary", size],
+					]),
+				},
+			);
+		});
+
+		it("says the total is a minimum when some folders weren’t measured", async () =>
+		{
+			const dialog = await storageTab((queryClient) =>
+			{
+				queryClient.setQueryData(storageUsageQueryOptions.queryKey, usage(true));
+			});
+
+			expect(diskRow(dialog)).toStrictEqual(
+				{
+					description:
+						"Checked 5 minutes ago. <br>Some folders weren’t measured, so the total could be higher.",
+					control:
+						'<span class="text-body-medium text-primary tabular-nums"><span class="font-normal text-secondary">At least</span> 4.4 KB</span>',
+				},
+			);
+		});
+
+		it("shows skeleton bars while measuring, then the error when the measure fails", async () =>
+		{
+			let fail: (error: Error) => void = () =>
+			{
+			};
+			vi.stubGlobal(
+				"fetch",
+				async (input: string) =>
+					new Promise((_resolve, reject) =>
+					{
+						if (input === "/api/storage-usage") fail = reject;
+					}),
+			);
+			const dialog = await storageTab();
+			const bars = [...dialog.querySelectorAll('[aria-busy="true"] [data-cds="Skeleton"]')].map((bar) =>
+				[...bar.classList].filter((name) => /^[hw]-/.test(name)).join(" "),
+			);
+			fail(new Error("measure failed"));
+			await within(dialog).findByRole(
+				"group",
+				{
+					name: "Disk space used",
+				},
+			);
+
+			expect(
+				{
+					bars,
+					error: diskRow(dialog),
+					busy: dialog.querySelector('[aria-busy="true"]'),
+				},
+			).toStrictEqual(
+				{
+					bars: ["h-5 w-1/3", "h-2 w-full", "h-5 w-2/3", "h-5 w-1/2"],
+					error:
+					{
+						description: "Couldn’t calculate storage. Try again.",
+						control: null,
+					},
+					busy: null,
+				},
+			);
+		});
 	});
 });

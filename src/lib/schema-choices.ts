@@ -1520,6 +1520,7 @@ export const settingsTabLabels =
 	"ai-features": "AI features",
 	"claude-config": "Claude Config",
 	setup: "Setup",
+	storage: "Storage",
 } satisfies Record<SettingsTab, string>;
 
 /** Customize sections in the Settings dialog nav, after Claude Code, as on claude.ai/code. */

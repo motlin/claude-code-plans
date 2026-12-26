@@ -4,6 +4,7 @@ import
 	Code,
 	FileCog,
 	Gauge,
+	HardDrive,
 	type LucideIcon,
 	MessagesSquare,
 	Plug,
@@ -30,6 +31,7 @@ export const SETTINGS_TAB_ICONS =
 	"ai-features": Sparkles,
 	"claude-config": FileCog,
 	setup: Wrench,
+	storage: HardDrive,
 } satisfies Record<SettingsTab, LucideIcon>;
 
 /** The glyph before each Customize section in the Settings nav, matching its list rows. */

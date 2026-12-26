@@ -268,6 +268,11 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 		rowSlug: "claude-code-settings-files",
 		title: "Claude Code settings files",
 	},
+	{
+		tab: "storage",
+		rowSlug: "disk-space-used",
+		title: "Disk space used",
+	},
 ];
 
 /**

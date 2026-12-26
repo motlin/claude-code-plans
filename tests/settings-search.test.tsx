@@ -28,6 +28,7 @@ import
 	type SkillSummary,
 } from "../src/lib/api/customize";
 import {pluginsQueryOptions, userCommandsQueryOptions} from "../src/lib/api/plugins";
+import type {StorageUsage} from "../src/lib/api/storage-usage";
 import {SETTINGS_WIDE_QUERY} from "../src/lib/use-phone-sheet";
 import {installLocalStorage} from "./fake-storage";
 
@@ -38,6 +39,50 @@ const APPLICATION_SETTINGS =
 	shellPaneEnabled: false,
 	visibleNavSections: [],
 	ignoredDirs: ["node_modules"],
+};
+
+const STORAGE_USAGE: StorageUsage =
+{
+	code:
+	{
+		transcriptsBytes: 1000,
+		fileHistoryBytes: 0,
+		todosBytes: 0,
+		shellSnapshotsBytes: 0,
+		sessionCount: 1,
+	},
+	runtime:
+	{
+		claudeCodeBytes: 3000,
+		claudeCodeVersionCount: 1,
+	},
+	app:
+	{
+		indexBytes: 500,
+		logsBytes: 50,
+		otherCachesBytes: 0,
+	},
+	incomplete: false,
+	computedAt: 1000,
+};
+
+class FakeResizeObserver
+{
+	observe()
+	{
+	}
+	unobserve()
+	{
+	}
+	disconnect()
+	{
+	}
+}
+
+const RESPONSES: Readonly<Record<string, unknown>> =
+{
+	"/api/application-settings": APPLICATION_SETTINGS,
+	"/api/storage-usage": STORAGE_USAGE,
 };
 
 function stubBrowser(matching: readonly string[] = [])
@@ -56,11 +101,12 @@ function stubBrowser(matching: readonly string[] = [])
 		},
 		dispatchEvent: () => false,
 	}));
+	vi.stubGlobal("ResizeObserver", FakeResizeObserver);
 	vi.stubGlobal("fetch", async (input: string) =>
-		input.endsWith("/api/application-settings")
+		input in RESPONSES
 			? Promise.resolve(
 					new Response(
-						JSON.stringify(APPLICATION_SETTINGS),
+						JSON.stringify(RESPONSES[input]),
 						{
 							headers:
 							{

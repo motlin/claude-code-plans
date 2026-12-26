@@ -116,6 +116,11 @@ export const SETTINGS_NAV_ROWS: readonly SettingsNavRow[] = [
 		members: [settings("setup")],
 		testId: "setup-settings",
 	},
+	{
+		group: "more",
+		members: [settings("storage")],
+		testId: "storage-settings",
+	},
 ];
 
 export function navMemberKey(member: SettingsNavMember): SettingsNavMemberKey

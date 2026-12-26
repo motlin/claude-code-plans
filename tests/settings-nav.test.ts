@@ -19,7 +19,7 @@ describe("SETTINGS_NAV_ROWS", () =>
 			["account", ["Usage"]],
 			["claude", ["Appearance", "Notifications"]],
 			["apps", ["Plugins", "Code", "Transcript", "Sessions"]],
-			["more", ["Application", "AI features", "Claude Config", "Setup"]],
+			["more", ["Application", "AI features", "Claude Config", "Setup", "Storage"]],
 		]);
 	});
 
@@ -44,6 +44,7 @@ describe("SETTINGS_NAV_ROWS", () =>
 			["ai-features-settings", ["ai-features"]],
 			["claude-config-settings", ["claude-config"]],
 			["setup-settings", ["setup"]],
+			["storage-settings", ["storage"]],
 		]);
 	});
 

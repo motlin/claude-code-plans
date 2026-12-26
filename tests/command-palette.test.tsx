@@ -259,6 +259,7 @@ const SETTINGS_COMMAND_LABELS = [
 	"Settings → AI features",
 	"Settings → Claude Config",
 	"Settings → Setup",
+	"Settings → Storage",
 	"Plugins",
 ];
 
@@ -8780,6 +8781,7 @@ describe("CommandPalette filter values", () =>
 					"Settings → Sessions",
 					"Settings → Application",
 					"Settings → Setup",
+					"Settings → Storage",
 					"Settings → AI features",
 					"Reset settings",
 					"Claude Code settings files",

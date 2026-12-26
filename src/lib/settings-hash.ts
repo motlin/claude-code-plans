@@ -12,6 +12,7 @@ export const SettingsTabSchema = z.enum([
 	"ai-features",
 	"claude-config",
 	"setup",
+	"storage",
 ]);
 
 export type SettingsTab = z.infer<typeof SettingsTabSchema>;

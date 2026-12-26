@@ -22,6 +22,7 @@ describe("settingsPaletteCommands (upstream Ss)", () =>
 			["ai-features", "Settings → AI features"],
 			["claude-config", "Settings → Claude Config"],
 			["setup", "Settings → Setup"],
+			["storage", "Settings → Storage"],
 			["customize-plugins", "Plugins"],
 		]);
 	});

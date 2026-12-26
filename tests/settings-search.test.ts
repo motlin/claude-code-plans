@@ -664,6 +664,10 @@ describe("buildSettingsResultRows", () =>
 				},
 				{
 					kind: "hit",
+					tab: "storage",
+				},
+				{
+					kind: "hit",
 					tab: "notifications",
 				},
 				{

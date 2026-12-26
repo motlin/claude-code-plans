@@ -1,4 +1,6 @@
+import {queryOptions} from "@tanstack/react-query";
 import {z} from "zod";
+import {apiFetch} from "./client";
 
 /** The disk space Claude Code's data and this app's cache use, in bytes. */
 export const StorageUsageSchema = z.strictObject(
@@ -33,3 +35,12 @@ export const StorageUsageSchema = z.strictObject(
 );
 
 export type StorageUsage = z.infer<typeof StorageUsageSchema>;
+
+/** The Settings ▸ Storage measure, stale after the server's own ten minutes. */
+export const storageUsageQueryOptions = queryOptions(
+	{
+		queryKey: ["storage-usage"] as const,
+		queryFn: async () => apiFetch("/api/storage-usage", StorageUsageSchema),
+		staleTime: 600_000,
+	},
+);
