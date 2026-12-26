@@ -5,14 +5,9 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {RewindConfirm} from "../src/components/rewind-confirm";
 import {ToastProvider} from "../src/components/toast";
-import
-{
-	CDS_BUTTON_DISABLED,
-	CDS_BUTTON_DISABLED_FILL,
-	CDS_BUTTON_DISABLED_OPEN_FILL,
-} from "../src/components/ui/cds-button-disabled";
 import {type RewindRequestDependencies, useRewindRequest} from "../src/hooks/use-rewind-request";
 import type {RewindFileChanges} from "../src/lib/api/rewind-files";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const FILES: RewindFileChanges =
 {
@@ -150,6 +145,16 @@ function toasts(): string[]
 function fileColumn(): HTMLElement | null
 {
 	return document.querySelector<HTMLElement>('[aria-live="polite"].flex-col');
+}
+
+function button(name: string): HTMLElement
+{
+	return screen.getByRole(
+		"button",
+		{
+			name,
+		},
+	);
 }
 
 function restoreTrigger(): HTMLElement | null
@@ -307,108 +312,6 @@ describe("useRewindRequest + RewindConfirm", () =>
 		);
 	});
 
-	it("renders Cancel as upstream's secondary cds Button at the comfortable control height", async () =>
-	{
-		const {preview} = setup();
-		preview.resolve(FILES);
-		await settle();
-
-		expect([
-			...screen.getByRole(
-				"button",
-				{
-					name: "Cancel",
-				},
-			).classList,
-		]).toStrictEqual([
-			"relative",
-			"inline-flex",
-			"shrink-0",
-			"cursor-pointer",
-			"items-center",
-			"justify-center",
-			"gap-1.5",
-			"rounded-[var(--upstream-radius)]",
-			"whitespace-nowrap",
-			"select-none",
-			"hide-focus-ring",
-			"focus-visible:outline-hidden",
-			"focus-visible:shadow-focus",
-			...CDS_BUTTON_DISABLED.split(" "),
-			"h-control",
-			"px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]",
-			"text-body",
-			"bg-fill-secondary",
-			"font-control-regular",
-			"[:root:not([data-cds-fizzy-lake~=color])_&]:shadow-field-drop",
-			"after:pointer-events-none",
-			"after:absolute",
-			"after:inset-0",
-			"after:rounded-[inherit]",
-			"[:root:not([data-cds-fizzy-lake~=color])_&]:after:shadow-[inset_0_0_0_1px_var(--color-fill-secondary-ring)]",
-			"text-primary",
-			"aria-pressed:text-upstream-accent",
-			"hover:bg-fill-secondary-hover",
-			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary-hover",
-			"stacks:hover:bg-fill-secondary",
-			"stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary",
-			"stacks:hover:layers-1-fill-button-layer",
-			"stacks:[&[aria-haspopup][aria-expanded=true]]:layers-2-fill-button-layer",
-			"stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-3-fill-button-layer",
-			"stacks:active:not-aria-pressed:layers-2-fill-button-layer",
-			"aria-pressed:bg-upstream-accent-pressed",
-			"hover:aria-pressed:bg-upstream-accent-pressed",
-			"stacks:hover:aria-pressed:layers-1-upstream-accent-layer",
-			CDS_BUTTON_DISABLED_FILL,
-			...CDS_BUTTON_DISABLED_OPEN_FILL.split(" "),
-		]);
-	});
-
-	it("renders Rewind as upstream's primary cds Button at the comfortable control height", async () =>
-	{
-		const {preview} = setup();
-		preview.resolve(FILES);
-		await settle();
-
-		expect([
-			...screen.getByRole(
-				"button",
-				{
-					name: "Rewind",
-				},
-			).classList,
-		]).toStrictEqual([
-			"relative",
-			"inline-flex",
-			"shrink-0",
-			"cursor-pointer",
-			"items-center",
-			"justify-center",
-			"gap-1.5",
-			"rounded-[var(--upstream-radius)]",
-			"whitespace-nowrap",
-			"select-none",
-			"hide-focus-ring",
-			"focus-visible:outline-hidden",
-			"focus-visible:shadow-focus",
-			...CDS_BUTTON_DISABLED.split(" "),
-			"h-control",
-			"px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]",
-			"text-body",
-			"bg-fill-primary",
-			"font-control",
-			"text-on-primary",
-			"[--shortcut-cap-ink:currentColor]",
-			"hover:bg-fill-primary-hover",
-			"[&[aria-haspopup][aria-expanded=true]]:bg-fill-primary-hover",
-			"stacks:active:bg-fill-primary-hover",
-			"stacks:active:layers-1-fill-primary-layer",
-			"stacks:[&[aria-haspopup][aria-expanded=true]]:bg-none",
-			CDS_BUTTON_DISABLED_FILL,
-			...CDS_BUTTON_DISABLED_OPEN_FILL.split(" "),
-		]);
-	});
-
 	it("offers the Restore select when files changed, with Cancel focused, and hides the count for Conversation only", async () =>
 	{
 		const {preview} = setup();
@@ -561,41 +464,20 @@ describe("useRewindRequest + RewindConfirm", () =>
 		const {preview, restore, conversationRun, restoreCode, run} = setup();
 		preview.resolve(FILES);
 		await settle();
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Rewind",
-				},
-			),
-		);
+		const resting = [button("Cancel"), button("Rewind")].map(cdsButtonAnatomy);
+		fireEvent.click(button("Rewind"));
+		await advance(100);
+		// Upstream's busy Rewind keeps its name under the spinner and swallows clicks; "Rewinding…" is only announced.
+		fireEvent.click(button("Rewind"));
 		await settle();
-		const busy = screen.getByRole(
-			"button",
-			{
-				name: "Rewinding…",
-			},
-		);
 		const whileRestoring =
 		{
-			busy: busy.getAttribute("aria-busy"),
-			cancelDisabled: screen
-				.getByRole(
-					"button",
-					{
-						name: "Cancel",
-					},
-				)
-				.hasAttribute("disabled"),
-			disabledLooks: [
-				screen.getByRole(
-					"button",
-					{
-						name: "Cancel",
-					},
-				),
-				busy,
-			].map((button) => button.className.split(" ").filter((name) => name.includes("disabled"))),
+			busy: button("Rewind").getAttribute("aria-busy"),
+			ariaDisabled: button("Rewind").getAttribute("aria-disabled"),
+			rewind: cdsButtonAnatomy(button("Rewind")),
+			announced: screen.getByText("Rewinding…").closest("[role=status]")?.parentElement?.tagName,
+			cancelDisabled: button("Cancel").hasAttribute("disabled"),
+			cancel: cdsButtonAnatomy(button("Cancel")),
 			restores: restoreCode.mock.calls.length,
 			runs: run.mock.calls.length,
 		};
@@ -619,6 +501,7 @@ describe("useRewindRequest + RewindConfirm", () =>
 
 		expect(
 			{
+				resting,
 				whileRestoring,
 				stillOpen,
 				runs,
@@ -627,22 +510,20 @@ describe("useRewindRequest + RewindConfirm", () =>
 			},
 		).toStrictEqual(
 			{
+				resting: [restingCdsButton("secondary", "Cancel"), restingCdsButton("primary", "Rewind")],
 				whileRestoring:
 				{
 					busy: "true",
+					ariaDisabled: "true",
+					rewind:
+					{
+						...restingCdsButton("primary", "Rewind"),
+						// The spinner overlay.
+						others: 1,
+					},
+					announced: "BODY",
 					cancelDisabled: true,
-					disabledLooks: [
-						[
-							...CDS_BUTTON_DISABLED.split(" "),
-							CDS_BUTTON_DISABLED_FILL,
-							...CDS_BUTTON_DISABLED_OPEN_FILL.split(" "),
-						],
-						[
-							...CDS_BUTTON_DISABLED.split(" "),
-							CDS_BUTTON_DISABLED_FILL,
-							...CDS_BUTTON_DISABLED_OPEN_FILL.split(" "),
-						],
-					],
+					cancel: restingCdsButton("secondary", "Cancel"),
 					restores: 1,
 					runs: 0,
 				},

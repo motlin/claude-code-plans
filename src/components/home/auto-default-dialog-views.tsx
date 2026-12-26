@@ -3,7 +3,7 @@ import {type ReactNode, type RefObject, useEffect, useRef, useState} from "react
 
 import {MODE_LABELS} from "../../lib/launch-options";
 import {ExternalTextLink} from "../external-text-link";
-import {cdsButtonClass} from "../ui/cds-button";
+import {CdsButton} from "../ui/button";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "../ui/dialog-classes";
 import {useDialogPad} from "../ui/dialog-pad";
 import {DialogPopup} from "../ui/dialog-popup";
@@ -113,17 +113,16 @@ export function AutoDefaultNoticeDialog({onShown}: {onShown: () => void})
 			initialFocus={gotItRef}
 			align="end"
 		>
-			<button
+			<CdsButton
 				ref={gotItRef}
-				type="button"
-				className={cdsButtonClass("primary")}
+				variant="primary"
 				onClick={() =>
 				{
 					setOpen(false);
 				}}
 			>
 				Got it
-			</button>
+			</CdsButton>
 		</AutoDefaultDialogShell>
 	);
 }
@@ -157,29 +156,26 @@ export function AutoDefaultNudgeDialog({
 			align="between"
 		>
 			<div className="flex items-center gap-3">
-				<button
+				<CdsButton
 					ref={keepRef}
-					type="button"
-					className={cdsButtonClass("secondary")}
 					onClick={() =>
 					{
 						answer("decline");
 					}}
 				>
 					Keep {MODE_LABELS[mode] ?? mode}
-				</button>
+				</CdsButton>
 			</div>
 			<div className="flex items-center gap-3">
-				<button
-					type="button"
-					className={cdsButtonClass("primary")}
+				<CdsButton
+					variant="primary"
 					onClick={() =>
 					{
 						answer("accept");
 					}}
 				>
 					Switch to auto
-				</button>
+				</CdsButton>
 			</div>
 		</AutoDefaultDialogShell>
 	);

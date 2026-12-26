@@ -4,7 +4,7 @@ import {useRef, useState} from "react";
 import type {RewindChoice, RewindPreview} from "../hooks/use-rewind-request";
 import {DiffStats} from "./tool-renderers/shared";
 import {useFizzyLake} from "../lib/fizzy-lake";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DialogHeader} from "./ui/dialog-header";
 import {DIALOG_FOOTER_CLASS, useDialogPad} from "./ui/dialog-pad";
@@ -15,11 +15,6 @@ import {useLayerClass} from "./ui/layer-depth";
 
 /** Upstream's `ece`: the quote card shows the prompt's first 600 characters. */
 const QUOTE_LIMIT = 600;
-
-/* Upstream's Rewind is a primary cds Button at the comfortable control height (32px). */
-const REWIND_BUTTON_CLASS = cdsButtonClass("primary");
-/* Upstream's Cancel is a secondary cds Button at the comfortable control height (32px). */
-const CANCEL_BUTTON_CLASS = cdsButtonClass("secondary");
 
 const CHOICE_LABELS =
 {
@@ -145,28 +140,18 @@ export function RewindConfirm({text, preview, conversation, onClose, onConfirm}:
 							)}
 						</div>
 						<div className={DIALOG_FOOTER_CLASS}>
-							<button
-								ref={cancelRef}
-								type="button"
-								data-initial-focus=""
-								disabled={running}
-								onClick={onClose}
-								className={CANCEL_BUTTON_CLASS}
-							>
+							<CdsButton ref={cancelRef} data-initial-focus="" disabled={running} onClick={onClose}>
 								Cancel
-							</button>
-							<button
-								type="button"
+							</CdsButton>
+							<CdsButton
+								variant="primary"
 								disabled={pending}
-								aria-busy={running ? true : undefined}
-								onClick={() =>
-								{
-									if (!running) confirm();
-								}}
-								className={REWIND_BUTTON_CLASS}
+								busy={running}
+								busyLabel="Rewinding…"
+								onClick={confirm}
 							>
-								{running ? "Rewinding…" : "Rewind"}
-							</button>
+								Rewind
+							</CdsButton>
 						</div>
 					</div>
 				</DialogPopup>

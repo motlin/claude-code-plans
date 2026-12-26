@@ -6,9 +6,9 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {AutoDefaultOfferDialogs} from "../src/components/home/auto-default-dialogs";
 import {ToastProvider} from "../src/components/toast";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
 import type {AutoDefaultOffer, AutoDefaultOfferBody} from "../src/lib/api/auto-default-offer";
 import {composerDefaultsQueryOptions} from "../src/lib/api/composer-defaults";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {showLazyChunks} from "./helpers/lazy-chunks";
 
 const BODY =
@@ -123,11 +123,8 @@ function dialogShape(dialog: HTMLElement)
 		{
 			tag: child.tagName,
 			className: child.className,
-			buttons:
-				child.tagName === "BUTTON"
-					? []
-					: [...child.querySelectorAll("button")].map((button) => button.textContent),
-			text: child.textContent,
+			buttons: [...child.querySelectorAll("button")].map(cdsButtonAnatomy),
+			button: child.tagName === "BUTTON" ? cdsButtonAnatomy(child) : null,
 		})),
 	};
 }
@@ -192,9 +189,9 @@ describe("AutoDefaultOfferDialogs: the notice", () =>
 					footer: [
 						{
 							tag: "BUTTON",
-							className: cdsButtonClass("primary"),
+							className: restingCdsButton("primary", "Got it").root,
 							buttons: [],
-							text: "Got it",
+							button: restingCdsButton("primary", "Got it"),
 						},
 					],
 				},
@@ -346,14 +343,14 @@ describe("AutoDefaultOfferDialogs: the nudge", () =>
 					{
 						tag: "DIV",
 						className: "flex items-center gap-3",
-						buttons: ["Keep Plan"],
-						text: "Keep Plan",
+						buttons: [restingCdsButton("secondary", "Keep Plan")],
+						button: null,
 					},
 					{
 						tag: "DIV",
 						className: "flex items-center gap-3",
-						buttons: ["Switch to auto"],
-						text: "Switch to auto",
+						buttons: [restingCdsButton("primary", "Switch to auto")],
+						button: null,
 					},
 				],
 				posts: [],
