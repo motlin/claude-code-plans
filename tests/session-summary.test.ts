@@ -484,9 +484,9 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 		);
 	});
 
-	it("carries the newest away summary after the last typed prompt as the recap, normalised and capped", async () =>
+	it("carries the newest away summary after the last typed prompt as the recap, normalised and capped, and skips origin-less teammate messages", async () =>
 	{
-		const user = (content: string) => (
+		const user = (content: string, extra: Record<string, unknown> = {}) => (
 		{
 			type: "user",
 			sessionId: "session-test-100",
@@ -495,7 +495,10 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 				role: "user",
 				content,
 			},
+			...extra,
 		});
+		const teammateDelivery =
+			'Another Claude session sent a message:\n<teammate-message teammate_id="fix">Tests pass.</teammate-message>';
 		const awaySummary = (content: string, extra: Record<string, unknown> = {}) => (
 		{
 			type: "system",
@@ -557,6 +560,20 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 				long: await recapOf([user("Fix it"), awaySummary("a".repeat(600))]),
 				surrogate: await recapOf([user("Fix it"), awaySummary("a".repeat(499) + "\u{1F600}" + "b".repeat(50))]),
 				blank: await recapOf([user("Fix it"), awaySummary(" \n\t ")]),
+				teammate: await recapOf([user("Run the tests"), awaySummary("Ran the tests."), user(teammateDelivery)]),
+				quotedTeammate: await recapOf([
+					user("Run the tests"),
+					awaySummary("Ran the tests."),
+					user(
+						teammateDelivery,
+						{
+							origin:
+							{
+								kind: "human",
+							},
+						},
+					),
+				]),
 			},
 		).toStrictEqual(
 			{
@@ -589,6 +606,16 @@ describe("buildSessionSummaryPayloadFromDb", () =>
 				{
 					recap: undefined,
 					lastUserMessage: "Fix it",
+				},
+				teammate:
+				{
+					recap: undefined,
+					lastUserMessage: "Run the tests",
+				},
+				quotedTeammate:
+				{
+					recap: undefined,
+					lastUserMessage: "Another Claude session sent a message:",
 				},
 			},
 		);

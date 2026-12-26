@@ -64,7 +64,7 @@ import {MarkdownArticle} from "./markdown-article";
 import {TruncatedContent} from "./truncated-content";
 import {PeerFallbackCard, PeerMessageRow} from "./agent-message-row";
 import {AgentNameContext, type AgentNameResolver} from "./agent-name-context";
-import {parsePeerMessage, type PeerMessage} from "../lib/agent-message";
+import {isOriginlessTeammateMessage, parsePeerMessage, type PeerMessage} from "../lib/agent-message";
 import {backgroundNoticeSummary, backgroundTaskClause} from "../lib/background-notice-summary";
 import
 {
@@ -6633,9 +6633,6 @@ function renderSessionMessage({
 	}
 }
 
-/** A `<teammate-message>` element, as upstream `ks` finds one in an unparsed peer line. */
-const TEAMMATE_ELEMENT = /<teammate-message(?=[\s/>])[^>]*>[\s\S]*?<\/teammate-message>/;
-
 type UserContentKind =
 	| "command"
 	| "bash"
@@ -6708,15 +6705,7 @@ function classifyUserContent(line: MessageSessionLine): UserContentKind
 	// The CLI injects peer messages as meta user lines, so a user quoting the envelope stays text.
 	if (line.isMeta === true && parsePeerMessage(text, line.peerOrigin) !== null) return "peer-message";
 
-	// Older CLIs wrote teammate messages as plain, origin-less user lines; upstream's `ks` cards them, but never
-	// a human-typed line quoting the envelope.
-	if (
-		line.isMeta !== true &&
-		line.peerOrigin === undefined &&
-		line.humanOrigin !== true &&
-		TEAMMATE_ELEMENT.test(text)
-	)
-		return "peer-card";
+	if (isOriginlessTeammateMessage(text, line)) return "peer-card";
 
 	// Document attachments are always user-initiated, even when isMeta is set —
 	// otherwise an isMeta line is either stop-hook feedback or a slash-command body.

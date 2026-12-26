@@ -171,6 +171,30 @@ function relayedAgentOf(body: string):
 		: null;
 }
 
+/** A `<teammate-message>` element, as upstream `ks` finds one in an unparsed peer line. */
+const TEAMMATE_ELEMENT = /<teammate-message(?=[\s/>])[^>]*>[\s\S]*?<\/teammate-message>/;
+
+/**
+ * Whether a user record is a teammate message an older CLI wrote as a plain, origin-less user line. Upstream's `ks`
+ * cards these, but never a human-typed line quoting the envelope.
+ */
+export function isOriginlessTeammateMessage(
+	text: string,
+	{
+		isMeta,
+		peerOrigin,
+		humanOrigin,
+	}:
+	{
+		isMeta?: boolean | undefined;
+		peerOrigin?: PeerOrigin | undefined;
+		humanOrigin?: boolean | undefined;
+	},
+): boolean
+{
+	return isMeta !== true && peerOrigin === undefined && humanOrigin !== true && TEAMMATE_ELEMENT.test(text);
+}
+
 /** Upstream `Io`: a peer record's text without its lead-in line and safety footer. */
 function stripPeerFrame(text: string):
 {

@@ -63,6 +63,7 @@ import
 	writeSessionMessages,
 	type IndexedMessage,
 } from "./session-message-index";
+import {isOriginlessTeammateMessage, peerOriginOf} from "../agent-message";
 import {defined} from "../defined";
 import {KeyedMutex} from "../keyed-mutex";
 import {nonEmpty} from "../non-empty";
@@ -1055,16 +1056,7 @@ class SessionIndexState
 			this.artifactEvents.add(obj);
 			this.routines.add(obj);
 			this.usage.add(obj);
-			if (type === "user")
-			{
-				const prompt = typedRecordPromptText(obj);
-				if (prompt !== null)
-				{
-					this.lastUserMessage = recapText(prompt) ?? null;
-					this.recap = null;
-				}
-			}
-			else if (
+			if (
 				type === "system" &&
 				obj["subtype"] === "away_summary" &&
 				obj["isSidechain"] !== true &&
@@ -1100,6 +1092,22 @@ class SessionIndexState
 					}
 				}
 				const substantiveText = messageText.join("\n").trim();
+				const prompt = typedRecordPromptText(obj);
+				if (prompt !== null)
+				{
+					// An origin-less teammate message starts a turn, so it ends the recap, but the user didn't send it.
+					if (
+						!isOriginlessTeammateMessage(
+							substantiveText,
+							{
+								peerOrigin: peerOriginOf(obj["origin"]),
+								humanOrigin: asRecord(obj["origin"])?.["kind"] === "human",
+							},
+						)
+					)
+						this.lastUserMessage = recapText(prompt) ?? null;
+					this.recap = null;
+				}
 				this.indexedMessages.push(
 					{
 						sessionId: this.sessionId,
@@ -2702,8 +2710,8 @@ const SENT_PROMPT_TITLE_REINDEX_VERSION = "1";
 
 /**
  * Stamped once sessions with a last user message are re-indexed under the rule that keeps the whole prompt on one line
- * (recap-text.ts recapText) instead of its first line. A stored first line doesn't tell whether more followed, so every
- * such session is re-read.
+ * (recap-text.ts recapText) instead of its first line, and skips origin-less teammate messages. A stored first line
+ * doesn't tell whether more followed, so every such session is re-read.
  */
 export const LAST_USER_MESSAGE_REINDEX_KEY = "last_user_message_reindex";
 const LAST_USER_MESSAGE_REINDEX_VERSION = "1";
