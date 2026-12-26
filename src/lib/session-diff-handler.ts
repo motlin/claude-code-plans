@@ -37,7 +37,8 @@ import
 	type ScopeDiff,
 	type ScopeDiffOptions,
 } from "./session-diff";
-import {aggregateSessionEdits, editedFilePaths, findTurnUuids} from "./session-edits-diff";
+import {aggregateSessionEdits, findTurnUuids} from "./session-edits-diff";
+import {readEditedFilePaths} from "./session-provenance";
 import {coalescePerKey, forEachTranscriptLine} from "./transcript-stream";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
@@ -54,6 +55,8 @@ export interface SessionDiffHandlerDependencies
 	listScopes(cwd: string): Promise<DiffScopes | NoGit>;
 	buildScopeDiff(cwd: string, scope: DiffScope, options: ScopeDiffOptions): Promise<ScopeDiff | NoGit>;
 	readRecords(filePath: string): Promise<JsonlRecord[]>;
+	/** The path of every file the transcript's edits touched, without reading the whole transcript each time. */
+	readEditedFilePaths(filePath: string): Promise<string[]>;
 	/** The realpath of the repository toplevel containing `directory`, or null outside a repository. */
 	resolveRepoRoot(directory: string): Promise<string | null>;
 	/** Both sides of one diff file, read from the checkout; null when its path would leave the checkout. */
@@ -78,6 +81,7 @@ function defaultDependencies(): SessionDiffHandlerDependencies
 		listScopes: async (cwd) => listScopes(cwd),
 		buildScopeDiff: async (cwd, scope, options) => buildScopeDiff(cwd, scope, options),
 		readRecords,
+		readEditedFilePaths,
 		resolveRepoRoot,
 		readDiffFileSides: async (root, scope, file) => readDiffFileSides(root, scope, file),
 		readDiffFileImages: async (root, scope, file) => readDiffFileImages(root, scope, file),
@@ -117,12 +121,12 @@ export async function resolveRepoRoot(directory: string): Promise<string | null>
  * in, such as a peer worktree or an added directory.
  */
 export async function sessionRepos(
-	records: readonly JsonlRecord[],
+	editedPaths: readonly string[],
 	cwd: string,
 	{resolveRepoRoot: resolveRoot}: Pick<SessionDiffHandlerDependencies, "resolveRepoRoot">,
 ): Promise<SessionRepo[]>
 {
-	const directories = new Set(editedFilePaths(records).map((path) => dirname(path)));
+	const directories = new Set(editedPaths.map((path) => dirname(path)));
 	const roots = await Promise.all([cwd, ...directories].map(async (directory) => resolveRoot(directory)));
 	return [...new Set(roots)]
 		.filter((root) => root !== null)
@@ -550,8 +554,8 @@ export async function handleSessionDiffScopesRequest(
 					kind: "no-git",
 				}
 			: await resolvedDependencies.listScopes(directory);
-	const records = await resolvedDependencies.readRecords(session.location.filePath);
-	const repos = await sessionRepos(records, session.location.cwd, resolvedDependencies);
+	const editedPaths = await resolvedDependencies.readEditedFilePaths(session.location.filePath);
+	const repos = await sessionRepos(editedPaths, session.location.cwd, resolvedDependencies);
 	return jsonResponse(
 		SessionDiffScopesResponseSchema.parse(
 			{

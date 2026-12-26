@@ -20,7 +20,9 @@ import
 } from "../src/lib/api/session-diff";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
+import {SIGNATURE_BYTES} from "../src/lib/incremental-jsonl";
 import {parseJsonlRecord, type JsonlRecord} from "../src/lib/schemas";
+import {currentPerfCounters, withPerfScope} from "../src/lib/perf/server-scope";
 import {buildScopeDiff, listScopes, readDiffFileImages, readDiffFileSides} from "../src/lib/session-diff";
 import
 {
@@ -31,6 +33,7 @@ import
 	sessionRepos,
 	type SessionDiffHandlerDependencies,
 } from "../src/lib/session-diff-handler";
+import {readEditedFilePaths, readSessionProvenance, resetSessionProvenanceCache} from "../src/lib/session-provenance";
 import {runGit} from "./git-fixture";
 
 const SESSION_ID = "session-diff-100";
@@ -64,7 +67,7 @@ function write(path: string, content: string): void
 	writeFileSync(join(repository, path), content);
 }
 
-function insertSession(cwd: string | null): void
+function insertSession(cwd: string | null, filePath = `/transcripts/${SESSION_ID}.jsonl`): void
 {
 	db.index
 		.insert(schema.projects)
@@ -93,7 +96,7 @@ function insertSession(cwd: string | null): void
 				isSidechain: 0,
 				createdAt: 946_598_400_000,
 				mtimeMs: 946_684_800_000,
-				filePath: `/transcripts/${SESSION_ID}.jsonl`,
+				filePath,
 			},
 		)
 		.run();
@@ -175,6 +178,7 @@ function dependencies(overrides: Partial<SessionDiffHandlerDependencies> = {}): 
 		listScopes: async (cwd) => listScopes(cwd),
 		buildScopeDiff: async (cwd, scope, options) => buildScopeDiff(cwd, scope, options),
 		readRecords: async () => Promise.resolve(sessionRecords(repository)),
+		readEditedFilePaths: async () => Promise.resolve([join(repository, "notes.md"), join(repository, "todo.md")]),
 		resolveRepoRoot: async (directory) => Promise.resolve(directory),
 		readDiffFileSides: async (root, scope, file) => readDiffFileSides(root, scope, file),
 		readDiffFileImages: async (root, scope, file) => readDiffFileImages(root, scope, file),
@@ -1150,14 +1154,7 @@ describe("sessionRepos", () =>
 			"/w/peer": "/w/peer",
 			"/w/peer/src": "/w/peer",
 		};
-		const records = [
-			userPrompt("prompt-1", "Edit both"),
-			writeResult("result-1", "/w/peer/b.ts", "b\n"),
-			writeResult("result-2", "/w/main/a.ts", "a\n"),
-			writeResult("result-3", "/w/main/src/c.ts", "c\n"),
-			writeResult("result-4", "/w/peer/src/d.ts", "d\n"),
-			writeResult("result-5", "/outside/e.ts", "e\n"),
-		];
+		const paths = ["/w/peer/b.ts", "/w/main/a.ts", "/w/main/src/c.ts", "/w/peer/src/d.ts", "/outside/e.ts"];
 		const resolver =
 		{
 			resolveRepoRoot: async (directory: string) => Promise.resolve(roots[directory] ?? null),
@@ -1175,9 +1172,9 @@ describe("sessionRepos", () =>
 
 		expect(
 			await Promise.all([
-				sessionRepos(records, "/w/main", resolver),
+				sessionRepos(paths, "/w/main", resolver),
 				sessionRepos([], "/w/main/src", resolver),
-				sessionRepos(records.slice(0, 2), "/outside", resolver),
+				sessionRepos(paths.slice(0, 1), "/outside", resolver),
 			]),
 		).toStrictEqual([[main, peer], [main], [peer]]);
 	});
@@ -1259,11 +1256,7 @@ describe("handleSessionDiffScopesRequest", () =>
 			dependencies(
 				{
 					resolveDirectory: async () => Promise.resolve(null),
-					readRecords: async () =>
-						Promise.resolve([
-							writeResult("result-1", join(repository, "gone.ts"), "gone\n"),
-							writeResult("result-2", "/w/peer/b.ts", "b\n"),
-						]),
+					readEditedFilePaths: async () => Promise.resolve([join(repository, "gone.ts"), "/w/peer/b.ts"]),
 					resolveRepoRoot: async (directory) => Promise.resolve(directory === "/w/peer" ? directory : null),
 				},
 			),
@@ -1278,6 +1271,87 @@ describe("handleSessionDiffScopesRequest", () =>
 						primary: false,
 					},
 				],
+			},
+		);
+	});
+});
+
+describe("handleSessionDiffScopesRequest over a transcript file", () =>
+{
+	it("reads only what was appended since the session detail or an earlier request read it, and a replaced transcript in full", async () =>
+	{
+		resetSessionProvenanceCache();
+		const transcript = join(repository, "transcript.jsonl");
+		const lines = (...records: JsonlRecord[]) => records.map((entry) => JSON.stringify(entry) + "\n").join("");
+		const first = lines(userPrompt("prompt-1", "Edit both"), writeResult("result-1", "/w/peer/b.ts", "b\n"));
+		const appended = lines(
+			userPrompt("prompt-2", 'Mention "toolUseResult" and "filePath"'),
+			writeResult("result-2", "/w/other/c.ts", "c\n"),
+		);
+		const replaced = lines(writeResult("result-3", "/w/third/d.ts", "d\n"));
+		writeFileSync(transcript, first);
+		insertSession("/w/main", transcript);
+		const request = async () =>
+			withPerfScope("test", async () =>
+			{
+				const response = await handleSessionDiffScopesRequest(
+					SESSION_ID,
+					dependencies(
+						{
+							resolveDirectory: async () => Promise.resolve(null),
+							readEditedFilePaths,
+						},
+					),
+				);
+				const {repos} = SessionDiffScopesResponseSchema.parse(await response.json());
+				return {
+					roots: repos.map(({root}) => root),
+					...currentPerfCounters()!.jsonl,
+				};
+			});
+
+		await readSessionProvenance(transcript);
+		const unchanged = await request();
+		appendFileSync(transcript, appended);
+		const grown = await request();
+		writeFileSync(transcript, replaced);
+		const truncated = await request();
+		rmSync(transcript);
+		const missing = await request();
+
+		expect(
+			{
+				unchanged,
+				grown,
+				truncated,
+				missing,
+			},
+		).toStrictEqual(
+			{
+				unchanged:
+				{
+					roots: ["/w/main", "/w/peer"],
+					bytesRead: SIGNATURE_BYTES,
+					fullScans: 0,
+				},
+				grown:
+				{
+					roots: ["/w/main", "/w/peer", "/w/other"],
+					bytesRead: SIGNATURE_BYTES + Buffer.byteLength(appended),
+					fullScans: 0,
+				},
+				truncated:
+				{
+					roots: ["/w/main", "/w/third"],
+					bytesRead: Buffer.byteLength(replaced),
+					fullScans: 1,
+				},
+				missing:
+				{
+					roots: ["/w/main"],
+					bytesRead: 0,
+					fullScans: 0,
+				},
 			},
 		);
 	});

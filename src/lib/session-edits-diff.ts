@@ -60,19 +60,6 @@ function inScope(record: JsonlRecord, turnUuids: ReadonlySet<string> | undefined
 	);
 }
 
-/** The path of every file an Edit/Write/MultiEdit result reports, once each, in the order first edited. */
-export function editedFilePaths(records: readonly JsonlRecord[]): string[]
-{
-	const paths = new Set<string>();
-	for (const record of records)
-	{
-		if (record.type !== "user" || record.toolUseResult === undefined) continue;
-		const parsed = FileEditToolUseResultSchema.safeParse(record.toolUseResult);
-		if (parsed.success) paths.add(parsed.data.filePath);
-	}
-	return [...paths];
-}
-
 /**
  * Aggregate the session's file edits into one net diff per file, using the
  * content snapshots in each Edit/Write/MultiEdit `toolUseResult`. Needs no
