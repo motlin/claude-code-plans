@@ -10,6 +10,8 @@ import {UserInlineText, UserPlainText} from "../src/components/user-plain-text";
 afterEach(cleanup);
 
 const FAKE_GH = `ghp_${"A".repeat(36)}`;
+const KEY_KIND = ["RSA", "PRIVATE", "KEY"].join(" ");
+const PEM = `-----BEGIN ${KEY_KIND}-----\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\n-----END ${KEY_KIND}-----`;
 const MASKED_GH = `ghp_AAAA${"•".repeat(32)}`;
 
 describe("user text secret masking and cloaks (upstream c59c32499 XF, live 2026-11-23)", () =>
@@ -393,8 +395,6 @@ describe("user-text @path mention chips (upstream R in c8a6d9da5)", () =>
 describe("user paragraph per-line RTL spans (upstream cd59f024f We/Je)", () =>
 {
 	const LINE_CLASS = "block [unicode-bidi:plaintext]";
-	const KEY_KIND = ["RSA", "PRIVATE", "KEY"].join(" ");
-	const PEM = `-----BEGIN ${KEY_KIND}-----\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\n-----END ${KEY_KIND}-----`;
 
 	function lineSpans(text: string)
 	{
@@ -560,5 +560,52 @@ describe("user list direction from its first item (upstream cd59f024f K)", () =>
 				epitaxy: true,
 			},
 		]);
+	});
+
+	it("isolates an item's numeric lines left to right, up to 200 segments and never inside a multi-line secret", () =>
+	{
+		const items = (text: string, nonInteractive = false) =>
+		{
+			const {container} = render(<UserPlainText text={text} nonInteractive={nonInteractive} />);
+			const result = [...container.querySelectorAll("li")].map((item) => item.innerHTML);
+			cleanup();
+			return result;
+		};
+		const isolated = (text: string, nonInteractive = false) =>
+			items(text, nonInteractive).join("").split('<span dir="ltr">').length - 1;
+		const numbers = (count: number) =>
+			`* ${Array.from(
+				{
+					length: count,
+				},
+				() => "123",
+			).join("\n")}`;
+		const key = `* ${PEM.replace("\n-----END", "\n123\n-----END")}`;
+		expect(
+			{
+				items: items("* שלום\n* 050-123-4567\n* 25%\n* 1, 2\n* #ff0000\n* 10 kg"),
+				multiline: items("* שלום\n050-123-4567\nעולם"),
+				atCap: isolated(numbers(100)),
+				overCap: isolated(numbers(101)),
+				secret: isolated(key),
+				maskedSecret: isolated(key, true),
+			},
+		).toStrictEqual(
+			{
+				items: [
+					"שלום",
+					'<span dir="ltr">050-123-4567</span>',
+					'<span dir="ltr">25%</span>',
+					"1, 2",
+					"#ff0000",
+					"10 kg",
+				],
+				multiline: ['שלום<br><span dir="ltr">050-123-4567</span><br>עולם'],
+				atCap: 100,
+				overCap: 0,
+				secret: 0,
+				maskedSecret: 0,
+			},
+		);
 	});
 });

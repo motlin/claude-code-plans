@@ -4,6 +4,7 @@ import {defined} from "../lib/defined";
 import {type LinkPolicy, resolveLink} from "../lib/external-nav";
 import {findUserFileMentions} from "../lib/file-refs";
 import {BIDI_CONTROLS, MARKDOWN_LINK, markdownLinkTarget, SLACK_TOKEN} from "../lib/markdown-link";
+import {splitNumericLines} from "../lib/numeric-line";
 import {pageIsRtl} from "../lib/page-direction";
 import {findSecrets, maskSecrets, maskUrlSecrets, PEM_BEGIN} from "../lib/secret-mask";
 import {firstStrongDir, RTL_LETTER} from "../lib/text-direction";
@@ -30,16 +31,28 @@ const LINE_SPAN_CLASS = "block [unicode-bidi:plaintext]";
 const MASKED_MULTILINE_KEY = new RegExp(`${PEM_BEGIN.source}[^\\n]*\\n`);
 
 /**
+ * Upstream's `h` (cf0c05813): text that must stay one run, being over 256 Ki chars or holding a secret that spans a
+ * line break (upstream detects on the raw text; ours may arrive masked, so a private key header with a following
+ * line also counts).
+ */
+function mustStayWhole(text: string): boolean
+{
+	return (
+		text.length > LINE_SPAN_MAX_CHARS ||
+		MASKED_MULTILINE_KEY.test(text) ||
+		findSecrets(text).some(({value}) => value.includes("\n"))
+	);
+}
+
+/**
  * Upstream's `We` gate (cd59f024f): a paragraph with a right-to-left letter split into lines, each keeping its
- * newline, unless it is one line, over 200 lines, over 256 Ki chars, or a secret spans a line break (upstream
- * detects on the raw text; ours arrives masked, so a private key header with a following line also counts).
+ * newline, unless it is one line, over 200 lines, or must stay whole.
  */
 function rtlLineSplit(text: string): string[] | null
 {
 	if (!RTL_PARAGRAPH.test(text)) return null;
 	const lines = text.split(/(?<=\n)/);
-	if (lines.length === 1 || lines.length > LINE_SPAN_MAX_LINES || text.length > LINE_SPAN_MAX_CHARS) return null;
-	if (MASKED_MULTILINE_KEY.test(text) || findSecrets(text).some(({value}) => value.includes("\n"))) return null;
+	if (lines.length === 1 || lines.length > LINE_SPAN_MAX_LINES || mustStayWhole(text)) return null;
 	return lines;
 }
 
@@ -642,6 +655,29 @@ function splitBlocks(text: string): Block[]
 	return blocks;
 }
 
+/**
+ * Upstream's `g` (cf0c05813): a list item's text with each numeric line isolated left to right, so a phone number
+ * or amount keeps its order in a right-to-left list. Over 200 segments, or text that must stay whole, is one run.
+ */
+function renderItemText(text: string, nonInteractive: boolean, fileMentions: boolean): ReactNode[]
+{
+	const inline = (part: string) => renderInline(part, userPaint(nonInteractive), nonInteractive, fileMentions);
+	const segments = splitNumericLines(text);
+	if (!segments.some((segment) => segment.numeric) || segments.length > LINE_SPAN_MAX_LINES || mustStayWhole(text))
+		return inline(text);
+	return segments.map((segment, index) =>
+		segment.numeric ? (
+			// oxlint-disable-next-line react/no-array-index-key -- the segments are fixed for one text
+			<span key={index} dir="ltr">
+				{inline(segment.text)}
+			</span>
+		) : (
+			// oxlint-disable-next-line react/no-array-index-key -- the segments are fixed for one text
+			<Fragment key={index}>{inline(segment.text)}</Fragment>
+		),
+	);
+}
+
 /** Runs of same-kind sibling entries at `level`, each with the deeper entries under it. */
 function renderList(
 	entries: readonly ListEntry[],
@@ -665,7 +701,7 @@ function renderList(
 			while (end < entries.length && defined(entries[end], "end is in range").level > level) end++;
 			items.push(
 				<li key={index}>
-					{renderInline(entry.text, userPaint(nonInteractive), nonInteractive, fileMentions)}
+					{renderItemText(entry.text, nonInteractive, fileMentions)}
 					{renderList(entries.slice(index + 1, end), level + 1, index, nonInteractive, fileMentions)}
 				</li>,
 			);
