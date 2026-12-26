@@ -21,6 +21,7 @@ import
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
 import {withFormatOf} from "../lib/line-endings";
+import {MARKDOWN_ROOT_CLASS} from "./markdown-article";
 
 interface Props
 {
@@ -28,12 +29,30 @@ interface Props
 	onChange: (markdown: string) => void;
 }
 
+/**
+ * MDXEditor's own marks inside the content, which the article's element rules would otherwise restyle: the check
+ * item's box needs its indent, a table's row and column controls are cells too, and an aligned column stays aligned.
+ * Inline code is the other way round: the article draws the chip, so the editor's inner span drops its own.
+ */
+const EDITOR_MARKS_CLASS = [
+	"[&_li[role=checkbox]]:ps-6!",
+	"[&_:is(thead_th,tfoot_th,[data-tool-cell])]:border-0!",
+	"[&_:is(thead_th,tfoot_th,[data-tool-cell])]:bg-transparent!",
+	"[&_:is(thead_th,tfoot_th,[data-tool-cell])]:p-0!",
+	"[&_[class*=centeredCell]]:text-center!",
+	"[&_[class*=rightAlignedCell]]:text-right!",
+	"[&_code>span]:bg-transparent!",
+	"[&_code>span]:p-0!",
+	"[&_code>span]:[font-size:inherit]!",
+].join(" ");
+
 /** MDXEditor writes LF and no byte order mark; `onChange` gets the text with those of `markdown` put back. */
 export function MarkdownEditor({markdown, onChange}: Props)
 {
 	return (
 		<div className="mdx-editor-wrapper [&_.mdxeditor]:bg-surface-2 [&_.mdxeditor]:text-primary [&_.mdxeditor-toolbar]:bg-surface-0 [&_.mdxeditor-toolbar]:border-border">
 			<MDXEditor
+				contentEditableClassName={`${MARKDOWN_ROOT_CLASS} ${EDITOR_MARKS_CLASS}`}
 				markdown={markdown}
 				onChange={(next, initialMarkdownNormalize) =>
 				{
