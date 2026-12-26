@@ -102,6 +102,7 @@ function UsageMeterRow({
 	label,
 	caption,
 	usedPct,
+	severity,
 	dimmed = false,
 	share,
 	tone,
@@ -109,6 +110,8 @@ function UsageMeterRow({
 	label: ReactNode;
 	caption: ReactNode;
 	usedPct: number;
+	/** The server's `limits[].severity`; a statusline window has none and is coloured by its percent. */
+	severity?: string;
 	/** Upstream's paused session row: secondary label and a half-opacity meter. */
 	dimmed?: boolean;
 	share?: number | undefined;
@@ -117,7 +120,7 @@ function UsageMeterRow({
 {
 	const labelId = useId();
 	const percent = meterPercent(usedPct);
-	const variant = usageVariant(percent);
+	const variant = usageVariant(percent, severity);
 	const used = `${percent}% used`;
 	return (
 		<div data-usage-row="" className="flex w-full flex-wrap items-center justify-between gap-x-5 gap-y-2">
@@ -255,6 +258,7 @@ function WeekFold({
 								</>
 							}
 							usedPct={row.limit.percent}
+							severity={row.limit.severity}
 							tone={row.share === undefined ? undefined : "share"}
 						/>
 					))}
@@ -267,7 +271,14 @@ function WeekFold({
 /** Upstream's `Gi` flat scoped row when there is no week to nest under: the bare scope name and its reset. */
 function FlatScopedRow({row, nowMs, timeZone}: {row: ScopedRow; nowMs: number; timeZone: string | undefined})
 {
-	return <UsageMeterRow label={row.name} caption={scopedReset(row, nowMs, timeZone)} usedPct={row.limit.percent} />;
+	return (
+		<UsageMeterRow
+			label={row.name}
+			caption={scopedReset(row, nowMs, timeZone)}
+			usedPct={row.limit.percent}
+			severity={row.limit.severity}
+		/>
+	);
 }
 
 interface UsagePanelProps

@@ -655,11 +655,13 @@ const FOLD_RESETS_AT = "2026-11-10T08:00:00.395665+00:00";
 function foldScoped({
 	used = 0,
 	fablePercent = 0,
+	fableSeverity = "normal",
 	shares = true,
 }:
 {
 	used?: number;
 	fablePercent?: number;
+	fableSeverity?: string;
 	shares?: boolean;
 } = {}): ScopedUsage
 {
@@ -678,7 +680,7 @@ function foldScoped({
 				kind: "weekly_scoped",
 				group: "weekly",
 				percent: fablePercent,
-				severity: "normal",
+				severity: fableSeverity,
 				resets_at: FOLD_RESETS_AT,
 				scope:
 				{
@@ -994,6 +996,68 @@ describe("UsagePanel This week fold", () =>
 		);
 	});
 
+	it.each([
+		{
+			fablePercent: 60,
+			fableSeverity: "warning",
+			track: "bg-usage-track-warning",
+			fill: "bg-usage-warning",
+		},
+		{
+			fablePercent: 80,
+			fableSeverity: "normal",
+			track: "bg-upstream-accent-pressed",
+			fill: "bg-fill-accent",
+		},
+	])(
+		"colours the nested and flat model rows at $fablePercent% by the server's $fableSeverity severity",
+		({fablePercent, fableSeverity, track, fill}) =>
+		{
+			const scoped = foldScoped(
+				{
+					fablePercent,
+					fableSeverity,
+				},
+			);
+			const fableColors = () =>
+			{
+				const meter = screen.getByRole(
+					"meter",
+					{
+						name: "Fable",
+					},
+				);
+				const colors = (element: Element | null) =>
+					[...(element?.classList ?? [])].filter((name) => name.startsWith("bg-"));
+				return {
+					track: colors(meter),
+					fill: colors(meter.querySelector("[data-usage-bar-fill]")),
+				};
+			};
+			renderFold(foldUsage(scoped));
+			const nested = fableColors();
+			cleanup();
+			renderFold(foldUsage(scoped, false));
+
+			const expected =
+			{
+				track: [track],
+				fill: [fill],
+			};
+			expect(
+				{
+					nested,
+					flat: fableColors(),
+				},
+			).toStrictEqual(
+				{
+					nested: expected,
+					flat: expected,
+				},
+			);
+		},
+	);
+
 	it("paints the models' used share over the week meter only while open, opening by default when a model row is above 0%", () =>
 	{
 		renderFold(
@@ -1230,6 +1294,7 @@ describe("UsagePanel meter share overlay", () =>
 					{
 						used: 10,
 						fablePercent: 80,
+						fableSeverity: "warning",
 					},
 				),
 			),
