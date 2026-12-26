@@ -3170,6 +3170,187 @@ describe("SettingsDialog local tabs", () =>
 			);
 		});
 
+		it("lists each area's size over a Details panel that breaks it down by kind", async () =>
+		{
+			const dialog = await storageTab((queryClient) =>
+			{
+				queryClient.setQueryData(storageUsageQueryOptions.queryKey, usage(false));
+			});
+			const areaRow = async (name: string, details: string) =>
+			{
+				const row = within(dialog).getByRole(
+					"group",
+					{
+						name,
+					},
+				);
+				const trigger = within(row).getByRole(
+					"button",
+					{
+						name: details,
+					},
+				);
+				fireEvent.click(trigger);
+				const meter = await within(row).findByRole("img");
+				return {
+					description: row.querySelector("[data-settings-desc]")?.innerHTML,
+					control: row.querySelector("[data-settings-control]")?.innerHTML,
+					trigger: [trigger.textContent, trigger.classList.contains("text-footnote")],
+					panel: meter.parentElement?.parentElement?.className,
+					meter: meter.getAttribute("aria-label"),
+					blocks: [...meter.children].map((block) =>
+					{
+						const {width, backgroundColor, opacity} = (block as HTMLElement).style;
+						return [width, backgroundColor, opacity];
+					}),
+					kinds: [...within(row).getByRole("list").children].map((item) =>
+						[...item.children].map((part) => part.textContent),
+					),
+				};
+			};
+			const control = (size: string) => `<span class="text-body text-primary tabular-nums">${size}</span>`;
+
+			expect([
+				await areaRow("Code sessions and worktrees", "Code session details"),
+				await areaRow("Runtime", "Runtime details"),
+				await areaRow("App caches and logs", "App cache details"),
+			]).toStrictEqual([
+				{
+					description: "1 session.",
+					control: control("1000 B"),
+					trigger: ["Details", true],
+					panel: "flex flex-col gap-sm pt-sm",
+					meter: "Code storage by kind: Conversation history 400 B; File history 300 B; To-do lists 200 B; Shell snapshots 100 B",
+					blocks: [
+						["40%", "var(--chart-categorical-2)", "1"],
+						["30%", "var(--chart-categorical-2)", "0.72"],
+						["20%", "var(--chart-categorical-2)", "0.5"],
+						["10%", "var(--chart-categorical-2)", "0.32"],
+					],
+					kinds: [
+						["", "Conversation history", "400 B"],
+						["", "File history", "300 B"],
+						["", "To-do lists", "200 B"],
+						["", "Shell snapshots", "100 B"],
+					],
+				},
+				{
+					description: "1 installed Claude Code version.",
+					control: control("2.9 KB"),
+					trigger: ["Details", true],
+					panel: "flex flex-col gap-sm pt-sm",
+					meter: "Runtime storage by kind: Claude Code 2.9 KB",
+					blocks: [["100%", "var(--chart-categorical-3)", "1"]],
+					kinds: [["", "Claude Code", "2.9 KB"]],
+				},
+				{
+					description: "Session index, logs and other caches.",
+					control: control("550 B"),
+					trigger: ["Details", true],
+					panel: "flex flex-col gap-sm pt-sm",
+					meter: "App storage by kind: Session index 500 B; Logs 40 B; Other 10 B",
+					blocks: [
+						["90.9091%", "var(--chart-muted)", "1"],
+						["7.27273%", "var(--chart-muted)", "0.72"],
+						["1.81818%", "var(--chart-muted)", "0.5"],
+					],
+					kinds: [
+						["", "Session index", "500 B"],
+						["", "Logs", "40 B"],
+						["", "Other", "10 B"],
+					],
+				},
+			]);
+		});
+
+		it("Refresh measures again, keeping the last sizes while it runs and when it fails", async () =>
+		{
+			const requests:
+			{
+				url: string;
+				resolve: (response: Response) => void;
+				reject: (error: Error) => void;
+			}[] = [];
+			vi.stubGlobal(
+				"fetch",
+				async (url: string) =>
+					new Promise<Response>((resolve, reject) =>
+					{
+						if (url.startsWith("/api/storage-usage"))
+							requests.push(
+								{
+									url,
+									resolve,
+									reject,
+								},
+							);
+					}),
+			);
+			const dialog = await storageTab((queryClient) =>
+			{
+				queryClient.setQueryData(storageUsageQueryOptions.queryKey, usage(false));
+			});
+			const refresh = within(dialog).getByRole(
+				"button",
+				{
+					name: "Refresh",
+				},
+			);
+			const shown = () => (
+			{
+				description: diskRow(dialog).description,
+				busy: refresh.getAttribute("aria-busy"),
+			});
+			const measuring =
+			{
+				description: "Measuring again… Last checked 5 minutes ago.",
+				busy: "true",
+			};
+			const checked =
+			{
+				description: "Checked 5 minutes ago.",
+				busy: null,
+			};
+			fireEvent.click(refresh);
+			await waitFor(() =>
+			{
+				expect(shown()).toStrictEqual(measuring);
+			});
+			requests[0]?.reject(new Error("measure failed"));
+			await waitFor(() =>
+			{
+				expect(shown()).toStrictEqual(checked);
+			});
+			await screen.findByText("Couldn’t calculate storage. Try again.");
+
+			fireEvent.click(refresh);
+			await waitFor(() =>
+			{
+				expect(shown()).toStrictEqual(measuring);
+			});
+			requests[1]?.resolve(
+				Response.json(
+					{
+						...usage(false),
+						computedAt: Date.now() - 120_000,
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(shown()).toStrictEqual(
+					{
+						description: "Checked 2 minutes ago.",
+						busy: null,
+					},
+				);
+			});
+			expect(requests.map(({url}) => url)).toStrictEqual([
+				"/api/storage-usage?refresh=1",
+				"/api/storage-usage?refresh=1",
+			]);
+		});
+
 		it("says the total is a minimum when some folders weren’t measured", async () =>
 		{
 			const dialog = await storageTab((queryClient) =>

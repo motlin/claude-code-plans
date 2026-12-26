@@ -511,6 +511,7 @@ describe("palette contextual session commands", () =>
 			"Archive inactive sessions",
 			"Active session order",
 			"Mark all sessions seen",
+			"Code sessions and worktrees",
 			"Connect new sessions to Remote Control",
 			`Pin ${QUOTED}`,
 			`Rename ${QUOTED}`,

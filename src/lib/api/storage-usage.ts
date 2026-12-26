@@ -44,3 +44,12 @@ export const storageUsageQueryOptions = queryOptions(
 		staleTime: 600_000,
 	},
 );
+
+/** Upstream's Refresh: measures again however new the last measure is, into the same query. */
+export const storageUsageRefreshOptions = queryOptions(
+	{
+		queryKey: storageUsageQueryOptions.queryKey,
+		queryFn: async () => apiFetch("/api/storage-usage?refresh=1", StorageUsageSchema),
+		staleTime: 0,
+	},
+);

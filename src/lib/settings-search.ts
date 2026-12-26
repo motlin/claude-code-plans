@@ -273,6 +273,21 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
 		rowSlug: "disk-space-used",
 		title: "Disk space used",
 	},
+	{
+		tab: "storage",
+		rowSlug: "code-sessions-and-worktrees",
+		title: "Code sessions and worktrees",
+	},
+	{
+		tab: "storage",
+		rowSlug: "runtime",
+		title: "Runtime",
+	},
+	{
+		tab: "storage",
+		rowSlug: "app-caches-and-logs",
+		title: "App caches and logs",
+	},
 ];
 
 /**

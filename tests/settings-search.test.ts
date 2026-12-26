@@ -172,6 +172,10 @@ describe("rankSettingsSections grouping", () =>
 						["connect-new-sessions-to-remote-control", "Connect new sessions to Remote Control"],
 					],
 				},
+				{
+					tab: "storage",
+					rows: [["code-sessions-and-worktrees", "Code sessions and worktrees"]],
+				},
 			],
 		],
 		// Case-insensitive, and title-only: section headings ("Code appearance") are not indexed.
@@ -400,6 +404,11 @@ describe("rankSettingsSections", () =>
 					tab: "notifications",
 					score: 6,
 					rows: [["code-permission-requests", 1]],
+				},
+				{
+					tab: "storage",
+					score: 6,
+					rows: [["code-sessions-and-worktrees", 1]],
 				},
 				{
 					tab: "claude-config",
