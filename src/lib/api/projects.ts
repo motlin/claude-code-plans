@@ -15,6 +15,7 @@ const ProjectListItemSchema = z.object(
 		taskCount: z.number(),
 		activeCount: z.number(),
 		lastActivity: z.string(),
+		lastSessionCreatedAt: z.number(),
 	},
 );
 export const ProjectListResponse = z.array(ProjectListItemSchema);

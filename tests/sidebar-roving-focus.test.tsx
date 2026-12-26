@@ -607,6 +607,7 @@ describe("sidebar body roving focus", () =>
 				planCount: 0,
 				taskCount: 0,
 				activeCount: 0,
+				lastSessionCreatedAt: 0,
 				lastActivity: "2026-10-01T00:00:00Z",
 			})),
 		);
@@ -1174,6 +1175,7 @@ describe("sidebar body roving focus", () =>
 				planCount: 0,
 				taskCount: 0,
 				activeCount: 0,
+				lastSessionCreatedAt: 0,
 				lastActivity: "2026-10-01T00:00:00Z",
 			})),
 		);

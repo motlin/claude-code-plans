@@ -355,6 +355,7 @@ describe("useHomeNextSteps", () =>
 					planCount: 0,
 					taskCount: 0,
 					activeCount: 1,
+					lastSessionCreatedAt: 0,
 					lastActivity: new Date().toISOString(),
 				},
 			]);
@@ -456,6 +457,7 @@ describe("useHomeNextSteps", () =>
 					planCount: 0,
 					taskCount: 0,
 					activeCount: 0,
+					lastSessionCreatedAt: 0,
 					lastActivity: new Date().toISOString(),
 				},
 			]);
@@ -656,6 +658,7 @@ describe("useHomeNextSteps", () =>
 					planCount: 0,
 					taskCount: 0,
 					activeCount: 0,
+					lastSessionCreatedAt: 0,
 					lastActivity: new Date().toISOString(),
 				},
 			]);
@@ -746,6 +749,7 @@ describe("useHomeNextSteps", () =>
 					planCount: 0,
 					taskCount: 0,
 					activeCount: 0,
+					lastSessionCreatedAt: 0,
 					lastActivity: new Date().toISOString(),
 				},
 			]);
@@ -859,6 +863,7 @@ describe("useHomeNextSteps", () =>
 					planCount: 0,
 					taskCount: 0,
 					activeCount: 0,
+					lastSessionCreatedAt: 0,
 					lastActivity: new Date().toISOString(),
 				},
 			]);
@@ -1011,6 +1016,7 @@ describe("useHomeNextSteps", () =>
 				planCount: 0,
 				taskCount: 0,
 				activeCount: 1,
+				lastSessionCreatedAt: 0,
 				lastActivity: new Date().toISOString(),
 			};
 		}

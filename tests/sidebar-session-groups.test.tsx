@@ -4602,6 +4602,7 @@ describe("SessionGroups per-project New session +", () =>
 			planCount: 0,
 			taskCount: 0,
 			activeCount: 0,
+			lastSessionCreatedAt: 0,
 			lastActivity: "2026-10-01T00:00:00Z",
 		};
 	}

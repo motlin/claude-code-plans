@@ -7644,6 +7644,7 @@ describe("CommandPalette Plans, Memories and Files tabs with an empty query", ()
 			planCount: 0,
 			taskCount: 0,
 			activeCount: 0,
+			lastSessionCreatedAt: 0,
 			lastActivity: ago(0),
 		});
 		queryClient.setQueryData(projectsQueryOptions().queryKey, [
@@ -7749,6 +7750,7 @@ describe("CommandPalette Plans, Memories and Files tabs with an empty query", ()
 				planCount: 0,
 				taskCount: 0,
 				activeCount: 0,
+				lastSessionCreatedAt: 0,
 				lastActivity: ago(0),
 			}),
 		);

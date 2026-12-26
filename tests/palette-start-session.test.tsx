@@ -83,6 +83,7 @@ function project(id: string, name: string, projectPath: string | null, lastActiv
 		planCount: 0,
 		taskCount: 0,
 		activeCount: 0,
+		lastSessionCreatedAt: 0,
 		lastActivity,
 	};
 }

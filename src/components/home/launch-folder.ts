@@ -13,6 +13,12 @@ import
 
 import {projectsQueryOptions} from "../../lib/api/projects";
 import {recentSessionsQueryOptions} from "../../lib/api/sessions";
+import
+{
+	clearRecentFolders,
+	useDismissedRecentFolders,
+	visibleRecentProjects,
+} from "../../lib/dismissed-recent-folders-store";
 import {carryPickToFolder, folderModeKey} from "../../lib/folder-permission-mode";
 import {readHomeWorktreePref, writeHomeWorktreePref} from "../../lib/home-worktree-pref";
 import type {LaunchOptions, LaunchPermissionMode} from "../../lib/launch-options";
@@ -127,7 +133,7 @@ export const LaunchFolderContext = createContext<SharedLaunchFolder | null>(null
 
 export interface HomeLaunchFolder
 {
-	/** Launchable folders, most recently used first. */
+	/** Launchable folders, most recently used first, without the ones dismissed in this browser. */
 	projects: StartProject[];
 	selected: StartProject | undefined;
 	select: (projectId: string) => void;
@@ -147,14 +153,21 @@ export function useHomeLaunchFolder(): HomeLaunchFolder
 	const {data: projects} = useQuery(projectsQueryOptions());
 	const {data: recents} = useQuery(recentSessionsQueryOptions(HOME_RECENT_LIMIT));
 
+	const dismissedAt = useDismissedRecentFolders();
+	const {visible, stale} = useMemo(() => visibleRecentProjects(projects ?? [], dismissedAt), [projects, dismissedAt]);
+	useEffect(() =>
+	{
+		clearRecentFolders(stale);
+	}, [stale]);
+
 	const startProjects = useMemo(
 		() =>
 			startSessionProjects(
-				projects ?? [],
+				visible,
 				(recents?.sessions ?? []).map((session) => session.project),
 				undefined,
 			),
-		[projects, recents],
+		[visible, recents],
 	);
 	return {
 		projects: startProjects,

@@ -3805,7 +3805,7 @@ describe("queries", () =>
 					title: "Sidechain",
 					messageCount: 1,
 					isSidechain: 1,
-					createdAt: 900,
+					createdAt: 1200,
 					mtimeMs: 2500,
 					filePath: "/path/sess-side.jsonl",
 				},
@@ -3832,8 +3832,25 @@ describe("queries", () =>
 	it("listProjectsFromDb returns projects sorted by last activity", () =>
 	{
 		const projects = listProjectsFromDb(db.index);
-		expect(projects.map((p) => p.id)).toStrictEqual(["proj-a", "proj-b"]);
-		expect(projects[0]!.sessionCount).toBe(2); // excludes sidechain
+		// The sidechain (mtime 2500, created 1200) counts towards neither the sessions nor the newest creation.
+		expect(projects).toStrictEqual([
+			{
+				id: "proj-a",
+				name: "Alpha",
+				projectPath: "/projects/alpha",
+				sessionCount: 2,
+				lastActivity: 3000,
+				lastSessionCreatedAt: 1000,
+			},
+			{
+				id: "proj-b",
+				name: "Beta",
+				projectPath: "/projects/beta",
+				sessionCount: 1,
+				lastActivity: 1500,
+				lastSessionCreatedAt: 800,
+			},
+		]);
 	});
 
 	it("listSessionGroupsFromDb returns grouped sessions excluding sidechains, with counts", () =>

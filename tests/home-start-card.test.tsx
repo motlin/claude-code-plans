@@ -48,6 +48,7 @@ function renderQuietStartRows(nextSteps?: Parameters<typeof HomeQuietStartRows>[
 			planCount: 0,
 			taskCount: 0,
 			activeCount: 0,
+			lastSessionCreatedAt: 0,
 			lastActivity: new Date(Date.UTC(2026, 9, 3 - n)).toISOString(),
 		})),
 	);

@@ -265,6 +265,8 @@ interface DbProjectSummary
 	projectPath: string | null;
 	sessionCount: number;
 	lastActivity: number;
+	/** Epoch ms of the newest main session's creation; 0 without one. */
+	lastSessionCreatedAt: number;
 }
 
 export function listProjectsFromDb(db: IndexDb): DbProjectSummary[]
@@ -277,6 +279,7 @@ export function listProjectsFromDb(db: IndexDb): DbProjectSummary[]
 				projectPath: schema.projects.projectPath,
 				sessionCount: sql<number>`count(case when ${schema.sessions.isSidechain} = 0 then 1 end)`,
 				lastActivity: sql<number>`coalesce(max(${schema.sessions.mtimeMs}), ${schema.projects.updatedAt})`,
+				lastSessionCreatedAt: sql<number>`coalesce(max(case when ${schema.sessions.isSidechain} = 0 then ${schema.sessions.createdAt} end), 0)`,
 			},
 		)
 		.from(schema.projects)

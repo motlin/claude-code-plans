@@ -59,6 +59,7 @@ export const Route = createFileRoute("/api/projects")(
 								taskCount: taskCounts.pending + taskCounts.inProgress,
 								activeCount: activeByProject.get(p.id) ?? 0,
 								lastActivity: new Date(p.lastActivity).toISOString(),
+								lastSessionCreatedAt: p.lastSessionCreatedAt,
 							};
 						});
 

@@ -266,6 +266,7 @@ function projectClient(): QueryClient
 			planCount: 0,
 			taskCount: 0,
 			activeCount: 0,
+			lastSessionCreatedAt: 0,
 			lastActivity: "2026-11-09T10:00:00.000Z",
 		},
 	]);
