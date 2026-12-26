@@ -65,6 +65,12 @@ export function connectorLabel(name: string): string
 	return slugLabel(PRODUCT_NAMES[name] ?? name);
 }
 
+/** Whether the project at `cwd` turns the server off (`disabledMcpServers`). */
+export function isOffIn(server: Pick<McpServerSummary, "offIn">, cwd: string | null): boolean
+{
+	return cwd !== null && server.offIn.includes(cwd);
+}
+
 /** One status per server, as upstream: Off wins, then needs-auth, then failed. */
 function connectorState(
 	server: McpServerSummary,
@@ -72,7 +78,7 @@ function connectorState(
 	failedNames: ReadonlySet<string>,
 ): ConnectorState | undefined
 {
-	if (cwd !== null && server.offIn.includes(cwd)) return "off";
+	if (isOffIn(server, cwd)) return "off";
 	if (server.needsAuth) return "needs-auth";
 	return failedNames.has(configNameForSession(server)) ? "failed" : undefined;
 }

@@ -6,6 +6,7 @@ import {customizeMcpServersQueryOptions, type McpScope, type McpServerSummary} f
 import {sessionMcpStatusQueryOptions} from "../lib/api/sessions";
 import {toConnectorSlug} from "../lib/customize/mcp-tool-permissions";
 import {faultFor, hostDescription} from "../lib/customize/session-mcp-rows";
+import {isOffIn} from "../lib/session-rail-connectors";
 import {ConnectorsLoadingItem} from "./composer-connectors-loading";
 import {Icon} from "./ui/icon";
 import {MenuCheckboxSwitchItem, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger} from "./ui/menu";
@@ -24,7 +25,8 @@ import {MenuCheckboxSwitchItem, MenuItem, MenuSeparator, MenuSub, MenuSubContent
  * Each server row takes upstream's session-server shape (`yi`'s second loop): the host as its
  * description over a base switch, or, when the session's transcript says the server failed to
  * connect, a plain fault row (error code, trailing Warning, the error in a tooltip). Sign-in rows
- * win over fault rows, as upstream checks sign-in first.
+ * win over fault rows, as upstream checks sign-in first. A server this project disables is never
+ * connected, so it is an off switch whatever its sign-in or fault.
  */
 
 const SCOPE_PRECEDENCE: Record<McpScope, number> =
@@ -52,9 +54,8 @@ function sessionMcpServers(servers: readonly McpServerSummary[], cwd: string | u
 	return [...byName.values()];
 }
 
-function reconnectionNote(servers: readonly McpServerSummary[]): string | undefined
+function reconnectionNote(count: number): string | undefined
 {
-	const count = servers.filter((server) => server.needsAuth).length;
 	return count === 0 ? undefined : `${count} ${count === 1 ? "needs" : "need"} reconnection`;
 }
 
@@ -64,9 +65,11 @@ export function ComposerConnectorsMenu({cwd, sessionId}: {cwd?: string | undefin
 	const {data: allServers = [], isPending} = useQuery(customizeMcpServersQueryOptions);
 	const failed = useQuery(sessionMcpStatusQueryOptions(sessionId ?? "", sessionId !== undefined)).data?.failed ?? [];
 	const servers = sessionMcpServers(allServers, cwd);
-	const note = reconnectionNote(servers);
-	const connected = servers.filter((server) => !server.needsAuth);
-	const reconnect = servers.filter((server) => server.needsAuth);
+	const isOff = (server: McpServerSummary) => isOffIn(server, cwd ?? null);
+	const needsReconnect = (server: McpServerSummary) => server.needsAuth && !isOff(server);
+	const connected = servers.filter((server) => !needsReconnect(server));
+	const reconnect = servers.filter(needsReconnect);
+	const note = reconnectionNote(reconnect.length);
 	const openConnectors = () =>
 		void navigate(
 			{
@@ -116,7 +119,8 @@ export function ComposerConnectorsMenu({cwd, sessionId}: {cwd?: string | undefin
 				<MenuSeparator />
 				{connected.map((server) =>
 				{
-					const fault = sessionId === undefined ? undefined : faultFor(server, failed);
+					const off = isOff(server);
+					const fault = sessionId === undefined || off ? undefined : faultFor(server, failed);
 					if (fault !== undefined)
 					{
 						return (
@@ -145,7 +149,7 @@ export function ComposerConnectorsMenu({cwd, sessionId}: {cwd?: string | undefin
 							aria-label={server.name}
 							icon={<Blocks />}
 							description={hostDescription(server)}
-							checked={server.enabled}
+							checked={server.enabled && !off}
 							closeOnClick
 							onCheckedChange={() =>
 							{

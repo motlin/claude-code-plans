@@ -5016,7 +5016,13 @@ describe("Composer + menu Add files keycap", () =>
 
 describe("Composer + menu Connectors submenu", () =>
 {
-	const server = (id: string, name: string, enabled: boolean, needsAuth: boolean): McpServerSummary => (
+	const server = (
+		id: string,
+		name: string,
+		enabled: boolean,
+		needsAuth: boolean,
+		offIn: string[] = [],
+	): McpServerSummary => (
 	{
 		id,
 		name,
@@ -5027,7 +5033,7 @@ describe("Composer + menu Connectors submenu", () =>
 		envKeys: [],
 		headerKeys: [],
 		needsAuth,
-		offIn: [],
+		offIn,
 	});
 	const SERVERS = [
 		server("user:Gmail", "Gmail", true, false),
@@ -5266,6 +5272,63 @@ describe("Composer + menu Connectors submenu", () =>
 					track: ["h-[20px]", "w-[36px]"],
 				},
 				imcpTrailing: true,
+			},
+		);
+	});
+
+	it("turns off servers this project disables, ahead of reconnection and faults", async () =>
+	{
+		renderWithServers(
+			[
+				server("user:sentry", "sentry", true, false, ["/p/one"]),
+				server("user:playwright", "playwright", true, true, ["/p/one"]),
+				server("user:imcp", "imcp", true, false, ["/p/two"]),
+			],
+			"/p/one",
+			[
+				{
+					name: "sentry",
+					errorCode: "ECONNREFUSED",
+					error: "connect ECONNREFUSED",
+				},
+			],
+		);
+		const {trigger, submenu} = await openConnectors();
+
+		expect(
+			{
+				rows: entries(submenu).slice(3),
+				note: trigger.querySelector("[data-menu-value]")?.textContent ?? null,
+			},
+		).toStrictEqual(
+			{
+				rows: [
+					{
+						role: "menuitemcheckbox",
+						checked: "false",
+						title: "sentry",
+						icon: "lucide-blocks",
+						description: "sentry.example.com",
+						switch: "false",
+					},
+					{
+						role: "menuitemcheckbox",
+						checked: "false",
+						title: "playwright",
+						icon: "lucide-blocks",
+						description: "playwright.example.com",
+						switch: "false",
+					},
+					{
+						role: "menuitemcheckbox",
+						checked: "true",
+						title: "imcp",
+						icon: "lucide-blocks",
+						description: "imcp.example.com",
+						switch: "true",
+					},
+				],
+				note: null,
 			},
 		);
 	});
