@@ -1667,9 +1667,21 @@ function PendingLaunchRow({
 	);
 }
 
+/** Whether a fade label's text is clipped, the only case its full-text tooltip opens. */
+function labelClipped(label: HTMLElement): boolean
+{
+	return label.scrollWidth > label.clientWidth;
+}
+
+/** Upstream's `cleared` tooltip anchor: the row the label sits in, so the tip clears the row rather than the text. */
+function labelRow(label: HTMLElement): Element | null
+{
+	return label.closest(".df-described-title, [data-row], [data-session-actions]");
+}
+
 /**
- * Marks itself `data-overflowing` when the title is clipped, so CSS fades its end. A session row
- * passes upstream's `data-attention` look for its title's `span.relative`.
+ * Marks itself `data-overflowing` when the title is clipped, so CSS fades its end, and opens the full text in a
+ * tooltip on hover while it is. A session row passes upstream's `data-attention` look for its title's `span.relative`.
  */
 export function FadeLabel({
 	text,
@@ -1693,24 +1705,23 @@ export function FadeLabel({
 	// Upstream `a_`: a hover-capable device makes the label a tooltip trigger, disabled while the row's card is live.
 	const touch = useMediaQuery(TOUCH_QUERY);
 	const cardLive = useContext(RowHoverCardContext);
-	const triggerMark = touch
-		? undefined
-		: cardLive
-			?
-				{
-					"data-trigger-disabled": "",
-				}
-			:
-				{
-					"data-base-ui-tooltip-trigger": "",
-				};
+	const tooltipMode = !touch && !cardLive;
+	const tooltipContent = useMemo(
+		() => (
+			<span dir="auto" className="block">
+				{text}
+			</span>
+		),
+		[text],
+	);
 
+	// Entering or leaving tooltip mode remounts the label, so the new element needs measuring.
 	useLayoutEffect(() =>
 	{
 		const element = ref.current;
 		const textElement = textRef.current;
 		if (element === null || textElement === null) return undefined;
-		const isOverflowing = () => element.scrollWidth > element.clientWidth;
+		const isOverflowing = () => labelClipped(element);
 		// Every local label keeps its trailing slot outside the box: upstream's `cleared` case, a 24px band.
 		const unregister = registerTruncatingLabel(
 			{
@@ -1733,14 +1744,14 @@ export function FadeLabel({
 			observer.disconnect();
 			unregister();
 		};
-	}, [text]);
+	}, [text, tooltipMode]);
 
-	return (
+	const label = (
 		<span
 			ref={ref}
 			dir="auto"
 			className="dframe-fade-label"
-			{...triggerMark}
+			data-trigger-disabled={!touch && cardLive ? "" : undefined}
 			data-overflowing={overflowing ? "" : undefined}
 		>
 			<span ref={textRef} className="inline-block whitespace-nowrap align-top">
@@ -1750,6 +1761,22 @@ export function FadeLabel({
 				</span>
 			</span>
 		</span>
+	);
+	if (!tooltipMode) return label;
+	return (
+		<Tooltip
+			triggerIsChild
+			side="right"
+			openWhen={labelClipped}
+			placeOver={labelRow}
+			// The skeleton has no text to show yet.
+			closed={skeleton}
+			// The tip only repeats the label's own text.
+			describeAnchor={false}
+			content={tooltipContent}
+		>
+			{label}
+		</Tooltip>
 	);
 }
 

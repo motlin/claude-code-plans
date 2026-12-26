@@ -14,7 +14,7 @@ import {act, cleanup, fireEvent, render, renderHook, screen, waitFor, within} fr
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import {useState, type ReactNode} from "react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {PlaceholderRows} from "../src/components/sidebar/primitives/PlaceholderRows";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {ProjectListResponse, projectsQueryOptions} from "../src/lib/api/projects";
@@ -42,6 +42,7 @@ import {PIN_STORAGE_KEY, writePinState} from "../src/lib/pin-store";
 import {assign, createGroup} from "../src/lib/session-group-store";
 import {readProjectOrder} from "../src/lib/project-order-store";
 import {setSidebarSectionView} from "../src/lib/sidebar-sections";
+import {TOUCH_QUERY} from "../src/lib/touch-reveal";
 import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
 import {requestRevealRow, useRevealRow} from "../src/components/sidebar/reveal-row-store";
@@ -4133,8 +4134,35 @@ describe("SessionGroups hover cards", () =>
 	}
 
 	// Upstream `a_`: the title tooltip trigger is disabled while the row's hover card is live (`ls`), else marked live.
-	it("marks each title as upstream's tooltip trigger, disabled only on Needs input rows, whose hover card is live", async () =>
+	it("marks each title as upstream's tooltip trigger, which opens its full text only while clipped and no hover card is live", async () =>
 	{
+		vi.useFakeTimers(
+			{
+				shouldAdvanceTime: true,
+				now: NOW,
+			},
+		);
+		onTestFinished(() =>
+		{
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		});
+		let touch = false;
+		const mediaListeners = new Set<() => void>();
+		vi.stubGlobal("matchMedia", (query: string) => (
+		{
+			matches: touch && query === TOUCH_QUERY,
+			media: query,
+			addEventListener: (_type: string, listener: () => void) => mediaListeners.add(listener),
+			removeEventListener: (_type: string, listener: () => void) => mediaListeners.delete(listener),
+		}));
+		let labelTextWidth = 100;
+		vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
+		vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(() => labelTextWidth);
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
+		{
+			return this.matches("[data-session-actions]") ? new DOMRect(10, 20, 270, 30) : new DOMRect(18, 25, 100, 20);
+		});
 		const {container} = await renderGroups([
 			session("b1", "Blocked one", "blocked", 3),
 			{
@@ -4190,6 +4218,115 @@ describe("SessionGroups hover cards", () =>
 						trigger: "",
 					},
 				],
+			},
+		);
+
+		const hoverTip = (label: Element | null | undefined, waitMs: number) =>
+		{
+			if (!(label instanceof HTMLElement)) throw new Error("no label");
+			fireEvent.pointerEnter(
+				label,
+				{
+					pointerType: "mouse",
+				},
+			);
+			act(() =>
+			{
+				vi.advanceTimersByTime(waitMs);
+			});
+			const tip = screen.queryByRole("tooltip");
+			const box = tip?.parentElement?.style;
+			const shown =
+				tip === null
+					? null
+					:
+						{
+							html: tip.innerHTML,
+							side: tip.getAttribute("data-side"),
+							box: [box?.left, box?.top, box?.width, box?.height],
+						};
+			fireEvent.pointerLeave(label);
+			return {
+				shown,
+				afterLeave: screen.queryAllByRole("tooltip").length,
+			};
+		};
+		const groupLabel = () => container.querySelector("[data-group-name] .dframe-fade-label");
+		const fits = hoverTip(rowLabel("Completed plain"), 1000);
+		labelTextWidth = 300;
+		const clipped =
+		{
+			row: hoverTip(rowLabel("Completed plain"), 300),
+			blocked: hoverTip(rowLabel("Blocked one"), 1000),
+			group: hoverTip(groupLabel(), 300),
+		};
+		touch = true;
+		act(() =>
+		{
+			for (const listener of mediaListeners) listener();
+		});
+		expect(
+			{
+				fits,
+				clipped,
+				touch:
+				{
+					tip: hoverTip(rowLabel("Completed plain"), 1000),
+					marks: marks(rowLabel("Completed plain")),
+					// The label is remounted without its tooltip, and is still measured.
+					overflowing: rowLabel("Completed plain")?.getAttribute("data-overflowing"),
+				},
+			},
+		).toStrictEqual(
+			{
+				fits:
+				{
+					shown: null,
+					afterLeave: 0,
+				},
+				clipped:
+				{
+					row:
+					{
+						shown:
+						{
+							html: '<span dir="auto" class="block">Completed plain</span>',
+							side: "right",
+							// Placed against the row, not the text.
+							box: ["10px", "20px", "270px", "30px"],
+						},
+						afterLeave: 0,
+					},
+					blocked:
+					{
+						shown: null,
+						afterLeave: 0,
+					},
+					group:
+					{
+						shown:
+						{
+							html: '<span dir="auto" class="block">Pinned</span>',
+							side: "right",
+							box: ["18px", "25px", "100px", "20px"],
+						},
+						afterLeave: 0,
+					},
+				},
+				touch:
+				{
+					tip:
+					{
+						shown: null,
+						afterLeave: 0,
+					},
+					marks:
+					{
+						disabled: null,
+						trigger: null,
+					},
+					overflowing: "",
+				},
 			},
 		);
 	});
