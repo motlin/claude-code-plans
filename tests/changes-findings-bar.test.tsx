@@ -4,11 +4,11 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChangesFindingsBar} from "../src/components/changes/changes-findings-bar";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {clearDiffScrollTarget, diffScrollTarget} from "../src/lib/diff-scroll-target";
 import type {ReviewFindingStatus} from "../src/lib/report-findings";
 import type {ReviewFinding} from "../src/lib/review-diff";
 import {clearReviewFindingCursor, currentReviewFinding} from "../src/lib/review-finding-cursor";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const SESSION = "findings-bar-session";
 
@@ -121,15 +121,10 @@ describe("ChangesFindingsBar (upstream c9bd7af9c zw)", () =>
 				text: screen.getByRole("status").textContent,
 				spark: root?.querySelector('svg[data-cds="Spark"]')?.getAttribute("width"),
 				sparkClass: root?.querySelector('svg[data-cds="Spark"]')?.getAttribute("class"),
-				apply: screen.getByRole(
-					"button",
-					{
-						name: "Apply fixes",
-					},
-				).className,
-				buttons: [...(root?.querySelectorAll("button") ?? [])].map(
-					(element) => element.getAttribute("aria-label") ?? element.textContent,
-				),
+				buttons: [...(root?.querySelectorAll("button") ?? [])].map((element) => [
+					element.getAttribute("aria-label"),
+					cdsButtonAnatomy(element),
+				]),
 			},
 		).toStrictEqual(
 			{
@@ -142,8 +137,10 @@ describe("ChangesFindingsBar (upstream c9bd7af9c zw)", () =>
 				text: "Finding 1 of 1",
 				spark: "16",
 				sparkClass: "spark shrink-0 mx-0.5",
-				apply: cdsButtonClass("secondary"),
-				buttons: ["Apply fixes", "Close findings bar"],
+				buttons: [
+					[null, restingCdsButton("secondary", "Apply fixes")],
+					["Close findings bar", restingCdsButton("ghost", "", "default", undefined, true)],
+				],
 			},
 		);
 	});
@@ -156,6 +153,7 @@ describe("ChangesFindingsBar (upstream c9bd7af9c zw)", () =>
 			text: screen.getByRole("status").textContent,
 			previous: button("Previous finding").disabled,
 			next: button("Next finding").disabled,
+			arrows: [button("Previous finding"), button("Next finding")].map(cdsButtonAnatomy),
 		};
 		fireEvent.click(button("Next finding"));
 		const second =
@@ -186,6 +184,10 @@ describe("ChangesFindingsBar (upstream c9bd7af9c zw)", () =>
 					text: "Finding 1 of 3",
 					previous: true,
 					next: false,
+					arrows: [
+						restingCdsButton("ghost", "", "default", undefined, true),
+						restingCdsButton("ghost", "", "default", undefined, true),
+					],
 				},
 				second:
 				{
@@ -373,19 +375,28 @@ describe("ChangesFindingsBar (upstream c9bd7af9c zw)", () =>
 		fireEvent.click(button("Re-run review"));
 		fireEvent.click(button("Re-run review"));
 		rerender(<ChangesFindingsBar {...props} responding />);
-		const disabledWhileResponding = button("Re-run review").disabled;
+		const rerun = button("Re-run review");
+		const whileResponding =
+		{
+			disabled: rerun.disabled,
+			anatomy: cdsButtonAnatomy(rerun),
+		};
 		rerender(<ChangesFindingsBar {...props} responding={false} />);
 		fireEvent.click(button("Re-run review"));
 
 		expect(
 			{
 				calls: onRerunReview.mock.calls.length,
-				disabledWhileResponding,
+				whileResponding,
 			},
 		).toStrictEqual(
 			{
 				calls: 2,
-				disabledWhileResponding: true,
+				whileResponding:
+				{
+					disabled: true,
+					anatomy: restingCdsButton("secondary", "Re-run review"),
+				},
 			},
 		);
 	});

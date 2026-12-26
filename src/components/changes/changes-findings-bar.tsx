@@ -7,8 +7,7 @@ import {findingCursorIndex, setCurrentReviewFinding, useCurrentReviewFinding} fr
 import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../../lib/use-roving-toolbar";
 import {ShimmerText} from "../shimmer-text";
 import {Spark} from "../spark";
-import {cdsButtonClass} from "../ui/cds-button";
-import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disabled";
+import {CdsButton} from "../ui/button";
 import {DisabledReason} from "../ui/disabled-reason";
 import {Icon} from "../ui/icon";
 import {TOOLBAR_FOCUS_RING} from "../ui/toolbar-focus-ring";
@@ -23,12 +22,6 @@ const TOOLBAR_CLASS = `flex shrink-0 items-center gap-1 px-[var(--cds-toolbar-pa
 /** The cds Toolbar's `wrap` title row, holding the lead and trail. */
 const WRAP_CLASS =
 	"flex min-w-0 flex-1 items-center gap-[4px] min-h-control flex-wrap ps-[calc(0.25rem*var(--cds-rem-scale,1))]";
-
-/** Upstream's live bar: a plain secondary cds Button at the default size. */
-const APPLY_CLASS = cdsButtonClass("secondary");
-
-/** Upstream cds Button ghost iconOnly at the default size: an h-control square. */
-const ICON_BUTTON_CLASS = `flex h-control aspect-square shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] text-primary hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`;
 
 function focusVisible(element: Element | null): boolean
 {
@@ -276,10 +269,8 @@ export function ChangesFindingsBar({
 						</div>
 						<div className="flex min-w-min flex-1 flex-wrap-reverse items-center justify-end gap-1">
 							{rerun && (
-								<button
+								<CdsButton
 									ref={rerunRef}
-									type="button"
-									className={APPLY_CLASS}
 									disabled={responding}
 									onClick={() =>
 									{
@@ -290,13 +281,11 @@ export function ChangesFindingsBar({
 									}}
 								>
 									Re-run review
-								</button>
+								</CdsButton>
 							)}
 							{apply && (
-								<button
+								<CdsButton
 									ref={applyRef}
-									type="button"
-									className={APPLY_CLASS}
 									onClick={() =>
 									{
 										handFocusOn(applyRef);
@@ -304,54 +293,51 @@ export function ChangesFindingsBar({
 									}}
 								>
 									Apply fixes
-								</button>
+								</CdsButton>
 							)}
 							<div className="flex items-center gap-1">
 								{arrows && (
 									<>
 										<DisabledReason reason={previousDisabled ? "Previous finding" : null}>
-											<button
+											<CdsButton
 												ref={previousRef}
-												type="button"
+												variant="ghost"
+												iconOnly
+												icon={<Icon name="ArrowUp" size="auto" aria-hidden="true" />}
 												aria-label="Previous finding"
 												disabled={previousDisabled}
-												className={ICON_BUTTON_CLASS}
 												onClick={() =>
 												{
 													if (index - 1 === 0) handOffFocus(previousRef, nextRef);
 													step(index - 1);
 												}}
-											>
-												<Icon name="ArrowUp" size="auto" aria-hidden="true" />
-											</button>
+											/>
 										</DisabledReason>
 										<DisabledReason reason={nextDisabled ? "Next finding" : null}>
-											<button
+											<CdsButton
 												ref={nextRef}
-												type="button"
+												variant="ghost"
+												iconOnly
+												icon={<Icon name="ArrowDown" size="auto" aria-hidden="true" />}
 												aria-label="Next finding"
 												disabled={nextDisabled}
-												className={ICON_BUTTON_CLASS}
 												onClick={() =>
 												{
 													if (index + 1 === total - 1) handOffFocus(nextRef, previousRef);
 													step(index + 1);
 												}}
-											>
-												<Icon name="ArrowDown" size="auto" aria-hidden="true" />
-											</button>
+											/>
 										</DisabledReason>
 									</>
 								)}
-								<button
+								<CdsButton
 									ref={closeRef}
-									type="button"
+									variant="ghost"
+									iconOnly
+									icon={<Icon name="X" size="auto" aria-hidden="true" />}
 									aria-label="Close findings bar"
-									className={ICON_BUTTON_CLASS}
 									onClick={onClose}
-								>
-									<Icon name="X" size="auto" aria-hidden="true" />
-								</button>
+								/>
 							</div>
 						</div>
 					</div>
