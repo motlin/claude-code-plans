@@ -34,6 +34,7 @@ import {type AutoSave, createAutoSave, type SaveReason} from "../../lib/source-s
 import
 {
 	bracketPairColors,
+	colorChips as colorChipsExtension,
 	findExtension,
 	type FindHighlight,
 	findRanges,
@@ -106,6 +107,8 @@ export interface SourceEditorProps
 	scrollPastEnd?: boolean;
 	/** Files settings "Indent guides"; the editor defaults it off like upstream's `EpitaxyCodeMirrorFile`. */
 	indentGuides?: boolean;
+	/** Draw a swatch before each CSS color literal; only for CSS-family files. */
+	colorChips?: boolean;
 	/** Shiki tokens for the document's lines, drawn as `cm-shikiColorN` marks. */
 	tokens?: ThemedToken[][] | null | undefined;
 	/** The `data-language` on `.cm-content`; "markdown" also folds by heading. */
@@ -256,6 +259,7 @@ export function SourceEditor(props: SourceEditorProps)
 		showWhitespace = false,
 		scrollPastEnd: pastEnd = false,
 		indentGuides = false,
+		colorChips = false,
 		tokens,
 		language,
 		line,
@@ -283,6 +287,7 @@ export function SourceEditor(props: SourceEditorProps)
 			brackets: new Compartment(),
 			palette: new Compartment(),
 			indentGuides: new Compartment(),
+			colorChips: new Compartment(),
 		},
 	).current;
 	// The mount effect reads the first render's props; later changes go through the effects below.
@@ -297,6 +302,7 @@ export function SourceEditor(props: SourceEditorProps)
 			showWhitespace,
 			pastEnd,
 			indentGuides,
+			colorChips,
 		},
 	).current;
 	const latest = useRef(props);
@@ -451,6 +457,8 @@ export function SourceEditor(props: SourceEditorProps)
 							editorKeymap,
 							compartments.attributes.of(contentAttributes(initial.ariaLabel, initial.language)),
 							sourceEditorTheme,
+							// Before Shiki, so that its marks nest inside the chips like upstream's.
+							compartments.colorChips.of(initial.colorChips ? colorChipsExtension() : []),
 							shikiExtension,
 							compartments.palette.of([]),
 							jumpRangeExtension,
@@ -788,6 +796,15 @@ export function SourceEditor(props: SourceEditorProps)
 			},
 		);
 	}, [compartments, indentGuides]);
+
+	useEffect(() =>
+	{
+		viewRef.current?.dispatch(
+			{
+				effects: compartments.colorChips.reconfigure(colorChips ? colorChipsExtension() : []),
+			},
+		);
+	}, [compartments, colorChips]);
 
 	useEffect(() =>
 	{

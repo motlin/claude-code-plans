@@ -8,10 +8,12 @@ import
 	StateEffect,
 	StateField,
 	type Text,
+	type Transaction,
 } from "@codemirror/state";
 import {Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate} from "@codemirror/view";
 import type {ThemedToken} from "@shikijs/core";
 
+import {type CssColorHit, scanCssColors} from "../../lib/css-color-chips";
 import type {FindMatcher} from "../../lib/find-in-file";
 import {shikiMarks} from "../../lib/shiki-cm-marks";
 
@@ -1106,4 +1108,151 @@ export function hangingIndent(): Extension
 		),
 		hangingIndentTheme,
 	];
+}
+
+/* ---------- CSS color chips ---------- */
+
+type ColorHits = ReadonlyMap<number, readonly CssColorHit[]>;
+
+const COLOR_RESCAN_MILLISECONDS = 300;
+
+const rescanColors = StateEffect.define();
+
+function colorHits(doc: Text): ColorHits
+{
+	return scanCssColors(doc.toJSON(), (property, value) => CSS.supports(property, value));
+}
+
+/** One color fills the swatch; two split it down the middle. */
+function chipGradient([first, second = first]: readonly string[]): string
+{
+	return `linear-gradient(90deg,${first} 50%,${second} 0)`;
+}
+
+/** Marks the first character of each color literal in the visible lines; the theme draws the swatch before it. */
+function colorChipDecorations(view: EditorView, hits: ColorHits): DecorationSet
+{
+	const {doc} = view.state;
+	const builder = new RangeSetBuilder<Decoration>();
+	let number = 1;
+	for (const {from, to} of view.visibleRanges)
+	{
+		const last = doc.lineAt(to).number;
+		// Two visible ranges can share a line, around a fold.
+		for (number = Math.max(number, doc.lineAt(from).number); number <= last; number += 1)
+		{
+			for (const {column, colors} of hits.get(number) ?? [])
+			{
+				const start = doc.line(number).from + column;
+				builder.add(
+					start,
+					start + 1,
+					Decoration.mark(
+						{
+							attributes:
+							{
+								"data-color-chip": "",
+								style: `--diff-color-chip:${chipGradient(colors)}`,
+							},
+						},
+					),
+				);
+			}
+		}
+	}
+	return builder.finish();
+}
+
+function isUserEdit(transaction: Transaction): boolean
+{
+	return (
+		transaction.docChanged && ["input", "delete", "undo", "redo"].some((event) => transaction.isUserEvent(event))
+	);
+}
+
+const colorChipsPlugin = ViewPlugin.fromClass(
+	class
+	{
+		/** Null while an edit waits for its rescan. */
+		hits: ColorHits | null;
+		decorations: DecorationSet;
+		rescanTimer: ReturnType<typeof setTimeout> | undefined;
+
+		constructor(view: EditorView)
+		{
+			const hits = colorHits(view.state.doc);
+			this.hits = hits;
+			this.decorations = colorChipDecorations(view, hits);
+		}
+
+		update(update: ViewUpdate)
+		{
+			const {view, state, transactions} = update;
+			if (transactions.some(isUserEdit) && !update.viewportMoved)
+			{
+				this.decorations = this.decorations.map(update.changes);
+				this.hits = null;
+				clearTimeout(this.rescanTimer);
+				this.rescanTimer = setTimeout(() =>
+				{
+					view.dispatch(
+						{
+							effects: rescanColors.of(null),
+						},
+					);
+				}, COLOR_RESCAN_MILLISECONDS);
+				return;
+			}
+			const rescan = transactions.some(({effects}) => effects.some((effect) => effect.is(rescanColors)));
+			if (!update.docChanged && !update.viewportChanged && !rescan) return;
+			clearTimeout(this.rescanTimer);
+			const hits = update.docChanged || this.hits === null ? colorHits(state.doc) : this.hits;
+			this.hits = hits;
+			this.decorations = colorChipDecorations(view, hits);
+		}
+
+		destroy()
+		{
+			clearTimeout(this.rescanTimer);
+		}
+	},
+	{
+		decorations: (plugin) => plugin.decorations,
+	},
+);
+
+const CHIP_SIZE = "round(.77em,1px)";
+
+/** The swatch takes about two character cells, with a checkerboard showing through translucent colors. */
+const colorChipsTheme = EditorView.baseTheme(
+	{
+		[`@supports (width:${CHIP_SIZE})`]:
+		{
+			"[data-color-chip]":
+			{
+				whiteSpace: "nowrap",
+			},
+			"[data-color-chip]::before":
+			{
+				content: '""',
+				display: "inline-block",
+				boxSizing: "border-box",
+				width: CHIP_SIZE,
+				height: CHIP_SIZE,
+				marginInline: `calc(1ch - ${CHIP_SIZE}/2)`,
+				verticalAlign: "-1px",
+				border: "1px solid color-mix(in srgb,var(--code-theme-fg, currentColor) 40%,transparent)",
+				borderRadius: "2px",
+				background:
+					"var(--diff-color-chip) padding-box,repeating-conic-gradient(#999 0 25%,#fff 0 50%) 0 0/6px 6px padding-box",
+				forcedColorAdjust: "none",
+			},
+		},
+	},
+);
+
+/** Upstream's color swatches in CSS source (`Gr()`, chunk cbd02b8f2), rescanned 300ms after the last edit. */
+export function colorChips(): Extension
+{
+	return [colorChipsPlugin, colorChipsTheme];
 }

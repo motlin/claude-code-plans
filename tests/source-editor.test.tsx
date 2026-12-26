@@ -1169,6 +1169,36 @@ describe("SourceEditor brackets and whitespace", () =>
 		expect([off, container.querySelectorAll(".cm-highlightSpace").length]).toStrictEqual([0, 1]);
 	});
 
+	it("draws color chips only when colorChips is on, re-parsing 300ms after an edit", () =>
+	{
+		vi.useFakeTimers();
+		onTestFinished(() =>
+		{
+			vi.useRealTimers();
+		});
+		const chips = (container: HTMLElement): [string | null, string][] =>
+			[...container.querySelectorAll<HTMLElement>("[data-color-chip]")].map((chip) => [
+				chip.textContent,
+				chip.style.getPropertyValue("--diff-color-chip"),
+			]);
+		const red: [string, string] = ["#", "linear-gradient(90deg,#f00 50%,#f00 0)"];
+		const {container, rerender} = render(<SourceEditor value="a { color: #f00 }" readOnly />);
+		const off = chips(container);
+		rerender(<SourceEditor value="a { color: #f00 }" readOnly colorChips />);
+		const on = chips(container);
+		rerender(<SourceEditor value="a { color: #f00 }" colorChips />);
+		type(viewOf(container), "\nb { color: tan }");
+		vi.advanceTimersByTime(299);
+		const typed = chips(container);
+		vi.advanceTimersByTime(1);
+		expect([off, on, typed, chips(container)]).toStrictEqual([
+			[],
+			[red],
+			[red],
+			[red, ["t", "linear-gradient(90deg,tan 50%,tan 0)"]],
+		]);
+	});
+
 	function indentGuides(container: HTMLElement): [boolean, string][]
 	{
 		return [...container.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [

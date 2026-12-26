@@ -626,6 +626,7 @@ export function FileView({
 							onDiscard={sourceSave.discard}
 							wordWrap={settings.filesWordWrap}
 							indentGuides={settings.filesIndentGuides}
+							colorChips={/\.(css|pcss|postcss|scss|less)$/i.test(path)}
 							tabSize={tabSize}
 							showWhitespace={settings.filesShowWhitespace}
 							scrollPastEnd={settings.filesScrollPastEnd}
