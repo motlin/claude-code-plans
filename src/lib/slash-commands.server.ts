@@ -7,7 +7,7 @@ import
 	frontmatterString,
 	listSkills,
 	parseSkillFrontmatter,
-	readInstalledPlugins,
+	readEnabledPlugins,
 	readSkillInvocation,
 } from "./customize/skills";
 import {BUILTIN_SLASH_COMMANDS, mergeSlashCommands, type SlashCommand, type SlashCommandSource} from "./slash-commands";
@@ -93,13 +93,14 @@ export interface ListSlashCommandsOptions
 /**
  * Everything the composer's "/" popup can offer, in CLI precedence order:
  * built-ins, then skills over commands (personal over project), then the
- * namespaced plugin skills and commands. The first entry for a name wins.
+ * namespaced skills and commands of the plugins turned on for `cwd`. The first entry for a name wins.
  */
 export async function listSlashCommands({
 	cwd,
 	claudeDir = join(homedir(), ".claude"),
 }: ListSlashCommandsOptions): Promise<SlashCommand[]>
 {
+	const plugins = await readEnabledPlugins(claudeDir, cwd);
 	const skills = await listSkills(
 		{
 			projects:
@@ -112,6 +113,7 @@ export async function listSlashCommands({
 							},
 						],
 			claudeDir,
+			plugins,
 		},
 	);
 
@@ -150,7 +152,7 @@ export async function listSlashCommands({
 	}
 
 	const pluginCommands: SlashCommand[] = [];
-	for (const plugin of await readInstalledPlugins(claudeDir))
+	for (const plugin of plugins)
 	{
 		pluginCommands.push(
 			...(await readCommandsDir(join(plugin.installPath, "commands"), "plugin-command", plugin.name)),

@@ -229,11 +229,18 @@ const RuntimePluginInstallSchema = toLenient(
 	),
 );
 
-type PluginInstall = z.infer<typeof RuntimePluginInstallSchema>;
+export type PluginInstall = z.infer<typeof RuntimePluginInstallSchema>;
 
 const PluginRegistrySchema = z.object(
 	{
 		plugins: z.record(z.string(), z.unknown()),
+	},
+);
+
+/** Only the plugin switches of a settings file, so a problem elsewhere in the file turns no plugin off. */
+const EnabledPluginsSettingsSchema = z.object(
+	{
+		enabledPlugins: z.record(z.string(), z.unknown()).catch({}),
 	},
 );
 
@@ -279,6 +286,29 @@ export async function readPluginInstalls(claudeDir: string): Promise<Map<string,
 		else installs.set(id, install);
 	}
 	return installs;
+}
+
+async function readEnabledPluginsSetting(path: string): Promise<Record<string, unknown>>
+{
+	return EnabledPluginsSettingsSchema.safeParse(await readJson(path)).data?.enabledPlugins ?? {};
+}
+
+/**
+ * The installs Claude Code loads: those `enabledPlugins` sets to true. For a session in `cwd` that folder's
+ * .claude/settings.local.json overrides its .claude/settings.json, which overrides the user's settings.json.
+ */
+export async function readEnabledPluginInstalls(claudeDir: string, cwd?: string): Promise<Map<string, PluginInstall>>
+{
+	const paths = [
+		join(claudeDir, "settings.json"),
+		...(cwd === undefined
+			? []
+			: [join(cwd, ".claude", "settings.json"), join(cwd, ".claude", "settings.local.json")]),
+	];
+	const enabled = new Map(
+		(await Promise.all(paths.map(readEnabledPluginsSetting))).flatMap((setting) => Object.entries(setting)),
+	);
+	return new Map([...(await readPluginInstalls(claudeDir))].filter(([id]) => enabled.get(id) === true));
 }
 
 async function readPluginJson(installPath: string): Promise<z.infer<typeof PluginJsonSchema>>

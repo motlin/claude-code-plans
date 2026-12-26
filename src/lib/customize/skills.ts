@@ -3,7 +3,7 @@ import {homedir} from "node:os";
 import {basename, join} from "node:path";
 import {z} from "zod";
 import type {SkillDetail, SkillSource, SkillSummary} from "../api/customize";
-import {readPluginInstalls, scanPluginTree} from "../plugins";
+import {type PluginInstall, readEnabledPluginInstalls, readPluginInstalls, scanPluginTree} from "../plugins";
 import {readJson} from "../read-json";
 import {ClaudeSettingsSchema} from "../runtime-schemas";
 
@@ -230,15 +230,16 @@ async function readSkillOverrides(claudeDir: string): Promise<Record<string, str
 	return parsed.success ? (parsed.data.skillOverrides ?? {}) : {};
 }
 
-export async function readInstalledPlugins(claudeDir: string): Promise<
-	{
-		id: string;
-		name: string;
-		installPath: string;
-	}[]
->
+interface InstalledPlugin
 {
-	return [...(await readPluginInstalls(claudeDir))]
+	id: string;
+	name: string;
+	installPath: string;
+}
+
+function toInstalledPlugins(installs: ReadonlyMap<string, PluginInstall>): InstalledPlugin[]
+{
+	return [...installs]
 		.map(([id, {installPath}]) =>
 		{
 			const at = id.indexOf("@");
@@ -249,6 +250,18 @@ export async function readInstalledPlugins(claudeDir: string): Promise<
 			};
 		})
 		.toSorted((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Every installed plugin, turned on or not. */
+export async function readInstalledPlugins(claudeDir: string): Promise<InstalledPlugin[]>
+{
+	return toInstalledPlugins(await readPluginInstalls(claudeDir));
+}
+
+/** The installed plugins Claude Code loads for a session in `cwd`; without one, only the user settings count. */
+export async function readEnabledPlugins(claudeDir: string, cwd: string | undefined): Promise<InstalledPlugin[]>
+{
+	return toInstalledPlugins(await readEnabledPluginInstalls(claudeDir, cwd));
 }
 
 export interface SkillProjectSource
@@ -262,6 +275,8 @@ export interface ListSkillsOptions
 	projects: readonly SkillProjectSource[];
 	/** Defaults to ~/.claude. */
 	claudeDir?: string;
+	/** The plugins whose skills to list. Defaults to every installed one. */
+	plugins?: readonly InstalledPlugin[];
 }
 
 /**
@@ -273,6 +288,7 @@ export interface ListSkillsOptions
 export async function listSkills({
 	projects,
 	claudeDir = join(homedir(), ".claude"),
+	plugins,
 }: ListSkillsOptions): Promise<SkillSummary[]>
 {
 	const overrides = await readSkillOverrides(claudeDir);
@@ -311,7 +327,7 @@ export async function listSkills({
 		}
 	}
 
-	for (const plugin of await readInstalledPlugins(claudeDir))
+	for (const plugin of plugins ?? (await readInstalledPlugins(claudeDir)))
 	{
 		for (const skill of await scanSkillsDir(join(plugin.installPath, "skills")))
 		{

@@ -671,6 +671,43 @@ describe("listSlashCommands", () =>
 		);
 	});
 
+	/** An installed plugin with the skill `<name>:check` and the command `<name>:run`, as its registry entry. */
+	function installPlugin(name: string): Record<string, unknown>
+	{
+		const installPath = join(root, "plugin-cache", name, "1.0.0");
+		write(join(installPath, "skills", "check", "SKILL.md"), "---\nname: check\ndescription: Check\n---\n");
+		write(join(installPath, "commands", "run.md"), "---\ndescription: Run\n---\n");
+		return {
+			[`${name}@market`]: [
+				{
+					scope: "user",
+					installPath,
+					version: "1.0.0",
+				},
+			],
+		};
+	}
+
+	function pluginSkill(name: string): SlashCommand
+	{
+		return {
+			name: `${name}:check`,
+			description: `(${name}) Check`,
+			source: "plugin-skill",
+			pluginName: name,
+		};
+	}
+
+	function pluginCommand(name: string): SlashCommand
+	{
+		return {
+			name: `${name}:run`,
+			description: `(${name}) Run`,
+			source: "plugin-command",
+			pluginName: name,
+		};
+	}
+
 	it("merges built-ins, skills, commands and plugin entries with skills shadowing commands", async () =>
 	{
 		write(
@@ -689,6 +726,41 @@ describe("listSlashCommands", () =>
 					skillOverrides:
 					{
 						off: "off",
+					},
+					enabledPlugins:
+					{
+						"tools@market": true,
+						"off@market": false,
+						"project-on@market": false,
+						"project-off@market": true,
+						"local-off@market": true,
+					},
+				},
+			),
+		);
+		write(
+			join(cwd, ".claude", "settings.json"),
+			JSON.stringify(
+				{
+					enabledPlugins:
+					{
+						"project-on@market": true,
+						"project-off@market": false,
+						"local-on@market": false,
+						"local-off@market": true,
+						"unknown-value@market": "example",
+					},
+				},
+			),
+		);
+		write(
+			join(cwd, ".claude", "settings.local.json"),
+			JSON.stringify(
+				{
+					enabledPlugins:
+					{
+						"local-on@market": true,
+						"local-off@market": false,
 					},
 				},
 			),
@@ -746,6 +818,13 @@ describe("listSlashCommands", () =>
 								futureInstallKey: "example",
 							},
 						],
+						...installPlugin("off"),
+						...installPlugin("unlisted"),
+						...installPlugin("unknown-value"),
+						...installPlugin("project-on"),
+						...installPlugin("project-off"),
+						...installPlugin("local-on"),
+						...installPlugin("local-off"),
 					},
 				},
 			),
@@ -798,12 +877,16 @@ describe("listSlashCommands", () =>
 				description: "Triage the open issues (project)",
 				source: "project-command",
 			},
+			pluginSkill("local-on"),
+			pluginSkill("project-on"),
 			{
 				name: "tools:lint",
 				description: "(tools) Lint code",
 				source: "plugin-skill",
 				pluginName: "tools",
 			},
+			pluginCommand("local-on"),
+			pluginCommand("project-on"),
 			{
 				name: "tools:fix",
 				description: "(tools) Fix lint errors",
@@ -814,8 +897,34 @@ describe("listSlashCommands", () =>
 		]);
 	});
 
-	it("lists only personal and plugin entries without a cwd", async () =>
+	it("lists only personal entries and those of plugins the user settings turn on without a cwd", async () =>
 	{
+		write(
+			join(claudeDir, "settings.json"),
+			JSON.stringify(
+				{
+					enabledPlugins:
+					{
+						"on@market": true,
+						"off@market": false,
+					},
+				},
+			),
+		);
+		write(
+			join(claudeDir, "plugins", "installed_plugins.json"),
+			JSON.stringify(
+				{
+					version: 2,
+					plugins:
+					{
+						...installPlugin("on"),
+						...installPlugin("off"),
+						...installPlugin("unlisted"),
+					},
+				},
+			),
+		);
 		write(join(claudeDir, "commands", "standup.md"), "---\ndescription: Write my standup\n---\n");
 
 		expect(
@@ -832,6 +941,8 @@ describe("listSlashCommands", () =>
 				description: "Write my standup (user)",
 				source: "personal-command",
 			},
+			pluginSkill("on"),
+			pluginCommand("on"),
 		]);
 	});
 });

@@ -2,8 +2,8 @@ import {readdir, readFile} from "node:fs/promises";
 import {basename, isAbsolute, join} from "node:path";
 
 import type {OutputStyles} from "./output-style-options";
-import {parseFrontmatter, readPluginInstalls, readPluginName} from "./plugins";
-import {defaultClaudeDir, loadSettings, SETTINGS_RESPONSE_HEADERS, settingsPathIn} from "./settings-file";
+import {parseFrontmatter, readEnabledPluginInstalls, readPluginName} from "./plugins";
+import {defaultClaudeDir, SETTINGS_RESPONSE_HEADERS} from "./settings-file";
 
 /** The output styles the Claude Code CLI ships besides its default. */
 const BUILT_IN_OUTPUT_STYLES = ["Explanatory", "Learning"];
@@ -69,11 +69,8 @@ export async function listOutputStyles(
 /** Names and install paths of the plugins that settings.json `enabledPlugins` turns on. */
 export async function enabledPlugins(claudeDir: string): Promise<EnabledPlugin[]>
 {
-	const loaded = await loadSettings(settingsPathIn(claudeDir));
-	const enabled = loaded.kind === "loaded" ? (loaded.settings.enabledPlugins ?? {}) : {};
-	const installs = [...(await readPluginInstalls(claudeDir))].filter(([id]) => enabled[id] === true);
 	return Promise.all(
-		installs.map(async ([id, {installPath}]) => (
+		[...(await readEnabledPluginInstalls(claudeDir))].map(async ([id, {installPath}]) => (
 		{
 			name: await readPluginName(id, installPath),
 			dir: installPath,
