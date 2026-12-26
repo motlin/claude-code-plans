@@ -135,7 +135,7 @@ describe("radius tokens match upstream claude.ai/code", () =>
 		).toStrictEqual(
 			{
 				theme: "var(--upstream-radius)",
-				root: "0.5rem",
+				root: "calc(0.5rem * var(--cds-rem-scale, 1))",
 				upstream:
 				{
 					theme: "var(--cds-radius)",
@@ -178,7 +178,7 @@ describe("radius tokens match upstream claude.ai/code", () =>
 		).toStrictEqual(
 			{
 				theme: "var(--upstream-radius-composer)",
-				root: "0.875rem",
+				root: "calc(0.875rem * var(--cds-rem-scale, 1))",
 				upstream:
 				{
 					compact: "calc(.75rem * var(--cds-rem-scale,1))",

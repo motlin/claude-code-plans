@@ -6,18 +6,21 @@ import {compileAll} from "./helpers/tailwind-design-system";
 
 const styles = readFileSync("src/styles/globals.css", "utf8");
 
+/** How a cds rem token is written, so the iOS root font leaves it at its 16px-root size. */
+const rem = (size: number) => `calc(${size}rem * var(--cds-rem-scale, 1))`;
+
 const SCALE =
 {
-	"--cds-gap-xs": "0.5rem",
-	"--cds-gap-sm": "0.75rem",
-	"--cds-gap-md": "1rem",
-	"--cds-gap-lg": "1.75rem",
-	"--cds-gap-xl": "2.5rem",
-	"--cds-pad-xs": "0.375rem",
-	"--cds-pad-sm": "0.5rem",
-	"--cds-pad-md": "0.75rem",
-	"--cds-pad-lg": "1rem",
-	"--cds-pad-xl": "1.5rem",
+	"--cds-gap-xs": rem(0.5),
+	"--cds-gap-sm": rem(0.75),
+	"--cds-gap-md": rem(1),
+	"--cds-gap-lg": rem(1.75),
+	"--cds-gap-xl": rem(2.5),
+	"--cds-pad-xs": rem(0.375),
+	"--cds-pad-sm": rem(0.5),
+	"--cds-pad-md": rem(0.75),
+	"--cds-pad-lg": rem(1),
+	"--cds-pad-xl": rem(1.5),
 };
 
 describe("cds spacing utilities", () =>
@@ -141,12 +144,12 @@ describe("cds spacing utilities", () =>
 			);
 		const padScale = sizeScale(
 			{
-				xs: ["0.25rem", "0.375rem", "0.5rem", "0.75rem", "1.25rem"],
-				sm: ["0.375rem", "0.5rem", "0.625rem", "0.875rem", "1.375rem"],
-				lg: ["0.5rem", "0.75rem", "0.75rem", "1.25rem", "1.75rem"],
+				xs: [rem(0.25), rem(0.375), rem(0.5), rem(0.75), rem(1.25)],
+				sm: [rem(0.375), rem(0.5), rem(0.625), rem(0.875), rem(1.375)],
+				lg: [rem(0.5), rem(0.75), rem(0.75), rem(1.25), rem(1.75)],
 			},
 		);
-		const xxsScale = ["0.125rem", "0.25rem", "0.375rem", "0.625rem", "0.875rem"];
+		const xxsScale = [rem(0.125), rem(0.25), rem(0.375), rem(0.625), rem(0.875)];
 
 		expect(
 			{
@@ -167,7 +170,7 @@ describe("cds spacing utilities", () =>
 				base: Object.fromEntries(
 					steps.map((step, index) => [
 						`--cds-pad-${step}`,
-						["0.375rem", "0.5rem", "0.75rem", "1rem", "1.5rem"][index],
+						[rem(0.375), rem(0.5), rem(0.75), rem(1), rem(1.5)][index],
 					]),
 				),
 				...Object.fromEntries(
@@ -194,7 +197,6 @@ describe("cds spacing utilities", () =>
 								.matchAll(/^\s*(--(?!cds-pad-)[\w-]+):\s*([^;]+);/gm),
 						].map(([, name, value]) => [name, value]),
 					);
-		const rem = (size: number) => `calc(${size}rem * var(--cds-rem-scale, 1))`;
 
 		expect(
 			{

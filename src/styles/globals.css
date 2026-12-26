@@ -110,20 +110,20 @@
 	/* Upstream's .font-bold weight, 600 rather than Tailwind's 700. */
 	--font-weight-bold: var(--cds-font-weight-bold);
 	/* Upstream cds spacing (.cds-root): gap-* and m*-* use the gap scale, p*-* and m*-pad-* the pad scale. */
-	--cds-gap-xs: 0.5rem;
-	--cds-gap-sm: 0.75rem;
-	--cds-gap-md: 1rem;
-	--cds-gap-lg: 1.75rem;
-	--cds-gap-xl: 2.5rem;
-	--cds-pad-xs: 0.375rem;
-	--cds-pad-sm: 0.5rem;
-	--cds-pad-md: 0.75rem;
-	--cds-pad-lg: 1rem;
-	--cds-pad-xl: 1.5rem;
+	--cds-gap-xs: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-gap-sm: calc(0.75rem * var(--cds-rem-scale, 1));
+	--cds-gap-md: calc(1rem * var(--cds-rem-scale, 1));
+	--cds-gap-lg: calc(1.75rem * var(--cds-rem-scale, 1));
+	--cds-gap-xl: calc(2.5rem * var(--cds-rem-scale, 1));
+	--cds-pad-xs: calc(0.375rem * var(--cds-rem-scale, 1));
+	--cds-pad-sm: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-pad-md: calc(0.75rem * var(--cds-rem-scale, 1));
+	--cds-pad-lg: calc(1rem * var(--cds-rem-scale, 1));
+	--cds-pad-xl: calc(1.5rem * var(--cds-rem-scale, 1));
 	/* Upstream .cds-root cds Checkbox / Radio box and checkbox corner. */
-	--cds-checkbox: 1.25rem;
-	--cds-checkbox-radius: 0.3125rem;
-	--cds-checkbox-glyph: 1rem;
+	--cds-checkbox: calc(1.25rem * var(--cds-rem-scale, 1));
+	--cds-checkbox-radius: calc(0.3125rem * var(--cds-rem-scale, 1));
+	--cds-checkbox-glyph: calc(1rem * var(--cds-rem-scale, 1));
 	--animate-notify-tip-in: notify-tip-in 150ms ease-out;
 	--animate-approval-inline-enter: approval-inline-enter 160ms ease-out;
 	--animate-question-receipt-enter: approval-inline-enter 200ms ease-out;
@@ -566,7 +566,7 @@ html[data-dyslexic-font]
 	--cds-h-control--xs: calc(1.5rem * var(--cds-rem-scale, 1));
 	/* Upstream's sm control height: the uncalibrated Banner's inline body row gap reads it. */
 	--cds-h-control--sm: calc(1.75rem * var(--cds-rem-scale, 1));
-	--cds-radius--xs: 0.375rem;
+	--cds-radius--xs: calc(0.375rem * var(--cds-rem-scale, 1));
 	--cds-h-control-nested--xs: calc(1.125rem * var(--cds-rem-scale, 1));
 	--cds-icon--xs: calc(1rem * var(--cds-rem-scale, 1));
 	--cds-switch-h--xs: calc(1rem * var(--cds-rem-scale, 1));
@@ -789,9 +789,9 @@ html[data-dyslexic-font]
 	--upstream-t9: rgb(11 11 11 / 1);
 
 	/* Upstream .cds-root --cds-radius / --cds-radius-composer. */
-	--upstream-radius: 0.5rem;
+	--upstream-radius: calc(0.5rem * var(--cds-rem-scale, 1));
 	--cds-radius: var(--upstream-radius);
-	--upstream-radius-composer: 0.875rem;
+	--upstream-radius-composer: calc(0.875rem * var(--cds-rem-scale, 1));
 
 	/* Upstream claude.ai/code — typography */
 	--upstream-text-body: 14px;
@@ -1010,27 +1010,27 @@ html[data-dyslexic-font]
 	--upstream-shadow-popover: 0 8px 24px #0000001f, 0 2px 6px #00000014;
 	--upstream-neutral-900: #0b0b0b;
 	/* Upstream .cds-root per-size pads (base scale); [data-size] subtrees remap --cds-pad-* onto them. */
-	--cds-pad-xs--xs: 0.25rem;
-	--cds-pad-xs--sm: 0.375rem;
-	--cds-pad-xs--lg: 0.5rem;
-	--cds-pad-sm--xs: 0.375rem;
-	--cds-pad-sm--sm: 0.5rem;
-	--cds-pad-sm--lg: 0.75rem;
-	--cds-pad-md--xs: 0.5rem;
-	--cds-pad-md--sm: 0.625rem;
-	--cds-pad-md--lg: 0.75rem;
-	--cds-pad-lg--xs: 0.75rem;
-	--cds-pad-lg--sm: 0.875rem;
-	--cds-pad-lg--lg: 1.25rem;
-	--cds-pad-xl--xs: 1.25rem;
-	--cds-pad-xl--sm: 1.375rem;
-	--cds-pad-xl--lg: 1.75rem;
+	--cds-pad-xs--xs: calc(0.25rem * var(--cds-rem-scale, 1));
+	--cds-pad-xs--sm: calc(0.375rem * var(--cds-rem-scale, 1));
+	--cds-pad-xs--lg: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-pad-sm--xs: calc(0.375rem * var(--cds-rem-scale, 1));
+	--cds-pad-sm--sm: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-pad-sm--lg: calc(0.75rem * var(--cds-rem-scale, 1));
+	--cds-pad-md--xs: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-pad-md--sm: calc(0.625rem * var(--cds-rem-scale, 1));
+	--cds-pad-md--lg: calc(0.75rem * var(--cds-rem-scale, 1));
+	--cds-pad-lg--xs: calc(0.75rem * var(--cds-rem-scale, 1));
+	--cds-pad-lg--sm: calc(0.875rem * var(--cds-rem-scale, 1));
+	--cds-pad-lg--lg: calc(1.25rem * var(--cds-rem-scale, 1));
+	--cds-pad-xl--xs: calc(1.25rem * var(--cds-rem-scale, 1));
+	--cds-pad-xl--sm: calc(1.375rem * var(--cds-rem-scale, 1));
+	--cds-pad-xl--lg: calc(1.75rem * var(--cds-rem-scale, 1));
 	/* Upstream .cds-root xxs pads. */
-	--cds-pad-xs--xxs: 0.125rem;
-	--cds-pad-sm--xxs: 0.25rem;
-	--cds-pad-md--xxs: 0.375rem;
-	--cds-pad-lg--xxs: 0.625rem;
-	--cds-pad-xl--xxs: 0.875rem;
+	--cds-pad-xs--xxs: calc(0.125rem * var(--cds-rem-scale, 1));
+	--cds-pad-sm--xxs: calc(0.25rem * var(--cds-rem-scale, 1));
+	--cds-pad-md--xxs: calc(0.375rem * var(--cds-rem-scale, 1));
+	--cds-pad-lg--xxs: calc(0.625rem * var(--cds-rem-scale, 1));
+	--cds-pad-xl--xxs: calc(0.875rem * var(--cds-rem-scale, 1));
 	/* Upstream cds weights (:root and .cds-root). */
 	--cds-font-weight-regular: 400;
 	--cds-font-weight-medium: 500;
@@ -1055,6 +1055,20 @@ html[data-dyslexic-font]
 	--cds-font-axis-wght-badge: initial;
 	/* Upstream `.cds-root{--cds-prose-quiet:initial}`: invalidates the prose held weights until fizzy-lake type. */
 	--cds-prose-quiet: initial;
+}
+
+/* Upstream's iOS Dynamic Type root: -apple-system-body makes the root font the user's iOS text size, 17px by default.
+   --cds-rem-scale then keeps cds rem tokens at their 16px-root sizes, while prose and Tailwind rems are left to grow.
+   -webkit-touch-callout keeps desktop Safari out. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: default)
+{
+	:root
+	{
+		font: -apple-system-body;
+		font-family: var(--font-sans);
+		--cds-rem-scale: calc(16 / 17);
+		line-height: 1.5;
+	}
 }
 
 .dark
@@ -5405,10 +5419,10 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--upstream-text-prose: var(--upstream-text-prose--xs);
 	--upstream-leading-body: var(--upstream-leading-body--xs);
 	--upstream-leading-prose: var(--upstream-leading-prose--xs);
-	--cds-checkbox: 1rem;
-	--cds-checkbox-glyph: 0.75rem;
+	--cds-checkbox: calc(1rem * var(--cds-rem-scale, 1));
+	--cds-checkbox-glyph: calc(0.75rem * var(--cds-rem-scale, 1));
 	--cds-checkbox-glyph-wght: 700;
-	--cds-checkbox-radius: 0.25rem;
+	--cds-checkbox-radius: calc(0.25rem * var(--cds-rem-scale, 1));
 	--cds-switch-h: var(--cds-switch-h--xs);
 }
 
@@ -5475,11 +5489,11 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 /* Upstream .cds-root [data-size=base]: resets a subtree to the base pad scale. */
 [data-size="base"]
 {
-	--cds-pad-xs: 0.375rem;
-	--cds-pad-sm: 0.5rem;
-	--cds-pad-md: 0.75rem;
-	--cds-pad-lg: 1rem;
-	--cds-pad-xl: 1.5rem;
+	--cds-pad-xs: calc(0.375rem * var(--cds-rem-scale, 1));
+	--cds-pad-sm: calc(0.5rem * var(--cds-rem-scale, 1));
+	--cds-pad-md: calc(0.75rem * var(--cds-rem-scale, 1));
+	--cds-pad-lg: calc(1rem * var(--cds-rem-scale, 1));
+	--cds-pad-xl: calc(1.5rem * var(--cds-rem-scale, 1));
 }
 
 /* Upstream's transcript root (`.epitaxy-root .epitaxy-transcript-typography`): a 15px / 1.4 chat body, so

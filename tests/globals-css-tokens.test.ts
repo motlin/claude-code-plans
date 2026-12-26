@@ -621,3 +621,28 @@ describe("border-line-muted token (upstream --cds-border-line-muted, wash-ink at
 		);
 	});
 });
+
+describe("iOS Dynamic Type root font (upstream c6a992d55)", () =>
+{
+	it("takes the root size from the text-size setting on iOS only, and writes every cds rem token through --cds-rem-scale", () =>
+	{
+		const rule = block("@supports (font: -apple-system-body) and (-webkit-touch-callout: default)");
+
+		expect(
+			{
+				root: [...rule.matchAll(/^\t\t([\w-]+): ([^;]+);$/gm)].map(([, name, value]) => [name, value]),
+				bareTokens: [...styles.matchAll(/(--cds-[\w-]+):\s*-?[\d.]+rem;/g)].map(([, name]) => name),
+			},
+		).toStrictEqual(
+			{
+				root: [
+					["font", "-apple-system-body"],
+					["font-family", "var(--font-sans)"],
+					["--cds-rem-scale", "calc(16 / 17)"],
+					["line-height", "1.5"],
+				],
+				bareTokens: [],
+			},
+		);
+	});
+});
