@@ -413,6 +413,30 @@ export const TaskStatus: Story =
 	},
 };
 
+export const WorkflowTaskStatus: Story =
+{
+	args:
+	{
+		attachmentJson: JSON.stringify(
+			{
+				type: "task_status",
+				taskId: "w100",
+				taskType: "local_workflow",
+				description: "Compare each feature with upstream",
+				status: "running",
+				deltaSummary: null,
+				workflow:
+				{
+					toolUseId: "toolu_100",
+					name: "fake-workflow",
+					runId: "wf_100",
+					scriptPath: "/tmp/test/fake-workflow.js",
+				},
+			},
+		),
+	},
+};
+
 export const TodoReminder: Story =
 {
 	args:

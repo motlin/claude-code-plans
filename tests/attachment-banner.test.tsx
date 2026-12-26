@@ -569,6 +569,46 @@ describe("AttachmentBanner", () =>
 		);
 	});
 
+	it("names the workflow a task belongs to, with its run id as the tooltip", () =>
+	{
+		const spans = (workflow?: {name?: string; runId: string}) =>
+			renderBanner(
+				{
+					type: "task_status",
+					taskId: "100",
+					status: "completed",
+					...(workflow &&
+					{
+						taskType: "local_workflow",
+						workflow,
+					}),
+				},
+			).match(/<span[^>]*>[^<]+<\/span>/g);
+
+		expect([
+			spans(),
+			spans(
+				{
+					name: "fake-workflow",
+					runId: "wf_100",
+				},
+			),
+			spans(
+				{
+					runId: "wf_100",
+				},
+			),
+		]).toStrictEqual([
+			["<span>Task completed</span>", '<span class="text-t6">#100</span>'],
+			[
+				"<span>Task completed</span>",
+				'<span class="text-t6">#100</span>',
+				'<span class="text-t6" title="wf_100">Workflow: fake-workflow</span>',
+			],
+			["<span>Task completed</span>", '<span class="text-t6">#100</span>'],
+		]);
+	});
+
 	it("words goal checks as the CLI does, with run totals, the condition and the reason", () =>
 	{
 		const goalBanner = (check: Omit<GoalStatusAttachment, "type" | "condition">) =>
