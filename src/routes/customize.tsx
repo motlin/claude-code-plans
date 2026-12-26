@@ -103,7 +103,7 @@ function CustomizeLayout()
 			<div
 				id="customize-pane"
 				role="tabpanel"
-				aria-labelledby={`customize-tab-${section.id}`}
+				aria-labelledby={`customize-section-tab-customize-${section.id}`}
 				className="mx-auto w-full max-w-5xl px-4 md:px-8"
 				style={
 				{

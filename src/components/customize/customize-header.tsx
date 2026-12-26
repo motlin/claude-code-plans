@@ -1,5 +1,6 @@
+import {Tabs} from "@base-ui/react/tabs";
 import {useQuery} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {useNavigate} from "@tanstack/react-router";
 import {ArrowDownUp, Search, SlidersHorizontal} from "lucide-react";
 import {type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState} from "react";
 import {customizeDiscoverQueryOptions} from "../../lib/api/customize";
@@ -92,40 +93,7 @@ export function CustomizeHeader({
 			>
 				{!embedded && (
 					<nav aria-label="Customize" className="flex shrink-0 items-center">
-						{/* Upstream's cds Tabs root > contents > scroll-pager scroller > tablist; route Links stand in for its buttons. */}
-						<div data-cds="Tabs" data-orientation="horizontal" data-activation-direction="none">
-							<div className="contents">
-								<div data-cds-part="scroll-pager-scroller" className="contents">
-									<div role="tablist" aria-label="Customize sections" className={CDS_TAB_LIST_CLASS}>
-										{CUSTOMIZE_SECTIONS.map((tab) => (
-											<Link
-												key={tab.id}
-												to={tab.to}
-												search={
-													tab.hasDiscover && search.view !== undefined
-														?
-															{
-																view: search.view,
-															}
-														: {}
-												}
-												id={`customize-tab-${tab.id}`}
-												role="tab"
-												aria-selected={tab.id === section.id}
-												data-active={tab.id === section.id ? "" : undefined}
-												aria-controls="customize-pane"
-												data-testid={`customize-${tab.id}-settings`}
-												className={CDS_TAB_CLASS}
-											>
-												<span id={`customize-section-tab-customize-${tab.id}`}>
-													{tab.label}
-												</span>
-											</Link>
-										))}
-									</div>
-								</div>
-							</div>
-						</div>
+						<SectionTabs section={section} search={search} />
 					</nav>
 				)}
 				{section.hasDiscover && (
@@ -273,6 +241,56 @@ export function CustomizeHeader({
 				<CustomizeAddMenu section={section.id} />
 			</div>
 		</header>
+	);
+}
+
+/**
+ * Upstream's section strip (c63a78ed4 `ra` on shared-18's cds Tabs `Ct`): one tab stop whose arrows, Home and End
+ * only move focus. Choosing a tab opens its route, keeping Discover where the section has one.
+ */
+function SectionTabs({section, search}: Pick<CustomizeHeaderProps, "section" | "search">)
+{
+	const navigate = useNavigate();
+	return (
+		<Tabs.Root
+			data-cds="Tabs"
+			value={section.id}
+			onValueChange={(next: unknown) =>
+			{
+				const tab = CUSTOMIZE_SECTIONS.find(({id}) => id === next);
+				if (tab === undefined) throw new Error(`Unknown Customize section: ${String(next)}`);
+				void navigate(
+					{
+						to: tab.to,
+						search:
+							tab.hasDiscover && search.view !== undefined
+								?
+									{
+										view: search.view,
+									}
+								: {},
+					},
+				);
+			}}
+		>
+			<div className="contents">
+				<div data-cds-part="scroll-pager-scroller" className="contents">
+					<Tabs.List activateOnFocus={false} aria-label="Customize sections" className={CDS_TAB_LIST_CLASS}>
+						{CUSTOMIZE_SECTIONS.map((tab) => (
+							<Tabs.Tab
+								key={tab.id}
+								value={tab.id}
+								aria-controls="customize-pane"
+								data-testid={`customize-${tab.id}-settings`}
+								className={CDS_TAB_CLASS}
+							>
+								<span id={`customize-section-tab-customize-${tab.id}`}>{tab.label}</span>
+							</Tabs.Tab>
+						))}
+					</Tabs.List>
+				</div>
+			</div>
+		</Tabs.Root>
 	);
 }
 

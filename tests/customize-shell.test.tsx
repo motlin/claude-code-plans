@@ -373,6 +373,107 @@ describe("customize shell", () =>
 				placeholder: "Search connectors",
 			},
 		);
+
+		await actAndSettle(() =>
+		{
+			void router.navigate(
+				{
+					to: "/customize/skills",
+					search:
+					{
+						view: "discover",
+					},
+				},
+			);
+		});
+		await actAndSettle(() =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"tab",
+					{
+						name: "Plugins",
+					},
+				),
+			);
+		});
+		expect(router.state.location.href).toBe("/customize/plugins?view=discover");
+	});
+
+	it("roves focus across the section tabs with manual activation, like upstream's activateOnFocus:false", async () =>
+	{
+		const router = await renderCustomize("/customize/skills");
+		const press = async (key: string) =>
+		{
+			await actAndSettle(() =>
+			{
+				fireEvent.keyDown(
+					document.activeElement ?? document.body,
+					{
+						key,
+					},
+				);
+			});
+			return [key, document.activeElement?.textContent];
+		};
+		act(() =>
+		{
+			screen
+				.getByRole(
+					"tab",
+					{
+						name: "Skills",
+					},
+				)
+				.focus();
+		});
+
+		expect(
+			{
+				focused: [
+					await press("ArrowRight"),
+					await press("ArrowLeft"),
+					await press("ArrowLeft"),
+					await press("ArrowRight"),
+					await press("End"),
+					await press("Home"),
+					await press("End"),
+				],
+				pathname: router.state.location.pathname,
+				selected: sectionTabs().map((tab) => tab.selected),
+			},
+		).toStrictEqual(
+			{
+				focused: [
+					["ArrowRight", "Connectors"],
+					["ArrowLeft", "Skills"],
+					["ArrowLeft", "Plugins"],
+					["ArrowRight", "Skills"],
+					["End", "Plugins"],
+					["Home", "Skills"],
+					["End", "Plugins"],
+				],
+				pathname: "/customize/skills",
+				selected: ["true", "false", "false"],
+			},
+		);
+
+		// Enter and Space reach a native button as a click, which jsdom does not synthesize.
+		await actAndSettle(() =>
+		{
+			fireEvent.click(document.activeElement ?? document.body);
+		});
+		expect(
+			{
+				pathname: router.state.location.pathname,
+				selected: sectionTabs().map((tab) => tab.selected),
+			},
+		).toStrictEqual(
+			{
+				pathname: "/customize/plugins",
+				selected: ["false", "false", "true"],
+			},
+		);
 	});
 
 	// Upstream's cds Tabs: `div[data-cds=Tabs]` > `div.contents` > scroll-pager scroller > tablist, `data-active`
@@ -410,6 +511,11 @@ describe("customize shell", () =>
 				tablistSans: tablist.classList.contains("font-sans"),
 				tabs: tabs.map((tab) => (
 				{
+					tag: tab.tagName,
+					type: tab.getAttribute("type"),
+					href: tab.getAttribute("href"),
+					controls: tab.getAttribute("aria-controls"),
+					tabindex: tab.getAttribute("tabindex"),
 					active: tab.getAttribute("data-active"),
 					recipe: recipe.filter((token) => !tab.classList.contains(token)),
 					dropped: dropped.filter((token) => tab.classList.contains(token)),
@@ -423,18 +529,33 @@ describe("customize shell", () =>
 				tablistSans: true,
 				tabs: [
 					{
+						tag: "BUTTON",
+						type: "button",
+						href: null,
+						controls: "customize-pane",
+						tabindex: "0",
 						active: "",
 						recipe: [],
 						dropped: [],
 						labelId: "customize-section-tab-customize-skills",
 					},
 					{
+						tag: "BUTTON",
+						type: "button",
+						href: null,
+						controls: "customize-pane",
+						tabindex: "-1",
 						active: null,
 						recipe: [],
 						dropped: [],
 						labelId: "customize-section-tab-customize-connectors",
 					},
 					{
+						tag: "BUTTON",
+						type: "button",
+						href: null,
+						controls: "customize-pane",
+						tabindex: "-1",
 						active: null,
 						recipe: [],
 						dropped: [],
@@ -523,8 +644,11 @@ describe("customize shell", () =>
 				name: "Add skill",
 			},
 		);
+		const labelledBy = page.querySelector("#customize-pane")?.getAttribute("aria-labelledby") ?? "";
 		expect(
 			{
+				labelledBy,
+				label: document.getElementById(labelledBy)?.textContent,
 				column: page.firstElementChild?.className.split(" ").filter((name) => /^(md:)?p[xt]-/.test(name)),
 				pane: page
 					.querySelector("#customize-pane")
@@ -541,6 +665,8 @@ describe("customize shell", () =>
 			},
 		).toStrictEqual(
 			{
+				labelledBy: "customize-section-tab-customize-skills",
+				label: "Skills",
 				column: ["px-4", "pt-12", "md:px-8"],
 				pane: ["px-4", "md:px-8"],
 				placeholder: "Search",
