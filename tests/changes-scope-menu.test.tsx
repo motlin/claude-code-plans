@@ -46,6 +46,7 @@ function scopesOf(
 		uncommittedAvailable: true,
 		commits: [FIX_COMMIT, DOCS_COMMIT],
 		totalCommits: 2,
+		repos: [],
 		...overrides,
 	};
 }

@@ -2,7 +2,7 @@ import {eq} from "drizzle-orm";
 import {execFile} from "node:child_process";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {realpath, stat} from "node:fs/promises";
-import {isAbsolute, relative} from "node:path";
+import {dirname, isAbsolute, relative} from "node:path";
 import
 {
 	formatDiffScope,
@@ -16,6 +16,7 @@ import
 	type SessionDiffFile,
 	type SessionDiffResponse,
 	type SessionDiffScope,
+	type SessionRepo,
 } from "./api/session-diff";
 import {getDb} from "./db";
 import * as schema from "./db/schema";
@@ -36,7 +37,7 @@ import
 	type ScopeDiff,
 	type ScopeDiffOptions,
 } from "./session-diff";
-import {aggregateSessionEdits, findTurnUuids} from "./session-edits-diff";
+import {aggregateSessionEdits, editedFilePaths, findTurnUuids} from "./session-edits-diff";
 import {coalescePerKey, forEachTranscriptLine} from "./transcript-stream";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
@@ -109,6 +110,27 @@ export async function resolveRepoRoot(directory: string): Promise<string | null>
 	{
 		return null;
 	}
+}
+
+/**
+ * The repositories a session touched: the one holding its cwd first, as primary, then each other one it edited files
+ * in, such as a peer worktree or an added directory.
+ */
+export async function sessionRepos(
+	records: readonly JsonlRecord[],
+	cwd: string,
+	{resolveRepoRoot: resolveRoot}: Pick<SessionDiffHandlerDependencies, "resolveRepoRoot">,
+): Promise<SessionRepo[]>
+{
+	const directories = new Set(editedFilePaths(records).map((path) => dirname(path)));
+	const roots = await Promise.all([cwd, ...directories].map(async (directory) => resolveRoot(directory)));
+	return [...new Set(roots)]
+		.filter((root) => root !== null)
+		.map((root) => (
+		{
+			root,
+			primary: root === roots[0],
+		}));
 }
 
 async function resolveDirectory(cwd: string): Promise<string | null>
@@ -528,15 +550,15 @@ export async function handleSessionDiffScopesRequest(
 					kind: "no-git",
 				}
 			: await resolvedDependencies.listScopes(directory);
+	const records = await resolvedDependencies.readRecords(session.location.filePath);
+	const repos = await sessionRepos(records, session.location.cwd, resolvedDependencies);
 	return jsonResponse(
 		SessionDiffScopesResponseSchema.parse(
-			scopes.kind === "no-git"
-				? scopes
-				:
-					{
-						...scopes,
-						kind: "git",
-					},
+			{
+				...scopes,
+				kind: scopes.kind === "no-git" ? "no-git" : "git",
+				repos,
+			},
 		),
 	);
 }

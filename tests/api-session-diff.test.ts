@@ -28,6 +28,7 @@ import
 	handleSessionDiffRequest,
 	handleSessionDiffScopesRequest,
 	resolveRepoRoot,
+	sessionRepos,
 	type SessionDiffHandlerDependencies,
 } from "../src/lib/session-diff-handler";
 import {runGit} from "./git-fixture";
@@ -1138,6 +1139,50 @@ describe("resolveRepoRoot", () =>
 	});
 });
 
+describe("sessionRepos", () =>
+{
+	it("lists the cwd's repository first, then each other repository the session edited once", async () =>
+	{
+		const roots: Record<string, string> =
+		{
+			"/w/main": "/w/main",
+			"/w/main/src": "/w/main",
+			"/w/peer": "/w/peer",
+			"/w/peer/src": "/w/peer",
+		};
+		const records = [
+			userPrompt("prompt-1", "Edit both"),
+			writeResult("result-1", "/w/peer/b.ts", "b\n"),
+			writeResult("result-2", "/w/main/a.ts", "a\n"),
+			writeResult("result-3", "/w/main/src/c.ts", "c\n"),
+			writeResult("result-4", "/w/peer/src/d.ts", "d\n"),
+			writeResult("result-5", "/outside/e.ts", "e\n"),
+		];
+		const resolver =
+		{
+			resolveRepoRoot: async (directory: string) => Promise.resolve(roots[directory] ?? null),
+		};
+		const main =
+		{
+			root: "/w/main",
+			primary: true,
+		};
+		const peer =
+		{
+			root: "/w/peer",
+			primary: false,
+		};
+
+		expect(
+			await Promise.all([
+				sessionRepos(records, "/w/main", resolver),
+				sessionRepos([], "/w/main/src", resolver),
+				sessionRepos(records.slice(0, 2), "/outside", resolver),
+			]),
+		).toStrictEqual([[main, peer], [main], [peer]]);
+	});
+});
+
 describe("resolveAbsoluteDiffPath", () =>
 {
 	it("joins a relative path onto the root and passes an absolute path through", () =>
@@ -1195,6 +1240,12 @@ describe("handleSessionDiffScopesRequest", () =>
 					},
 				],
 				totalCommits: 1,
+				repos: [
+					{
+						root: repository,
+						primary: true,
+					},
+				],
 			},
 		);
 	});
@@ -1208,6 +1259,12 @@ describe("handleSessionDiffScopesRequest", () =>
 			dependencies(
 				{
 					resolveDirectory: async () => Promise.resolve(null),
+					readRecords: async () =>
+						Promise.resolve([
+							writeResult("result-1", join(repository, "gone.ts"), "gone\n"),
+							writeResult("result-2", "/w/peer/b.ts", "b\n"),
+						]),
+					resolveRepoRoot: async (directory) => Promise.resolve(directory === "/w/peer" ? directory : null),
 				},
 			),
 		);
@@ -1215,6 +1272,12 @@ describe("handleSessionDiffScopesRequest", () =>
 		expect(await response.json()).toStrictEqual(
 			{
 				kind: "no-git",
+				repos: [
+					{
+						root: "/w/peer",
+						primary: false,
+					},
+				],
 			},
 		);
 	});

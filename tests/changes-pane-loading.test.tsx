@@ -199,6 +199,7 @@ beforeEach(() =>
 		sessionDiffScopesQueryOptions(SESSION).queryKey,
 		{
 			kind: "no-git",
+			repos: [],
 		},
 	);
 	vi.stubGlobal("ResizeObserver", FakeObserver);

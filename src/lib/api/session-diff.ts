@@ -113,6 +113,18 @@ const SessionDiffCommitSchema = z
 	)
 	.strict();
 
+/** A repository the session touched; the primary one holds the session's cwd. */
+const SessionRepoSchema = z
+	.object(
+		{
+			root: z.string(),
+			primary: z.boolean(),
+		},
+	)
+	.strict();
+
+export type SessionRepo = z.infer<typeof SessionRepoSchema>;
+
 export const SessionDiffScopesResponseSchema = z.discriminatedUnion("kind", [
 	z
 		.object(
@@ -125,6 +137,7 @@ export const SessionDiffScopesResponseSchema = z.discriminatedUnion("kind", [
 				uncommittedAvailable: z.boolean(),
 				commits: z.array(SessionDiffCommitSchema),
 				totalCommits: z.number().int().nonnegative(),
+				repos: z.array(SessionRepoSchema),
 			},
 		)
 		.strict(),
@@ -132,6 +145,7 @@ export const SessionDiffScopesResponseSchema = z.discriminatedUnion("kind", [
 		.object(
 			{
 				kind: z.literal("no-git"),
+				repos: z.array(SessionRepoSchema),
 			},
 		)
 		.strict(),

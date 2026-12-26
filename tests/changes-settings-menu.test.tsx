@@ -43,6 +43,7 @@ const SCOPES: SessionDiffScopesResponse =
 	uncommittedAvailable: true,
 	commits: [],
 	totalCommits: 0,
+	repos: [],
 };
 
 function diffOf(files: SessionDiffFile[]): SessionDiffResponse
