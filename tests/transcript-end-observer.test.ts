@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {observeTranscriptEnd, type TranscriptEndState} from "../src/lib/transcript-end-observer";
+import
+{
+	findCardActions,
+	jumpControlShown,
+	observeTranscriptEnd,
+	type TranscriptEndState,
+} from "../src/lib/transcript-end-observer";
 
 class FakeIntersectionObserver
 {
@@ -284,6 +290,106 @@ describe("observeTranscriptEnd (upstream y0)", () =>
 					shown: [],
 					marked: false,
 				},
+			},
+		);
+	});
+});
+
+describe("jumpControlShown (upstream iX)", () =>
+{
+	it("follows the end without a card, and needs both the card's actions and the end past 8px with one", () =>
+	{
+		const state = (showJumpControl: boolean, showBottomFade: boolean): TranscriptEndState => (
+		{
+			following: false,
+			showJumpControl,
+			showBottomFade,
+		});
+		const near = state(false, true);
+		const far = state(true, true);
+		const inView = state(false, false);
+
+		expect(
+			{
+				noCardNear: jumpControlShown(
+					{
+						end: near,
+						cardActions: null,
+					},
+				),
+				noCardFar: jumpControlShown(
+					{
+						end: far,
+						cardActions: null,
+					},
+				),
+				actionsInViewEndFar: jumpControlShown(
+					{
+						end: far,
+						cardActions: inView,
+					},
+				),
+				actionsBelowEndNear: jumpControlShown(
+					{
+						end: near,
+						cardActions: near,
+					},
+				),
+				bothInView: jumpControlShown(
+					{
+						end: inView,
+						cardActions: inView,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				noCardNear: false,
+				noCardFar: true,
+				actionsInViewEndFar: false,
+				actionsBelowEndNear: true,
+				bothInView: false,
+			},
+		);
+	});
+});
+
+describe("findCardActions (upstream pLc)", () =>
+{
+	it("takes the one inline card's last part or answers row, else the slot that holds the card, else nothing", () =>
+	{
+		const found = (slot: string) =>
+		{
+			const root = document.createElement("div");
+			root.innerHTML = `<div id="slot" data-inline-approval-slot>${slot}</div>`;
+			return findCardActions(root)?.id ?? null;
+		};
+		const approval = (id: string) =>
+			`<div data-approval-card-root class="epitaxy-approval-card"><p></p><div id="${id}"></div></div>`;
+		const docked = document.createElement("div");
+		docked.innerHTML = approval("docked");
+
+		expect(
+			{
+				oneCard: found(approval("actions")),
+				twoCards: found(approval("first") + approval("second")),
+				questionAnswers: found(
+					'<div data-approval-card-root class="epitaxy-approval-card epitaxy-question-card"><div id="answers" class="epitaxy-question-answers"></div><p></p></div>',
+				),
+				questionWithoutAnswersRow: found(
+					'<div data-approval-card-root class="epitaxy-question-card"><p></p></div>',
+				),
+				noCard: found('<div class="contents"></div>'),
+				outsideTheSlot: findCardActions(docked),
+			},
+		).toStrictEqual(
+			{
+				oneCard: "actions",
+				twoCards: "slot",
+				questionAnswers: "answers",
+				questionWithoutAnswersRow: "slot",
+				noCard: null,
+				outsideTheSlot: null,
 			},
 		);
 	});

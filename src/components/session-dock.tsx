@@ -6,12 +6,16 @@ import {SESSION_DOCK_COLUMN_CLASS, SESSION_DOCK_OVERFLOW_CLASS} from "./dock-tok
 import {pinPromptInView} from "../lib/column-overflow";
 import
 {
+	findCardActions,
 	JUMP_CONTROL_MARGIN_PX,
 	JUMP_NEAR_END_ATTR,
 	JUMP_NEAR_END_MARGIN_PX,
+	jumpControlShown,
 	observeTranscriptEnd,
+	TRANSCRIPT_CARDS_SELECTOR,
 	TRANSCRIPT_END_SELECTOR,
 	TRANSCRIPT_FOLLOWING_ATTR,
+	type TranscriptEndState,
 } from "../lib/transcript-end-observer";
 
 function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: RefObject<HTMLElement | null>)
@@ -29,38 +33,103 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: Re
 		const overlay = dockRef.current?.closest("[data-session-footer]") ?? null;
 		const canObserve = typeof IntersectionObserver !== "undefined";
 		let sentinel: Element | null = null;
+		let cards: Element | null = null;
 		let detach = () =>
 		{
 		};
 		const followingHost = () => sentinel?.closest(`[${TRANSCRIPT_FOLLOWING_ATTR}]`) ?? null;
 		const isFollowing = () => followingHost()?.getAttribute(TRANSCRIPT_FOLLOWING_ATTR) === "true";
-		// The transcript can mount after the dock, so look for its end sentinel again on each scroll.
+		// The transcript can mount after the dock, so look for its end sentinel and cards block again on each scroll.
 		const attach = () =>
 		{
-			const next = scroller.querySelector(TRANSCRIPT_END_SELECTOR);
-			if (next === sentinel) return;
+			const nextSentinel = scroller.querySelector(TRANSCRIPT_END_SELECTOR);
+			const nextCards = scroller.querySelector(TRANSCRIPT_CARDS_SELECTOR);
+			if (nextSentinel === sentinel && nextCards === cards) return;
 			detach();
 			detach = () =>
 			{
 			};
-			sentinel = next;
-			if (next === null || !canObserve) return;
-			// The observer reports only changes from here on.
-			setAwayFromBottom(false);
+			sentinel = nextSentinel;
+			cards = nextCards;
+			if (nextSentinel === null || !canObserve) return;
+			// Each observer reports only changes from here on.
+			const unreported = (): TranscriptEndState => (
+			{
+				following: isFollowing(),
+				showJumpControl: false,
+				showBottomFade: false,
+			});
+			let endState = unreported();
+			let cardActionsState: TranscriptEndState | null = null;
+			const update = () =>
+			{
+				setAwayFromBottom(
+					jumpControlShown(
+						{
+							end: endState,
+							cardActions: cardActionsState,
+						},
+					),
+				);
+			};
+			update();
 			const end = observeTranscriptEnd(
 				{
 					scroller,
-					sentinel: next,
+					sentinel: nextSentinel,
 					overlay,
 					isFollowing,
 					nearEndHost: followingHost,
 					onChange: (state) =>
 					{
-						setAwayFromBottom(state.showJumpControl);
+						endState = state;
+						update();
 					},
 				},
 			);
-			const followChanges = new MutationObserver(end.refresh);
+			let cardActions: Element | null = null;
+			let cardActionsEnd: ReturnType<typeof observeTranscriptEnd> | null = null;
+			const watchCardActions = () =>
+			{
+				const next = nextCards === null ? null : findCardActions(nextCards);
+				if (next === cardActions) return;
+				cardActionsEnd?.disconnect();
+				cardActions = next;
+				cardActionsState = next === null ? null : unreported();
+				cardActionsEnd =
+					next === null
+						? null
+						: observeTranscriptEnd(
+								{
+									scroller,
+									sentinel: next,
+									overlay,
+									isFollowing,
+									nearEndHost: () => null,
+									onChange: (state) =>
+									{
+										cardActionsState = state;
+										update();
+									},
+								},
+							);
+				update();
+			};
+			watchCardActions();
+			const cardChanges = new MutationObserver(watchCardActions);
+			if (nextCards !== null)
+				cardChanges.observe(
+					nextCards,
+					{
+						childList: true,
+						subtree: true,
+					},
+				);
+			const followChanges = new MutationObserver(() =>
+			{
+				end.refresh();
+				cardActionsEnd?.refresh();
+			});
 			const host = followingHost();
 			if (host !== null)
 				followChanges.observe(
@@ -72,6 +141,8 @@ function useScrollToBottom(anchorRef: RefObject<HTMLElement | null>, dockRef: Re
 			detach = () =>
 			{
 				end.disconnect();
+				cardActionsEnd?.disconnect();
+				cardChanges.disconnect();
 				followChanges.disconnect();
 			};
 		};
@@ -166,7 +237,8 @@ const FADE = "transition-opacity duration-150";
  * (dark oklab(.243 0 0/.8), 0.5px white/10 border, 8px blur, a luminosity-
  * blended arrow) with no tooltip. It sits 20px above the dock, centered, and fades in once the transcript's end is
  * more than 200px below the dock and the transcript is not following the end. After a Focus view rest, or a turn that
- * finished while the reader was not following, 48px is enough.
+ * finished while the reader was not following, 48px is enough. While an approval card waits in the transcript, the pill
+ * shows only once the card's actions are out of view.
  * While a question waits it is upstream's 24px "Needs your input" pill instead, which scrolls to the question's card.
  */
 export function SessionDock({

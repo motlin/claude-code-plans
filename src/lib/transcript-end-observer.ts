@@ -7,6 +7,13 @@
 /** The end sentinel, found by its test id (upstream holds it in `sentinelRef`; the dock sits outside the transcript). */
 export const TRANSCRIPT_END_SELECTOR = '[data-testid="transcript-end-sentinel"]';
 
+/** The transcript's cards block, where the inline approval cards come and go (upstream's `cardsRef`). */
+export const TRANSCRIPT_CARDS_SELECTOR = "[data-transcript-cards]";
+
+const INLINE_SLOT = "[data-inline-approval-slot]";
+const INLINE_CARD_ACTIONS = `${INLINE_SLOT} .epitaxy-approval-card:not(.epitaxy-question-card) > :last-child, ${INLINE_SLOT} .epitaxy-question-answers`;
+const INLINE_CARD_ROOT = `${INLINE_SLOT} [data-approval-card-root]`;
+
 /** The transcript's follow state ("true" while it follows the end), read by the jump control outside it. */
 export const TRANSCRIPT_FOLLOWING_ATTR = "data-transcript-following";
 
@@ -31,6 +38,33 @@ export interface TranscriptEndState
 	following: boolean;
 	showJumpControl: boolean;
 	showBottomFade: boolean;
+}
+
+/**
+ * Upstream `pLc`: the waiting inline card's actions. With several cards, or a card whose actions row isn't marked, it is
+ * the slot that holds them.
+ */
+export function findCardActions(root: Element): Element | null
+{
+	const [actions, ...others] = root.querySelectorAll(INLINE_CARD_ACTIONS);
+	if (actions !== undefined && others.length === 0) return actions;
+	return root.querySelector(INLINE_CARD_ROOT)?.closest(INLINE_SLOT) ?? null;
+}
+
+/**
+ * Upstream `iX`'s rule for the jump control. While a card waits in the transcript, its actions decide: the control stays
+ * hidden while they are in view, however far the end is, and shows from the 8px margin once they are not.
+ */
+export function jumpControlShown({
+	end,
+	cardActions,
+}: {
+	end: TranscriptEndState;
+	/** The same measure taken on the waiting card's actions; null without a card. */
+	cardActions: TranscriptEndState | null;
+}): boolean
+{
+	return cardActions === null ? end.showJumpControl : cardActions.showBottomFade && end.showBottomFade;
 }
 
 function transcriptEndState(following: boolean, withinFade: boolean, withinJump: boolean): TranscriptEndState

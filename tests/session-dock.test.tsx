@@ -399,8 +399,60 @@ describe("SessionDock scroll-to-bottom pill", () =>
 
 describe("SessionDock needs-input pill", () =>
 {
-	it("turns into upstream's Needs your input pill while a question waits, scrolling to the card", () =>
+	it("turns into upstream's Needs your input pill while a question waits, scrolling to the card, and shows only once the card's actions are out of view (upstream iX)", async () =>
 	{
+		/** How far each watched element sits below the dock's top. */
+		const distances = new Map<Element, number>();
+		const observers = new Set<DistanceIntersectionObserver>();
+		class DistanceIntersectionObserver
+		{
+			private target: Element | null = null;
+
+			constructor(
+				private readonly callback: IntersectionObserverCallback,
+				private readonly options: IntersectionObserverInit,
+			)
+			{
+			}
+
+			observe(target: Element)
+			{
+				this.target = target;
+				observers.add(this);
+				this.report();
+			}
+
+			report()
+			{
+				this.callback(
+					[
+						{
+							isIntersecting:
+								distances.get(this.target!)! <=
+								Number.parseInt(this.options.rootMargin!.split(" ")[2]!),
+						} as IntersectionObserverEntry,
+					],
+					this as unknown as IntersectionObserver,
+				);
+			}
+
+			disconnect()
+			{
+				observers.delete(this);
+			}
+		}
+		class InertResizeObserver
+		{
+			observe()
+			{
+			}
+
+			disconnect()
+			{
+			}
+		}
+		vi.stubGlobal("IntersectionObserver", DistanceIntersectionObserver);
+		vi.stubGlobal("ResizeObserver", InertResizeObserver);
 		render(<DockInScroller needsInput />);
 		const scroller = screen.getByTestId("scroller");
 		const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>();
@@ -432,8 +484,72 @@ describe("SessionDock needs-input pill", () =>
 		);
 		fireEvent.click(pill);
 
+		const transcript = document.createElement("div");
+		transcript.setAttribute("data-transcript-following", "false");
+		transcript.innerHTML =
+			'<div data-transcript-cards=""><div data-inline-approval-slot=""></div></div><div data-testid="transcript-end-sentinel"></div>';
+		const slot = transcript.querySelector("[data-inline-approval-slot]")!;
+		const sentinel = transcript.querySelector('[data-testid="transcript-end-sentinel"]')!;
+		const card = document.createElement("div");
+		card.className = "epitaxy-approval-card";
+		card.innerHTML = "<p></p><div></div>";
+		const actions = card.lastElementChild!;
+		const inertAt = (endDistance: number, actionsDistance: number) =>
+		{
+			distances.set(sentinel, endDistance);
+			distances.set(actions, actionsDistance);
+			act(() =>
+			{
+				for (const observer of observers) observer.report();
+			});
+			return pillState(pill).inert;
+		};
+		/** The dock hears of the card, and of the follow state, without a scroll. */
+		const inertAfter = async (change: () => void) =>
+		{
+			await act(async () =>
+			{
+				change();
+				await Promise.resolve();
+			});
+			return pillState(pill).inert;
+		};
+		distances.set(sentinel, 3_000);
+		distances.set(actions, 0);
+		scroller.prepend(transcript);
+		act(() =>
+		{
+			fireEvent.scroll(scroller);
+		});
+		const inert =
+		{
+			noCardEndFar: pillState(pill).inert,
+			cardArrivesInView: await inertAfter(() =>
+			{
+				slot.append(card);
+			}),
+			actionsBelowEndNear: inertAt(20, 9),
+			actionsBelowEndWithin8: inertAt(8, 9),
+			actionsBelowEndFar: inertAt(3_000, 9),
+			following: await inertAfter(() =>
+			{
+				transcript.setAttribute("data-transcript-following", "true");
+			}),
+			notFollowing: await inertAfter(() =>
+			{
+				transcript.setAttribute("data-transcript-following", "false");
+			}),
+			actionsInViewEndFar: inertAt(3_000, 8),
+			cardGoesEndFar: await inertAfter(() =>
+			{
+				card.remove();
+			}),
+		};
+
 		expect(
 			{
+				inert,
+				watchedAfterCardGoes: observers.size,
 				text: pill.textContent,
 				dot: pill.querySelector("span.rounded-full")?.className,
 				shape: [
@@ -449,6 +565,20 @@ describe("SessionDock needs-input pill", () =>
 			},
 		).toStrictEqual(
 			{
+				inert:
+				{
+					noCardEndFar: false,
+					cardArrivesInView: true,
+					actionsBelowEndNear: false,
+					actionsBelowEndWithin8: true,
+					actionsBelowEndFar: false,
+					following: true,
+					notFollowing: false,
+					actionsInViewEndFar: true,
+					cardGoesEndFar: false,
+				},
+				// The end sentinel's three margins; the card's observers went with it.
+				watchedAfterCardGoes: 3,
 				text: "Needs your input",
 				dot: "size-[6px] shrink-0 rounded-full bg-fill-accent",
 				shape: true,
