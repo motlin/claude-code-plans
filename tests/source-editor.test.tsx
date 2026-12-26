@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {undoDepth} from "@codemirror/commands";
+import {EditorSelection} from "@codemirror/state";
 import {EditorView} from "@codemirror/view";
 import {foldCode} from "@codemirror/language";
 import type {ThemedToken} from "@shikijs/core";
@@ -1491,6 +1492,287 @@ describe("SourceEditor code links", () =>
 				on: ["https://example.com/a", "./foo"],
 				kept: ["https://example.com/before", "../next-line"],
 				removed: [],
+			},
+		);
+	});
+
+	const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+	const LINUX = "Mozilla/5.0 (X11; Linux x86_64)";
+
+	function renderLinks(userAgent: string, opened: boolean)
+	{
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+		onTestFinished(() =>
+		{
+			vi.restoreAllMocks();
+		});
+		const open = vi.fn<(link: string) => boolean>(() => opened);
+		const linkOpener =
+		{
+			open,
+			findsPath: async (path: string) => Promise.resolve(path === "./found"),
+			opensPaths: true,
+		};
+		const value = "https://example.com/a\n'./found'\n'./missing'";
+		const {container} = render(<SourceEditor value={value} readOnly linkOpener={linkOpener} />);
+		const view = viewOf(container);
+		const linkElement = (link: string) => container.querySelector(`[data-code-link="${link}"]`)!;
+		return {
+			view,
+			open,
+			linkElement,
+			live: () => view.scrollDOM.getAttribute("data-live-code-links"),
+			selection: () => view.state.selection.ranges.map(({from, to}) => [from, to]),
+			/** Presses and releases on `link`, moving `moved` pixels, with the cursor that CodeMirror adds. */
+			click: async (link: string, init: MouseEventInit, moved = 0) =>
+			{
+				const element = linkElement(link);
+				fireEvent.mouseDown(element, init);
+				// After CodeMirror's own listener, whose modifier and position depend on the host platform and layout.
+				document.addEventListener(
+					"mouseup",
+					() =>
+					{
+						view.dispatch(
+							{
+								selection: EditorSelection.create(
+									[EditorSelection.range(2, 4), EditorSelection.cursor(9)],
+									1,
+								),
+							},
+						);
+					},
+					{
+						once: true,
+					},
+				);
+				fireEvent.mouseUp(
+					element,
+					{
+						...init,
+						clientX: moved,
+					},
+				);
+				await act(async () => {});
+			},
+		};
+	}
+
+	it("underlines links on hover while the modifier is held, paths only once they resolve", async () =>
+	{
+		const {view, live, linkElement} = renderLinks(MAC, true);
+		const command =
+		{
+			metaKey: true,
+		};
+		const hover = async (link: string) =>
+		{
+			fireEvent.mouseOver(linkElement(link), command);
+			await act(async () => {});
+			return live();
+		};
+		fireEvent.mouseMove(view.contentDOM);
+		const states: Record<string, string | null> =
+		{
+			rest: live(),
+		};
+		fireEvent.mouseMove(view.contentDOM, command);
+		states["held"] = live();
+		states["found"] = await hover("./found");
+		states["missing"] = await hover("./missing");
+		states["foundAgain"] = await hover("./found");
+		states["url"] = await hover("https://example.com/a");
+		fireEvent.keyUp(
+			window,
+			{
+				key: "Meta",
+			},
+		);
+		states["released"] = live();
+		fireEvent.keyDown(
+			window,
+			{
+				key: "Meta",
+				...command,
+			},
+		);
+		states["pressed"] = live();
+		fireEvent.blur(window);
+		states["blurred"] = live();
+		const styles = [...document.head.querySelectorAll("style")].map((style) => style.textContent).join("\n");
+		expect(styles).toMatch(
+			/@media \(hover: hover\) \{[^@]*\[data-live-code-links="all"\] \[data-code-link\]:hover,[^@]*\[data-live-code-links\] \[data-code-link\^="http" i\]:hover \{text-decoration: underline; cursor: pointer;\}/,
+		);
+		expect(states).toStrictEqual(
+			{
+				rest: null,
+				held: "urls",
+				found: "all",
+				missing: "urls",
+				foundAgain: "all",
+				url: "urls",
+				released: null,
+				pressed: "urls",
+				blurred: null,
+			},
+		);
+	});
+
+	it.each([
+		{
+			name: "opens a \u2318-clicked URL and restores the selection",
+			opened: true,
+			init:
+			{
+				metaKey: true,
+			},
+			moved: 3,
+			calls: [["https://example.com/a"]],
+			selection: [[2, 4]],
+		},
+		{
+			name: "keeps the clicked cursor when nothing opened",
+			opened: false,
+			init:
+			{
+				metaKey: true,
+			},
+			moved: 0,
+			calls: [["https://example.com/a"]],
+			selection: [
+				[2, 4],
+				[9, 9],
+			],
+		},
+		{
+			name: "does not open on a drag",
+			opened: true,
+			init:
+			{
+				metaKey: true,
+			},
+			moved: 10,
+			calls: [],
+			selection: [
+				[2, 4],
+				[9, 9],
+			],
+		},
+		{
+			name: "does not open on a double click",
+			opened: true,
+			init:
+			{
+				metaKey: true,
+				detail: 2,
+			},
+			moved: 0,
+			calls: [],
+			selection: [
+				[2, 4],
+				[9, 9],
+			],
+		},
+		{
+			name: "does not open without the modifier",
+			opened: true,
+			init: {},
+			moved: 0,
+			calls: [],
+			selection: [
+				[2, 4],
+				[9, 9],
+			],
+		},
+	])("$name", async ({opened, init, moved, calls, selection: expected}) =>
+	{
+		const {view, open, selection, click} = renderLinks(MAC, opened);
+		view.dispatch(
+			{
+				selection:
+				{
+					anchor: 2,
+					head: 4,
+				},
+			},
+		);
+		await click(
+			"https://example.com/a",
+			{
+				button: 0,
+				detail: 1,
+				...init,
+			},
+			moved,
+		);
+		expect(
+			{
+				calls: open.mock.calls,
+				selection: selection(),
+			},
+		).toStrictEqual(
+			{
+				calls,
+				selection: expected,
+			},
+		);
+	});
+
+	it.each([
+		{
+			platform: "Linux",
+			userAgent: LINUX,
+			held: "urls",
+			calls: [["https://example.com/a"]],
+		},
+		{
+			platform: "Mac",
+			userAgent: MAC,
+			held: null,
+			calls: [],
+		},
+	])("follows Ctrl and opens the caret's link on F12 off the Mac: $platform", ({userAgent, held, calls}) =>
+	{
+		const {view, open, live} = renderLinks(userAgent, true);
+		const press = (init: KeyboardEventInit) =>
+			fireEvent.keyDown(
+				view.contentDOM,
+				{
+					key: "F12",
+					...init,
+				},
+			);
+		const ctrl =
+		{
+			ctrlKey: true,
+		};
+		fireEvent.mouseMove(view.contentDOM, ctrl);
+		const withCtrl = live();
+		fireEvent.mouseMove(
+			view.contentDOM,
+			{
+				...ctrl,
+				modifierAltGraph: true,
+			},
+		);
+		const withAltGraph = live();
+		press(
+			{
+				shiftKey: true,
+			},
+		);
+		press({});
+		expect(
+			{
+				withCtrl,
+				withAltGraph,
+				calls: open.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				withCtrl: held,
+				withAltGraph: null,
+				calls,
 			},
 		);
 	});

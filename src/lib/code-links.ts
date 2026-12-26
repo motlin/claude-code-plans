@@ -18,7 +18,8 @@ export const HIDDEN_CONTROL = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u
 /** Full stops from other scripts that browsers read as dots, and percent escapes. */
 const MISLEADING_HOST = /[\u3002\uff0e\uff61%]/;
 
-function isPathLink(link: string): boolean
+/** Whether a {@link CODE_LINK} match is a path instead of a URL. */
+export function isPathLink(link: string): boolean
 {
 	return /^[./]/.test(link);
 }
@@ -36,4 +37,15 @@ function isPlainUrl(link: string): boolean
 export function isCodeLink(link: string): boolean
 {
 	return isPathLink(link) || (isPlainUrl(link) && sanitizeHref(link) !== null);
+}
+
+/** Opens the URLs and quoted paths that the Files source view marks as links. */
+export interface CodeLinkOpener
+{
+	/** Returns false when nothing opened. */
+	open(link: string): boolean | Promise<boolean>;
+	/** Whether a path leads to a file. */
+	findsPath?: (path: string) => Promise<boolean>;
+	/** False when only URLs open. */
+	opensPaths: boolean;
 }

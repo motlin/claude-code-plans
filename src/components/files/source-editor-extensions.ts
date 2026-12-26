@@ -2,6 +2,7 @@ import {codeFolding, foldedRanges, foldGutter, foldService, getIndentUnit} from 
 import
 {
 	countColumn,
+	type EditorSelection,
 	type EditorState,
 	type Extension,
 	RangeSetBuilder,
@@ -23,10 +24,12 @@ import
 } from "@codemirror/view";
 import type {ThemedToken} from "@shikijs/core";
 
-import {CODE_LINK, HIDDEN_CONTROL, isCodeLink} from "../../lib/code-links";
+import {CODE_LINK, type CodeLinkOpener, HIDDEN_CONTROL, isCodeLink, isPathLink} from "../../lib/code-links";
 import {type CssColorHit, scanCssColors} from "../../lib/css-color-chips";
 import type {FindMatcher} from "../../lib/find-in-file";
 import {shikiMarks} from "../../lib/shiki-cm-marks";
+import {holdsPlatformModifier, isMacPlatform} from "../../lib/shortcuts/match";
+import {viewOf} from "../../lib/view-of";
 
 /** Upstream's code theme (`ͼ3w`, overridden by `ͼo`) and File editor decorations, in local tokens. */
 export const sourceEditorThemeSpec =
@@ -1299,6 +1302,8 @@ function followsHiddenControl(doc: Text, end: number): boolean
 	return offset >= 0 && line.from + offset < end;
 }
 
+const LINK_ATTRIBUTE = "data-code-link";
+
 const codeLinkDecorator = new MatchDecorator(
 	{
 		regexp: CODE_LINK,
@@ -1308,7 +1313,7 @@ const codeLinkDecorator = new MatchDecorator(
 						{
 							attributes:
 							{
-								"data-code-link": link,
+								[LINK_ATTRIBUTE]: link,
 							},
 						},
 					)
@@ -1316,32 +1321,312 @@ const codeLinkDecorator = new MatchDecorator(
 	},
 );
 
-const codeLinksPlugin = ViewPlugin.fromClass(
-	class
-	{
-		decorations: DecorationSet;
+/** On the scroller while the modifier is held: `"urls"`, or `"all"` when the hovered path leads to a file. */
+const LIVE_LINKS_ATTRIBUTE = "data-live-code-links";
+/** How far, in pixels, the pointer may move between press and release and still click. */
+const CLICK_TOLERANCE = 3;
 
-		constructor(view: EditorView)
-		{
-			this.decorations = codeLinkDecorator.createDeco(view);
-		}
-
-		update({docChanged, viewportChanged, view}: ViewUpdate)
-		{
-			if (docChanged || viewportChanged) this.decorations = codeLinkDecorator.createDeco(view);
-		}
-	},
+const codeLinksTheme = EditorView.baseTheme(
 	{
-		// Outer, so that one link wraps all of its syntax color marks.
-		provide: (plugin) =>
-			EditorView.outerDecorations.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+		"@media (hover: hover)":
+		{
+			[`.cm-scroller[${LIVE_LINKS_ATTRIBUTE}="all"] [${LINK_ATTRIBUTE}]:hover, .cm-scroller[${LIVE_LINKS_ATTRIBUTE}] [${LINK_ATTRIBUTE}^="http" i]:hover`]:
+				{
+					textDecoration: "underline",
+					cursor: "pointer",
+				},
+		},
 	},
 );
 
-/** Upstream's `data-code-link` marks (`Us`, chunk cbd02b8f2) on URLs and quoted paths. */
-export function codeLinks(): Extension
+function linkUnder({target}: MouseEvent): string | null
 {
-	return codeLinksPlugin;
+	return target instanceof viewOf(target).Element
+		? (target.closest(`[${LINK_ATTRIBUTE}]`)?.getAttribute(LINK_ATTRIBUTE) ?? null)
+		: null;
+}
+
+/** A modified press on a link, which opens it if the release makes it a click. */
+interface LinkPress
+{
+	link: string;
+	before: EditorState;
+	x: number;
+	y: number;
+}
+
+class CodeLinks
+{
+	decorations: DecorationSet;
+	private press: LinkPress | null = null;
+	private release: AbortController | null = null;
+	private keyListeners: AbortController | null = null;
+	/** The selection the last click left, and how many clicks started from another one. */
+	private left: EditorSelection | null = null;
+	private streak = 0;
+	private modifierHeld = false;
+	private hoveredPath: string | null = null;
+	/** Whether {@link hoveredPath} leads to a file. */
+	private found = false;
+	private checking = false;
+
+	constructor(
+		private readonly view: EditorView,
+		private readonly getOpener: () => CodeLinkOpener | undefined,
+	)
+	{
+		this.decorations = codeLinkDecorator.createDeco(view);
+	}
+
+	update({docChanged, viewportChanged, view}: ViewUpdate): void
+	{
+		if (docChanged || viewportChanged) this.decorations = codeLinkDecorator.createDeco(view);
+	}
+
+	destroy(): void
+	{
+		this.release?.abort();
+		this.keyListeners?.abort();
+		this.noteModifier(false);
+	}
+
+	private opens(link: string): boolean
+	{
+		const opener = this.getOpener();
+		return opener !== undefined && (opener.opensPaths || !isPathLink(link));
+	}
+
+	/** Shows whether links are live, and follows the modifier from here on. */
+	pointerMoved(event: MouseEvent): void
+	{
+		this.noteModifier(holdsPlatformModifier(event));
+		if (this.keyListeners) return;
+		this.keyListeners = new AbortController();
+		const editorWindow = viewOf(this.view.dom);
+		const options =
+		{
+			signal: this.keyListeners.signal,
+			capture: true,
+		};
+		const onKey = (key: KeyboardEvent) =>
+		{
+			this.noteModifier(holdsPlatformModifier(key));
+		};
+		editorWindow.addEventListener("keydown", onKey, options);
+		editorWindow.addEventListener("keyup", onKey, options);
+		editorWindow.addEventListener(
+			"blur",
+			() =>
+			{
+				this.noteModifier(false);
+			},
+			options,
+		);
+	}
+
+	private noteModifier(held: boolean): void
+	{
+		if (held !== this.modifierHeld)
+		{
+			this.modifierHeld = held;
+			this.found = false;
+			this.checkPath();
+		}
+		this.showLive();
+	}
+
+	private showLive(): void
+	{
+		const {scrollDOM} = this.view;
+		const opener = this.modifierHeld ? this.getOpener() : undefined;
+		if (!opener)
+		{
+			scrollDOM.removeAttribute(LIVE_LINKS_ATTRIBUTE);
+			return;
+		}
+		scrollDOM.setAttribute(LIVE_LINKS_ATTRIBUTE, opener.opensPaths && this.found ? "all" : "urls");
+	}
+
+	hover(link: string | null): void
+	{
+		const path = link !== null && isPathLink(link) ? link : null;
+		if (path === this.hoveredPath) return;
+		this.hoveredPath = path;
+		this.found = false;
+		this.showLive();
+		this.checkPath();
+	}
+
+	/** Asks whether the hovered path leads to a file, one question at a time. */
+	private checkPath(): void
+	{
+		const path = this.hoveredPath;
+		const findsPath = this.getOpener()?.findsPath;
+		if (path === null || !this.modifierHeld || !findsPath || this.checking) return;
+		this.checking = true;
+		void findsPath(path)
+			.catch(() => false)
+			.then((found) =>
+			{
+				this.checking = false;
+				if (this.hoveredPath !== path || this.getOpener()?.findsPath !== findsPath)
+				{
+					this.checkPath();
+					return;
+				}
+				if (!this.modifierHeld) return;
+				this.found = found;
+				this.showLive();
+			});
+	}
+
+	pressed(event: MouseEvent): void
+	{
+		const link = event.button === 0 && holdsPlatformModifier(event) ? linkUnder(event) : null;
+		this.release?.abort();
+		this.press = null;
+		if (link === null || !this.opens(link)) return;
+		this.press =
+		{
+			link,
+			before: this.view.state,
+			x: event.clientX,
+			y: event.clientY,
+		};
+		const release = new AbortController();
+		const editorWindow = viewOf(this.view.dom);
+		this.release = release;
+		const options =
+		{
+			signal: release.signal,
+		};
+		editorWindow.addEventListener(
+			"mouseup",
+			(up) =>
+			{
+				this.released(up);
+			},
+			options,
+		);
+		for (const cancel of ["dragstart", "blur", "pointercancel"])
+		{
+			editorWindow.addEventListener(
+				cancel,
+				() =>
+				{
+					release.abort();
+				},
+				options,
+			);
+		}
+	}
+
+	private released(event: MouseEvent): void
+	{
+		if (event.button !== 0) return;
+		this.release?.abort();
+		const {press, view} = this;
+		this.press = null;
+		const {doc, selection: clicked} = view.state;
+		if (
+			press?.before.doc !== doc ||
+			!this.opens(press.link) ||
+			!holdsPlatformModifier(event) ||
+			event.detail > 1 ||
+			Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_TOLERANCE
+		)
+		{
+			return;
+		}
+		// Takes back the cursor that CodeMirror adds on a modified click.
+		const {selection} = press.before;
+		view.dispatch(
+			{
+				selection,
+			},
+		);
+		if (!this.left?.eq(selection)) this.streak += 1;
+		this.left = selection;
+		const {streak} = this;
+		void Promise.resolve(this.getOpener()?.open(press.link)).then((opened) =>
+		{
+			const {state} = view;
+			if (opened || state.doc !== doc || streak !== this.streak || !this.left?.eq(state.selection)) return;
+			// Nothing opened, so the click adds its cursor after all, next to those of other failed clicks.
+			this.left = state.selection.eq(selection) ? clicked : state.selection.addRange(clicked.main);
+			view.dispatch(
+				{
+					selection: this.left,
+				},
+			);
+		});
+	}
+
+	/** F12 off the Mac opens the link under the caret. Returns whether there is one. */
+	keyPressed(event: KeyboardEvent): boolean
+	{
+		if (event.key !== "F12" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+		if (isMacPlatform()) return false;
+		const link = this.linkAt(this.view.state.selection.main.head);
+		if (link === null || !this.opens(link)) return false;
+		if (!event.repeat) void this.getOpener()?.open(link);
+		return true;
+	}
+
+	private linkAt(position: number): string | null
+	{
+		let link: string | null = null;
+		this.decorations.between(position, position, (from, to) =>
+		{
+			link = this.view.state.sliceDoc(from, to);
+		});
+		return link;
+	}
+}
+
+/**
+ * Upstream's `data-code-link` marks (`Us`, chunk cbd02b8f2) on URLs and quoted paths. While ⌘ (Ctrl off the Mac) is
+ * held they underline on hover, and a click opens them with the opener that `getOpener` returns.
+ */
+export function codeLinks(getOpener: () => CodeLinkOpener | undefined): Extension
+{
+	return [
+		codeLinksTheme,
+		ViewPlugin.define(
+			(view) => new CodeLinks(view, getOpener),
+			{
+				// Outer, so that one link wraps all of its syntax color marks.
+				provide: (plugin) =>
+					EditorView.outerDecorations.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+				eventObservers:
+				{
+					mousemove(event)
+					{
+						this.pointerMoved(event);
+					},
+					mouseover(event)
+					{
+						this.hover(linkUnder(event));
+					},
+					mouseleave()
+					{
+						this.hover(null);
+					},
+					mousedown(event)
+					{
+						this.pressed(event);
+					},
+				},
+				eventHandlers:
+				{
+					keydown(event)
+					{
+						return this.keyPressed(event);
+					},
+				},
+			},
+		),
+	];
 }
 
 /* ---------- Line comments ---------- */

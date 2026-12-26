@@ -27,6 +27,14 @@ export function isWindowsPlatform(): boolean
 	return typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
 }
 
+/** Whether ⌘ (Ctrl off the Mac, but not AltGraph) is held without the other one. Upstream `a`, chunk c9ca6a1ab. */
+export function holdsPlatformModifier(event: KeyboardEvent | MouseEvent): boolean
+{
+	return isMacPlatform()
+		? event.metaKey && !event.ctrlKey
+		: event.ctrlKey && !event.metaKey && !event.getModifierState("AltGraph");
+}
+
 const BRACKET_KEY_DIRECTION: Readonly<Record<string, 1 | -1>> =
 {
 	"]": 1,
