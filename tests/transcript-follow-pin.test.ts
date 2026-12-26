@@ -13,12 +13,14 @@ import
 import
 {
 	armStillClickRepin,
+	focusEntersPinnedTranscript,
 	FOLLOW_REPIN_DELAY_MS,
 	isRunningRowToggle,
 	keyReleasesPin,
 	pressOrKeyReleasesPin,
 	pressReleasesPin,
 	secondaryPressKeepsFollow,
+	watchTabFocus,
 } from "../src/lib/transcript-follow-pin";
 
 function element(html: string, selector: string): Element
@@ -420,6 +422,442 @@ describe("armStillClickRepin (upstream k7)", () =>
 		);
 		vi.advanceTimersByTime(FOLLOW_REPIN_DELAY_MS);
 		expect(repin.mock.calls.length).toBe(0);
+	});
+});
+
+describe("focusEntersPinnedTranscript (upstream M6)", () =>
+{
+	const PRESSED_LONG_AGO = Number.NEGATIVE_INFINITY;
+	let scroller: HTMLElement;
+
+	/** 300px of view over 900px of content: `scrollTop` 600 is the tail. */
+	function transcript(html: string, scrollTop: number): void
+	{
+		document.body.innerHTML = `<input id="composer"><div id="scroller">${html}</div>`;
+		scroller = document.querySelector<HTMLElement>("#scroller")!;
+		Object.defineProperties(
+			scroller,
+			{
+				scrollHeight:
+				{
+					value: 900,
+				},
+				clientHeight:
+				{
+					value: 300,
+				},
+			},
+		);
+		scroller.scrollTop = scrollTop;
+		vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 300));
+		for (const placed of scroller.querySelectorAll<HTMLElement>("[data-top]"))
+		{
+			const top = Number(placed.dataset["top"]) - scrollTop;
+			vi.spyOn(placed, "getBoundingClientRect").mockReturnValue(
+				new DOMRect(0, top, 100, Number(placed.dataset["height"])),
+			);
+		}
+	}
+
+	const ARTICLES =
+		'<div id="first" role="article" tabindex="-1" data-top="0" data-height="300"><button id="early" data-top="10" data-height="20">x</button></div>' +
+		'<div id="second" role="article" tabindex="-1" data-top="300" data-height="300"></div>' +
+		'<div id="last" role="article" tabindex="0" data-top="600" data-height="300"><button id="late" data-top="700" data-height="20">x</button></div>';
+
+	function focus(
+		id: string,
+		{
+			html = ARTICLES,
+			scrollTop = 500,
+			tab = true,
+			pointerDownAt = PRESSED_LONG_AGO,
+			pinned = true,
+			from = "composer",
+		}:
+		{
+			html?: string;
+			scrollTop?: number;
+			tab?: boolean | null;
+			pointerDownAt?: number;
+			pinned?: boolean;
+			from?: string | null;
+		} = {},
+	)
+	{
+		transcript(html, scrollTop);
+		const target = document.querySelector<HTMLElement>(`#${id}`)!;
+		const calls: string[] = [];
+		let returned: boolean | undefined;
+		target.focus();
+		scroller.addEventListener(
+			"focusin",
+			(event) =>
+			{
+				if (returned !== undefined) return;
+				returned = focusEntersPinnedTranscript(
+					event,
+					{
+						scroller,
+						pointerDownAt,
+						tabPresses:
+							tab === null
+								? null
+								:
+									{
+										isTabFocus: () => tab,
+									},
+						isPinned: () => pinned,
+						scrollToTail: () => calls.push("scrollToTail"),
+						setPinned: (next) => calls.push(`setPinned ${next}`),
+					},
+				);
+			},
+			{
+				capture: true,
+			},
+		);
+		target.addEventListener("focusin", () => calls.push("reached target"));
+		target.dispatchEvent(
+			new FocusEvent(
+				"focusin",
+				{
+					bubbles: true,
+					relatedTarget: from === null ? null : document.querySelector(`#${from}`),
+				},
+			),
+		);
+		return {
+			returned,
+			calls,
+			focused: document.activeElement?.id,
+		};
+	}
+
+	afterEach(() =>
+	{
+		vi.restoreAllMocks();
+	});
+
+	it("keeps Tab focus on what the tail shows, and releases follow for any other focus off it", () =>
+	{
+		const untouched = (focused: string) => (
+		{
+			returned: false,
+			calls: ["reached target"],
+			focused,
+		});
+		const released = (focused: string) => (
+		{
+			returned: false,
+			calls: ["setPinned false", "reached target"],
+			focused,
+		});
+		const noTab =
+		{
+			tab: false,
+		};
+		vi.spyOn(performance, "now").mockReturnValue(10_000);
+		expect(
+			{
+				tabOffScreen: focus("early"),
+				untrackedOffScreen: focus(
+					"early",
+					{
+						tab: null,
+					},
+				),
+				tabOnScreen: focus("late"),
+				tabNoArticle: focus(
+					"early",
+					{
+						html: '<button id="early" data-top="10" data-height="20">x</button><a id="link" href="#x" data-top="620" data-height="20">x</a><button id="disabled" disabled data-top="650" data-height="20">x</button><i id="skipped" tabindex="-1" data-top="680" data-height="20">x</i><button id="cut" data-top="890" data-height="20">x</button>',
+					},
+				),
+				tabNothingVisible: focus(
+					"early",
+					{
+						html: '<button id="early" data-top="10" data-height="20">x</button>',
+					},
+				),
+				tabNearTail: focus(
+					"early",
+					{
+						scrollTop: 598,
+					},
+				),
+				tabJustPastNearTail: focus(
+					"early",
+					{
+						scrollTop: 597,
+					},
+				),
+				otherFirstArticle: focus("first", noTab),
+				otherFirstArticleAtTail: focus(
+					"first",
+					{
+						...noTab,
+						scrollTop: 600,
+					},
+				),
+				otherLastArticle: focus("last", noTab),
+				otherInLastArticle: focus("late", noTab),
+				otherCutOffInLastArticle: focus(
+					"cut",
+					{
+						...noTab,
+						html: '<div role="article" data-top="600" data-height="300"><button id="cut" data-top="890" data-height="20">x</button></div>',
+					},
+				),
+				otherFocusGuard: focus(
+					"guard",
+					{
+						...noTab,
+						html: '<span id="guard" tabindex="0" data-base-ui-focus-guard data-top="0" data-height="1"></span>',
+					},
+				),
+				pressed400msAgo: focus(
+					"first",
+					{
+						...noTab,
+						pointerDownAt: 9600,
+					},
+				),
+				pressed500msAgo: focus(
+					"first",
+					{
+						...noTab,
+						pointerDownAt: 9500,
+					},
+				),
+				fromInside: focus(
+					"first",
+					{
+						...noTab,
+						from: "late",
+					},
+				),
+				fromScroller: focus(
+					"first",
+					{
+						...noTab,
+						from: "scroller",
+					},
+				),
+				fromNowhere: focus(
+					"first",
+					{
+						...noTab,
+						from: null,
+					},
+				),
+				notPinned: focus(
+					"first",
+					{
+						...noTab,
+						pinned: false,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				tabOffScreen:
+				{
+					returned: true,
+					calls: ["scrollToTail"],
+					focused: "last",
+				},
+				untrackedOffScreen:
+				{
+					returned: true,
+					calls: ["scrollToTail"],
+					focused: "last",
+				},
+				tabOnScreen:
+				{
+					returned: false,
+					calls: ["scrollToTail", "reached target"],
+					focused: "late",
+				},
+				tabNoArticle:
+				{
+					returned: true,
+					calls: ["scrollToTail"],
+					focused: "link",
+				},
+				tabNothingVisible: released("early"),
+				tabNearTail: untouched("early"),
+				tabJustPastNearTail:
+				{
+					returned: true,
+					calls: ["scrollToTail"],
+					focused: "last",
+				},
+				otherFirstArticle: released("first"),
+				otherFirstArticleAtTail: released("first"),
+				otherLastArticle: untouched("last"),
+				otherInLastArticle: untouched("late"),
+				otherCutOffInLastArticle: released("cut"),
+				otherFocusGuard: untouched("guard"),
+				pressed400msAgo: untouched("first"),
+				pressed500msAgo: released("first"),
+				fromInside: untouched("first"),
+				fromScroller: released("first"),
+				fromNowhere: untouched("first"),
+				notPinned: untouched("first"),
+			},
+		);
+	});
+});
+
+describe("watchTabFocus (upstream ca5deb7fc r, k6)", () =>
+{
+	it("reports the first focus after a Tab press until the key comes up, and shares one watch per document", () =>
+	{
+		document.body.innerHTML =
+			'<button id="a">x</button><button id="b">x</button><i id="guard" tabindex="0" data-base-ui-focus-guard></i>';
+		const a = document.querySelector<HTMLElement>("#a")!;
+		const b = document.querySelector<HTMLElement>("#b")!;
+		const guard = document.querySelector<HTMLElement>("#guard")!;
+		const watch = watchTabFocus(document);
+		const other = watchTabFocus(document);
+		const key = (type: string, init: KeyboardEventInit = {}) =>
+		{
+			const event = new KeyboardEvent(
+				type,
+				{
+					key: "Tab",
+					bubbles: true,
+					cancelable: true,
+					...init,
+				},
+			);
+			document.body.dispatchEvent(event);
+			return event;
+		};
+		const focusin = (target: Element) =>
+			target.dispatchEvent(
+				new FocusEvent(
+					"focusin",
+					{
+						bubbles: true,
+					},
+				),
+			);
+		/** Whether `a` is the Tab focus after `press`, a focus on `a`, then `then`. */
+		const after = (press: () => void, then: () => void = () => undefined) =>
+		{
+			press();
+			focusin(a);
+			then();
+			const isTabFocus = watch.isTabFocus(a);
+			a.focus();
+			key("keyup");
+			return isTabFocus;
+		};
+		const tab = () => key("keydown");
+
+		expect(
+			{
+				tab: after(tab),
+				shiftTab: after(() =>
+					key(
+						"keydown",
+						{
+							shiftKey: true,
+						},
+					),
+				),
+				noPress: after(() => undefined),
+				otherKey: after(() =>
+					key(
+						"keydown",
+						{
+							key: "a",
+						},
+					),
+				),
+				controlTab: after(() =>
+					key(
+						"keydown",
+						{
+							ctrlKey: true,
+						},
+					),
+				),
+				metaTab: after(() =>
+					key(
+						"keydown",
+						{
+							metaKey: true,
+						},
+					),
+				),
+				defaultPrevented: after(() =>
+				{
+					tab().preventDefault();
+				}),
+				keyup: after(tab, () => key("keyup")),
+				keyupOnGuard: after(tab, () =>
+				{
+					guard.focus();
+					key("keyup");
+				}),
+				blur: after(tab, () => window.dispatchEvent(new Event("blur"))),
+				secondFocus: after(() =>
+				{
+					tab();
+					focusin(b);
+				}),
+				guardThenFocus: after(() =>
+				{
+					tab();
+					focusin(guard);
+				}),
+				duringKeydown: after(() =>
+				{
+					document.body.addEventListener(
+						"keydown",
+						() => focusin(b),
+						{
+							once: true,
+						},
+					);
+					tab();
+				}),
+				nothing: watch.isTabFocus(null),
+				// Stopping one handle twice must not end the other's watch.
+				otherStoppedTwice: after(() =>
+				{
+					other.stop();
+					other.stop();
+					tab();
+				}),
+				allStopped: after(() =>
+				{
+					watch.stop();
+					tab();
+				}),
+			},
+		).toStrictEqual(
+			{
+				tab: true,
+				shiftTab: true,
+				noPress: false,
+				otherKey: false,
+				controlTab: false,
+				metaTab: false,
+				defaultPrevented: false,
+				keyup: false,
+				keyupOnGuard: true,
+				blur: false,
+				secondFocus: false,
+				guardThenFocus: true,
+				duringKeydown: true,
+				nothing: false,
+				otherStoppedTwice: true,
+				allStopped: false,
+			},
+		);
 	});
 });
 

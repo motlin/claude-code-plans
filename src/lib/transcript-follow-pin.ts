@@ -1,6 +1,7 @@
 /**
  * Upstream's "follow latest" press/key release and still-click re-pin (cbb2d9547 `S8`, `O7`, `QDe`, `$De`, `k7`,
- * `_9`, and the `ske` feed hold props in shared-31's `pL`).
+ * `_9`, and the `ske` feed hold props in shared-31's `pL`), and its focus rule for a list that follows the end
+ * (c1c1ec7b9 `M6`, `k6`).
  */
 
 import {MULTI_CLICK_MS, swallowMultiClicks} from "./multi-click-guard";
@@ -43,6 +44,20 @@ const SECONDARY_PRESS_INTERACTIVE_SELECTOR =
 	'a[href],button,summary,label,input,select,textarea,iframe,video,audio,:is([contenteditable], [data-text-editor]):not([contenteditable="false"], [data-text-editor][data-read-only]),[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[data-cds-open-text],[data-unmodified-lines],[data-transcript-click-acts],[data-card-panel]';
 
 const CARD_PANEL_SELECTOR = "[data-card-panel]";
+
+const ARTICLE_SELECTOR = '[role="article"]';
+
+const FOCUS_GUARD_SELECTOR = "[data-base-ui-focus-guard]";
+
+/** Upstream `FSe`. */
+const FOCUSABLE_SELECTOR =
+	'a[href], button, input, select, textarea, summary, iframe, object, embed, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
+
+/** Upstream `M6`: a focus this soon after a press belongs to the press, which has its own rules. */
+const PRESS_FOCUS_MS = 500;
+
+/** Upstream `M6`: Tab focus this close to the end leaves the scroll alone. */
+const AT_TAIL_PIXELS = 2;
 
 function within(target: EventTarget | null, selector: string): boolean
 {
@@ -299,4 +314,207 @@ export function followRunningRowPresses({
 		controller.abort();
 		if (frame !== undefined) cancelAnimationFrame(frame);
 	};
+}
+
+export interface TabFocusWatch
+{
+	/** Whether the Tab press still held down is what focused this element. */
+	isTabFocus: (element: Element | null) => boolean;
+	stop: () => void;
+}
+
+/** Upstream ca5deb7fc `r`. */
+function startTabFocusWatch(document: Document): TabFocusWatch
+{
+	const controller = new AbortController();
+	const {signal} = controller;
+	const options =
+	{
+		capture: true,
+		signal,
+	};
+	let press: KeyboardEvent | null = null;
+	let focused: EventTarget | null = null;
+	document.addEventListener(
+		"keydown",
+		(event) =>
+		{
+			press = event.key === "Tab" && !event.ctrlKey && !event.metaKey ? event : null;
+			focused = null;
+		},
+		options,
+	);
+	document.addEventListener(
+		"keyup",
+		() =>
+		{
+			if (!within(document.activeElement, FOCUS_GUARD_SELECTOR)) press = null;
+		},
+		options,
+	);
+	document.addEventListener(
+		"focusin",
+		(event) =>
+		{
+			// A focus while the press is still being dispatched comes from a key handler, not from the browser's Tab.
+			if (press?.eventPhase !== Event.NONE || within(event.target, FOCUS_GUARD_SELECTOR)) return;
+			focused ??= event.target;
+		},
+		options,
+	);
+	document.defaultView?.addEventListener(
+		"blur",
+		() =>
+		{
+			press = null;
+		},
+		{
+			signal,
+		},
+	);
+	return {
+		isTabFocus: (element) => press !== null && !press.defaultPrevented && element !== null && element === focused,
+		stop: () =>
+		{
+			controller.abort();
+		},
+	};
+}
+
+const tabFocusWatches = new WeakMap<
+	Document,
+	{
+		users: number;
+		watch: TabFocusWatch;
+	}
+>();
+
+/** Upstream `k6`: tells Tab focus from any other focus. Every caller for a document shares one set of listeners. */
+export function watchTabFocus(document: Document): TabFocusWatch
+{
+	const shared = tabFocusWatches.get(document) ??
+	{
+		users: 0,
+		watch: startTabFocusWatch(document),
+	};
+	tabFocusWatches.set(document, shared);
+	shared.users += 1;
+	let stopped = false;
+	return {
+		isTabFocus: shared.watch.isTabFocus,
+		stop: () =>
+		{
+			if (stopped) return;
+			stopped = true;
+			shared.users -= 1;
+			if (shared.users > 0) return;
+			shared.watch.stop();
+			tabFocusWatches.delete(document);
+		},
+	};
+}
+
+type FocusableElement = HTMLElement | SVGElement;
+
+function isFocusable(target: EventTarget | null): target is FocusableElement
+{
+	return target instanceof HTMLElement || target instanceof SVGElement;
+}
+
+function acceptsFocus(element: FocusableElement): boolean
+{
+	return (
+		(element.getAttribute("tabindex") === null || element.tabIndex >= 0) &&
+		!element.matches(":disabled") &&
+		// jsdom lacks checkVisibility.
+		(typeof element.checkVisibility !== "function" ||
+			element.checkVisibility(
+				{
+					visibilityProperty: true,
+				},
+			))
+	);
+}
+
+/**
+ * Upstream `M6`: focus coming into a transcript that follows the end. Tab focus keeps following: it scrolls to the end,
+ * and moves to the last article or control in view there when its own target would be out of view. Any other focus
+ * releases follow, unless it is in or below the last article and in view at the end. Without `tabPresses`, every focus
+ * counts as Tab focus. Returns whether it moved the focus elsewhere.
+ */
+export function focusEntersPinnedTranscript(
+	event: FocusEvent,
+	{
+		scroller,
+		pointerDownAt,
+		tabPresses,
+		isPinned,
+		scrollToTail,
+		setPinned,
+	}:
+	{
+		scroller: HTMLElement;
+		/** `performance.now()` at the last press in the scroller. */
+		pointerDownAt: number;
+		tabPresses: Pick<TabFocusWatch, "isTabFocus"> | null;
+		isPinned: () => boolean;
+		scrollToTail: () => void;
+		setPinned: (pinned: boolean) => void;
+	},
+): boolean
+{
+	const {target, relatedTarget: from} = event;
+	if (!isPinned() || !isFocusable(target) || !(from instanceof Element)) return false;
+	if (target === scroller || !scroller.contains(target)) return false;
+	if (from !== scroller && scroller.contains(from)) return false;
+	const byTab = tabPresses === null || tabPresses.isTabFocus(target);
+	if (!byTab && target.matches(FOCUS_GUARD_SELECTOR)) return false;
+	if (performance.now() - pointerDownAt < PRESS_FOCUS_MS) return false;
+	const distanceToTail = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+	if (byTab && distanceToTail <= AT_TAIL_PIXELS) return false;
+
+	// Where things would be once scrolled to the end.
+	const view = scroller.getBoundingClientRect();
+	const overlapsTailView = (element: Element) =>
+	{
+		const {top, bottom} = element.getBoundingClientRect();
+		return bottom - distanceToTail > view.top && top - distanceToTail < view.bottom;
+	};
+	const insideTailView = (element: Element) =>
+	{
+		const {top, bottom} = element.getBoundingClientRect();
+		return top - distanceToTail >= view.top && bottom - distanceToTail <= view.bottom;
+	};
+	const articles = [...scroller.querySelectorAll<FocusableElement>(ARTICLE_SELECTOR)];
+
+	if (!byTab)
+	{
+		const last = articles.at(-1);
+		const inOrBelowLast =
+			last !== undefined &&
+			(last.contains(target) || (last.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+		const inView = target.matches(ARTICLE_SELECTOR) ? overlapsTailView : insideTailView;
+		if (!inOrBelowLast || !inView(target)) setPinned(false);
+		return false;
+	}
+
+	const canHoldFocus = (element: FocusableElement) => acceptsFocus(element) && insideTailView(element);
+	const holder = canHoldFocus(target)
+		? target
+		: (articles.findLast(overlapsTailView) ??
+			[...scroller.querySelectorAll<FocusableElement>(FOCUSABLE_SELECTOR)].findLast(canHoldFocus));
+	if (holder === undefined)
+	{
+		setPinned(false);
+		return false;
+	}
+	scrollToTail();
+	if (holder === target) return false;
+	event.stopPropagation();
+	holder.focus(
+		{
+			preventScroll: true,
+		},
+	);
+	return true;
 }
