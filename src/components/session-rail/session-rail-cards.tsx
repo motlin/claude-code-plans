@@ -67,7 +67,7 @@ import {fileBaseName} from "../files/mention-path";
 import {useCopyToClipboard} from "../files/use-copy-to-clipboard";
 import {ConnectorLetterTile} from "../connector-letter-tile";
 import {FileTypeIcon} from "../file-type-icon";
-import {usePaneHost, useSidePanel} from "../panes/pane-host-context";
+import {type PaneHostApi, useOptionalPaneHost, usePaneHost, useSidePanel} from "../panes/pane-host-context";
 import {CompactActionRow} from "./compact-action-row";
 import
 {
@@ -408,7 +408,11 @@ function compactRow(inputs: SessionRailInputs, threshold: number | null): React.
 }
 
 /** Upstream's rail Context card: "N% used" over the token summary, a 4px meter, and when the usage was last updated. */
-function contextCard(inputs: SessionRailInputs, connectors: readonly McpServerSummary[]): RailCard
+function contextCard(
+	inputs: SessionRailInputs,
+	connectors: readonly McpServerSummary[],
+	paneHost: PaneHostApi | null,
+): RailCard
 {
 	const {usage, working} = inputs;
 	if (inputs.breakdown !== null)
@@ -437,6 +441,20 @@ function contextCard(inputs: SessionRailInputs, connectors: readonly McpServerSu
 						homeRoot={inputs.homeRoot}
 						mcpServers={connectors}
 						openMemory={inputs.openMemoryDialog ?? null}
+						onOpenFile={
+							paneHost === null
+								? null
+								: (path) =>
+									{
+										requestFileOpen(
+											inputs.sessionId,
+											{
+												path,
+											},
+										);
+										paneHost.openPane("files");
+									}
+						}
 					/>
 					{compactRow(inputs, breakdown.autoCompactThreshold)}
 					{staleEngine !== null && <StaleEngineNotice staleEngine={staleEngine} inset="px-xs" />}
@@ -1436,6 +1454,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 	).data?.stats;
 	const {repoName, peers} = useRepoChanges(inputs.sessionId, inputs.cwd !== null, hideWhitespace);
 	const connectors = sessionConnectors(mcpServers ?? [], inputs.cwd);
+	const paneHost = useOptionalPaneHost();
 	const goal = useLeavingValue(inputs.goal);
 	const cards = [
 		{
@@ -1449,7 +1468,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 			body: <EnvironmentBody inputs={inputs} />,
 		} satisfies RailCard,
 		goalCard(inputs.sessionId, goal.shown, goal.leaving, goal.onLeft),
-		contextCard(inputs, connectors),
+		contextCard(inputs, connectors, paneHost),
 		connectorCount === 0 && shownConnectorRows === null
 			? null
 			: connectorsCard(shownConnectorRows, rememberedConnectors?.none === true, connectorsRoom),

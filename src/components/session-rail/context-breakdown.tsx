@@ -23,7 +23,6 @@ import
 } from "../../lib/context-breakdown";
 import type {McpServerSummary} from "../../lib/api/customize";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
-import {toMdSlug} from "../../lib/md-slug";
 import type {StaleEngine} from "../../lib/stale-engine";
 import {StackedMeter, StackedMeterGroup, StackedMeterSwatch} from "../ui/stacked-meter";
 import {Icon} from "../ui/icon";
@@ -162,26 +161,76 @@ interface ExpanderRow
 	id: string;
 	name: string;
 	tokens: number;
-	href?: string;
+	/** A memory file's row: the absolute path it opens, or null when it can't open. */
+	openPath?: string | null;
 	/** The connector page an MCP tool row opens (upstream's `mcpToolActionOf`). */
 	connectorId?: string;
 }
 
-/** An expander row's name, clipped with a tooltip that shows the whole of it when it doesn't fit. */
+/** A name clipped with a tooltip that shows the whole of it when it doesn't fit. */
+function ClippedName({name}: {name: string})
+{
+	return (
+		<Tooltip portal content={name} side="right" openWhen={nameOverflows} className="min-w-0 flex-1">
+			<span data-rail-context-row-name="" className={OVERFLOW_NAME_CLASS}>
+				{name}
+			</span>
+		</Tooltip>
+	);
+}
+
 function RowName({name, className = ""}: {name: string; className?: string})
 {
 	return (
 		<span className={`flex min-w-0 flex-1 text-secondary${className}`}>
-			<Tooltip portal content={name} side="right" openWhen={nameOverflows} className="min-w-0 flex-1">
-				<span data-rail-context-row-name="" className={OVERFLOW_NAME_CLASS}>
-					{name}
-				</span>
-			</Tooltip>
+			<ClippedName name={name} />
 		</span>
 	);
 }
 
-function ExpanderRowView({row}: {row: ExpanderRow})
+type OpenFile = (path: string) => void;
+
+/** A memory file's name, which opens the file when it can (upstream's `n.onOpen` span in `de`). */
+function MemoryFileName({
+	name,
+	openPath,
+	onOpenFile,
+}: {
+	name: string;
+	openPath: string | null;
+	onOpenFile: OpenFile | null;
+})
+{
+	if (openPath === null || onOpenFile === null)
+	{
+		return (
+			<span className="flex flex-1 min-w-0 text-muted-as-secondary">
+				<ClippedName name={name} />
+			</span>
+		);
+	}
+	return (
+		<span
+			role="button"
+			tabIndex={0}
+			className="flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded"
+			onClick={() =>
+			{
+				onOpenFile(openPath);
+			}}
+			onKeyDown={(event) =>
+			{
+				if (event.key !== "Enter" && event.key !== " ") return;
+				event.preventDefault();
+				onOpenFile(openPath);
+			}}
+		>
+			<ClippedName name={name} />
+		</span>
+	);
+}
+
+function ExpanderRowView({row, onOpenFile}: {row: ExpanderRow; onOpenFile: OpenFile | null})
 {
 	if (row.connectorId !== undefined)
 	{
@@ -209,15 +258,10 @@ function ExpanderRowView({row}: {row: ExpanderRow})
 	return (
 		<div className={EXPANDER_ROW_CLASS}>
 			<span aria-hidden className="w-3 shrink-0" />
-			{row.href === undefined ? (
+			{row.openPath === undefined ? (
 				<RowName name={row.name} />
 			) : (
-				<a
-					href={row.href}
-					className="min-w-0 flex-1 truncate text-start text-secondary underline-offset-[3px] outline-none hover:text-primary hover:underline focus-visible:shadow-focus rounded"
-				>
-					{row.name}
-				</a>
+				<MemoryFileName name={row.name} openPath={row.openPath} onOpenFile={onOpenFile} />
 			)}
 			<span className="shrink-0 tabular-nums text-secondary">{formatTokenCount(row.tokens)}</span>
 			<span aria-hidden className="w-11 shrink-0" />
@@ -226,7 +270,17 @@ function ExpanderRowView({row}: {row: ExpanderRow})
 }
 
 /** Upstream's rail expander (`ie`): a toggle with the row count, then the rows, scrolling past 12. */
-function Expander({label, rows, ref}: {label: string; rows: readonly ExpanderRow[]; ref?: Ref<ExpanderHandle>})
+function Expander({
+	label,
+	rows,
+	onOpenFile,
+	ref,
+}: {
+	label: string;
+	rows: readonly ExpanderRow[];
+	onOpenFile: OpenFile | null;
+	ref?: Ref<ExpanderHandle>;
+})
 {
 	const [open, setOpen] = useState(false);
 	const root = useRef<HTMLDivElement>(null);
@@ -282,7 +336,7 @@ function Expander({label, rows, ref}: {label: string; rows: readonly ExpanderRow
 					className={`flex flex-col${rows.length > EXPANDER_SCROLL_AFTER ? ` ${EXPANDER_SCROLL_CLASS}` : ""}`}
 				>
 					{rows.map((row) => (
-						<ExpanderRowView key={row.id} row={row} />
+						<ExpanderRowView key={row.id} row={row} onOpenFile={onOpenFile} />
 					))}
 				</FocusKeeper>
 			</Collapse>
@@ -290,15 +344,14 @@ function Expander({label, rows, ref}: {label: string; rows: readonly ExpanderRow
 	);
 }
 
-/** The in-app route of an auto-memory file under `~/.claude/projects/<project>/memory/`, else undefined. */
-function memoryFileHref(path: string, homeRoot: string): string | undefined
+/**
+ * The absolute path a memory file's row opens, or null for an organization's managed file and for anything but an
+ * absolute or `~/` markdown path (upstream's `p5`).
+ */
+function memoryFileOpenPath({path, type}: ContextBreakdown["memoryFiles"][number], homeRoot: string): string | null
 {
-	const prefix = `${homeRoot}/.claude/projects/`;
-	if (!path.startsWith(prefix)) return undefined;
-	const match = /^([^/]+)\/memory\/([^/]+\.md)$/.exec(path.slice(prefix.length));
-	if (!match) return undefined;
-	const [, project = "", filename = ""] = match;
-	return `/memory/${encodeURIComponent(project)}/${encodeURIComponent(toMdSlug(filename))}`;
+	if (type === "Managed" || !/^~?\/.*\.(?:md|markdown)$/i.test(path)) return null;
+	return path.startsWith("~") ? `${homeRoot}${path.slice(1)}` : path;
 }
 
 /** A tool's short name: the last non-empty `__` segment, leading underscores stripped (upstream's `Cs`). */
@@ -389,21 +442,13 @@ function expanders(
 						key: "memory" as const,
 						label: "Memory files",
 						rows: uniqueIds(
-							b.memoryFiles.map((file) =>
+							b.memoryFiles.map((file) => (
 							{
-								const href = memoryFileHref(file.path, homeRoot);
-								return {
-									id: file.path,
-									name: file.path,
-									tokens: file.tokens,
-									...(href === undefined
-										? {}
-										:
-											{
-												href,
-											}),
-								};
-							}),
+								id: file.path,
+								name: file.path,
+								tokens: file.tokens,
+								openPath: memoryFileOpenPath(file, homeRoot),
+							})),
 						),
 					},
 				]
@@ -637,6 +682,7 @@ export function ContextBreakdownBody({
 	homeRoot,
 	mcpServers,
 	openMemory = null,
+	onOpenFile,
 }: {
 	breakdown: ContextBreakdown;
 	liveTokens: number | null;
@@ -645,6 +691,8 @@ export function ContextBreakdownBody({
 	mcpServers: readonly McpServerSummary[];
 	/** Opens the session's Memory dialog from the Memory files row; null reveals the listed files instead. */
 	openMemory?: (() => void) | null;
+	/** Opens a listed memory file; null, without a pane host, leaves the names plain. */
+	onOpenFile: OpenFile | null;
 })
 {
 	const {legend, meterCategories, meterValues, barTotal, usedTokens, usedPct} = buildContextLegend(
@@ -708,6 +756,7 @@ export function ContextBreakdownBody({
 												})}
 										label={list.label}
 										rows={list.rows}
+										onOpenFile={onOpenFile}
 									/>
 								))}
 							</div>
@@ -734,9 +783,6 @@ const POPOVER_GROUP =
 	rowLead: "size-[10px] shrink-0",
 	rowTrail: "w-[44px] shrink-0",
 };
-
-const POPOVER_LINK_CLASS =
-	"flex flex-1 min-w-0 text-start text-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded";
 
 /** Upstream's popover expander (`se` without `rail`): caret, label, total tokens and count, then the rows. */
 function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[]})
@@ -772,13 +818,7 @@ function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[
 					{rows.map((row) => (
 						<div key={row.id} className={POPOVER_GROUP.row}>
 							<span aria-hidden className={POPOVER_GROUP.rowLead} />
-							{row.href === undefined ? (
-								<RowName name={row.name} />
-							) : (
-								<a href={row.href} className={POPOVER_LINK_CLASS}>
-									{row.name}
-								</a>
-							)}
+							<RowName name={row.name} />
 							<span className="text-secondary shrink-0 tabular-nums">{formatTokenCount(row.tokens)}</span>
 							<span aria-hidden className={POPOVER_GROUP.rowTrail} />
 						</div>

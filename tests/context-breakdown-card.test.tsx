@@ -153,12 +153,9 @@ describe("ContextBreakdownCard", () =>
 			),
 		);
 		const agentRow = screen.getByText("reviewer").closest("[class~=gap-1]");
-		const link = screen.getByRole(
-			"link",
-			{
-				name: "/Users/test/.claude/projects/-Users-test-app/memory/notes.md",
-			},
-		);
+		const memoryRow = screen
+			.getByText("/Users/test/.claude/projects/-Users-test-app/memory/notes.md")
+			.closest("[class~=gap-1]");
 		expect(
 			{
 				rows: rows.map(rowText),
@@ -166,7 +163,7 @@ describe("ContextBreakdownCard", () =>
 				rowTokens: rows.map((row) => row.children[2]?.className),
 				rowPercents: rows.map((row) => row.children[3]?.className),
 				groupTokens: Array.from(toggle.children, (child) => child.className),
-				linkTokens: link.nextElementSibling?.className,
+				memoryRow: Array.from(memoryRow?.children ?? [], (child) => child.className),
 				agentRow: Array.from(agentRow?.children ?? [], (child) => child.className),
 				agentList: agentRow?.parentElement?.className,
 				group: toggle.parentElement?.className,
@@ -175,7 +172,6 @@ describe("ContextBreakdownCard", () =>
 				caret: toggle.querySelector("svg")?.getAttribute("class"),
 				before,
 				after: toggle.getAttribute("aria-expanded"),
-				link: link.className,
 			},
 		).toStrictEqual(
 			{
@@ -209,7 +205,12 @@ describe("ContextBreakdownCard", () =>
 					"text-secondary shrink-0 tabular-nums",
 					"text-secondary shrink-0 tabular-nums w-[44px] text-end",
 				],
-				linkTokens: "text-secondary shrink-0 tabular-nums",
+				memoryRow: [
+					"size-[10px] shrink-0",
+					"flex min-w-0 flex-1 text-secondary",
+					"text-secondary shrink-0 tabular-nums",
+					"w-[44px] shrink-0",
+				],
 				agentRow: [
 					"size-[10px] shrink-0",
 					"flex min-w-0 flex-1 text-secondary",
@@ -224,7 +225,6 @@ describe("ContextBreakdownCard", () =>
 				caret: "lucide lucide-chevron-right text-secondary transition-transform duration-fast motion-reduce:transition-none",
 				before: "false",
 				after: "true",
-				link: "flex flex-1 min-w-0 text-start text-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded",
 			},
 		);
 	});

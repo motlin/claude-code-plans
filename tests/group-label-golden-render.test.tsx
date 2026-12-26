@@ -508,8 +508,11 @@ describe("local command output", () =>
 			),
 		);
 		expect(
-			Array.from(container.querySelectorAll("[data-context-card] a"), (link) => link.getAttribute("href")),
-		).toStrictEqual(["/memory/-Users-test-app/notes"]);
+			Array.from(container.querySelectorAll("[data-rail-context-row-name]"), (name) => [
+				name.textContent,
+				name.closest("a, [role=button]"),
+			]),
+		).toStrictEqual([["/Users/test/.claude/projects/-Users-test-app/memory/notes.md", null]]);
 	});
 
 	it.each([

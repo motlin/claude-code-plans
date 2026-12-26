@@ -11,6 +11,7 @@ import
 	type BackgroundTasksOpener,
 	BackgroundTasksOpenerProvider,
 } from "../src/components/background-tasks-opener-context";
+import {type PaneHostApi, PaneHostContext} from "../src/components/panes/pane-host-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SessionRailCards, type SessionRailInputs} from "../src/components/session-rail/session-rail-cards";
@@ -38,6 +39,8 @@ import type {CompactActionState} from "../src/lib/compact-action";
 import type {ContextBreakdown} from "../src/lib/context-breakdown";
 import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {toConnectorSlug} from "../src/lib/customize/mcp-tool-permissions";
+import {onFileOpenRequest} from "../src/lib/file-open-requests";
+import type {FileRef} from "../src/lib/file-refs";
 import {iconFontSize} from "../src/lib/icon-sizes";
 import {outsideProvider} from "../src/lib/outside-provider";
 import {changesTileId} from "../src/lib/pane-layout";
@@ -301,6 +304,8 @@ async function renderCards(
 	},
 	opener: BackgroundTasksOpener | null = null,
 	stream: StreamDrop = null,
+	/** Replaces the TileHost's own pane host for the cards; null leaves them without one. */
+	paneHost?: PaneHostApi | null,
 )
 {
 	const client = new QueryClient(
@@ -323,7 +328,9 @@ async function renderCards(
 	{
 		const [current, set] = useState(inputs);
 		setInputs = set;
-		return <SessionRailCards inputs={current} />;
+		const rail = <SessionRailCards inputs={current} />;
+		if (paneHost === undefined) return rail;
+		return <PaneHostContext.Provider value={paneHost}>{rail}</PaneHostContext.Provider>;
 	}
 	const rootRoute = createRootRoute(
 		{
@@ -4300,41 +4307,189 @@ describe("Context card breakdown", () =>
 		);
 	});
 
-	it("links auto-memory files from the Memory files expander", async () =>
+	describe("Memory files expander", () =>
 	{
-		await renderCards(INPUTS);
+		const USER_PATH = "/Users/alice/.claude/CLAUDE.md";
+		const AUTO_PATH = "/Users/alice/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md";
+		const OPENER_CLASS =
+			"flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded";
+		const PLAIN_CLASS = "flex flex-1 min-w-0 text-muted-as-secondary";
 
-		fireEvent.click(
-			within(body()).getByRole(
-				"button",
-				{
-					name: /^Memory files.*View memory files/,
-				},
-			),
-		);
-
-		const memory = toggle("Memory files");
-		const list = memory.nextElementSibling?.firstElementChild;
-		expect(
+		const MEMORY_INPUTS: SessionRailInputs =
+		{
+			...INPUTS,
+			breakdown:
 			{
-				focused: document.activeElement === memory,
-				rows: [...(list?.children ?? [])].map((row) => [
-					row.textContent,
-					row.querySelector("a")?.getAttribute("href") ?? null,
-				]),
-			},
-		).toStrictEqual(
-			{
-				focused: true,
-				rows: [
-					["/Users/alice/.claude/CLAUDE.md1.2K", null],
-					[
-						"/Users/alice/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md900",
-						"/memory/-Users-alice-projects-avalonlogs/MEMORY",
-					],
+				...BREAKDOWN,
+				memoryFiles: [
+					...BREAKDOWN.memoryFiles,
+					{
+						path: "~/notes.markdown",
+						type: "User",
+						tokens: 800,
+					},
+					{
+						path: "/Library/Application Support/ClaudeCode/CLAUDE.md",
+						type: "Managed",
+						tokens: 700,
+					},
+					{
+						path: "/Users/alice/notes.txt",
+						type: "User",
+						tokens: 600,
+					},
 				],
 			},
-		);
+		};
+
+		function rows(): Element[]
+		{
+			return [...(toggle("Memory files").nextElementSibling?.firstElementChild?.children ?? [])];
+		}
+
+		function shownRows()
+		{
+			return rows().map((row) =>
+			{
+				const name = row.children[1];
+				return {
+					text: row.textContent,
+					tag: name?.tagName,
+					role: name?.getAttribute("role"),
+					tabIndex: name?.getAttribute("tabindex"),
+					className: name?.className,
+					links: row.querySelectorAll("a").length,
+				};
+			});
+		}
+
+		const opener = (text: string) => (
+		{
+			text,
+			tag: "SPAN",
+			role: "button",
+			tabIndex: "0",
+			className: OPENER_CLASS,
+			links: 0,
+		});
+		const plain = (text: string) => (
+		{
+			text,
+			tag: "SPAN",
+			role: null,
+			tabIndex: null,
+			className: PLAIN_CLASS,
+			links: 0,
+		});
+
+		it("opens every markdown memory file in the Files pane", async () =>
+		{
+			const openPane = vi.fn<PaneHostApi["openPane"]>();
+			const requested = vi.fn<(request: FileRef) => void>();
+			onTestFinished(onFileOpenRequest(SESSION_ID, requested));
+			await renderCards(
+				MEMORY_INPUTS,
+				undefined,
+				null,
+				null,
+				{
+					openPane,
+				} as unknown as PaneHostApi,
+			);
+
+			fireEvent.click(
+				within(body()).getByRole(
+					"button",
+					{
+						name: /^Memory files.*View memory files/,
+					},
+				),
+			);
+			const focused = document.activeElement === toggle("Memory files");
+			const [user, auto, home] = rows().map((row) => row.children[1]!);
+			const unprevented =
+			{
+				click: fireEvent.click(user!),
+				enter: fireEvent.keyDown(
+					auto!,
+					{
+						key: "Enter",
+					},
+				),
+				space: fireEvent.keyDown(
+					home!,
+					{
+						key: " ",
+					},
+				),
+				other: fireEvent.keyDown(
+					user!,
+					{
+						key: "a",
+					},
+				),
+			};
+
+			expect(
+				{
+					focused,
+					rows: shownRows(),
+					unprevented,
+					requested: requested.mock.calls,
+					opened: openPane.mock.calls,
+				},
+			).toStrictEqual(
+				{
+					focused: true,
+					rows: [
+						opener(`${USER_PATH}1.2K`),
+						opener(`${AUTO_PATH}900`),
+						opener("~/notes.markdown800"),
+						plain("/Library/Application Support/ClaudeCode/CLAUDE.md700"),
+						plain("/Users/alice/notes.txt600"),
+					],
+					unprevented:
+					{
+						click: true,
+						enter: false,
+						space: false,
+						other: true,
+					},
+					requested: [
+						[
+							{
+								path: USER_PATH,
+							},
+						],
+						[
+							{
+								path: AUTO_PATH,
+							},
+						],
+						[
+							{
+								path: "/Users/alice/notes.markdown",
+							},
+						],
+					],
+					opened: [["files"], ["files"], ["files"]],
+				},
+			);
+		});
+
+		it("lists plain names without a pane host", async () =>
+		{
+			await renderCards(MEMORY_INPUTS, undefined, null, null, null);
+
+			fireEvent.click(toggle("Memory files"));
+			expect(shownRows()).toStrictEqual([
+				plain(`${USER_PATH}1.2K`),
+				plain(`${AUTO_PATH}900`),
+				plain("~/notes.markdown800"),
+				plain("/Library/Application Support/ClaudeCode/CLAUDE.md700"),
+				plain("/Users/alice/notes.txt600"),
+			]);
+		});
 	});
 
 	describe("Memory dialog opener", () =>
