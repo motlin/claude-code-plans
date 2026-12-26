@@ -310,8 +310,10 @@ export interface SessionHookContextPayload
 	promptId?: string;
 	permissionMode?: string;
 	effortLevel?: string;
-	/** The model a mid-session switch moved to, from `PostModelSwitch`. */
+	/** The model the root session runs, from its own hook events or the one `PostModelSwitch` moved to. */
 	model?: string;
+	/** `model`'s context window, always sent with it; null when the event that named the model gave no window. */
+	contextWindowSize?: number | null;
 	backgroundTasks?: HookBackgroundTaskPayload[];
 	sessionCrons?: HookSessionCronPayload[];
 }

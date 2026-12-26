@@ -13,6 +13,8 @@ export function resolveShellChinLabels(defaults: ComposerDefaults | null): Shell
 	const state = resolveComposerState(
 		{
 			hookPermissionMode: null,
+			hookModel: null,
+			hookContextWindowSize: null,
 			jsonlPermissionMode: null,
 			launchedMode: null,
 			settingsDefaultMode: defaults?.defaultMode ?? defaults?.cliFallbackMode ?? null,

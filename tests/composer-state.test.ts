@@ -77,6 +77,8 @@ const ALICE_STATUSLINE: Statusline = StatuslineSchema.parse(
 const EMPTY_SOURCES: ComposerStateSources =
 {
 	hookPermissionMode: null,
+	hookModel: null,
+	hookContextWindowSize: null,
 	jsonlPermissionMode: null,
 	launchedMode: null,
 	settingsDefaultMode: null,
@@ -660,11 +662,51 @@ describe("resolveComposerState precedence", () =>
 		expect(state.usage).toStrictEqual(expected);
 	});
 
-	it("the statusline wins over transcript usage", () =>
+	it("the hook's model and window win over the transcript's model, with the transcript's tokens", () =>
+	{
+		const {model, modelId, usage} = resolveComposerState(
+			{
+				...EMPTY_SOURCES,
+				hookModel: "claude-haiku-5-5",
+				hookContextWindowSize: 100_000,
+				lastAssistantModel: "claude-opus-5-5",
+				lastAssistantUsage:
+				{
+					contextTokens: 50_000,
+					timestamp: "2000-01-01T00:00:00.000Z",
+				},
+			},
+		);
+		expect(
+			{
+				model,
+				modelId,
+				usage,
+			},
+		).toStrictEqual(
+			{
+				model: "Haiku 5.5",
+				modelId: "claude-haiku-5-5",
+				usage:
+				{
+					contextTokens: 50_000,
+					contextWindowSize: 100_000,
+					contextPercent: 50,
+					fiveHour: null,
+					weekly: null,
+					updatedAt: "2000-01-01T00:00:00.000Z",
+				},
+			},
+		);
+	});
+
+	it("the statusline wins over the hook's model and window and transcript usage", () =>
 	{
 		const state = resolveComposerState(
 			{
 				...EMPTY_SOURCES,
+				hookModel: "claude-haiku-5-5",
+				hookContextWindowSize: 100_000,
 				lastAssistantModel: "claude-haiku-4-5-20251001",
 				lastAssistantUsage:
 				{
@@ -2420,6 +2462,8 @@ describe("withAccountLimits", () =>
 		const state = resolveComposerState(
 			{
 				hookPermissionMode: null,
+				hookModel: null,
+				hookContextWindowSize: null,
 				jsonlPermissionMode: null,
 				launchedMode: null,
 				settingsDefaultMode: null,

@@ -300,6 +300,10 @@ describe("dispatchHookEvent", () =>
 			{
 				level: "high",
 			},
+			context_window:
+			{
+				context_window_size: 100_000,
+			},
 		};
 
 		await dispatchHookEvent(
@@ -362,6 +366,8 @@ describe("dispatchHookEvent", () =>
 				promptId: "prompt-test-100",
 				permissionMode: "auto",
 				effortLevel: "high",
+				model: "claude-sonnet-4-6",
+				contextWindowSize: 100_000,
 				backgroundTasks: [],
 				sessionCrons: [],
 			},
@@ -4368,6 +4374,7 @@ describe("dispatchHookEvent for the turn-failure, denial, model-switch and elici
 						{
 							sessionId: "abc-123",
 							model: "claude-haiku-5-5",
+							contextWindowSize: null,
 						},
 					},
 				],

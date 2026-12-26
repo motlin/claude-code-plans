@@ -170,7 +170,7 @@ describe("claudeEventsReducer", () =>
 		);
 	});
 
-	it("keeps the model a mid-session switch reported beside the turn context", () =>
+	it("keeps the model and window a mid-session switch reported beside the turn context", () =>
 	{
 		const switched = claudeEventsReducer(
 			makeInitialState(),
@@ -181,6 +181,7 @@ describe("claudeEventsReducer", () =>
 				{
 					sessionId: "session-test-100",
 					model: "claude-haiku-5-5",
+					contextWindowSize: 100_000,
 				},
 				timestamp: 1_000,
 			},
@@ -206,6 +207,7 @@ describe("claudeEventsReducer", () =>
 					{
 						sessionId: "session-test-100",
 						model: "claude-haiku-5-5",
+						contextWindowSize: 100_000,
 						permissionMode: "auto",
 					},
 				],

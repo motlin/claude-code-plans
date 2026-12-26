@@ -32,6 +32,10 @@ export interface ComposerStateSources
 {
 	/** `permission_mode` from the latest hook event; `""` means the turn context was cleared. */
 	hookPermissionMode: string | null | undefined;
+	/** The model the session's latest hook event names. */
+	hookModel: string | null;
+	/** `hookModel`'s context window; null when no event gave it. */
+	hookContextWindowSize: number | null;
 	jsonlPermissionMode: string | null;
 	/** The mode this tab launched the session in, shown until the session reports its own. */
 	launchedMode: string | null;
@@ -85,7 +89,7 @@ export interface ComposerUsage
 	contextTokens: number | null;
 	contextWindowSize: number | null;
 	contextPercent: number | null;
-	/** Set when `contextWindowSize` is the model-table guess (transcript fallback), not the statusline's own window. */
+	/** Set when `contextWindowSize` is the model-table guess (transcript fallback), not a window the statusline or a hook reported. */
 	estimatedWindow?: true;
 	fiveHour: RateLimitWindow | null;
 	weekly: RateLimitWindow | null;
@@ -182,14 +186,23 @@ export function contextWindowSizeForModel(modelId: string): number
 	return CONTEXT_WINDOWS.find(([pattern]) => pattern.test(modelId))?.[1] ?? DEFAULT_CONTEXT_WINDOW;
 }
 
-function resolveTranscriptUsage(usage: TranscriptContextUsage, modelId: string): ComposerUsage
+function resolveTranscriptUsage(
+	usage: TranscriptContextUsage,
+	modelId: string,
+	reportedWindowSize: number | null,
+): ComposerUsage
 {
-	const size = contextWindowSizeForModel(modelId);
+	const size = reportedWindowSize ?? contextWindowSizeForModel(modelId);
 	return {
 		contextTokens: usage.contextTokens,
 		contextWindowSize: size,
 		contextPercent: (usage.contextTokens / size) * 100,
-		estimatedWindow: true,
+		...(reportedWindowSize === null
+			?
+				{
+					estimatedWindow: true,
+				}
+			: {}),
 		fiveHour: null,
 		weekly: null,
 		updatedAt: usage.timestamp,
@@ -199,13 +212,15 @@ function resolveTranscriptUsage(usage: TranscriptContextUsage, modelId: string):
 function resolveComposerUsage(sources: ComposerStateSources, modelId: string): ComposerUsage | null
 {
 	if (sources.statusline) return resolveUsage(sources.statusline, sources.statuslineUpdatedAt);
-	if (sources.lastAssistantUsage) return resolveTranscriptUsage(sources.lastAssistantUsage, modelId);
+	if (sources.lastAssistantUsage)
+		return resolveTranscriptUsage(sources.lastAssistantUsage, modelId, sources.hookContextWindowSize);
 	return null;
 }
 
 /**
- * mode = hook ?? JSONL ?? settings; model = statusline ?? last assistant ?? settings ?? the CLI default;
- * effort = last assistant ?? settings ?? the model's default (its catalog Recommended); usage = statusline ?? the last assistant record's usage.
+ * mode = hook ?? JSONL ?? settings; model = statusline ?? hook ?? last assistant ?? settings ?? the CLI default;
+ * effort = last assistant ?? settings ?? the model's default (its catalog Recommended); usage = statusline ??
+ * the last assistant record's tokens over the hook's window (?? the model table's guess).
  */
 export function resolveComposerState(sources: ComposerStateSources): ComposerState
 {
@@ -214,6 +229,7 @@ export function resolveComposerState(sources: ComposerStateSources): ComposerSta
 	const modeId = reportedMode ?? heldMode ?? nonEmpty(sources.settingsDefaultMode) ?? null;
 	const modelId =
 		nonEmpty(sources.statuslineModelId) ??
+		nonEmpty(sources.hookModel) ??
 		nonEmpty(sources.lastAssistantModel) ??
 		resolveLaunchModel(sources.settingsModel);
 	const effortId =

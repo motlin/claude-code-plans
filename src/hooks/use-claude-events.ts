@@ -419,6 +419,11 @@ export function claudeEventsReducer(state: ClaudeEventsState, action: ClaudeEven
 				next.effortLevel = action.data["effortLevel"];
 			}
 			if (typeof action.data["model"] === "string") next.model = action.data["model"];
+			const contextWindowSize = action.data["contextWindowSize"];
+			if (typeof contextWindowSize === "number" || contextWindowSize === null)
+			{
+				next.contextWindowSize = contextWindowSize;
+			}
 			const backgroundTasks = z.array(HookBackgroundTaskPayloadSchema).safeParse(action.data["backgroundTasks"]);
 			if (backgroundTasks.success) next.backgroundTasks = backgroundTasks.data;
 			const sessionCrons = z.array(HookSessionCronPayloadSchema).safeParse(action.data["sessionCrons"]);

@@ -283,6 +283,8 @@ export function HomeComposer({
 						resolveComposerState(
 							{
 								hookPermissionMode: null,
+								hookModel: null,
+								hookContextWindowSize: null,
 								jsonlPermissionMode: null,
 								launchedMode: null,
 								settingsDefaultMode: draftMode.mode,

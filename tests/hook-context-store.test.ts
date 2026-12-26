@@ -4,6 +4,7 @@ import {dispatchHookEvent} from "../src/lib/hook-dispatcher";
 import {clearHookContexts, getHookContexts} from "../src/lib/hook-context-store";
 import {DOMAIN_EVENTS, HookEventEnvelope} from "../src/lib/hook-events";
 import {connectEvents} from "../src/lib/sse-connect-events";
+import {postModelSwitchFixture} from "./fixtures/post-model-switch";
 import {stopWithScratchpadFixture} from "./fixtures/scratchpad-dir-events";
 
 vi.mock("../src/lib/herdr/report-state", async (importOriginal) => (
@@ -139,6 +140,76 @@ describe("hook context store", () =>
 				snapshot: ["tk100", "tk200", "b300", "a400"],
 			},
 		);
+	});
+
+	it("follows the model and window the root session's events report, ignoring a subagent's", async () =>
+	{
+		const {session_id, transcript_path, cwd} = stopWithScratchpadFixture;
+		const event = (hook_event_name: string, model: string, context_window_size: number) => (
+		{
+			session_id,
+			transcript_path,
+			cwd,
+			hook_event_name,
+			model,
+			context_window:
+			{
+				context_window_size,
+			},
+		});
+		const tool =
+		{
+			tool_name: "Bash",
+			tool_input:
+			{
+				command: "true",
+			},
+		};
+		const subagent =
+		{
+			agent_id: "alice",
+			agent_type: "Explore",
+		};
+		const reported: unknown[] = [];
+		for (const payload of [
+			{
+				...event("PreToolUse", "claude-test-1", 100_000),
+				...tool,
+			},
+			{
+				...event("PreToolUse", "claude-test-2", 200_000),
+				...tool,
+				...subagent,
+			},
+			{
+				...event("SubagentStop", "claude-test-2", 200_000),
+				...subagent,
+			},
+			event("Stop", "claude-test-3", 300_000),
+			{
+				...postModelSwitchFixture,
+				to_model: "claude-test-4",
+			},
+			{
+				...postModelSwitchFixture,
+				...event("PostModelSwitch", "claude-test-5", 500_000),
+				to_model: "claude-test-5",
+			},
+		])
+		{
+			await dispatch(payload);
+			const context = getHookContexts().get(session_id);
+			reported.push([context?.model, context?.contextWindowSize]);
+		}
+
+		expect(reported).toStrictEqual([
+			["claude-test-1", 100_000],
+			["claude-test-1", 100_000],
+			["claude-test-1", 100_000],
+			["claude-test-3", 300_000],
+			["claude-test-4", null],
+			["claude-test-5", 500_000],
+		]);
 	});
 
 	it("forgets the session's context when it ends", async () =>

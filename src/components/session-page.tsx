@@ -1175,6 +1175,8 @@ function SessionView({
 				resolveComposerState(
 					{
 						hookPermissionMode: hookContext?.permissionMode,
+						hookModel: hookContext?.model ?? null,
+						hookContextWindowSize: hookContext?.contextWindowSize ?? null,
 						jsonlPermissionMode: lastPermissionModeFromRecords(transcript.records),
 						launchedMode: launchedMode(sessionId),
 						settingsDefaultMode: composerServerState?.settingsDefaultMode ?? null,
@@ -1194,7 +1196,15 @@ function SessionView({
 				),
 				accountUsage,
 			),
-		[sessionId, hookContext?.permissionMode, transcript.records, composerServerState, accountUsage],
+		[
+			sessionId,
+			hookContext?.permissionMode,
+			hookContext?.model,
+			hookContext?.contextWindowSize,
+			transcript.records,
+			composerServerState,
+			accountUsage,
+		],
 	);
 	const chinPane = herdr.panes.find((pane) => pane.sessionId === sessionId);
 	const hostLabel = chinPane === undefined ? null : terminalHostLabel(chinPane);

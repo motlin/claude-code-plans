@@ -183,6 +183,23 @@ interface DispatchHookEventArgs
 	readHasSeenOutsideReadPrompt?: (configDir: string) => Promise<boolean>;
 }
 
+/**
+ * The model and window an event reports for the root session. A subagent's events, its start and stop included, carry
+ * the root `session_id` too, so any `agent_id` rules the event out.
+ */
+function reportedModel(event: HookEvent): Pick<SessionHookContextPayload, "model" | "contextWindowSize">
+{
+	if (event.agent_id !== undefined) return {};
+	if (event.hook_event_name === "SubagentStart" || event.hook_event_name === "SubagentStop") return {};
+	const model = event.hook_event_name === "PostModelSwitch" ? event.to_model : event.model;
+	if (model === undefined) return {};
+	return {
+		model,
+		// A switch event that still names the old model describes the old model's window.
+		contextWindowSize: event.model === model ? (event.context_window?.context_window_size ?? null) : null,
+	};
+}
+
 function broadcastHookContext(
 	event: HookEvent,
 	broadcast: (type: string, data: Record<string, unknown>) => void,
@@ -197,6 +214,7 @@ function broadcastHookContext(
 	const payload: SessionHookContextPayload =
 	{
 		sessionId: event.session_id,
+		...reportedModel(event),
 	};
 	if (options?.sessionTitle !== undefined) payload.sessionTitle = options.sessionTitle;
 	if (options?.clearTurnContext === true)
@@ -1016,6 +1034,7 @@ export async function dispatchHookEvent({
 			const context: SessionHookContextPayload =
 			{
 				sessionId: event.session_id,
+				...reportedModel(event),
 				...(backgroundTasks === undefined
 					? {}
 					:
@@ -1569,18 +1588,7 @@ export async function dispatchHookEvent({
 		case "PostModelSwitch":
 		{
 			store.touchSession(event.session_id);
-			const context: SessionHookContextPayload =
-			{
-				sessionId: event.session_id,
-				model: event.to_model,
-			};
-			recordHookContext(context);
-			broadcast(
-				DOMAIN_EVENTS.SESSION_HOOK_CONTEXT_CHANGED,
-				{
-					...context,
-				},
-			);
+			broadcastHookContext(event, broadcast);
 			break;
 		}
 
