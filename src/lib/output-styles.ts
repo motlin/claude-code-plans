@@ -2,7 +2,7 @@ import {readdir, readFile} from "node:fs/promises";
 import {basename, isAbsolute, join} from "node:path";
 
 import type {OutputStyles} from "./output-style-options";
-import {parseFrontmatter, readPluginName, readPluginRegistry} from "./plugins";
+import {parseFrontmatter, readPluginInstalls, readPluginName} from "./plugins";
 import {defaultClaudeDir, loadSettings, SETTINGS_RESPONSE_HEADERS, settingsPathIn} from "./settings-file";
 
 /** The output styles the Claude Code CLI ships besides its default. */
@@ -69,27 +69,14 @@ export async function listOutputStyles(
 /** Names and install paths of the plugins that settings.json `enabledPlugins` turns on. */
 export async function enabledPlugins(claudeDir: string): Promise<EnabledPlugin[]>
 {
-	const registry = await readPluginRegistry(claudeDir);
-	if (registry === null) return [];
 	const loaded = await loadSettings(settingsPathIn(claudeDir));
 	const enabled = loaded.kind === "loaded" ? (loaded.settings.enabledPlugins ?? {}) : {};
-	const installs = Object.entries(registry.plugins).flatMap(([id, entries]) =>
-	{
-		const install = entries[0];
-		return install !== undefined && enabled[id] === true
-			? [
-					{
-						id,
-						dir: install.installPath,
-					},
-				]
-			: [];
-	});
+	const installs = [...(await readPluginInstalls(claudeDir))].filter(([id]) => enabled[id] === true);
 	return Promise.all(
-		installs.map(async ({id, dir}) => (
+		installs.map(async ([id, {installPath}]) => (
 		{
-			name: await readPluginName(id, dir),
-			dir,
+			name: await readPluginName(id, installPath),
+			dir: installPath,
 		})),
 	);
 }

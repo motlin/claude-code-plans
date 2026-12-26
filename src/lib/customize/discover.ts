@@ -3,54 +3,36 @@ import {homedir} from "node:os";
 import {basename, join} from "node:path";
 import {z} from "zod";
 import type {DiscoverCatalog, DiscoverPlugin} from "../api/customize";
+import {readJson} from "../read-json";
 import {PluginCatalogCacheSchema} from "../runtime-schemas";
-import {readInstalledPlugins, readJson} from "./skills";
+import {readInstalledPlugins} from "./skills";
 
 /**
  * The marketplace.json plugin-entry fields Discover shows. Entries carry many
- * churning keys (source, lspServers, …), so the reader picks these keys out
- * first and parses that projection strictly.
+ * churning keys (source, lspServers, …), which are dropped; a field of the
+ * wrong type reads as absent.
  */
-const ManifestEntryProjectionSchema = z.strictObject(
+const ManifestEntryProjectionSchema = z.object(
 	{
 		name: z.string(),
-		displayName: z.string().optional(),
-		description: z.string().optional(),
+		displayName: z.string().optional().catch(undefined),
+		description: z.string().optional().catch(undefined),
 		author: z
-			.strictObject(
+			.object(
 				{
 					name: z.string(),
 				},
 			)
-			.optional(),
-		category: z.string().optional(),
-		skills: z.array(z.string()).optional(),
+			.optional()
+			.catch(undefined),
+		category: z.string().optional().catch(undefined),
+		skills: z.array(z.string()).optional().catch(undefined),
 	},
 );
-
-const PROJECTED_KEYS = ["name", "displayName", "description", "author", "category", "skills"];
 
 function isRecord(value: unknown): value is Record<string, unknown>
 {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function project(entry: Record<string, unknown>): Record<string, unknown>
-{
-	const picked: Record<string, unknown> = {};
-	for (const key of PROJECTED_KEYS)
-	{
-		if (!(key in entry)) continue;
-		const value = entry[key];
-		picked[key] =
-			key === "author" && isRecord(value)
-				?
-					{
-						name: value["name"],
-					}
-				: value;
-	}
-	return picked;
 }
 
 async function readCatalogCache(claudeDir: string)
@@ -90,8 +72,7 @@ async function readManifestPlugins(claudeDir: string): Promise<
 		if (!isRecord(manifest) || !Array.isArray(manifest["plugins"])) return [];
 		return manifest["plugins"].flatMap((entry: unknown) =>
 		{
-			if (!isRecord(entry)) return [];
-			const parsed = ManifestEntryProjectionSchema.safeParse(project(entry));
+			const parsed = ManifestEntryProjectionSchema.safeParse(entry);
 			return parsed.success
 				? [
 						{

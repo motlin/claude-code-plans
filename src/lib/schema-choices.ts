@@ -81,6 +81,7 @@ import type
 	PermissionDecisionRuleSourceSchema,
 	PermissionDecisionSourceSchema,
 	PluginCatalogSourceKindSchema,
+	PluginInstallScopeSchema,
 	PromptCacheTtlSchema,
 	RenderedRoleSchema,
 	SessionRegistryStatusSchema,
@@ -2030,6 +2031,14 @@ const pluginCatalogSourceKindLabels =
 	"git-subdir": "Git subdirectory",
 } satisfies Record<z.infer<typeof PluginCatalogSourceKindSchema>, string>;
 
+/** An install's `scope` in installed_plugins.json (src/lib/plugins.ts). */
+const pluginInstallScopeLabels =
+{
+	user: "User",
+	project: "Project",
+	local: "Local",
+} satisfies Record<z.infer<typeof PluginInstallScopeSchema>, string>;
+
 /** Pending approval `toolName` (src/lib/domain-event-payload-schemas.ts). */
 const pendingApprovalToolNameLabels =
 {
@@ -2243,4 +2252,5 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	SendMessageRecipientKindSchema: sendMessageRecipientKindLabels,
 	WebSearchModeSchema: webSearchModeLabels,
 	PluginCatalogSourceKindSchema: pluginCatalogSourceKindLabels,
+	PluginInstallScopeSchema: pluginInstallScopeLabels,
 };

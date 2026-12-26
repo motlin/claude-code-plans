@@ -679,7 +679,7 @@ describe("listSlashCommands", () =>
 		);
 		write(
 			join(claudeDir, "skills", "hidden", "SKILL.md"),
-			"---\nname: hidden\ndescription: Model only\nuser-invocable: false\n---\n",
+			"---\nname: hidden\ndescription: Model only\nuser-invocable: false\nexample-key: example\n---\n",
 		);
 		write(join(claudeDir, "skills", "off", "SKILL.md"), "---\nname: off\ndescription: Disabled\n---\n");
 		write(
@@ -708,7 +708,7 @@ describe("listSlashCommands", () =>
 		write(join(claudeDir, "skills", "silent", "SKILL.md"), "---\nname: silent\n---\n");
 		write(
 			join(claudeDir, "skills", "unlisted-key", "SKILL.md"),
-			"---\nname: unlisted-key\ndescription: Has an unlisted key\nexample-key: example\n---\nBody line\n",
+			"---\nname: unlisted-key\ndescription: Has an unlisted key\nargument-hint: <example>\nexample-key: example\n---\nBody line\n",
 		);
 		write(
 			join(claudeDir, "commands", "standup.md"),
@@ -738,6 +738,12 @@ describe("listSlashCommands", () =>
 								version: "1.0.0",
 								installedAt: "2026-04-22T19:16:18.255Z",
 								lastUpdated: "2026-04-22T19:16:18.255Z",
+								entryDeclarations:
+								{
+									strict: true,
+									relativeSource: "./plugins/tools",
+								},
+								futureInstallKey: "example",
 							},
 						],
 					},
@@ -774,6 +780,7 @@ describe("listSlashCommands", () =>
 				name: "unlisted-key",
 				description: "Has an unlisted key (user)",
 				source: "personal-skill",
+				argumentHint: "<example>",
 			},
 			{
 				name: "release",

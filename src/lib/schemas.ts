@@ -4543,6 +4543,40 @@ export const ClaudeJsonProjectMcpSchema = z
 	.strict();
 
 // ---------------------------------------------------------------------------
+// Installed plugins (~/.claude/plugins/installed_plugins.json)
+// ---------------------------------------------------------------------------
+
+export const PluginInstallScopeSchema = z.enum(["user", "project", "local"]);
+
+export const PluginInstallSchema = z.strictObject(
+	{
+		scope: PluginInstallScopeSchema,
+		installPath: z.string(),
+		version: z.string(),
+		installedAt: z.string(),
+		lastUpdated: z.string(),
+		gitCommitSha: z.string().optional(),
+		projectPath: z.string().optional(),
+		entryDeclarations: z
+			.strictObject(
+				{
+					strict: z.boolean(),
+					relativeSource: z.string(),
+				},
+			)
+			.optional(),
+	},
+);
+
+/** Keyed `<name>@<marketplace>`. */
+export const InstalledPluginsSchema = z.strictObject(
+	{
+		version: z.number(),
+		plugins: z.record(z.string(), z.array(PluginInstallSchema)),
+	},
+);
+
+// ---------------------------------------------------------------------------
 // Plugin catalog cache (~/.claude/plugins/plugin-catalog-cache.json)
 // ---------------------------------------------------------------------------
 

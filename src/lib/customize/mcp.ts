@@ -20,7 +20,8 @@ import
 	type PermissionRules,
 	resolveToolPermission,
 } from "./mcp-tool-permissions";
-import {readInstalledPlugins, readJson} from "./skills";
+import {readJson} from "../read-json";
+import {readInstalledPlugins} from "./skills";
 
 type McpServers = z.infer<typeof McpServersSchema>;
 type McpServerEntry = McpServers[string];

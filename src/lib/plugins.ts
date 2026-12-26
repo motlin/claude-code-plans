@@ -2,9 +2,12 @@ import {readdir, readFile, lstat, stat} from "node:fs/promises";
 import {dirname, join, resolve} from "node:path";
 import {homedir} from "node:os";
 import {parseJsonText} from "./json-text";
+import {toLenient} from "./lenient-schema";
 import {extractTitle} from "./markdown-utils.server.js";
 import {resolveProjectName} from "./memory.js";
 import {nonEmpty} from "./non-empty";
+import {readJson, warnOnce} from "./read-json";
+import {PluginInstallSchema} from "./schemas";
 import {z} from "zod";
 
 export interface FileTreeNode
@@ -213,19 +216,24 @@ export function getPluginVersionKind(version: string): PluginInfo["versionKind"]
 	return /^[0-9a-f]{7,40}$/i.test(version) ? "commit" : "release";
 }
 
+/**
+ * The install fields the app reads. Parsing only these keeps a plugin listed when Claude Code changes any other field;
+ * the strict schema's disk-validation test reports that drift.
+ */
+const RuntimePluginInstallSchema = toLenient(
+	PluginInstallSchema.pick(
+		{
+			installPath: true,
+			version: true,
+		},
+	),
+);
+
+type PluginInstall = z.infer<typeof RuntimePluginInstallSchema>;
+
 const PluginRegistrySchema = z.object(
 	{
-		plugins: z.record(
-			z.string(),
-			z.array(
-				z.object(
-					{
-						installPath: z.string(),
-						version: z.string(),
-					},
-				),
-			),
-		),
+		plugins: z.record(z.string(), z.unknown()),
 	},
 );
 
@@ -246,18 +254,31 @@ const PluginJsonSchema = z.object(
 	},
 );
 
-/** `plugins/installed_plugins.json`, or null when it is missing or unreadable. */
-export async function readPluginRegistry(claudeDir: string): Promise<z.infer<typeof PluginRegistrySchema> | null>
+/**
+ * The first usable install of each plugin in `plugins/installed_plugins.json`, by plugin id. Each entry parses on its
+ * own, so an unusable one hides only itself.
+ */
+export async function readPluginInstalls(claudeDir: string): Promise<Map<string, PluginInstall>>
 {
-	try
+	const path = join(claudeDir, "plugins", "installed_plugins.json");
+	const installs = new Map<string, PluginInstall>();
+	const raw = await readJson(path);
+	if (raw === undefined) return installs;
+	const registry = PluginRegistrySchema.safeParse(raw);
+	if (!registry.success)
 	{
-		const raw = await readFile(join(claudeDir, "plugins", "installed_plugins.json"), "utf-8");
-		return PluginRegistrySchema.safeParse(parseJsonText(raw)).data ?? null;
+		warnOnce(`No plugins map in ${path}; reading it as missing.`);
+		return installs;
 	}
-	catch
+	for (const [id, entries] of Object.entries(registry.data.plugins))
 	{
-		return null;
+		const install = (Array.isArray(entries) ? entries : [])
+			.map((entry) => RuntimePluginInstallSchema.safeParse(entry).data)
+			.find((parsed) => parsed !== undefined);
+		if (install === undefined) warnOnce(`Skipping plugin ${id}: ${path} lists no usable install of it.`);
+		else installs.set(id, install);
 	}
+	return installs;
 }
 
 async function readPluginJson(installPath: string): Promise<z.infer<typeof PluginJsonSchema>>
@@ -286,16 +307,10 @@ export async function readPluginName(id: string, installPath: string): Promise<s
 
 export async function listPlugins(claudeDir: string = join(homedir(), ".claude")): Promise<PluginInfo[]>
 {
-	const registry = await readPluginRegistry(claudeDir);
-	if (registry === null) return [];
-
 	const plugins: PluginInfo[] = [];
 
-	for (const [id, installs] of Object.entries(registry.plugins))
+	for (const [id, install] of await readPluginInstalls(claudeDir))
 	{
-		const install = installs[0];
-		if (!install) continue;
-
 		const pluginJson = await readPluginJson(install.installPath);
 
 		const agents = await readMdFiles(join(install.installPath, "agents"), "agent");

@@ -3,26 +3,24 @@ import {join} from "node:path";
 import {z} from "zod";
 import type {PluginDetail, PluginHookRow} from "../api/customize";
 import {type PluginInfo, scanPluginTree} from "../plugins";
+import {readJson} from "../read-json";
 import {PluginHooksFileSchema} from "../runtime-schemas";
 import {listPluginMcpServers} from "./mcp";
-import {readJson} from "./skills";
 
 /**
  * The marketplace.json plugin-entry fields the detail page shows. Entries
- * carry many churning keys (source, author, lspServers, …), so callers pick
- * these keys out first and parse that projection strictly.
+ * carry many churning keys (source, author, lspServers, …), which are dropped;
+ * a field of the wrong type reads as absent.
  */
-const MarketplaceEntryProjectionSchema = z.strictObject(
+const MarketplaceEntryProjectionSchema = z.object(
 	{
 		name: z.string(),
-		category: z.string().optional(),
-		tags: z.array(z.string()).optional(),
-		homepage: z.string().optional(),
+		category: z.string().optional().catch(undefined),
+		tags: z.array(z.string()).optional().catch(undefined),
+		homepage: z.string().optional().catch(undefined),
 	},
 );
 type MarketplaceEntry = z.infer<typeof MarketplaceEntryProjectionSchema>;
-
-const PROJECTED_KEYS = ["name", "category", "tags", "homepage"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown>
 {
@@ -39,11 +37,7 @@ async function readMarketplaceEntry(claudeDir: string, plugin: PluginInfo): Prom
 	for (const entry of manifest["plugins"])
 	{
 		if (!isRecord(entry) || entry["name"] !== pluginName) continue;
-		const projection = Object.fromEntries(
-			PROJECTED_KEYS.filter((key) => key in entry).map((key) => [key, entry[key]]),
-		);
-		const parsed = MarketplaceEntryProjectionSchema.safeParse(projection);
-		return parsed.success ? parsed.data : undefined;
+		return MarketplaceEntryProjectionSchema.parse(entry);
 	}
 	return undefined;
 }

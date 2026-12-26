@@ -1,9 +1,20 @@
-import {mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync} from "node:fs";
-import {tmpdir} from "node:os";
+import
+{
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
+import {homedir, tmpdir} from "node:os";
 import {dirname, join} from "node:path";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SkillListResponse} from "../src/lib/api/customize";
 import {listSkills, parseSkillFrontmatter, readSkillDetail} from "../src/lib/customize/skills";
+import {InstalledPluginsSchema} from "../src/lib/schemas";
 
 let root: string;
 let claudeDir: string;
@@ -41,6 +52,7 @@ beforeEach(() =>
 
 afterEach(() =>
 {
+	vi.restoreAllMocks();
 	rmSync(
 		root,
 		{
@@ -106,6 +118,7 @@ describe("listSkills", () =>
 {
 	it("lists personal, project and plugin skills with overrides applied", async () =>
 	{
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		writeSkill(
 			join(claudeDir, "skills", "alpha"),
 			[
@@ -123,8 +136,11 @@ describe("listSkills", () =>
 			].join("\n"),
 		);
 		writeSkill(join(claudeDir, "skills", "beta-dir"), "---\nname: beta\ndescription: 'Beta skill'\n---\nBody");
-		// Malformed: unknown frontmatter key fails the strict schema.
-		writeSkill(join(claudeDir, "skills", "broken"), "---\nname: shiny\ndescription: nope\nbogus-key: 1\n---\nBody");
+		// An unlisted key, or a value of the wrong type, costs only itself.
+		writeSkill(
+			join(claudeDir, "skills", "drifted-dir"),
+			"---\nname: drifted\ndescription: Kept\nbogus-key: 1\nlicense:\n  - Example\n---\nBody",
+		);
 		// No frontmatter at all.
 		writeSkill(join(claudeDir, "skills", "plain"), "# Plain skill\n");
 		// Directory without SKILL.md and a stray file are ignored.
@@ -160,8 +176,15 @@ describe("listSkills", () =>
 			JSON.stringify(
 				{
 					version: 2,
+					futureFileKey: true,
 					plugins:
 					{
+						"no-list@market": "unusable",
+						"no-path@market": [
+							{
+								scope: "user",
+							},
+						],
 						"tools@market": [
 							{
 								scope: "user",
@@ -170,6 +193,12 @@ describe("listSkills", () =>
 								installedAt: "2026-04-22T19:16:18.255Z",
 								lastUpdated: "2026-04-22T19:16:18.255Z",
 								gitCommitSha: "cf62a6c02dc03db88da8eb7c61bdb9fd88da6326",
+								entryDeclarations:
+								{
+									strict: true,
+									relativeSource: "./plugins/tools",
+								},
+								futureInstallKey: "example",
 							},
 						],
 					},
@@ -229,12 +258,12 @@ describe("listSkills", () =>
 				enabled: false,
 			},
 			{
-				id: "personal:broken",
-				name: "broken",
-				description: "",
+				id: "personal:drifted",
+				name: "drifted",
+				description: "Kept",
 				source: "personal",
 				sourceLabel: "Personal",
-				dir: join(claudeDir, "skills", "broken"),
+				dir: join(claudeDir, "skills", "drifted-dir"),
 				mtime,
 				enabled: true,
 			},
@@ -290,6 +319,11 @@ describe("listSkills", () =>
 			},
 		]);
 		expect(SkillListResponse.parse(skills)).toStrictEqual(skills);
+		const registry = join(claudeDir, "plugins", "installed_plugins.json");
+		expect(warn.mock.calls).toStrictEqual([
+			[`Skipping plugin no-list@market: ${registry} lists no usable install of it.`],
+			[`Skipping plugin no-path@market: ${registry} lists no usable install of it.`],
+		]);
 	});
 
 	it("returns an empty list when nothing is on disk", async () =>
@@ -304,26 +338,32 @@ describe("listSkills", () =>
 		).toStrictEqual([]);
 	});
 
-	it("treats malformed settings and plugin registry as absent", async () =>
+	it("treats malformed settings and plugin registry as absent, logging each once", async () =>
 	{
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const settings = join(claudeDir, "settings.json");
+		const registry = join(claudeDir, "plugins", "installed_plugins.json");
 		writeSkill(join(claudeDir, "skills", "solo"), "---\nname: solo\ndescription: Solo\n---\n");
-		writeFileSync(join(claudeDir, "settings.json"), "{ not json");
+		writeFileSync(settings, "{ not json");
 		mkdirSync(
 			join(claudeDir, "plugins"),
 			{
 				recursive: true,
 			},
 		);
-		writeFileSync(join(claudeDir, "plugins", "installed_plugins.json"), '{"plugins": 5}');
-
-		expect(
-			await listSkills(
+		const list = async (registryText: string) =>
+		{
+			writeFileSync(registry, registryText);
+			return listSkills(
 				{
 					projects: [],
 					claudeDir,
 				},
-			),
-		).toStrictEqual([
+			);
+		};
+		const lists = [await list('{"plugins": 5}'), await list('{"plugins": 5}'), await list("{ torn")];
+
+		const solo = [
 			{
 				id: "personal:solo",
 				name: "solo",
@@ -334,7 +374,73 @@ describe("listSkills", () =>
 				mtime: MTIME.getTime(),
 				enabled: true,
 			},
+		];
+		expect(lists).toStrictEqual([solo, solo, solo]);
+		expect(warn.mock.calls).toStrictEqual([
+			[`Cannot parse ${settings} as JSON; reading it as missing.`],
+			[`No plugins map in ${registry}; reading it as missing.`],
+			[`Cannot parse ${registry} as JSON; reading it as missing.`],
 		]);
+	});
+});
+
+describe("InstalledPluginsSchema", () =>
+{
+	it("rejects unknown keys", () =>
+	{
+		const result = InstalledPluginsSchema.safeParse(
+			{
+				version: 2,
+				futureFileKey: true,
+				plugins:
+				{
+					"tools@market": [
+						{
+							scope: "user",
+							installPath: "/example/tools",
+							version: "1.0.0",
+							installedAt: "2026-04-22T19:16:18.255Z",
+							lastUpdated: "2026-04-22T19:16:18.255Z",
+							entryDeclarations:
+							{
+								strict: true,
+								relativeSource: "./plugins/tools",
+								futureDeclarationKey: 1,
+							},
+							futureInstallKey: "example",
+						},
+					],
+				},
+			},
+		);
+		expect(
+			result.error?.issues.map((issue) => (
+			{
+				code: issue.code,
+				path: issue.path,
+			})),
+		).toStrictEqual([
+			{
+				code: "unrecognized_keys",
+				path: ["plugins", "tools@market", 0, "entryDeclarations"],
+			},
+			{
+				code: "unrecognized_keys",
+				path: ["plugins", "tools@market", 0],
+			},
+			{
+				code: "unrecognized_keys",
+				path: [],
+			},
+		]);
+	});
+
+	it("parses the installed plugins on disk when present", () =>
+	{
+		const path = join(homedir(), ".claude", "plugins", "installed_plugins.json");
+		if (!existsSync(path)) return;
+		const result = InstalledPluginsSchema.safeParse(JSON.parse(readFileSync(path, "utf-8")));
+		expect(result.error?.issues.slice(0, 5)).toBeUndefined();
 	});
 });
 
@@ -352,6 +458,7 @@ describe("readSkillDetail", () =>
 				"allowed-tools: Read, Bash(git diff:*)",
 				"argument-hint: <path>",
 				"disable-model-invocation: true",
+				"example-key: example",
 				"---",
 				"Body",
 			].join("\n"),

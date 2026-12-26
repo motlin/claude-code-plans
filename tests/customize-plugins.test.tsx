@@ -102,6 +102,8 @@ beforeEach(() =>
 				{
 					name: "loose",
 					source: "./loose",
+					category: 7,
+					homepage: "https://loose.example.com",
 				},
 			],
 		},
@@ -302,7 +304,7 @@ describe("readPluginDetail", () =>
 				hooks: [],
 				connectors: [],
 				categories: [],
-				homepage: undefined,
+				homepage: "https://loose.example.com",
 			},
 		);
 	});

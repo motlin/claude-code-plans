@@ -2,53 +2,33 @@ import {readdir, readFile, stat} from "node:fs/promises";
 import {homedir} from "node:os";
 import {basename, join} from "node:path";
 import {z} from "zod";
-import {parseJsonText} from "../json-text";
 import type {SkillDetail, SkillSource, SkillSummary} from "../api/customize";
-import {scanPluginTree} from "../plugins";
+import {readPluginInstalls, scanPluginTree} from "../plugins";
+import {readJson} from "../read-json";
 import {ClaudeSettingsSchema} from "../runtime-schemas";
 
 type FrontmatterValue = string | string[] | Record<string, string>;
 
-const BooleanStringSchema = z.enum(["true", "false"]);
-
-const SkillFrontmatterSchema = z.strictObject(
+/** People write these files, so an unlisted key is dropped and a value of the wrong type reads as absent. */
+const SkillFrontmatterSchema = z.object(
 	{
-		name: z.string().min(1).optional(),
-		description: z.string().optional(),
-		version: z.string().optional(),
-		license: z.string().optional(),
-		model: z.string().optional(),
-		tools: z.string().optional(),
-		"allowed-tools": z.union([z.string(), z.array(z.string())]).optional(),
-		"argument-hint": z.string().optional(),
-		"user-invocable": BooleanStringSchema.optional(),
-		"disable-model-invocation": BooleanStringSchema.optional(),
-		metadata: z.record(z.string(), z.string()).optional(),
+		name: z.string().min(1).optional().catch(undefined),
+		description: z.string().optional().catch(undefined),
+		version: z.string().optional().catch(undefined),
+		license: z.string().optional().catch(undefined),
+		model: z.string().optional().catch(undefined),
+		tools: z.string().optional().catch(undefined),
+		"allowed-tools": z
+			.union([z.string(), z.array(z.string())])
+			.optional()
+			.catch(undefined),
+		"argument-hint": z.string().optional().catch(undefined),
+		"user-invocable": z.string().optional().catch(undefined),
+		"disable-model-invocation": z.string().optional().catch(undefined),
+		metadata: z.record(z.string(), z.string()).optional().catch(undefined),
 	},
 );
 type SkillFrontmatter = z.infer<typeof SkillFrontmatterSchema>;
-
-const InstalledPluginsSchema = z.strictObject(
-	{
-		version: z.number(),
-		plugins: z.record(
-			z.string(),
-			z.array(
-				z.strictObject(
-					{
-						scope: z.enum(["user", "project", "local"]),
-						installPath: z.string(),
-						version: z.string(),
-						installedAt: z.string(),
-						lastUpdated: z.string(),
-						gitCommitSha: z.string().optional(),
-						projectPath: z.string().optional(),
-					},
-				),
-			),
-		),
-	},
-);
 
 function unquote(value: string): string
 {
@@ -205,9 +185,7 @@ async function readSkill(dir: string, dirName: string): Promise<ParsedSkill | nu
 		return null;
 	}
 
-	const raw = parseSkillFrontmatter(content);
-	const parsed = raw === null ? undefined : SkillFrontmatterSchema.safeParse(raw);
-	const frontmatter = parsed?.success === true ? parsed.data : {};
+	const frontmatter = skillFrontmatter(content);
 	return {
 		name: frontmatter.name ?? dirName,
 		description: frontmatter.description ?? "",
@@ -246,18 +224,6 @@ async function scanSkillsDir(skillsDir: string): Promise<ParsedSkill[]>
 	return skills.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function readJson(path: string): Promise<unknown>
-{
-	try
-	{
-		return parseJsonText(await readFile(path, "utf-8"));
-	}
-	catch
-	{
-		return undefined;
-	}
-}
-
 async function readSkillOverrides(claudeDir: string): Promise<Record<string, string>>
 {
 	const parsed = ClaudeSettingsSchema.safeParse(await readJson(join(claudeDir, "settings.json")));
@@ -272,23 +238,15 @@ export async function readInstalledPlugins(claudeDir: string): Promise<
 	}[]
 >
 {
-	const parsed = InstalledPluginsSchema.safeParse(
-		await readJson(join(claudeDir, "plugins", "installed_plugins.json")),
-	);
-	if (!parsed.success) return [];
-	return Object.entries(parsed.data.plugins)
-		.flatMap(([id, installs]) =>
+	return [...(await readPluginInstalls(claudeDir))]
+		.map(([id, {installPath}]) =>
 		{
-			const install = installs[0];
-			if (install === undefined) return [];
 			const at = id.indexOf("@");
-			return [
-				{
-					id,
-					name: at === -1 ? id : id.slice(0, at),
-					installPath: install.installPath,
-				},
-			];
+			return {
+				id,
+				name: at === -1 ? id : id.slice(0, at),
+				installPath,
+			};
 		})
 		.toSorted((a, b) => a.id.localeCompare(b.id));
 }
@@ -381,9 +339,7 @@ async function readSkillContent(dir: string): Promise<string>
 
 function skillFrontmatter(content: string): SkillFrontmatter
 {
-	const raw = parseSkillFrontmatter(content);
-	const parsed = raw === null ? undefined : SkillFrontmatterSchema.safeParse(raw);
-	return parsed?.success === true ? parsed.data : {};
+	return SkillFrontmatterSchema.parse(parseSkillFrontmatter(content) ?? {});
 }
 
 /** Whether a user can `/invoke` the skill, its description in the "/" menu, and its `argument-hint` if any. */
