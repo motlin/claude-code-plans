@@ -450,6 +450,13 @@ function DiffStats({additions, deletions}: {additions: number; deletions: number
 	);
 }
 
+/** Upstream `Xs`: the old basename alone when the rename stays in one directory, else the full old path. */
+function renamedFromLabel(path: string, prevPath: string): string
+{
+	const previous = splitPath(prevPath);
+	return previous.dir === splitPath(path).dir ? previous.name : prevPath;
+}
+
 /** Upstream's 32px Changes file header: chevron, name, dir, "Renamed from", +a −r, hover "Open file". */
 export function DiffFileHeader(props: DiffFileHeaderProps)
 {
@@ -534,7 +541,7 @@ function DiffFileHeaderRow({
 					<span className="flex min-w-0 shrink-[9999] items-baseline gap-1 overflow-hidden whitespace-nowrap text-body text-ink-muted">
 						<span className="min-w-0 truncate">Renamed from </span>
 						<span className="min-w-0 truncate" title={prevPath}>
-							{prevPath}
+							{renamedFromLabel(path, prevPath)}
 						</span>
 					</span>
 				)}

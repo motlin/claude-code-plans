@@ -2215,11 +2215,42 @@ describe("DiffFileHeader notes and ink (upstream c44d00c7f Bs/Vs/xs/Ss/Js)", () 
 		);
 
 		expect([...button.children].slice(3).map((child) => child.textContent)).toStrictEqual([
-			"Renamed from src/old.png",
+			"Renamed from old.png",
 			"New file",
 			"Binary file",
 			"Made executable",
 			"+11 added, 0 removed",
+		]);
+	});
+
+	it("shows Renamed from as the basename within one directory and the full path across directories", () =>
+	{
+		const renamedFrom = (path: string, prevPath: string) =>
+		{
+			const {button} = renderHeader(
+				{
+					path,
+					prevPath,
+				},
+			);
+			const wrapper = button.children[3];
+			const found = [wrapper?.textContent, wrapper?.lastElementChild?.getAttribute("title")];
+			cleanup();
+			return found;
+		};
+
+		expect([
+			renamedFrom("src/a.png", "src/old.png"),
+			renamedFrom("a.png", "old.png"),
+			renamedFrom("src/a.png", "lib/old.png"),
+			renamedFrom("src/a.png", "src/lib/old.png"),
+			renamedFrom("src/a.png", "old.png"),
+		]).toStrictEqual([
+			["Renamed from old.png", "src/old.png"],
+			["Renamed from old.png", "old.png"],
+			["Renamed from lib/old.png", "lib/old.png"],
+			["Renamed from src/lib/old.png", "src/lib/old.png"],
+			["Renamed from old.png", "old.png"],
 		]);
 	});
 
