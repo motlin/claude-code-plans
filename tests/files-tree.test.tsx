@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, createEvent, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {type ComponentProps, type ComponentType, type ReactNode, useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
@@ -785,7 +785,7 @@ describe("FilesTree keyboard and pointer", () =>
 		]);
 	});
 
-	it("drags a row as file context, attaching what its Attach as context item does", async () =>
+	it("drags a row as file context, attaching what its Attach as context item does, and refuses OS files", async () =>
 	{
 		responses.set(
 			key("", ""),
@@ -825,14 +825,50 @@ describe("FilesTree keyboard and pointer", () =>
 			);
 			dropFileContext();
 		}
+		const tree = screen.getByRole("tree");
+		const dragOverTree = (create: typeof createEvent.dragOver, types: string[]) =>
+		{
+			const event = create(
+				tree,
+				{
+					dataTransfer:
+					{
+						types,
+						dropEffect: "copy",
+					},
+				},
+			) as DragEvent;
+			fireEvent(tree, event);
+			return {
+				prevented: event.defaultPrevented,
+				dropEffect: event.dataTransfer?.dropEffect,
+			};
+		};
 		expect(
 			{
 				draggable: rows.map((row) => row.getAttribute("draggable")),
 				data: setData.mock.calls,
 				attached: onAttachContext.mock.calls,
+				osFiles: [createEvent.dragEnter, createEvent.dragOver].map((create) => dragOverTree(create, ["Files"])),
+				otherDrag: dragOverTree(createEvent.dragOver, ["text/plain"]),
 			},
 		).toStrictEqual(
 			{
+				osFiles: [
+					{
+						prevented: true,
+						dropEffect: "none",
+					},
+					{
+						prevented: true,
+						dropEffect: "none",
+					},
+				],
+				otherDrag:
+				{
+					prevented: false,
+					dropEffect: "copy",
+				},
 				draggable: ["true", "true", "false"],
 				data: [
 					["application/x-claude-file-context", "1"],

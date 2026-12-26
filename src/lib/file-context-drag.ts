@@ -27,6 +27,13 @@ interface FileContextDragOver
 	dataTransfer: Pick<DataTransfer, "types">;
 }
 
+interface FileDrag
+{
+	dataTransfer: Pick<DataTransfer, "types" | "dropEffect">;
+	preventDefault: () => void;
+	stopPropagation: () => void;
+}
+
 let current: FileContextDrag | null = null;
 
 function clearFileContextDrag(): void
@@ -75,4 +82,13 @@ export function dropFileContext(): void
 	const dropped = current;
 	clearFileContextDrag();
 	dropped?.attach();
+}
+
+/** Refuses OS files, so a drop here neither opens them in the browser nor reaches a drop target around it. */
+export function refuseFileDrag(event: FileDrag): void
+{
+	if (!event.dataTransfer.types.includes("Files")) return;
+	event.preventDefault();
+	event.stopPropagation();
+	event.dataTransfer.dropEffect = "none";
 }

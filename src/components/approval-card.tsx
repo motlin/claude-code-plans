@@ -1,7 +1,8 @@
-import {type DragEvent, type KeyboardEvent, type ReactNode, type Ref, useCallback, useRef, useState} from "react";
+import {type KeyboardEvent, type ReactNode, type Ref, useCallback, useRef, useState} from "react";
 
 import {useApprovalConversationCap} from "../hooks/use-approval-conversation-cap";
 import type {HerdrRefusalFallbackDialog, RefusalFallbackChoice} from "../lib/api/herdr";
+import {refuseFileDrag} from "../lib/file-context-drag";
 import type {ElicitationFocus} from "../lib/herdr/elicitation-keys";
 import {ApprovalActionButton} from "./approval-action-button";
 import {ApprovalCardHeader} from "./approval-card-header";
@@ -80,15 +81,6 @@ function onApprovalRootKeyDown(event: KeyboardEvent<HTMLDivElement>)
 	event.preventDefault();
 	event.stopPropagation();
 	primary.focus();
-}
-
-/** Upstream swallows file drags on the card so a drop never reaches the composer's attach target. */
-function swallowFileDrag(event: DragEvent<HTMLDivElement>)
-{
-	if (!event.dataTransfer.types.includes("Files")) return;
-	event.preventDefault();
-	event.stopPropagation();
-	event.dataTransfer.dropEffect = "none";
 }
 
 /**
@@ -299,10 +291,10 @@ export function ApprovalCardShell({
 					}
 					if (roam) onApprovalRootKeyDown(event);
 				}}
-				onDragEnter={swallowFileDrag}
-				onDragOver={swallowFileDrag}
-				onDragLeave={swallowFileDrag}
-				onDrop={swallowFileDrag}
+				onDragEnter={refuseFileDrag}
+				onDragOver={refuseFileDrag}
+				onDragLeave={refuseFileDrag}
+				onDrop={refuseFileDrag}
 				onClick={(event) =>
 				{
 					event.stopPropagation();

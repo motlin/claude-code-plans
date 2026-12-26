@@ -16,7 +16,7 @@ import {useDebouncedValue} from "../../hooks/use-debounced-value";
 import {useFileColumnResize} from "../../hooks/use-file-column-resize";
 import {type SessionFilesResponse, sessionFilesQueryOptions} from "../../lib/api/session-files";
 import type {AttachContextHandler} from "../../lib/context-attach";
-import {startFileContextDrag} from "../../lib/file-context-drag";
+import {refuseFileDrag, startFileContextDrag} from "../../lib/file-context-drag";
 import {CONTENT_SEARCH_MESSAGES, parseContentSearchQuery} from "../../lib/files-content-search";
 import {FileTypeIcon} from "../file-type-icon";
 import {useFileColumnOnRight} from "./file-column-side";
@@ -539,6 +539,8 @@ export function FilesTree({
 						aria-label="Project files"
 						tabIndex={0}
 						onKeyDown={handleTreeKeyDown}
+						onDragEnter={refuseFileDrag}
+						onDragOver={refuseFileDrag}
 						onScroll={(event) =>
 						{
 							setScrollTop(event.currentTarget.scrollTop);
