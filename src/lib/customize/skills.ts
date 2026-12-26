@@ -268,20 +268,21 @@ export interface ListSkillsOptions
 	projects: readonly SkillProjectSource[];
 	/** Defaults to ~/.claude. */
 	claudeDir?: string;
-	/** The plugins whose skills to list. Defaults to every installed one. */
-	plugins?: readonly InstalledPlugin[];
+	/** The session folder whose settings also turn plugins on or off; without one, only the user settings count. */
+	cwd?: string | undefined;
 }
 
 /**
  * One inventory of every skill Claude Code can load: personal
  * (~/.claude/skills), project (<cwd>/.claude/skills) and installed-plugin
  * skills. `enabled` is false when settings.skillOverrides maps the skill's
- * invocation name (`name`, or `plugin:name` for plugin skills) to "off".
+ * invocation name (`name`, or `plugin:name` for plugin skills) to "off", or
+ * when the skill's plugin is off.
  */
 export async function listSkills({
 	projects,
 	claudeDir = join(homedir(), ".claude"),
-	plugins,
+	cwd,
 }: ListSkillsOptions): Promise<SkillSummary[]>
 {
 	const {skillOverrides} = await readSettingsByKey(join(claudeDir, "settings.json"));
@@ -292,6 +293,7 @@ export async function listSkills({
 		idPrefix: string,
 		sourceLabel: string,
 		overrideKey: string,
+		pluginOn: boolean,
 	): SkillSummary => (
 	{
 		id: `${idPrefix}${skill.name}`,
@@ -301,14 +303,14 @@ export async function listSkills({
 		sourceLabel,
 		dir: skill.dir,
 		mtime: skill.mtime,
-		enabled: skillOverrides[overrideKey] !== "off",
+		enabled: pluginOn && skillOverrides[overrideKey] !== "off",
 	});
 
 	const result: SkillSummary[] = [];
 
 	for (const skill of await scanSkillsDir(join(claudeDir, "skills")))
 	{
-		result.push(toSummary(skill, "personal", "personal:", "Personal", skill.name));
+		result.push(toSummary(skill, "personal", "personal:", "Personal", skill.name, true));
 	}
 
 	for (const project of projects)
@@ -316,16 +318,24 @@ export async function listSkills({
 		const label = basename(project.projectPath);
 		for (const skill of await scanSkillsDir(join(project.projectPath, ".claude", "skills")))
 		{
-			result.push(toSummary(skill, "project", `project:${project.id}:`, label, skill.name));
+			result.push(toSummary(skill, "project", `project:${project.id}:`, label, skill.name, true));
 		}
 	}
 
-	for (const plugin of plugins ?? (await readInstalledPlugins(claudeDir)))
+	const enabledInstalls = await readEnabledPluginInstalls(claudeDir, cwd);
+	for (const plugin of await readInstalledPlugins(claudeDir))
 	{
 		for (const skill of await scanSkillsDir(join(plugin.installPath, "skills")))
 		{
 			result.push(
-				toSummary(skill, "plugin", `plugin:${plugin.id}:`, plugin.name, `${plugin.name}:${skill.name}`),
+				toSummary(
+					skill,
+					"plugin",
+					`plugin:${plugin.id}:`,
+					plugin.name,
+					`${plugin.name}:${skill.name}`,
+					enabledInstalls.has(plugin.id),
+				),
 			);
 		}
 	}

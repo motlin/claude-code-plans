@@ -1,16 +1,11 @@
 import {useQuery} from "@tanstack/react-query";
 import {Bot, Link, Plug, Puzzle, Scroll, SquareSlash} from "lucide-react";
 import type {ReactNode} from "react";
-import
-{
-	customizeSettingsTogglesQueryOptions,
-	isPluginEnabled,
-	type PluginDetail,
-	type PluginHookRow,
-} from "../../lib/api/customize";
+import {customizeSettingsTogglesQueryOptions, type PluginDetail, type PluginHookRow} from "../../lib/api/customize";
 import type {PluginInfoData} from "../../lib/api/plugins";
 import {writeClipboardText} from "../../lib/clipboard";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
+import {isPluginEnabled} from "../../lib/plugin-enabled";
 import {PluginVersion} from "../plugin-version";
 import {useToast} from "../toast-context";
 import {ScopeBadge} from "./connectors-table";

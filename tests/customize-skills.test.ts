@@ -165,6 +165,14 @@ describe("listSkills", () =>
 			"---\nname: lint\ndescription: Lint code\nversion: 0.2.0\n---\n",
 		);
 		writeSkill(join(pluginPath, "skills", "format"), "---\nname: format\ndescription: Format code\n---\n");
+		// Plugins that enabledPlugins turns off, sets to a non-boolean, or does not name.
+		for (const plugin of ["off", "odd", "unlisted"])
+		{
+			writeSkill(
+				join(root, "plugin-cache", plugin, "skills", "example"),
+				"---\nname: example\ndescription: Example\n---\n",
+			);
+		}
 		mkdirSync(
 			join(claudeDir, "plugins"),
 			{
@@ -201,6 +209,17 @@ describe("listSkills", () =>
 								futureInstallKey: "example",
 							},
 						],
+						...Object.fromEntries(
+							["off", "odd", "unlisted"].map((plugin) => [
+								`${plugin}@market`,
+								[
+									{
+										installPath: join(root, "plugin-cache", plugin),
+										version: "1.0.0",
+									},
+								],
+							]),
+						),
 					},
 				},
 			),
@@ -218,7 +237,9 @@ describe("listSkills", () =>
 					},
 					enabledPlugins:
 					{
-						"tools@market": "example",
+						"tools@market": true,
+						"off@market": false,
+						"odd@market": "example",
 					},
 				},
 			),
@@ -303,6 +324,26 @@ describe("listSkills", () =>
 				enabled: true,
 			},
 			{
+				id: "plugin:odd@market:example",
+				name: "example",
+				description: "Example",
+				source: "plugin",
+				sourceLabel: "odd",
+				dir: join(root, "plugin-cache", "odd", "skills", "example"),
+				mtime,
+				enabled: false,
+			},
+			{
+				id: "plugin:off@market:example",
+				name: "example",
+				description: "Example",
+				source: "plugin",
+				sourceLabel: "off",
+				dir: join(root, "plugin-cache", "off", "skills", "example"),
+				mtime,
+				enabled: false,
+			},
+			{
 				id: "plugin:tools@market:format",
 				name: "format",
 				description: "Format code",
@@ -321,6 +362,16 @@ describe("listSkills", () =>
 				dir: join(pluginPath, "skills", "lint"),
 				mtime,
 				enabled: true,
+			},
+			{
+				id: "plugin:unlisted@market:example",
+				name: "example",
+				description: "Example",
+				source: "plugin",
+				sourceLabel: "unlisted",
+				dir: join(root, "plugin-cache", "unlisted", "skills", "example"),
+				mtime,
+				enabled: false,
 			},
 		]);
 		expect(SkillListResponse.parse(skills)).toStrictEqual(skills);

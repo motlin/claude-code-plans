@@ -113,7 +113,7 @@ export async function listSlashCommands({
 							},
 						],
 			claudeDir,
-			plugins,
+			cwd,
 		},
 	);
 

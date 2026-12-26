@@ -319,12 +319,6 @@ export function isSkillEnabled(state: SettingsToggleState, name: string): boolea
 	return state.skillOverrides[name] !== "off";
 }
 
-/** Plugins absent from enabledPlugins are enabled. */
-export function isPluginEnabled(state: SettingsToggleState, id: string): boolean
-{
-	return state.enabledPlugins[id] !== false;
-}
-
 /** The state a toggle produces, mirroring the server write for optimistic UI. */
 function applyToggleToState(state: SettingsToggleState, toggle: SettingsToggle): SettingsToggleState
 {

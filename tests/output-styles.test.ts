@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 
 import {outputStyleItems, outputStyleOptions} from "../src/lib/output-style-options";
-import {enabledPlugins, listOutputStyles} from "../src/lib/output-styles";
+import {enabledPlugins, handleOutputStylesGet, listOutputStyles} from "../src/lib/output-styles";
 
 let root: string;
 
@@ -111,7 +111,7 @@ describe("listOutputStyles", () =>
 
 describe("enabledPlugins", () =>
 {
-	it("returns the names and install paths of the plugins settings.json enables", async () =>
+	it("returns the plugins settings.json enables, and a session's project settings override it", async () =>
 	{
 		const claudeDir = join(root, "claude");
 		await put(
@@ -123,7 +123,7 @@ describe("enabledPlugins", () =>
 					{
 						"on@market": [
 							{
-								installPath: "/plugins/on",
+								installPath: join(root, "on"),
 								version: "1.0.0",
 							},
 						],
@@ -135,13 +135,13 @@ describe("enabledPlugins", () =>
 						],
 						"off@market": [
 							{
-								installPath: "/plugins/off",
+								installPath: join(root, "off"),
 								version: "1.0.0",
 							},
 						],
 						"unlisted@market": [
 							{
-								installPath: "/plugins/unlisted",
+								installPath: join(root, "unlisted"),
 								version: "1.0.0",
 							},
 						],
@@ -174,11 +174,53 @@ describe("enabledPlugins", () =>
 		expect(await enabledPlugins(claudeDir)).toStrictEqual([
 			{
 				name: "on",
-				dir: "/plugins/on",
+				dir: join(root, "on"),
 			},
 			{
 				name: "manifest-name",
 				dir: join(root, "renamed"),
+			},
+		]);
+
+		for (const plugin of ["on", "renamed", "off", "unlisted"])
+		{
+			await put(join(root, plugin, "output-styles", "example.md"), "Example.\n");
+		}
+		const projectDir = join(root, "project");
+		await put(
+			join(projectDir, ".claude", "settings.json"),
+			JSON.stringify(
+				{
+					enabledPlugins:
+					{
+						"on@market": false,
+						"off@market": true,
+						"renamed@market": false,
+					},
+				},
+			),
+		);
+		await put(
+			join(projectDir, ".claude", "settings.local.json"),
+			JSON.stringify(
+				{
+					enabledPlugins:
+					{
+						"renamed@market": true,
+					},
+				},
+			),
+		);
+		const styles = async (query: string) =>
+			(await handleOutputStylesGet(new Request(`http://localhost/api/output-styles${query}`), claudeDir)).json();
+		expect([await styles(""), await styles(`?cwd=${encodeURIComponent(projectDir)}`)]).toStrictEqual([
+			{
+				builtIns: ["Explanatory", "Learning"],
+				customs: ["on:example", "manifest-name:example"],
+			},
+			{
+				builtIns: ["Explanatory", "Learning"],
+				customs: ["manifest-name:example", "off:example"],
 			},
 		]);
 	});

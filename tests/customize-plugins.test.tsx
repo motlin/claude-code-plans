@@ -21,6 +21,7 @@ import {commandRows} from "../src/components/customize/skills-view";
 import {ToastProvider} from "../src/components/toast";
 import type {PluginDetail} from "../src/lib/api/customize";
 import {readPluginDetail} from "../src/lib/customize/plugins";
+import {isPluginEnabled} from "../src/lib/plugin-enabled";
 import {listPlugins} from "../src/lib/plugins";
 import {redirectLegacyCommand} from "../src/routes/command.$source.$filename";
 import {redirectLegacyPluginFile} from "../src/routes/plugin.$id.$type.$";
@@ -307,6 +308,30 @@ describe("readPluginDetail", () =>
 				homepage: "https://loose.example.com",
 			},
 		);
+	});
+});
+
+describe("isPluginEnabled", () =>
+{
+	it("counts only a plugin that enabledPlugins sets to true as on", () =>
+	{
+		const state =
+		{
+			mtimeMs: null,
+			skillOverrides: {},
+			enabledPlugins:
+			{
+				"on@market": true,
+				"off@market": false,
+			},
+		};
+		expect(
+			["on@market", "off@market", "unlisted@market"].map((id) => [id, isPluginEnabled(state, id)]),
+		).toStrictEqual([
+			["on@market", true],
+			["off@market", false],
+			["unlisted@market", false],
+		]);
 	});
 });
 

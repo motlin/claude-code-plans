@@ -20,6 +20,7 @@ import
 } from "./mcp-tool-permissions";
 import {readJson} from "../read-json";
 import {readSettingsByKey, type SettingsByKey} from "../settings-by-key";
+import {isPluginEnabled} from "../plugin-enabled";
 import {readInstalledPlugins} from "./skills";
 
 type McpServers = z.infer<typeof McpServersSchema>;
@@ -269,7 +270,7 @@ async function pluginServers(
 	offIn: ReadonlyMap<string, readonly string[]>,
 ): Promise<McpServerSummary[]>
 {
-	const enabled = settings.enabledPlugins[plugin.id] === true;
+	const enabled = isPluginEnabled(settings, plugin.id);
 	return sortedEntries(await readPluginServers(plugin.installPath)).map(([name, entry]) =>
 	{
 		const key = pluginServerKey(plugin.id, name);

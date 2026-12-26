@@ -6,6 +6,7 @@ import {toLenient} from "./lenient-schema";
 import {extractTitle} from "./markdown-utils.server.js";
 import {resolveProjectName} from "./memory.js";
 import {nonEmpty} from "./non-empty";
+import {isPluginEnabled} from "./plugin-enabled";
 import {readJson, warnOnce} from "./read-json";
 import {PluginInstallSchema} from "./schemas";
 import {readSettingsByKey} from "./settings-by-key";
@@ -294,10 +295,21 @@ export async function readEnabledPluginInstalls(claudeDir: string, cwd?: string)
 			? []
 			: [join(cwd, ".claude", "settings.json"), join(cwd, ".claude", "settings.local.json")]),
 	];
-	const enabled = new Map(
-		(await Promise.all(paths.map(readSettingsByKey))).flatMap(({enabledPlugins}) => Object.entries(enabledPlugins)),
+	const enabledPlugins = Object.fromEntries(
+		(await Promise.all(paths.map(readSettingsByKey))).flatMap((settings) =>
+			Object.entries(settings.enabledPlugins),
+		),
 	);
-	return new Map([...(await readPluginInstalls(claudeDir))].filter(([id]) => enabled.get(id) === true));
+	return new Map(
+		[...(await readPluginInstalls(claudeDir))].filter(([id]) =>
+			isPluginEnabled(
+				{
+					enabledPlugins,
+				},
+				id,
+			),
+		),
+	);
 }
 
 async function readPluginJson(installPath: string): Promise<z.infer<typeof PluginJsonSchema>>

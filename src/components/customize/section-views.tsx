@@ -6,10 +6,10 @@ import
 	customizeMcpServersQueryOptions,
 	customizeSettingsTogglesQueryOptions,
 	customizeSkillsQueryOptions,
-	isPluginEnabled,
 } from "../../lib/api/customize";
 import {groupPluginsByMarketplace, pluginsQueryOptions, userCommandsQueryOptions} from "../../lib/api/plugins";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
+import {isPluginEnabled} from "../../lib/plugin-enabled";
 import {PluginVersion} from "../plugin-version";
 import {ConnectorsTable, ScopeBadge} from "./connectors-table";
 import {CustomizeDiscover} from "./customize-discover";

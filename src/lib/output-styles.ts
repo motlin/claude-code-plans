@@ -66,11 +66,11 @@ export async function listOutputStyles(
 	};
 }
 
-/** Names and install paths of the plugins that settings.json `enabledPlugins` turns on. */
-export async function enabledPlugins(claudeDir: string): Promise<EnabledPlugin[]>
+/** Names and install paths of the plugins Claude Code loads, for a session in `projectDir` when given. */
+export async function enabledPlugins(claudeDir: string, projectDir?: string): Promise<EnabledPlugin[]>
 {
 	return Promise.all(
-		[...(await readEnabledPluginInstalls(claudeDir))].map(async ([id, {installPath}]) => (
+		[...(await readEnabledPluginInstalls(claudeDir, projectDir))].map(async ([id, {installPath}]) => (
 		{
 			name: await readPluginName(id, installPath),
 			dir: installPath,
@@ -86,7 +86,7 @@ export async function handleOutputStylesGet(
 {
 	const cwd = new URL(request.url).searchParams.get("cwd");
 	const projectDir = cwd !== null && isAbsolute(cwd) ? cwd : undefined;
-	const styles = await listOutputStyles(claudeDir, await enabledPlugins(claudeDir), projectDir);
+	const styles = await listOutputStyles(claudeDir, await enabledPlugins(claudeDir, projectDir), projectDir);
 	return Response.json(
 		styles,
 		{

@@ -1,7 +1,8 @@
 import {useQuery} from "@tanstack/react-query";
 import {Ellipsis} from "lucide-react";
-import {customizeSettingsTogglesQueryOptions, isPluginEnabled} from "../../lib/api/customize";
+import {customizeSettingsTogglesQueryOptions} from "../../lib/api/customize";
 import {writeClipboardText} from "../../lib/clipboard";
+import {isPluginEnabled} from "../../lib/plugin-enabled";
 import {useToast} from "../toast-context";
 import {Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
 import {CUSTOMIZE_SCROLL_MARGIN_CLASS} from "./list-row";
