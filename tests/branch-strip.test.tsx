@@ -7,7 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {BranchStrip} from "../src/components/branch-strip";
 import {type BranchStripSession, branchStripVisible, middleTruncate} from "../src/components/branch-strip-model";
 import {ToastProvider} from "../src/components/toast";
-import {sessionOpenInQueryOptions} from "../src/lib/api/sessions";
+import {sessionDetailQueryOptions, sessionOpenInQueryOptions} from "../src/lib/api/sessions";
 import {installFrameQueue, stubReducedMotion} from "./helpers/frame-queue";
 
 let stripWidth = 800;
@@ -75,6 +75,7 @@ function renderStrip(
 	statusline: Record<string, unknown> | null = STATUSLINE,
 ): RenderResult &
 {
+	queryClient: QueryClient;
 	setStatusline: (next: Record<string, unknown>) => void;
 }
 {
@@ -112,6 +113,7 @@ function renderStrip(
 	const view = render(tree(statusline));
 	return {
 		...view,
+		queryClient,
 		setStatusline: (next) =>
 		{
 			view.rerender(tree(next));
@@ -533,6 +535,146 @@ describe("BranchStrip", () =>
 				links: [],
 				project: null,
 				branch: null,
+			},
+		);
+	});
+
+	it("shows why gh can't report PRs, and checks gh again when that popover opens", async () =>
+	{
+		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(Response.json(null)));
+		vi.stubGlobal("fetch", fetchMock);
+		const names = (fields: Partial<BranchStripSession>) =>
+		{
+			const view = renderStrip(
+				{
+					...SESSION,
+					githubRemote: true,
+					...fields,
+				},
+			);
+			const found = view.queryAllByRole(
+				"button",
+				{
+					name: /GitHub CLI/,
+				},
+			);
+			cleanup();
+			return found.map((button) => button.textContent);
+		};
+		const open = async (ghStatus: "missing" | "auth") =>
+		{
+			fetchMock.mockClear();
+			const view = renderStrip(
+				{
+					...SESSION,
+					githubRemote: true,
+					ghStatus,
+				},
+			);
+			const trigger = view.getByRole(
+				"button",
+				{
+					name: /GitHub CLI/,
+				},
+			);
+			await act(async () =>
+			{
+				fireEvent.click(trigger);
+				// Base UI focuses the popup on the next frame.
+				await new Promise((resolve) =>
+				{
+					requestAnimationFrame(resolve);
+				});
+			});
+			await act(async () =>
+			{
+				await new Promise((resolve) =>
+				{
+					requestAnimationFrame(resolve);
+				});
+			});
+			const popup = screen.getByRole("dialog");
+			const link = popup.querySelector("a");
+			const shape =
+			{
+				trigger: trigger.textContent,
+				triggerClasses: trigger.className.endsWith(
+					" shrink-0 text-muted hover:text-secondary @max-[699px]/branch-row:hidden",
+				),
+				// Tailwind emits text-primary after text-muted, so the variant's own ink would win.
+				primaryInk: trigger.classList.contains("text-primary"),
+				container: strip(view)?.classList.contains("@container/branch-row"),
+				title: popup.querySelector("h2")?.textContent,
+				width: popup.classList.contains("w-72"),
+				focused: document.activeElement === popup,
+				offset: popup.parentElement?.getAttribute("data-side-offset"),
+				command: popup.querySelector("code")?.textContent,
+				buttons: [...popup.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+				link: link && [link.textContent, link.href, link.target],
+				requests: fetchMock.mock.calls.map(([input]) => input),
+				detail: view.queryClient.getQueryData(sessionDetailQueryOptions("session-1").queryKey),
+			};
+			cleanup();
+			return shape;
+		};
+		const shared =
+		{
+			triggerClasses: true,
+			primaryInk: false,
+			container: true,
+			width: true,
+			focused: true,
+			offset: "8",
+			requests: ["/api/sessions/session-1?refreshGh=1"],
+			detail: null,
+		};
+		expect(
+			{
+				ok: names(
+					{
+						ghStatus: "ok",
+					},
+				),
+				unknown: names({}),
+				withPr: names(
+					{
+						ghStatus: "auth",
+						pr: EXAMPLE_PR,
+					},
+				),
+				noGithubRemote: names(
+					{
+						ghStatus: "auth",
+						githubRemote: false,
+					},
+				),
+				auth: await open("auth"),
+				missing: await open("missing"),
+			},
+		).toStrictEqual(
+			{
+				ok: [],
+				unknown: [],
+				withPr: [],
+				noGithubRemote: [],
+				auth:
+				{
+					...shared,
+					trigger: "GitHub CLI signed out",
+					title: "Sign in to the GitHub CLI to see existing pull requests, CI status, and auto-fix for this branch.",
+					command: "gh auth login",
+					buttons: ["Copy command"],
+					link: null,
+				},
+				missing:
+				{
+					...shared,
+					trigger: "GitHub CLI unavailable",
+					title: "Set up the GitHub CLI to see existing pull requests, CI status, and auto-fix for this branch.",
+					command: undefined,
+					buttons: [],
+					link: ["Install GitHub CLI", "https://cli.github.com/", "_blank"],
+				},
 			},
 		);
 	});

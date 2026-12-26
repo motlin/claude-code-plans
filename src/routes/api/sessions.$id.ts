@@ -1,5 +1,5 @@
 import {createFileRoute} from "@tanstack/react-router";
-import {ownRepositoryPr, readOriginRepoName} from "../../lib/session-own-pr";
+import {ownRepositoryPr, readOriginGitHubUrl, readOriginRepoName} from "../../lib/session-own-pr";
 import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
 import {SessionDetailResponse} from "../../lib/api/sessions";
 import {secondaryAiTitle} from "../../lib/ai-title";
@@ -262,6 +262,8 @@ export const Route = createFileRoute("/api/sessions/$id")(
 						if (prStatus !== null) detail.prStatus = prStatus;
 						const currentGhStatus = ghStatus();
 						if (currentGhStatus !== null) detail.ghStatus = currentGhStatus;
+						const directory = sessionMeta?.cwd ?? projectPath;
+						if (directory !== null && readOriginGitHubUrl(directory) !== null) detail.githubRemote = true;
 
 						const planFilename = getPlanFilenameForSession(index, id);
 						if (planFilename !== null) detail.planFilename = planFilename;

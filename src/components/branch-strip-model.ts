@@ -3,7 +3,7 @@ import type {SessionDetailData} from "../lib/api/sessions";
 /** The session fields the strip reads. */
 export type BranchStripSession = Pick<
 	SessionDetailData,
-	"projectName" | "projectPath" | "cwd" | "gitBranch" | "pr" | "prStatus"
+	"projectName" | "projectPath" | "cwd" | "gitBranch" | "pr" | "prStatus" | "ghStatus" | "githubRemote"
 >;
 
 /** `feature/abc…xyz`: keeps the start and end of a name longer than `max` characters. */

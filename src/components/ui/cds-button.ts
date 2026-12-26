@@ -183,7 +183,10 @@ export function cdsButtonPaintLayerClass(variant: CdsButtonVariant): string
 export const CDS_BUTTON_SHORTCUT_CLASS =
 	"pointer-coarse:hidden ms-1 me-[calc((var(--cds-h-control)-1em-6px)/2-min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md))))]";
 
-/** The `CdsButton` root: upstream `kl` at a size, in the variant's ink, square when icon-only, then the caller's classes. */
+/**
+ * The `CdsButton` root: upstream `kl` at a size, in the variant's ink, square when icon-only, then the caller's classes.
+ * A caller's `text-muted` replaces the variant's `text-primary`, as upstream's tailwind-merged className does.
+ */
 export function cdsButtonRootClass(
 	variant: CdsButtonVariant,
 	size: CdsButtonSize,
@@ -191,10 +194,12 @@ export function cdsButtonRootClass(
 	className: string | undefined,
 ): string
 {
+	const ink = CDS_BUTTON_INK[variant];
+	const muted = className?.split(" ").includes("text-muted") === true;
 	return [
 		CDS_BUTTON_ROOT,
 		CDS_BUTTON_SIZES[size],
-		CDS_BUTTON_INK[variant],
+		muted ? ink.replace("text-primary ", "") : ink,
 		iconOnly ? CDS_BUTTON_ICON_ONLY : "",
 		className ?? "",
 	]

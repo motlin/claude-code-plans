@@ -85,6 +85,14 @@ beforeEach(() =>
 			recursive: true,
 		},
 	);
+	const checkout = join(state.home, "projects", "workflowy");
+	mkdirSync(
+		join(checkout, ".git"),
+		{
+			recursive: true,
+		},
+	);
+	writeFileSync(join(checkout, ".git", "config"), '[remote "origin"]\n\turl = git@github.com:alice/workflowy.git\n');
 	writeFileSync(
 		join(projectDir, `${sessionId}.jsonl`),
 		JSON.stringify(
@@ -92,7 +100,7 @@ beforeEach(() =>
 				type: "user",
 				uuid: "u1",
 				sessionId,
-				cwd: "/Users/alice/projects/workflowy",
+				cwd: checkout,
 				timestamp: "2026-10-31T12:00:00.000Z",
 				message:
 				{
@@ -162,6 +170,7 @@ describe("GET /api/sessions/$id during the first index build", () =>
 			title: string;
 			projectId: string;
 			ghStatus: string;
+			githubRemote: boolean;
 		}
 		const body = (await getDetail(sessionId, true)) as Detail | null;
 		const rechecked = (await get(Route, sessionId, "?refreshGh=1")) as Detail | null;
@@ -174,6 +183,7 @@ describe("GET /api/sessions/$id during the first index build", () =>
 						title: body.title,
 						projectId: body.projectId,
 						ghStatus: body.ghStatus,
+						githubRemote: body.githubRemote,
 						recheckedGhStatus: rechecked?.ghStatus,
 					},
 		).toStrictEqual(
@@ -181,6 +191,7 @@ describe("GET /api/sessions/$id during the first index build", () =>
 				title: "Fix the flaky sync test",
 				projectId,
 				ghStatus: "auth",
+				githubRemote: true,
 				recheckedGhStatus: "ok",
 			},
 		);

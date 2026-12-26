@@ -181,6 +181,8 @@ export const SessionDetailResponse = z
 			prStatus: PrStatusSchema.optional(),
 			/** Whether `gh` is missing or signed out on the server; absent until a `gh` call has shown which. */
 			ghStatus: GhStatusSchema.optional(),
+			/** True when the `origin` remote of the session's directory is on GitHub; absent otherwise. */
+			githubRemote: z.boolean().optional(),
 			/** The plan file linked to this session through `plan_sessions`. */
 			planFilename: z.string().optional(),
 			costState: SessionCostStateSchema.optional(),
@@ -728,6 +730,13 @@ export const sessionDetailQueryOptions = (id: string) =>
 			gcTime: Infinity,
 		},
 	);
+
+/** Has the server check `gh` again, and shows the session with the answer. */
+export async function refreshGhStatus(queryClient: QueryClient, id: string): Promise<void>
+{
+	const detail = await apiFetch(`/api/sessions/${encodeURIComponent(id)}?refreshGh=1`, SessionDetailResponse);
+	queryClient.setQueryData(sessionDetailQueryOptions(id).queryKey, detail);
+}
 
 export const sessionOpenInQueryOptions = (id: string) =>
 	queryOptions(

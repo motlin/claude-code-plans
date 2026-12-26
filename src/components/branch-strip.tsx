@@ -22,6 +22,7 @@ import
 	pullRequestSummary,
 } from "./branch-strip-model";
 import {AnimatedDiffStat} from "./diff-stat";
+import {GithubCliStatus} from "./github-cli-status";
 import {isRecord} from "../lib/narrow";
 import {prGlyph} from "../lib/pr-status";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
@@ -274,7 +275,7 @@ export function BranchStrip({
 					data-pull-request-strip={pr === null ? undefined : ""}
 					className={
 						pr === null
-							? "mb-2 flex min-h-10 min-w-0 items-center gap-1 rounded-r7 bg-alpha-1 p-2 text-[13px]"
+							? "@container/branch-row mb-2 flex min-h-10 min-w-0 items-center gap-1 rounded-r7 bg-alpha-1 p-2 text-[13px]"
 							: "flex min-h-10 min-w-0 items-center gap-[5px] rounded-r7 bg-alpha-1 p-2 text-body text-secondary"
 					}
 					style={
@@ -308,6 +309,12 @@ export function BranchStrip({
 								</span>
 							)}
 							{counts !== null && <DiffStatButton sessionId={sessionId} {...counts} />}
+							<span aria-hidden className="flex-1" />
+							{session.githubRemote === true &&
+								session.ghStatus !== undefined &&
+								session.ghStatus !== "ok" && (
+									<GithubCliStatus sessionId={sessionId} status={session.ghStatus} />
+								)}
 						</>
 					) : (
 						<PullRequestStripContent sessionId={sessionId} session={session} pr={pr} />
@@ -318,7 +325,7 @@ export function BranchStrip({
 						title="Dismiss"
 						className={
 							pr === null
-								? `${GHOST_BUTTON} ml-auto`
+								? GHOST_BUTTON
 								: "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 p-0 text-secondary transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus"
 						}
 						style={
