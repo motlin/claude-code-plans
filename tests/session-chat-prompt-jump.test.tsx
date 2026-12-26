@@ -24,15 +24,51 @@ const FLASH_CLASS =
 
 class FakeResizeObserver
 {
-	observe()
+	static active = new Set<FakeResizeObserver>();
+	readonly elements = new Set<Element>();
+	constructor(readonly callback: ResizeObserverCallback)
 	{
+		FakeResizeObserver.active.add(this);
 	}
-	unobserve()
+	observe(element: Element)
 	{
+		this.elements.add(element);
+	}
+	unobserve(element: Element)
+	{
+		this.elements.delete(element);
 	}
 	disconnect()
 	{
+		FakeResizeObserver.active.delete(this);
 	}
+}
+
+/** Report every mounted row's current height, as the browser does after a row resizes. */
+function deliverRowHeights()
+{
+	act(() =>
+	{
+		for (const observer of FakeResizeObserver.active)
+		{
+			const observations = [...observer.elements]
+				.filter((element) => element.isConnected && element.hasAttribute("data-transcript-entry-index"))
+				.map((target) => (
+				{
+					target,
+					contentRect: target.getBoundingClientRect(),
+					borderBoxSize: [
+						{
+							blockSize: target.getBoundingClientRect().height,
+							inlineSize: 800,
+						},
+					],
+					contentBoxSize: [],
+					devicePixelContentBoxSize: [],
+				}));
+			if (observations.length > 0) observer.callback(observations, observer);
+		}
+	});
 }
 
 function user(lineIndex: number, content: string, extra: Partial<SessionLine> = {}): SessionLine
@@ -102,6 +138,7 @@ function rect(top: number, height: number): DOMRect
 let scrollTop = 0;
 let scrollHeight = 4000;
 let frames: FrameRequestCallback[] = [];
+let rowHeight = (_index: number) => ENTRY_HEIGHT;
 
 function flushFrames()
 {
@@ -116,7 +153,17 @@ function flushFrames()
 	}
 }
 
-/** The list starts at document offset 500 and stacks 100px entries, all of which follow scrollTop. */
+function heightOf(child: Element): number
+{
+	if (child instanceof HTMLElement && child.hasAttribute("data-transcript-spacer"))
+	{
+		return Number.parseFloat(child.style.height);
+	}
+	const index = child.getAttribute("data-transcript-entry-index");
+	return index === null ? 0 : rowHeight(Number(index));
+}
+
+/** The list starts at document offset 500 and stacks its spacers and mounted rows, all of which follow scrollTop. */
 function boxOf(element: Element): DOMRect
 {
 	const listTop = LIST_TOP - scrollTop;
@@ -125,12 +172,17 @@ function boxOf(element: Element): DOMRect
 	const row = element.closest("[data-transcript-entry-index]");
 	if (row !== null && (row === element || row.firstElementChild === element))
 	{
-		return rect(listTop + Number(row.getAttribute("data-transcript-entry-index")) * ENTRY_HEIGHT, ENTRY_HEIGHT);
+		let top = listTop;
+		for (let above = row.previousElementSibling; above !== null; above = above.previousElementSibling)
+		{
+			top += heightOf(above);
+		}
+		return rect(top, heightOf(row));
 	}
 	return rect(0, 0);
 }
 
-function renderInScroller()
+function renderInScroller(lines = LINES)
 {
 	const scrollTops: number[] = [];
 	const {container} = render(
@@ -143,7 +195,7 @@ function renderInScroller()
 		>
 			<SessionChat
 				sessionId="fabricated-session"
-				lines={LINES}
+				lines={lines}
 				toolResultMap={new Map()}
 				shouldScrollToEnd={false}
 			/>
@@ -187,6 +239,7 @@ function renderInScroller()
 	scrollTo(LIST_TOP);
 	return {
 		container,
+		scroller,
 		scrollTops,
 		scrollTo,
 	};
@@ -207,7 +260,7 @@ function flashes(container: HTMLElement)
 	});
 }
 
-function pressNextPrompt()
+function pressPrompt(key: "ArrowUp" | "ArrowDown")
 {
 	act(() =>
 	{
@@ -215,8 +268,8 @@ function pressNextPrompt()
 			new KeyboardEvent(
 				"keydown",
 				{
-					key: "ArrowDown",
-					code: "ArrowDown",
+					key,
+					code: key,
 					metaKey: true,
 					altKey: true,
 					bubbles: true,
@@ -227,6 +280,11 @@ function pressNextPrompt()
 	});
 }
 
+function pressNextPrompt()
+{
+	pressPrompt("ArrowDown");
+}
+
 describe("SessionChat prompt jump", () =>
 {
 	beforeEach(() =>
@@ -234,6 +292,7 @@ describe("SessionChat prompt jump", () =>
 		scrollTop = 0;
 		scrollHeight = 4000;
 		frames = [];
+		rowHeight = () => ENTRY_HEIGHT;
 		vi.useFakeTimers(
 			{
 				toFake: ["setTimeout", "clearTimeout"],
@@ -256,6 +315,7 @@ describe("SessionChat prompt jump", () =>
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
+		FakeResizeObserver.active.clear();
 	});
 
 	it("⌥⌘↓ glides the next user prompt, skipping stop-hook feedback, to 20px below the top and flashes it", () =>
@@ -353,5 +413,75 @@ describe("SessionChat prompt jump", () =>
 		flushFrames();
 
 		expect(scrollTops).toStrictEqual([880]);
+	});
+
+	it.each([
+		{
+			case: "far prompts, rows taller than estimated",
+			replyHeight: 900,
+			reduceMotion: false,
+		},
+		{
+			case: "near prompts, rows shorter than estimated",
+			replyHeight: 100,
+			reduceMotion: false,
+		},
+		{
+			case: "far prompts under reduced motion",
+			replyHeight: 900,
+			reduceMotion: true,
+		},
+	])("⌥⌘↑ lands every prompt at 20px while unmeasured rows mount: $case", ({replyHeight, reduceMotion}) =>
+	{
+		if (reduceMotion) document.documentElement.setAttribute("data-reduce-motion", "true");
+		rowHeight = (index) => (index % 2 === 0 ? 100 : replyHeight);
+		scrollHeight = 40_000;
+		const lines = Array.from(
+			{
+				length: 40,
+			},
+			(_, index) => (index % 2 === 0 ? user(index, `Fabricated prompt ${index}`) : assistant(index)),
+		);
+		const {container, scroller, scrollTo} = renderInScroller(lines);
+		scrollTo(LIST_TOP + 38 * 320);
+		const landed = () =>
+			[...container.querySelectorAll("[data-transcript-entry-index]")]
+				.map((row) => [Number(row.getAttribute("data-transcript-entry-index")), boxOf(row).top])
+				.filter(([, top]) => top === 20);
+		// Each press starts over from the viewport, as one made after the anchor expires does.
+		const landings = [1, 2, 3, 4].map(() =>
+		{
+			fireEvent.pointerDown(window);
+			pressPrompt("ArrowUp");
+			for (let round = 0; frames.length > 0 && round < 100; round++)
+			{
+				act(() =>
+				{
+					const pending = frames;
+					frames = [];
+					for (const frame of pending) frame(0);
+				});
+				fireEvent.scroll(scroller);
+			}
+			fireEvent.scroll(scroller);
+			return landed();
+		});
+		const first = landings[0]?.[0]?.[0] ?? Number.NaN;
+		// A row above the landed prompt settles its height late.
+		const settledHeight = rowHeight;
+		rowHeight = (index) => settledHeight(index) + (index === first - 7 ? 250 : 0);
+		deliverRowHeights();
+
+		expect(
+			{
+				landings,
+				afterLateResize: landed(),
+			},
+		).toStrictEqual(
+			{
+				landings: [0, 2, 4, 6].map((step) => [[first - step, 20]]),
+				afterLateResize: [[first - 6, 20]],
+			},
+		);
 	});
 });

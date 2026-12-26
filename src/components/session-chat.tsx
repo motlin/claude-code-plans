@@ -242,7 +242,7 @@ import {useLabelUnclip} from "../hooks/use-label-unclip";
 import {useOpenTextRow} from "../hooks/use-open-text-row";
 import {useTranscriptSelectionAttach} from "../hooks/use-transcript-selection-attach";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
-import {glideScrollTo} from "../lib/glide-scroll";
+import {glideScrollTo, shiftScrollWithContent} from "../lib/glide-scroll";
 import {isMotionReduced} from "../lib/reduced-motion";
 import {stickyPromptText} from "../lib/sticky-prompt";
 import {pinnedPromptContent, pinnedPromptText, type PinnedPromptContent} from "../lib/pinned-prompt";
@@ -5616,7 +5616,7 @@ function VirtualizedSessionEntries({
 		{
 			const {scrollTop} = scrollMetrics(scroller);
 			const shift = row.getBoundingClientRect().top - viewport.top + scrollTop - anchor.contentTop;
-			if (Math.abs(shift) >= 0.5) scroller.scrollTop = scrollTop + shift;
+			if (Math.abs(shift) >= 0.5) shiftScrollWithContent(scroller, shift);
 			// Stay on the held row while it is painted. Re-anchoring onto a row that just mounted
 			// above it would ride along when that row settles its own height (a prompt's clamp
 			// lands a render after it mounts), throwing the reader back down the transcript.
@@ -5868,44 +5868,68 @@ function VirtualizedSessionEntries({
 	const [promptFlash, flashPrompt] = usePromptFlash();
 	/**
 	 * Upstream c1c1ec7b9 `Fe`, for ⌥⌘↑ / ⌥⌘↓ and the sticky prompt: lands the row's content 20px below the
-	 * scroller's top with a glide re-aimed every frame, or one jump under reduced motion or once the row unmounts.
+	 * scroller's top with a glide re-aimed every frame, or at once under reduced motion or when the row isn't mounted.
 	 */
 	const scrollToEntry = (index: number) =>
 	{
 		const list = listRef.current;
 		const scroller = scrollerRef.current;
-		if (!list || !scroller) return;
+		const entryKey = entries[index]?.key;
+		if (!list || !scroller || entryKey === undefined) return;
 		const viewport = scrollerViewport(scroller);
-		const listOffset = list.getBoundingClientRect().top - viewport.top + scroller.scrollTop;
 		const clamp = (top: number) =>
 			Math.max(0, Math.min(Math.max(0, scroller.scrollHeight - scroller.clientHeight), top));
+		const mountedRow = () => list.querySelector(`[data-transcript-entry-index="${index}"]`);
+		/**
+		 * Mount the row where the estimated heights put it. Anchoring it first makes the commit that mounts it, and
+		 * the ones that measure the rows around it, move the scroller with it to wherever the real heights put it.
+		 */
+		const mountRow = () =>
+		{
+			const offset = prefixHeightAt(prefixHeights, index);
+			const contentTop = list.getBoundingClientRect().top - viewport.top + scroller.scrollTop + offset;
+			scroller.scrollTop = clamp(contentTop - PROMPT_LANDING_OFFSET);
+			prependAnchorRef.current = null;
+			scrollAnchorRef.current =
+			{
+				entryKey,
+				contentTop,
+			};
+			flushSync(() =>
+			{
+				setRange(rangeForViewport(prefixHeights, offset - PROMPT_LANDING_OFFSET, offset + viewport.height));
+			});
+		};
 		const landing = () =>
 		{
-			const row = list.querySelector(`[data-transcript-entry-index="${index}"]`);
+			if (mountedRow() === null) mountRow();
+			const row = mountedRow();
 			if (row === null) return null;
-			const content = row.firstElementChild ?? row;
-			return clamp(
-				scroller.scrollTop + content.getBoundingClientRect().top - viewport.top - PROMPT_LANDING_OFFSET,
-			);
+			const {scrollTop} = scroller;
+			const contentTop = (row.firstElementChild ?? row).getBoundingClientRect().top - viewport.top + scrollTop;
+			const top = clamp(contentTop - PROMPT_LANDING_OFFSET);
+			// Once landed, hold this row rather than the one above it, whose height may still settle.
+			if (Math.abs(top - scrollTop) < 1)
+			{
+				scrollAnchorRef.current =
+				{
+					entryKey,
+					contentTop: row.getBoundingClientRect().top - viewport.top + scrollTop,
+				};
+			}
+			return top;
 		};
-		const jump = () =>
+		if (scroller instanceof HTMLElement && !isMotionReduced(scroller.ownerDocument))
 		{
-			scroller.scrollTop = clamp(
-				landing() ?? listOffset + prefixHeightAt(prefixHeights, index) - PROMPT_LANDING_OFFSET,
-			);
-			updateVisibleRange();
-		};
-		if (!(scroller instanceof HTMLElement) || isMotionReduced(scroller.ownerDocument))
-		{
-			jump();
+			glideScrollTo(scroller, landing);
 			return;
 		}
-		glideScrollTo(scroller, () =>
-		{
-			const top = landing();
-			if (top === null) jump();
-			return top;
-		});
+		const top = landing();
+		if (top === null) return;
+		scroller.scrollTop = top;
+		// Now that it is there, hold the row.
+		landing();
+		updateVisibleRange();
 	};
 	usePromptJump(
 		{
