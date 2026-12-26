@@ -138,6 +138,7 @@ import
 	clearDiffCommentHighlight,
 	type DiffCommentTarget,
 	activeDiffCommentRange,
+	isInDiffOf,
 	openDiffCommentDraft,
 	useDiffCommentEditing,
 	useDiffComments,
@@ -2143,7 +2144,7 @@ export function ChangesPaneView({
 										(finding) => !finding.resolved && finding.file === file.path,
 									).length;
 									const commentLines = [...comments.queued, ...comments.drafts]
-										.filter((comment) => comment.path === commentPath(file.path))
+										.filter((comment) => isInDiffOf(comment, commentPath(file.path)))
 										.map((comment) => (
 										{
 											side: comment.side,

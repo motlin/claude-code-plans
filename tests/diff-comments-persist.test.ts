@@ -89,7 +89,7 @@ describe("diff comment persistence", () =>
 		);
 	});
 
-	it("keeps a comment's snippet and language through save and reload", async () =>
+	it("keeps a comment's snippet, language and source through save and reload", async () =>
 	{
 		const store = await freshStore();
 		const id = store.openDiffCommentDraft(
@@ -104,6 +104,28 @@ describe("diff comment persistence", () =>
 			},
 		);
 		store.saveDiffComment(SESSION, id, "Why?");
+		const fileTarget =
+		{
+			path: "src/a.ts",
+			side: "additions",
+			line: 3,
+			source: "file",
+		} as const;
+		const fileDraft = store.openDiffCommentDraft(SESSION, fileTarget);
+		const diffDraft = store.openDiffCommentDraft(
+			SESSION,
+			{
+				path: "src/a.ts",
+				side: "additions",
+				line: 3,
+			},
+		);
+		expect([diffDraft === fileDraft, store.openDiffCommentDraft(SESSION, fileTarget)]).toStrictEqual([
+			false,
+			fileDraft,
+		]);
+		store.saveDiffComment(SESSION, fileDraft, "On the file");
+		store.saveDiffComment(SESSION, diffDraft, "On the diff");
 		const expected =
 		{
 			id,
@@ -120,7 +142,24 @@ describe("diff comment persistence", () =>
 		expect(reloaded.getDiffComments(SESSION)).toStrictEqual(
 			{
 				drafts: [],
-				queued: [expected],
+				queued: [
+					expected,
+					{
+						id: fileDraft,
+						path: "src/a.ts",
+						side: "additions",
+						line: 3,
+						source: "file",
+						text: "On the file",
+					},
+					{
+						id: diffDraft,
+						path: "src/a.ts",
+						side: "additions",
+						line: 3,
+						text: "On the diff",
+					},
+				],
 			},
 		);
 	});

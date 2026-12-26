@@ -5,7 +5,7 @@ import type {ReactNode} from "react";
 import {type Mock, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChangesPaneView} from "../src/components/changes/changes-pane";
-import {diffSideSnippet} from "../src/components/changes/diff-annotations";
+import {commentAnnotations, diffSideSnippet} from "../src/components/changes/diff-annotations";
 import {AddCommentGutterButton} from "../src/components/changes/diff-file";
 import {Composer} from "../src/components/composer";
 import {SettingsProvider} from "../src/components/settings-provider";
@@ -17,6 +17,7 @@ import {registerComposer, takeContextChips} from "../src/lib/context-attach";
 import
 {
 	type DiffCommentTarget,
+	activeDiffCommentRange,
 	clearDiffComments,
 	discardDiffCommentDraft,
 	getDiffCommentEditing,
@@ -2684,6 +2685,48 @@ describe("Changes pane line-number range comments (upstream c44d00c7f pd openDra
 				opened: draft,
 				drafts: [],
 				activeId: draft,
+			},
+		);
+	});
+
+	it("keeps Files pane comments on the same path out of the diff", () =>
+	{
+		const fileComment =
+		{
+			path: PATH,
+			side: "additions",
+			line: 3,
+			endLine: 4,
+			source: "file",
+		} as const;
+		const queued =
+		{
+			...fileComment,
+			id: "file-saved",
+			text: "Fake file comment",
+		};
+		const draft =
+		{
+			...fileComment,
+			id: "file-draft",
+		};
+
+		expect(
+			{
+				annotations: commentAnnotations(SESSION, [draft], [queued], PATH),
+				selected: activeDiffCommentRange(
+					{
+						drafts: [draft],
+						queued: [queued],
+					},
+					draft.id,
+					PATH,
+				),
+			},
+		).toStrictEqual(
+			{
+				annotations: [],
+				selected: null,
 			},
 		);
 	});

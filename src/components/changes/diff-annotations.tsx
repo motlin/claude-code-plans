@@ -1,6 +1,6 @@
 import {getSingularPatch} from "@pierre/diffs";
 
-import type {DiffCommentDraft, DiffSide, QueuedDiffComment} from "../../lib/diff-comments";
+import {type DiffCommentDraft, type DiffSide, type QueuedDiffComment, isInDiffOf} from "../../lib/diff-comments";
 import type {ReviewFinding} from "../../lib/review-diff";
 import {stepWrap} from "../../lib/review-finding-cursor";
 import type {DiffFileAnnotation} from "./diff-file";
@@ -112,7 +112,7 @@ function commentAnchor(
 }
 
 /**
- * Open comment cards and queued comments on `path` as inline diff annotations. With the diff's `lines`, a
+ * Open comment cards and queued diff comments on `path` as inline diff annotations. With the diff's `lines`, a
  * queued comment whose line is no longer shown is anchored to the nearest shown line and marked outdated.
  */
 export function commentAnnotations(
@@ -125,7 +125,7 @@ export function commentAnnotations(
 {
 	return [
 		...queued
-			.filter((comment) => comment.path === path)
+			.filter((comment) => isInDiffOf(comment, path))
 			.map((comment) =>
 			{
 				const {outdated, ...anchor} = commentAnchor(
@@ -148,7 +148,7 @@ export function commentAnnotations(
 				};
 			}),
 		...drafts
-			.filter((draft) => draft.path === path)
+			.filter((draft) => isInDiffOf(draft, path))
 			.map((draft) => (
 			{
 				side: draft.side,

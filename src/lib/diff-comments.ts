@@ -17,6 +17,8 @@ export interface DiffCommentTarget
 	path: string;
 	/** Another repository's Changes tile, when the comment was made there. */
 	tileId?: DiffTileId | undefined;
+	/** "file" when the comment was made in the Files pane's source view, which keeps it out of the diffs. */
+	source?: "file" | undefined;
 	side: DiffSide;
 	/** First commented line; the card sits under `endLine ?? line`. */
 	line: number;
@@ -105,10 +107,11 @@ function isRepoTileId(value: unknown): value is Exclude<DiffTileId, "changes">
 function readStoredComment(value: unknown): QueuedDiffComment | undefined
 {
 	if (!isRecord(value)) return undefined;
-	const {id, path, tileId, side, line, endLine, snippet, lang, text} = value;
+	const {id, path, tileId, source, side, line, endLine, snippet, lang, text} = value;
 	if (typeof id !== "string" || typeof path !== "string" || typeof text !== "string") return undefined;
 	if ((side !== "additions" && side !== "deletions") || typeof line !== "number") return undefined;
 	if (tileId !== undefined && !isRepoTileId(tileId)) return undefined;
+	if (source !== undefined && source !== "file") return undefined;
 	if (endLine !== undefined && typeof endLine !== "number") return undefined;
 	if (snippet !== undefined && typeof snippet !== "string") return undefined;
 	if (lang !== undefined && typeof lang !== "string") return undefined;
@@ -120,6 +123,12 @@ function readStoredComment(value: unknown): QueuedDiffComment | undefined
 			:
 				{
 					tileId,
+				}),
+		...(source === undefined
+			? {}
+			:
+				{
+					source,
 				}),
 		side,
 		line,
@@ -285,10 +294,24 @@ function forgetEdit(sessionId: string, id: string): void
 	});
 }
 
-/** Upstream `vi(side, endLine)`: a comment's key, the side and last line its card sits under. */
-function endsAt(comment: DiffCommentTarget, path: string, side: DiffSide, end: number): boolean
+/**
+ * Upstream `vi(side, endLine)`: a comment's key, the side and last line its card sits under. A Files pane comment and
+ * a diff comment on the same line are different comments.
+ */
+function endsAt(comment: DiffCommentTarget, target: DiffCommentTarget): boolean
 {
-	return comment.path === path && comment.side === side && (comment.endLine ?? comment.line) === end;
+	return (
+		comment.path === target.path &&
+		comment.source === target.source &&
+		comment.side === target.side &&
+		(comment.endLine ?? comment.line) === (target.endLine ?? target.line)
+	);
+}
+
+/** Whether a comment belongs in `path`'s diff: a Files pane comment shows only in the source view. */
+export function isInDiffOf(comment: DiffCommentTarget, path: string): boolean
+{
+	return comment.path === path && comment.source !== "file";
 }
 
 export function getDiffComments(sessionId: string): DiffComments
@@ -334,13 +357,13 @@ export function openDiffCommentDraft(sessionId: string, target: DiffCommentTarge
 {
 	const end = target.endLine ?? target.line;
 	const {drafts, queued} = getDiffComments(sessionId);
-	const existing = drafts.find((draft) => endsAt(draft, target.path, target.side, end));
+	const existing = drafts.find((draft) => endsAt(draft, target));
 	if (existing !== undefined && end === target.line)
 	{
 		setActive(sessionId, existing.id);
 		return existing.id;
 	}
-	const saved = queued.find((comment) => endsAt(comment, target.path, target.side, end));
+	const saved = queued.find((comment) => endsAt(comment, target));
 	if (saved !== undefined)
 	{
 		activateDiffComment(sessionId, saved.id);
@@ -355,6 +378,12 @@ export function openDiffCommentDraft(sessionId: string, target: DiffCommentTarge
 			:
 				{
 					tileId: target.tileId,
+				}),
+		...(target.source === undefined
+			? {}
+			:
+				{
+					source: target.source,
 				}),
 		side: target.side,
 		line: target.line,
@@ -591,7 +620,8 @@ export function activeDiffCommentRange(
 	const active =
 		comments.drafts.find((draft) => draft.id === activeId) ??
 		comments.queued.find((comment) => comment.id === activeId);
-	if (active?.path !== path || active.endLine === undefined || active.endLine === active.line) return null;
+	if (active === undefined || !isInDiffOf(active, path)) return null;
+	if (active.endLine === undefined || active.endLine === active.line) return null;
 	return {
 		start: active.line,
 		end: active.endLine,
