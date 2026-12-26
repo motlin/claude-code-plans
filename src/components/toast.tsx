@@ -125,8 +125,14 @@ function durationFor(entry: ToastOptions): number | null
 	return VARIANT_OF[entry.kind] === "neutral" ? NEUTRAL_DURATION_MS : ALERT_DURATION_MS;
 }
 
+/** Upstream never windows, times out or quiets a toast with an action, whatever its duration. */
+function isSticky(options: ToastOptions): boolean
+{
+	return options.action !== undefined || durationFor(options) === null;
+}
+
 /** The open toast after an identical one folds into it, as upstream's bridge `ta`. */
-function foldInto(open: ToastEntry, options: ToastOptions, now: number): ToastEntry
+function foldInto(open: ToastEntry, options: ToastOptions, now: number, moves: boolean): ToastEntry
 {
 	const counted: ToastEntry =
 	{
@@ -140,8 +146,7 @@ function foldInto(open: ToastEntry, options: ToastOptions, now: number): ToastEn
 		resetTo: null,
 	};
 	const duration = durationFor(options);
-	const sticky = counted.action !== undefined || duration === null || durationFor(open) === null;
-	if (sticky) return counted;
+	if (duration === null || isSticky(counted)) return counted;
 
 	const left = open.createdAt + FOLD_WINDOW_MS - now;
 	const full = Math.max(duration, REPEAT_MIN_MS);
@@ -154,17 +159,34 @@ function foldInto(open: ToastEntry, options: ToastOptions, now: number): ToastEn
 			folds: open.folds + 1,
 		};
 	}
+	const pastWindow = moves ? null : full;
 	return {
 		...counted,
 		capped,
-		resetTo: left < 0 ? full : Math.min(left, full),
+		resetTo: left < 0 ? pastWindow : Math.min(left, full),
 	};
+}
+
+/** Upstream `_Gw`: a counted repeat behind the front toast moves to the front, unless focus is in the viewport. */
+function foldRepeat(
+	current: ToastEntry[],
+	open: ToastEntry,
+	options: ToastOptions,
+	now: number,
+	focusInside: boolean,
+): ToastEntry[]
+{
+	const moves = !focusInside && current.findLast(isLive) !== open;
+	const folded = foldInto(open, options, now, moves);
+	const silent = folded.count === open.count;
+	if (!moves || silent) return current.map((entry) => (entry === open ? folded : entry));
+	return [...current.filter((entry) => entry !== open), folded];
 }
 
 /** Upstream `S`: closing an alert that folded at least once, silently or not, quiets its next repeats. */
 function quietsRepeats(entry: ToastEntry): boolean
 {
-	return entry.count + entry.folds > 1 && VARIANT_OF[entry.kind] !== "neutral" && durationFor(entry) !== null;
+	return entry.count + entry.folds > 1 && VARIANT_OF[entry.kind] !== "neutral" && !isSticky(entry);
 }
 
 /** Upstream `Vw`: the pinned slot shows the notice with the highest variant. */
@@ -315,10 +337,10 @@ function useWindowFocused(): boolean
  * Upstream's toasts: the cds Toast viewport (Base UI Toast) stacked bottom-right, newest first in
  * the DOM and in front, with older ones peeking 14px above it. Toasts auto-dismiss (paused while
  * the deck is hovered or focused, or the window is blurred) unless they carry an action such as
- * [Undo]. A repeat folds into the open toast as "(×2)", and an alert that folded stays quiet for 30s
- * after it closes; a toast with the same uniqueKey replaces it instead. Every toast announces
- * through one polite Notifications region; a danger toast's alertdialog stays aria-hidden and is
- * announced by a visually hidden role=alert until the region takes focus.
+ * [Undo]. A repeat folds into the open toast as "(×2)" and brings it to the front, and an alert that
+ * folded stays quiet for 30s after it closes; a toast with the same uniqueKey replaces it instead.
+ * Every toast announces through one polite Notifications region; a danger toast's alertdialog stays
+ * aria-hidden and is announced by a visually hidden role=alert until the region takes focus.
  */
 export function ToastProvider({
 	children,
@@ -411,11 +433,12 @@ export function ToastProvider({
 		if (signal?.aborted === true) return;
 		const now = Date.now();
 		const identity = contentIdentity(options);
-		if (identity !== null && options.answersPress !== true && durationFor(options) !== null)
+		if (identity !== null && options.answersPress !== true && !isSticky(options))
 		{
 			const until = quietUntil.current.get(identity);
 			if (until !== undefined && now < until) return;
 		}
+		const focusInside = (document.activeElement?.closest('[data-cds="Toast"]') ?? null) !== null;
 		setToasts((current) =>
 		{
 			if (identity === null)
@@ -453,7 +476,7 @@ export function ToastProvider({
 			const open = current.find((entry) => isLive(entry) && contentIdentity(entry) === identity);
 			if (open !== undefined)
 			{
-				return current.map((entry) => (entry === open ? foldInto(open, options, now) : entry));
+				return foldRepeat(current, open, options, now, focusInside);
 			}
 			nextId.current += 1;
 			return [
@@ -669,7 +692,9 @@ const CARD_SURFACE_CLASS =
 	"flex w-full items-start gap-2 rounded-card forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] px-4 py-3 text-body";
 
 const CARD_CLASS =
-	"absolute right-0 bottom-0 origin-bottom transition-transform duration-200 ease-out motion-safe:animate-[toast-in_150ms_ease-out] data-[ending-style]:opacity-0 motion-reduce:transition-none";
+	"absolute right-0 bottom-0 origin-bottom transition-transform duration-200 ease-out data-[ending-style]:opacity-0 motion-reduce:transition-none";
+
+const ENTRANCE_CLASS = "motion-safe:animate-[toast-in_150ms_ease-out]";
 
 const ACTION_BUTTON_CLASS =
 	"inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-fill-secondary px-[9px] text-body font-normal text-primary shadow-field-drop hover:bg-fill-secondary-hover focus-visible:shadow-focus focus-visible:outline-hidden";
@@ -829,6 +854,8 @@ function ToastItem({
 	const descriptionId = useId();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const [closeFocused, setCloseFocused] = useState(false);
+	/** Cleared after the entrance: reordering the deck re-inserts nodes, which would replay their animation. */
+	const [entering, setEntering] = useState(true);
 	const duration = durationFor(entry);
 	const remaining = useRef(duration);
 	const appliedRepeat = useRef(repeat);
@@ -911,7 +938,11 @@ function ToastItem({
 				transform: `translateY(${depth * -DECK_OFFSET_PX - (ending ? EXIT_LIFT_PX : 0)}px) scale(${1 - depth * DECK_SCALE_STEP})`,
 				zIndex: 100 - depth,
 			}}
-			className={`${CARD_SURFACE_CLASS} ${CARD_CLASS} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
+			className={`${CARD_SURFACE_CLASS} ${CARD_CLASS} ${entering ? ENTRANCE_CLASS : ""} ${fizzyColor ? STACKS_CARD : PRE_FIZZY_CARD[variant]}`}
+			onAnimationEnd={() =>
+			{
+				setEntering(false);
+			}}
 			onKeyDown={(event) =>
 			{
 				if (event.key === "Escape" && event.currentTarget.contains(document.activeElement)) userClose();

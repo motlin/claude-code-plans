@@ -536,6 +536,138 @@ describe("ToastProvider", () =>
 		expect(toastTexts()).toEqual(["Archived 1 session", "Link copied to clipboard."]);
 	});
 
+	it.each([
+		{
+			name: "brings a repeat behind the front toast to the front",
+			repeatAt: 5000,
+			focusInside: false,
+			atRepeat: ["A (×2)", "B"],
+			closesAt: 15_000,
+		},
+		{
+			name: "keeps the order while focus is inside the deck",
+			repeatAt: 5000,
+			focusInside: true,
+			atRepeat: ["B", "A (×2)"],
+			closesAt: 15_000,
+		},
+		{
+			name: "keeps the order on a silent fold",
+			repeatAt: 25_000,
+			focusInside: false,
+			atRepeat: ["B", "A"],
+			closesAt: 30_000,
+		},
+		{
+			name: "gives a toast moved after its fold window at least 6 more seconds",
+			repeatAt: 31_000,
+			focusInside: false,
+			atRepeat: ["A (×2)", "B"],
+			closesAt: 37_000,
+		},
+	])("$name", ({repeatAt, focusInside, atRepeat, closesAt}) =>
+	{
+		const fire = renderTriggers([
+			{
+				message: "A",
+				kind: "error",
+			},
+			{
+				message: "B",
+				kind: "error",
+			},
+		]);
+		const advance = (ms: number) =>
+		{
+			act(() =>
+			{
+				vi.advanceTimersByTime(ms);
+			});
+		};
+		fire(0);
+		fire(1);
+		const hoverAt = Math.min(repeatAt, 5000);
+		advance(hoverAt);
+		fireEvent.mouseEnter(notifications());
+		advance(repeatAt - hoverAt);
+		const [front] = notifications().querySelectorAll<HTMLElement>("[data-toast]");
+		if (!front) throw new Error("no toast");
+		if (focusInside)
+		{
+			act(() =>
+			{
+				front.focus();
+			});
+		}
+		fire(0);
+		const order = toastTexts();
+		act(() =>
+		{
+			front.blur();
+		});
+		fireEvent.mouseLeave(notifications());
+		advance(closesAt - repeatAt - 1);
+		const beforeClose = toastTexts().filter((text) => text.startsWith("A"));
+		advance(1);
+		expect(
+			{
+				order,
+				beforeClose,
+				atClose: toastTexts().filter((text) => text.startsWith("A")),
+			},
+		).toStrictEqual(
+			{
+				order: atRepeat,
+				beforeClose: atRepeat.filter((text) => text.startsWith("A")),
+				atClose: [],
+			},
+		);
+	});
+
+	it("plays each toast's entrance only once, so a repeat that reorders the deck does not replay it", () =>
+	{
+		const fire = renderTriggers([
+			{
+				message: "A",
+				kind: "error",
+			},
+			{
+				message: "B",
+				kind: "error",
+			},
+		]);
+		const entrances = () =>
+			Array.from(notifications().querySelectorAll("[data-toast]")).map((el) => el.className.includes("toast-in"));
+		fire(0);
+		fire(1);
+		const entering = entrances();
+		for (const root of notifications().querySelectorAll("[data-toast]"))
+		{
+			// jsdom has no AnimationEvent, so React listens for the prefixed name instead of `animationend`.
+			fireEvent(
+				root,
+				new Event(
+					"webkitAnimationEnd",
+					{
+						bubbles: true,
+					},
+				),
+			);
+		}
+		fire(0);
+		expect(
+			{
+				entering,
+				moved: entrances(),
+			},
+		).toStrictEqual(
+			{
+				entering: [true, true],
+				moved: [false, false],
+			},
+		);
+	});
+
 	it("anchors the viewport bottom-right", () =>
 	{
 		renderWithToast(
@@ -1104,6 +1236,40 @@ describe("ToastProvider deck", () =>
 			next:
 			{
 				durationMs: null,
+			},
+			muted: false,
+		},
+		{
+			name: "never mutes after a toast with an action, even with a duration",
+			first:
+			{
+				durationMs: 10_000,
+				action:
+				{
+					label: "Reload",
+					onAction: () =>
+					{
+					},
+				},
+			},
+			repeatAt: 0,
+			close: pressDismiss,
+			muted: false,
+		},
+		{
+			name: "never mutes a toast with an action, even with a duration",
+			repeatAt: 0,
+			close: pressDismiss,
+			next:
+			{
+				durationMs: 10_000,
+				action:
+				{
+					label: "Reload",
+					onAction: () =>
+					{
+					},
+				},
 			},
 			muted: false,
 		},
