@@ -3,7 +3,7 @@ import {Popover} from "@base-ui/react/popover";
 import {Hand, X} from "lucide-react";
 import {useId, type ReactNode} from "react";
 
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 
 const HAND_ICON = <Hand aria-hidden="true" className="size-4 shrink-0" />;
 
@@ -123,13 +123,9 @@ export function CoachMark({
 							)}
 							{action && (
 								<div className="mt-xs flex justify-end">
-									<button
-										type="button"
-										onClick={action.onClick}
-										className={cdsButtonClass("primary", "sm")}
-									>
+									<CdsButton variant="primary" size="sm" onClick={action.onClick}>
 										{action.label}
-									</button>
+									</CdsButton>
 								</div>
 							)}
 						</div>

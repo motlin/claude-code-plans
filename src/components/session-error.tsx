@@ -1,7 +1,7 @@
 import {useQueryClient} from "@tanstack/react-query";
 import {useParams, useRouter, type ErrorComponentProps} from "@tanstack/react-router";
 import {sessionDetailQueryOptions, transcriptQueryOptions} from "../lib/api/sessions";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 
 /**
  * Upstream's EpitaxyChatPanel crash fallback (`XG → fN`). Try again drops this session's cached detail and
@@ -21,8 +21,8 @@ export function SessionErrorComponent({reset}: ErrorComponentProps)
 		<div data-session-crash="" className="flex h-full flex-col items-center justify-center px-4">
 			<div className="max-w-md text-center">
 				<div className="mb-6 text-lg font-control text-danger">Something went wrong loading this session.</div>
-				<button
-					type="button"
+				<CdsButton
+					variant="primary"
 					onClick={() =>
 					{
 						if (id !== undefined)
@@ -43,10 +43,9 @@ export function SessionErrorComponent({reset}: ErrorComponentProps)
 						reset();
 						void router.invalidate();
 					}}
-					className={cdsButtonClass("primary")}
 				>
 					Try again
-				</button>
+				</CdsButton>
 			</div>
 		</div>
 	);

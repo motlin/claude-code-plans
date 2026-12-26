@@ -85,13 +85,7 @@ describe("TryAutoCoachMark", () =>
 			String(NOW + 500),
 		]);
 		// Upstream's titled layout: no leading icon, the title row holds the Dismiss, the body is plain white text.
-		expect(coachMarkLayout(dialog)).toStrictEqual(
-			{
-				...TITLED_LAYOUT,
-				actionInColumn: null,
-				actionClass: null,
-			},
-		);
+		expect(coachMarkLayout(dialog)).toStrictEqual(TITLED_LAYOUT);
 	});
 
 	it("points at the home bar's mode chip, not the tucked mode trigger", async () =>

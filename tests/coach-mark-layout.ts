@@ -1,6 +1,6 @@
 import {within} from "@testing-library/react";
 
-import {cdsButtonClass} from "../src/components/ui/cds-button";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 /**
  * The shape of an open CoachMark, read the way upstream's cds CoachMark builds it: a titled mark has no leading
@@ -31,7 +31,7 @@ export function coachMarkLayout(dialog: HTMLElement)
 		dismissSlot: dismiss.parentElement?.className ?? null,
 		dismissClass: dismiss.className.includes("size-6"),
 		actionInColumn: action === undefined ? null : column?.contains(action) === true,
-		actionClass: action?.className ?? null,
+		action: action === undefined ? null : cdsButtonAnatomy(action),
 		arrowOffsets: (arrow?.className ?? "")
 			.split(" ")
 			.filter((name) => /^data-\[side=\w+\]:(top|bottom|left|right)-/.test(name)),
@@ -47,7 +47,7 @@ export const ARROW_OFFSETS = [
 	"data-[side=right]:left-[-18px]",
 ];
 
-/** A titled mark (upstream's Changes, Files tree and Try auto mode marks). */
+/** A titled mark with no action (upstream's Try auto mode mark). */
 export const TITLED_LAYOUT =
 {
 	leadingIcons: 0,
@@ -58,8 +58,20 @@ export const TITLED_LAYOUT =
 	dimmedBody: false,
 	dismissSlot: DISMISS_SLOT,
 	dismissClass: true,
-	actionInColumn: true,
-	// Upstream's NUX coach mark action: a size="sm" primary cds Button, painted the same black primary on the accent card.
-	actionClass: cdsButtonClass("primary", "sm"),
+	actionInColumn: null,
+	action: null,
 	arrowOffsets: ARROW_OFFSETS,
 };
+
+/**
+ * A titled mark with an action (upstream's Changes and Files tree marks): a size="sm" primary cds Button, painted the
+ * same black primary on the accent card.
+ */
+export function titledLayoutWithAction(label: string): ReturnType<typeof coachMarkLayout>
+{
+	return {
+		...TITLED_LAYOUT,
+		actionInColumn: true,
+		action: restingCdsButton("primary", label, "sm"),
+	};
+}

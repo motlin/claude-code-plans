@@ -10,6 +10,7 @@ import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-ho
 import {ToastProvider} from "../src/components/toast";
 import type {FileRef} from "../src/lib/file-refs";
 import {onFileOpenRequest} from "../src/lib/file-open-requests";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {pressEditorKey} from "./helpers/editor-key";
 
 const HOME = "/Users/alice";
@@ -421,6 +422,15 @@ describe("MemoryDialog list", () =>
 				facts: facts(),
 				disabled: open.hasAttribute("disabled"),
 				reason: describedBy == null ? null : document.getElementById(describedBy)?.textContent,
+				open: cdsButtonAnatomy(open),
+				openIn: cdsButtonAnatomy(
+					screen.getByRole(
+						"button",
+						{
+							name: "Open in default app",
+						},
+					),
+				),
 			},
 		).toStrictEqual(
 			{
@@ -428,6 +438,8 @@ describe("MemoryDialog list", () =>
 				facts: "not created yet",
 				disabled: true,
 				reason: "not created yet",
+				open: restingCdsButton("primary", "Open", "sm"),
+				openIn: restingCdsButton("secondary", "Open in default app", "sm"),
 			},
 		);
 	});

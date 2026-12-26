@@ -250,7 +250,7 @@ describe("CoachMark", () =>
 					dismissSlot: DISMISS_SLOT,
 					dismissClass: true,
 					actionInColumn: null,
-					actionClass: null,
+					action: null,
 					arrowOffsets: ARROW_OFFSETS,
 				},
 			},

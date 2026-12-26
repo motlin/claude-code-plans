@@ -7,7 +7,7 @@ import {ChangesPaneView, DIFF_FILE_LIST_COACH_MARK_KEY} from "../src/components/
 import {SettingsProvider} from "../src/components/settings-provider";
 import {settingStorageKey} from "../src/components/settings-context";
 import type {SessionDiffFile, SessionDiffResponse} from "../src/lib/api/session-diff";
-import {TITLED_LAYOUT, coachMarkLayout} from "./coach-mark-layout";
+import {coachMarkLayout, titledLayoutWithAction} from "./coach-mark-layout";
 import {installLocalStorage} from "./fake-storage";
 
 const TITLE_TWO = "Browse all 2 changed files";
@@ -172,7 +172,7 @@ describe("Changes file list coach mark", () =>
 			{
 				variant: "accent",
 				text: `${TITLE_TWO}Open the file list to see everything this diff touches and jump between files.Show files`,
-				layout: TITLED_LAYOUT,
+				layout: titledLayoutWithAction("Show files"),
 			},
 		);
 

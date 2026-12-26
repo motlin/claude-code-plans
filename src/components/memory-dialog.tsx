@@ -40,7 +40,7 @@ import type {SourceEditorHandle} from "./files/source-editor";
 import {useSourceFileSave} from "./files/use-source-file-save";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {ToastContext} from "./toast-context";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DIALOG_2XL_POPUP_CLASS, DIALOG_BODY_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
@@ -623,19 +623,14 @@ function MemoryDetail({
 			{row !== undefined && (
 				<div className="flex items-center gap-sm">
 					<DisabledReason reason={disabledReason}>
-						<button
-							type="button"
-							disabled={primary === null}
-							onClick={() => primary?.()}
-							className={cdsButtonClass("primary", "sm")}
-						>
+						<CdsButton variant="primary" size="sm" disabled={primary === null} onClick={() => primary?.()}>
 							Open
-						</button>
+						</CdsButton>
 					</DisabledReason>
 					{openInEditor !== null && (
-						<button type="button" onClick={openInEditor} className={cdsButtonClass("secondary", "sm")}>
+						<CdsButton size="sm" onClick={openInEditor}>
 							{`Open in ${EDITOR_LABEL}`}
-						</button>
+						</CdsButton>
 					)}
 				</div>
 			)}
