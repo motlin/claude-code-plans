@@ -7,6 +7,7 @@ import {AssistantMessageActions} from "../src/components/message-actions";
 import {SessionTileFrame} from "../src/components/session-tile-frame";
 import {SessionTileGeometryReadyContext} from "../src/components/session-tile-geometry-context";
 import {TranscriptOverlayHostContext} from "../src/components/transcript-overlay-host-context";
+import {FILE_CONTEXT_MIME, startFileContextDrag} from "../src/lib/file-context-drag";
 
 const fakeRouter = vi.hoisted(() => (
 {
@@ -458,25 +459,73 @@ describe("chat panel file drop zone", () =>
 		);
 	}
 
-	it("shows the badge inside the tile for a Files drag over the transcript and drops into the registered composer", () =>
+	it("shows the badge inside the tile for a Files drag over the transcript and drops into the registered composer, and takes its own session's file-context drag", () =>
 	{
+		vi.stubGlobal("matchMedia", () => (
+		{
+			matches: false,
+		}));
 		const onDrop = vi.fn<(files: readonly File[]) => void>();
 		const {container} = render(<DropVisit footer={<Registers onDrop={onDrop} />} />);
 		const scrollport = container.querySelector("[data-session-scrollport]")!;
 		fireEvent.dragEnter(scrollport, files());
 		const shown = container.querySelector("[data-session-tile] .dframe-drop-overlay-badge") !== null;
 		const notPrevented = fireEvent.drop(scrollport, files());
+		const attached = ["example-bob", "example-alice"].map((owner) =>
+		{
+			const attach = vi.fn<() => void>();
+			startFileContextDrag(
+				{
+					dataTransfer:
+					{
+						setData: vi.fn<DataTransfer["setData"]>(),
+						effectAllowed: "uninitialized",
+					},
+					currentTarget: new EventTarget(),
+					preventDefault: vi.fn<() => void>(),
+				},
+				owner,
+				["/workspace/a.ts"],
+				attach,
+			);
+			fireEvent.drop(
+				scrollport,
+				{
+					dataTransfer:
+					{
+						types: [FILE_CONTEXT_MIME],
+						files: [],
+						items: [],
+					},
+				},
+			);
+			return {
+				owner,
+				calls: attach.mock.calls,
+			};
+		});
 		expect(
 			{
 				shown,
 				notPrevented,
 				calls: onDrop.mock.calls,
+				attached,
 			},
 		).toStrictEqual(
 			{
 				shown: true,
 				notPrevented: false,
 				calls: [[[png]]],
+				attached: [
+					{
+						owner: "example-bob",
+						calls: [],
+					},
+					{
+						owner: "example-alice",
+						calls: [[]],
+					},
+				],
 			},
 		);
 	});

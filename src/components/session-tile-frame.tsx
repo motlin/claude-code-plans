@@ -1,6 +1,7 @@
 import {useRouter} from "@tanstack/react-router";
 import {sessionScrollKey} from "../lib/session-route-location";
 import {SessionTileGeometryReadyContext} from "./session-tile-geometry-context";
+import {dropFileContext, fileContextAccepts} from "../lib/file-context-drag";
 import {useScrollGutterVar} from "../hooks/use-scroll-gutter-var";
 import {SESSION_TILE_CLASS} from "./dock-tokens";
 import {useChatPanelAttributes} from "./panes/pane-host-context";
@@ -192,6 +193,11 @@ export function SessionTileFrame({
 				{/* Upstream wraps the chat column in its FileDropZone; inside the card so the badge clips to its corners. */}
 				<ChatFileDropZone
 					onDrop={dropIntoComposer}
+					appDrag={
+					{
+						accepts: (event) => fileContextAccepts(event, sessionId),
+						onDrop: dropFileContext,
+					}}
 					disabled={chatDrop === null}
 					// Upstream's rail column: its vh-max-420 one-scroller tokens sit on the non-rail branch (cc43287c9 `_r`).
 					className="h-full min-w-0 flex flex-col"

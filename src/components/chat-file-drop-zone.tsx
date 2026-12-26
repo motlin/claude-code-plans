@@ -32,6 +32,26 @@ export function ChatDropOverlayBadge()
 	);
 }
 
+/** Upstream's cds drop ring (`ca8b34310` `Wy`): what the zone shows for an in-app drag, in place of the badge. */
+function ChatDropRing()
+{
+	return (
+		<div
+			aria-hidden="true"
+			className="pointer-events-none absolute inset-0 rounded shadow-[inset_0_0_0_2px_var(--cds-fill-accent)] motion-safe:animate-[cds-drop-ring-in_0.15s_cubic-bezier(0.215,0.61,0.355,1)]"
+		>
+			<div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_24px_0_color-mix(in_srgb,var(--cds-fill-accent)_20%,transparent)] motion-safe:animate-[cds-fade-in_0.2s_cubic-bezier(0.215,0.61,0.355,1)_0.08s_backwards]" />
+		</div>
+	);
+}
+
+/** Upstream's `appDrag`: drags that start inside the app, which the zone takes alongside OS files. */
+export interface ChatAppDrag
+{
+	accepts: (e: DragEvent) => boolean;
+	onDrop: () => void;
+}
+
 function hasFiles(e: DragEvent): boolean
 {
 	return Array.from(e.dataTransfer.types).includes("Files");
@@ -45,14 +65,23 @@ function droppedFiles(e: DragEvent): File[]
 }
 
 /**
- * Port of upstream `ca8b34310` `Uy`: React handlers on the zone track the entered nodes, claim Files drags with
- * preventDefault + stopPropagation, and while a drag is over the zone a document drop, dragend or pointerdown resets it.
+ * Port of upstream `ca8b34310` `Uy`: React handlers on the zone track the entered nodes, claim Files drags and
+ * the app drags `appDrag` accepts with preventDefault + stopPropagation, and while a drag is over the zone a document drop, dragend or pointerdown resets it.
  * A disabled zone still claims and swallows the drop, so the browser never opens the file, but shows nothing.
  */
-function useChatFileDragOver({disabled, onDrop}: {disabled: boolean; onDrop: ChatFileDropHandler})
+function useChatFileDragOver({
+	disabled,
+	onDrop,
+	appDrag,
+}: {
+	disabled: boolean;
+	onDrop: ChatFileDropHandler;
+	appDrag: ChatAppDrag | undefined;
+})
 {
 	const entered = useRef(new Set<Node>());
 	const [over, setOver] = useState<Document | null>(null);
+	const [overKind, setOverKind] = useState<"files" | "app">("files");
 
 	useEffect(() =>
 	{
@@ -73,6 +102,11 @@ function useChatFileDragOver({disabled, onDrop}: {disabled: boolean; onDrop: Cha
 		};
 	}, [over]);
 
+	const dragKind = (e: DragEvent) =>
+	{
+		if (hasFiles(e)) return "files";
+		return appDrag?.accepts(e) === true ? "app" : null;
+	};
 	const claim = (e: DragEvent) =>
 	{
 		e.preventDefault();
@@ -80,15 +114,17 @@ function useChatFileDragOver({disabled, onDrop}: {disabled: boolean; onDrop: Cha
 	};
 
 	return {
-		isDragOver: over !== null && !disabled,
+		dragOver: over !== null && !disabled ? overKind : null,
 		handlers:
 		{
 			onDragEnter: (e: DragEvent<HTMLDivElement>) =>
 			{
-				if (!hasFiles(e)) return;
+				const kind = dragKind(e);
+				if (kind === null) return;
 				claim(e);
 				if (e.target instanceof Node) entered.current.add(e.target);
 				setOver(e.currentTarget.ownerDocument);
+				setOverKind(kind);
 			},
 			onDragLeave: (e: DragEvent<HTMLDivElement>) =>
 			{
@@ -99,17 +135,23 @@ function useChatFileDragOver({disabled, onDrop}: {disabled: boolean; onDrop: Cha
 			},
 			onDragOver: (e: DragEvent<HTMLDivElement>) =>
 			{
-				if (!hasFiles(e)) return;
+				if (dragKind(e) === null) return;
 				claim(e);
 				e.dataTransfer.dropEffect = disabled ? "none" : "copy";
 			},
 			onDrop: (e: DragEvent<HTMLDivElement>) =>
 			{
-				if (!hasFiles(e)) return;
+				const kind = dragKind(e);
+				if (kind === null) return;
 				claim(e);
 				entered.current.clear();
 				setOver(null);
 				if (disabled) return;
+				if (kind === "app")
+				{
+					appDrag?.onDrop();
+					return;
+				}
 				const files = droppedFiles(e);
 				if (files.length > 0) onDrop(files);
 			},
@@ -117,29 +159,33 @@ function useChatFileDragOver({disabled, onDrop}: {disabled: boolean; onDrop: Cha
 	};
 }
 
-/** Upstream's cds FileDropZone around the chat column (cc43287c9): files dragged over the column show the badge. */
+/** Upstream's cds FileDropZone around the chat column (cc43287c9): files dragged over the column show the badge, app drags the ring. */
 export function ChatFileDropZone({
 	onDrop,
+	appDrag,
 	disabled,
 	className,
 	children,
 }: {
 	onDrop: ChatFileDropHandler;
+	appDrag?: ChatAppDrag;
 	disabled: boolean;
 	className: string;
 	children: ReactNode;
 })
 {
-	const {isDragOver, handlers} = useChatFileDragOver(
+	const {dragOver, handlers} = useChatFileDragOver(
 		{
 			disabled,
 			onDrop,
+			appDrag,
 		},
 	);
 	return (
 		<div className={`relative ${className}`} {...handlers}>
 			{children}
-			{isDragOver && <ChatDropOverlayBadge />}
+			{dragOver === "files" && <ChatDropOverlayBadge />}
+			{dragOver === "app" && <ChatDropRing />}
 		</div>
 	);
 }

@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import {cleanup, fireEvent, render} from "@testing-library/react";
+import type {DragEvent} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ChatDropOverlayBadge, ChatFileDropZone} from "../src/components/chat-file-drop-zone";
+import
+{
+	dropFileContext,
+	fileContextAccepts,
+	FILE_CONTEXT_MIME,
+	startFileContextDrag,
+} from "../src/lib/file-context-drag";
 
 const png = new File(
 	[new Uint8Array([1])],
@@ -37,6 +45,7 @@ afterEach(() =>
 {
 	cleanup();
 	onDrop.mockReset();
+	vi.unstubAllGlobals();
 });
 
 function Harness({disabled = false}: {disabled?: boolean})
@@ -272,6 +281,109 @@ describe("ChatFileDropZone", () =>
 				drop: true,
 				badge: null,
 				calls: [],
+			},
+		);
+	});
+
+	it("claims a file-context drag for its own session only, with the accent ring and one attach on drop", () =>
+	{
+		vi.stubGlobal("matchMedia", () => (
+		{
+			matches: false,
+		}));
+		const attach = vi.fn<() => void>();
+		const init = () => (
+		{
+			dataTransfer:
+			{
+				types: [FILE_CONTEXT_MIME],
+				files: [],
+				items: [],
+				dropEffect: "none",
+			},
+		});
+		const appDrag = (owner: string) => (
+		{
+			accepts: (event: DragEvent) => fileContextAccepts(event, owner),
+			onDrop: dropFileContext,
+		});
+		render(
+			<>
+				<ChatFileDropZone onDrop={onDrop} appDrag={appDrag("alice-session")} disabled={false} className="a">
+					<p data-testid="alice" />
+				</ChatFileDropZone>
+				<ChatFileDropZone onDrop={onDrop} appDrag={appDrag("bob-session")} disabled={false} className="b">
+					<p data-testid="bob" />
+				</ChatFileDropZone>
+			</>,
+		);
+		startFileContextDrag(
+			{
+				dataTransfer:
+				{
+					setData: vi.fn<DataTransfer["setData"]>(),
+					effectAllowed: "uninitialized",
+				},
+				currentTarget: new EventTarget(),
+				preventDefault: vi.fn<() => void>(),
+			},
+			"alice-session",
+			["/workspace/a.ts"],
+			attach,
+		);
+		const overlays = (id: string) =>
+			Array.from(byTestId(id).parentElement!.children)
+				.slice(1)
+				.map((node) => node.className);
+		const drag = (id: string) =>
+		{
+			const over = init();
+			const enterNotPrevented = fireEvent.dragEnter(byTestId(id), init());
+			const overNotPrevented = fireEvent.dragOver(byTestId(id), over);
+			const shown = overlays(id);
+			const dropNotPrevented = fireEvent.drop(byTestId(id), init());
+			return {
+				enterNotPrevented,
+				overNotPrevented,
+				dropEffect: over.dataTransfer.dropEffect,
+				shown,
+				dropNotPrevented,
+				after: overlays(id),
+				attached: attach.mock.calls.length,
+				filesDropped: onDrop.mock.calls,
+			};
+		};
+		expect(
+			{
+				bob: drag("bob"),
+				alice: drag("alice"),
+			},
+		).toStrictEqual(
+			{
+				bob:
+				{
+					enterNotPrevented: true,
+					overNotPrevented: true,
+					dropEffect: "none",
+					shown: [],
+					dropNotPrevented: true,
+					after: [],
+					attached: 0,
+					filesDropped: [],
+				},
+				alice:
+				{
+					enterNotPrevented: false,
+					overNotPrevented: false,
+					dropEffect: "copy",
+					shown: [
+						"pointer-events-none absolute inset-0 rounded shadow-[inset_0_0_0_2px_var(--cds-fill-accent)] motion-safe:animate-[cds-drop-ring-in_0.15s_cubic-bezier(0.215,0.61,0.355,1)]",
+					],
+					dropNotPrevented: false,
+					after: [],
+					attached: 1,
+					filesDropped: [],
+				},
 			},
 		);
 	});
