@@ -110,7 +110,14 @@ import type
 } from "./session-groups";
 import type {SectionGroupBySchema, SidebarSectionKindSchema} from "./sidebar-sections";
 import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
-import type {GhPrReviewDecisionSchema, GhPrStateSchema, GhPrStatusCacheStateSchema, GhStatusSchema} from "./pr-status";
+import type
+{
+	GhPrMergeableSchema,
+	GhPrReviewDecisionSchema,
+	GhPrStateSchema,
+	GhPrStatusCacheStateSchema,
+	GhStatusSchema,
+} from "./pr-status";
 import type {AutoArchiveHold} from "./auto-archive-hold";
 import type {SleepResumeState} from "./sleep-resume";
 import type {SessionMenuItemIdSchema} from "./session-menu-items";
@@ -756,6 +763,14 @@ const ghPrStateChoices =
 	CLOSED: true,
 	MERGED: true,
 } satisfies Record<z.infer<typeof GhPrStateSchema>, true>;
+
+/** GraphQL and `gh pr list|view --json mergeable` values, consumed by `mergeConflicts` in src/lib/pr-status.ts. */
+const ghPrMergeableChoices =
+{
+	CONFLICTING: true,
+	MERGEABLE: true,
+	UNKNOWN: true,
+} satisfies Record<z.infer<typeof GhPrMergeableSchema>, true>;
 
 /** `state` in ~/.claude/gh-pr-status-cache.json. */
 const ghPrStatusCacheStateChoices =
@@ -2045,6 +2060,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	SessionStateKindSchema: sessionStateKindLabels,
 	PullRequestStateSchema: pullRequestStateLabels,
 	GhPrStateSchema: ghPrStateChoices,
+	GhPrMergeableSchema: ghPrMergeableChoices,
 	GhPrStatusCacheStateSchema: ghPrStatusCacheStateChoices,
 	GhPrReviewDecisionSchema: ghPrReviewDecisionChoices,
 	GhStatusSchema: ghStatusChoices,

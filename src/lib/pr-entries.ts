@@ -60,13 +60,14 @@ const CI_WORDS =
 } as const;
 
 /**
- * Upstream's `me`: an open PR takes its review decision. `conflicting` and `queued` need a mergeable
- * and merge-queue source that `PrStatus` doesn't have yet, so nothing local produces them.
+ * Upstream's `me`: an open PR takes its review decision, with conflicts ahead of an approval. `queued` needs a
+ * merge-queue source that `PrStatus` doesn't have yet, so nothing local produces it.
  */
 function entryState(pr: PrStatus): PrEntryState
 {
 	if (pr.state !== "open") return pr.state;
 	if (pr.review === "CHANGES_REQUESTED") return "changesRequested";
+	if (pr.conflicting === true) return "conflicting";
 	if (pr.review === "APPROVED") return "approved";
 	return "open";
 }

@@ -53,7 +53,6 @@ type PrSignals = Pick<
 	"prState" | "prOnGithub" | "conflicting" | "ciFailed" | "ciGreen" | "reviewDecision"
 >;
 
-/** `PrStatus` has no mergeable state, so `conflicting` stays unknown and its rule and Merge it never fire. */
 function prSignals(session: BranchStripSession): PrSignals
 {
 	const pr = pullRequestSummary(session);
@@ -63,7 +62,7 @@ function prSignals(session: BranchStripSession): PrSignals
 	return {
 		prState: pr === null ? (session.ghStatus === "ok" ? "none" : "unknown") : (status?.state ?? "unknown"),
 		prOnGithub: pr?.url?.startsWith("https://github.com/") === true,
-		conflicting: undefined,
+		conflicting: status?.conflicting,
 		ciFailed:
 			checks === undefined && failingChecks === undefined
 				? undefined
@@ -298,6 +297,15 @@ function LiveNextActions({
 		if (result === "has_draft") refuse(COMMAND_REFUSAL);
 		if (result === "inserted") setStreaks((state) => markSlashCorrectionUsed(state, unknownCommand.key));
 	};
+	const linkedPr = pullRequestSummary(session);
+	const conflictPr =
+		linkedPr?.url === undefined
+			? undefined
+			:
+				{
+					number: linkedPr.number,
+					url: linkedPr.url,
+				};
 	const press = ({ruleId}: FlintChip, event: MouseEvent) =>
 	{
 		clear();
@@ -316,7 +324,7 @@ function LiveNextActions({
 			onNewSession();
 			return;
 		}
-		const prompt = chipPrompt(ruleId, undefined);
+		const prompt = chipPrompt(ruleId, conflictPr);
 		if (event.metaKey || event.ctrlKey)
 		{
 			const result = prefillEmptyComposer(

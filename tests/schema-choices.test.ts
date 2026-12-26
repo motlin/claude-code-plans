@@ -59,6 +59,7 @@ import {PendingApprovalToolNameSchema} from "../src/lib/domain-event-payload-sch
 import {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "../src/lib/pr-details";
 import
 {
+	GhPrMergeableSchema,
 	GhPrReviewDecisionSchema,
 	GhPrStateSchema,
 	GhPrStatusCacheStateSchema,
@@ -160,6 +161,7 @@ const ROOTS: ReadonlyArray<readonly [string, unknown]> = [
 	["SessionStateKindSchema", SessionStateKindSchema],
 	["PullRequestStateSchema", PullRequestStateSchema],
 	["GhPrStateSchema", GhPrStateSchema],
+	["GhPrMergeableSchema", GhPrMergeableSchema],
 	["GhPrStatusCacheStateSchema", GhPrStatusCacheStateSchema],
 	["GhPrReviewDecisionSchema", GhPrReviewDecisionSchema],
 	["GhStatusSchema", GhStatusSchema],

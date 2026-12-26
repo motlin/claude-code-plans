@@ -94,7 +94,7 @@ describe("prEntries", () =>
 		]);
 	});
 
-	it("maps an open approved PR to approved, and leaves a non-open approved PR alone", () =>
+	it("ranks an open PR by changes requested, conflicts, then approval, and leaves any other PR its own state", () =>
 	{
 		expect([
 			prEntries(
@@ -121,6 +121,41 @@ describe("prEntries", () =>
 				},
 				undefined,
 			),
+			prEntries(
+				{
+					number: 6,
+					state: "open",
+					review: "APPROVED",
+					conflicting: true,
+				},
+				undefined,
+			),
+			prEntries(
+				{
+					number: 7,
+					state: "open",
+					review: "CHANGES_REQUESTED",
+					conflicting: true,
+				},
+				undefined,
+			),
+			prEntries(
+				{
+					number: 8,
+					state: "open",
+					review: "APPROVED",
+					conflicting: false,
+				},
+				undefined,
+			),
+			prEntries(
+				{
+					number: 9,
+					state: "draft",
+					conflicting: true,
+				},
+				undefined,
+			),
 		]).toStrictEqual([
 			[
 				{
@@ -138,6 +173,30 @@ describe("prEntries", () =>
 				{
 					state: "draft",
 					number: 5,
+				},
+			],
+			[
+				{
+					state: "conflicting",
+					number: 6,
+				},
+			],
+			[
+				{
+					state: "changesRequested",
+					number: 7,
+				},
+			],
+			[
+				{
+					state: "approved",
+					number: 8,
+				},
+			],
+			[
+				{
+					state: "draft",
+					number: 9,
 				},
 			],
 		]);

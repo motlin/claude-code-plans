@@ -1,5 +1,7 @@
 import {z} from "zod";
 
+import {GhPrMergeableSchema, mergeConflicts} from "./pr-status";
+
 /**
  * Server-only: the `gh api graphql` PR review details fetch (head branch, failing check names,
  * unresolved review threads), kept out of `pr-status.ts` so client bundles never carry it.
@@ -14,6 +16,8 @@ export interface PrDetails
 	deletions: number;
 	failingChecks: string[];
 	unresolvedReviewThreads: number;
+	/** Left out while GitHub works it out. */
+	conflicting?: boolean;
 }
 
 /** GraphQL `CheckConclusionState`: a finished check run's outcome. */
@@ -89,6 +93,7 @@ const GhPrDetailsReplySchema = z
 										.object(
 											{
 												headRefName: z.string(),
+												mergeable: GhPrMergeableSchema,
 												additions: z.number().int().nonnegative(),
 												deletions: z.number().int().nonnegative(),
 												reviewThreads: z
@@ -155,7 +160,7 @@ const GhPrDetailsReplySchema = z
 	)
 	.strict();
 
-const GH_PR_DETAILS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){headRefName additions deletions reviewThreads(first:100){nodes{isResolved}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+const GH_PR_DETAILS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){headRefName mergeable additions deletions reviewThreads(first:100){nodes{isResolved}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
 
 /** The failing check names of a status rollup, in rollup order. */
 function failingCheckNames(contexts: readonly z.infer<typeof GhCheckContextSchema>[]): string[]
@@ -181,6 +186,7 @@ export function parseGhPrDetails(stdout: string): PrDetails
 		deletions: pr.deletions,
 		failingChecks: failingCheckNames(contexts),
 		unresolvedReviewThreads: pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length,
+		...mergeConflicts(pr.mergeable),
 	};
 }
 

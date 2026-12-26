@@ -496,6 +496,69 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			},
 		);
 	});
+	it("offers Fix merge conflicts or Merge it by whether the approved, green PR conflicts", () =>
+	{
+		const pressFirst = (conflicting: boolean | undefined) =>
+		{
+			const onSend = vi.fn<(text: string) => void>();
+			const {container, unmount} = renderNextActions(
+				{
+					session:
+					{
+						...FAILING_PR,
+						prStatus:
+						{
+							number: 7,
+							state: "open",
+							url: "https://github.com/fabricated/repo/pull/7",
+							checks:
+							{
+								passed: 2,
+								failed: 0,
+								pending: 0,
+							},
+							review: "APPROVED",
+							...(conflicting === undefined
+								? {}
+								:
+									{
+										conflicting,
+									}),
+						},
+					},
+					uncommittedFiles: 0,
+					onSend,
+				},
+			);
+			const labels = drawnLabels(container);
+			const first = drawnButtons(container).at(0);
+			if (first !== undefined) fireEvent.click(first);
+			unmount();
+			clearStreakMemory();
+			return {
+				labels,
+				sent: onSend.mock.calls,
+			};
+		};
+		expect([pressFirst(true), pressFirst(false), pressFirst(undefined)]).toStrictEqual([
+			{
+				labels: ["Fix merge conflicts"],
+				sent: [
+					[
+						"PR #7 (https://github.com/fabricated/repo/pull/7) has merge conflicts with its base branch. Merge the base branch in, resolve the conflicts, and push.",
+					],
+				],
+			},
+			{
+				labels: ["Merge it"],
+				sent: [["The PR is approved and green. Merge it."]],
+			},
+			{
+				labels: [],
+				sent: [],
+			},
+		]);
+	});
 	it("offers Create PR and Verify by what the last turn did", () =>
 	{
 		const labels = (command: string | undefined, uncommittedFiles: number) =>

@@ -39,6 +39,8 @@ export const PrStatusSchema = z
 			additions: z.number().int().nonnegative().optional(),
 			/** Lines deleted, from the same sources as `additions`. */
 			deletions: z.number().int().nonnegative().optional(),
+			/** Whether merging hits conflicts, from `gh` or the details fetch; left out while GitHub works it out. */
+			conflicting: z.boolean().optional(),
 		},
 	)
 	.strict();
@@ -65,11 +67,29 @@ export function samePrStatus(a: PrStatus | null | undefined, b: PrStatus | null 
 		a.unresolvedReviewThreads === b.unresolvedReviewThreads &&
 		a.additions === b.additions &&
 		a.deletions === b.deletions &&
+		a.conflicting === b.conflicting &&
 		a.failingChecks?.join("\u0000") === b.failingChecks?.join("\u0000")
 	);
 }
 
-/** One row of `gh pr list|view --json number,state,isDraft,additions,deletions`. */
+/** GraphQL `MergeableState`, also `gh pr list|view --json mergeable`; UNKNOWN while GitHub works it out. */
+export const GhPrMergeableSchema = z.enum(["CONFLICTING", "MERGEABLE", "UNKNOWN"]);
+
+/** Upstream's `gS`/`RX`: the PR's `conflicting` flag, left out while GitHub doesn't know. */
+export function mergeConflicts(mergeable: z.infer<typeof GhPrMergeableSchema>):
+{
+	conflicting?: boolean;
+}
+{
+	return mergeable === "UNKNOWN"
+		? {}
+		:
+			{
+				conflicting: mergeable === "CONFLICTING",
+			};
+}
+
+/** One row of `gh pr list|view --json number,state,isDraft,additions,deletions,mergeable`. */
 export const GhPrStateSchema = z.enum(["OPEN", "CLOSED", "MERGED"]);
 const GhPrItemSchema = z
 	.object(
@@ -79,12 +99,13 @@ const GhPrItemSchema = z
 			isDraft: z.boolean(),
 			additions: z.number().int().nonnegative(),
 			deletions: z.number().int().nonnegative(),
+			mergeable: GhPrMergeableSchema,
 		},
 	)
 	.strict();
 type GhPrItem = z.infer<typeof GhPrItemSchema>;
 
-const GH_PR_FIELDS = "number,state,isDraft,additions,deletions";
+const GH_PR_FIELDS = "number,state,isDraft,additions,deletions,mergeable";
 
 function fromGhItem(item: GhPrItem): PrStatus
 {
@@ -95,18 +116,19 @@ function fromGhItem(item: GhPrItem): PrStatus
 		state,
 		additions: item.additions,
 		deletions: item.deletions,
+		...mergeConflicts(item.mergeable),
 	};
 }
 
-/** Parse `gh pr view --json number,state,isDraft,additions,deletions`; throws on anything off-schema. */
+/** Parse `gh pr view --json number,state,isDraft,additions,deletions,mergeable`; throws on anything off-schema. */
 export function parseGhPrView(stdout: string): PrStatus
 {
 	return fromGhItem(GhPrItemSchema.parse(JSON.parse(stdout)));
 }
 
 /**
- * Parse `gh pr list --head <branch> --json number,state,isDraft,additions,deletions` (newest first). An open PR wins
- * over newer closed ones; otherwise the newest PR. Throws on anything off-schema.
+ * Parse `gh pr list --head <branch> --json number,state,isDraft,additions,deletions,mergeable` (newest first). An
+ * open PR wins over newer closed ones; otherwise the newest PR. Throws on anything off-schema.
  */
 export function parseGhPrList(stdout: string): PrStatus | null
 {
@@ -181,15 +203,6 @@ export function parseGhPrStatusCache(text: string): Map<string, PrStatus>
 	return statuses;
 }
 
-/** A status's diff stat counts, only those it knows (exactOptionalPropertyTypes). */
-function diffCounts(pr: PrStatus): Pick<PrStatus, "additions" | "deletions">
-{
-	const counts: Pick<PrStatus, "additions" | "deletions"> = {};
-	if (pr.additions !== undefined) counts.additions = pr.additions;
-	if (pr.deletions !== undefined) counts.deletions = pr.deletions;
-	return counts;
-}
-
 /**
  * Source precedence: the indexed `pr-link` record names the PR; its state comes from the
  * statusline cache file, then from `gh`. Without a `pr-link`, a `gh pr list --head` hit stands alone.
@@ -217,10 +230,9 @@ export function resolvePrStatus({
 			? null
 			:
 				{
+					...gh,
 					number: prLink.number,
-					state: gh.state,
 					url: prLink.url,
-					...diffCounts(gh),
 				};
 	}
 	return gh ?? null;

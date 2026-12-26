@@ -78,6 +78,7 @@ function sameDetails(a: PrDetails | null, b: PrDetails)
 		a.additions === b.additions &&
 		a.deletions === b.deletions &&
 		a.unresolvedReviewThreads === b.unresolvedReviewThreads &&
+		a.conflicting === b.conflicting &&
 		a.failingChecks.join("\u0000") === b.failingChecks.join("\u0000")
 	);
 }
@@ -95,7 +96,7 @@ function ghStatusOfFailure(error: unknown): GhStatus | null
  * In-memory PR state for session rows. Sources, in order: the indexed `pr-link` record, the
  * statusline's gh-pr-status-cache.json, then `gh` (serialized, cached with a TTL, exponential
  * backoff on failure). An open or draft PR with a GitHub url also gets its head branch, failing
- * check names and unresolved review threads from `gh api graphql`, on the same schedule. Lookups answer from memory and queue refreshes in the background;
+ * check names, unresolved review threads and merge conflicts from `gh api graphql`, on the same schedule. Lookups answer from memory and queue refreshes in the background;
  * `onChange` fires with the project ids of the sessions whose answers changed, once per batch of refreshes.
  */
 export function createPrStatusService({

@@ -306,7 +306,7 @@ describe.skipIf(!existsSync(builtServer))("scripts/server.sh with the built serv
 					// Shutdown kills the hanging call and drops the queued ones.
 					ghCalls: [
 						expect.stringMatching(
-							/^pr list --head alice-feature-\d --state all --limit 10 --json number,state,isDraft,additions,deletions$/,
+							/^pr list --head alice-feature-\d --state all --limit 10 --json number,state,isDraft,additions,deletions,mergeable$/,
 						),
 					],
 				},
