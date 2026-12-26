@@ -1818,7 +1818,7 @@ describe("SessionChat end-of-turn card", () =>
 		expect(cards).toStrictEqual([
 			{
 				entry: "5",
-				text: "Edited 2 filescache.ts2 additions, 1 deletion+2−1index.ts1 addition, 0 deletions+1See all3 additions, 1 deletion+3−1",
+				text: "Edited 2 filescache.ts2 additions, 1 deletion+2−1index.ts1 addition, 0 deletions+1Total3 additions, 1 deletion+3−1",
 			},
 		]);
 	});
@@ -2021,9 +2021,10 @@ describe("TurnChangesCard", () =>
 		}
 	});
 
-	it("keeps the closing See all a plain row, with no toggle, at three files", () =>
+	it("labels the closing row Total, with no button, at three files when no pane can open", () =>
 	{
 		render(<TurnChangesCard sessionId="test-session" changes={changesWith(3)} undoable />);
+		const closing = screen.getAllByRole("listitem").at(-1)!;
 
 		expect(
 			{
@@ -2034,6 +2035,8 @@ describe("TurnChangesCard", () =>
 						expanded: false,
 					},
 				).length,
+				closing: closing.textContent,
+				closingButton: within(closing).queryByRole("button"),
 			},
 		).toStrictEqual(
 			{
@@ -2043,6 +2046,8 @@ describe("TurnChangesCard", () =>
 					"file-3.ts3 additions, 1 deletion+3\u22121",
 				],
 				toggles: 0,
+				closing: "Total6 additions, 3 deletions+6\u22123",
+				closingButton: null,
 			},
 		);
 	});
@@ -2213,11 +2218,11 @@ describe("TurnChangesCard", () =>
 		}
 	});
 
-	it("uses upstream's U+2212 minus in the row stats and the closing See all totals", () =>
+	it("uses upstream's U+2212 minus in the row stats and the closing Total row", () =>
 	{
 		const {container} = render(<TurnChangesCard sessionId="test-session" changes={changesWith(2)} undoable />);
 		expect(container.querySelector("[data-turn-changes-card]")?.textContent).toBe(
-			"Edited 2 filesUndofile-1.ts1 addition, 1 deletion+1\u22121file-2.ts2 additions, 1 deletion+2\u22121See all3 additions, 2 deletions+3\u22122",
+			"Edited 2 filesUndofile-1.ts1 addition, 1 deletion+1\u22121file-2.ts2 additions, 1 deletion+2\u22121Total3 additions, 2 deletions+3\u22122",
 		);
 	});
 
@@ -2242,7 +2247,7 @@ describe("TurnChangesCard", () =>
 			/>,
 		);
 		expect(container.querySelector("[data-turn-changes-card]")?.textContent).toBe(
-			"Edited 2 filesa.ts1,234 additions, 5 deletions+1234\u22125b.ts1 addition, 0 deletions+1See all1,235 additions, 5 deletions+1235\u22125",
+			"Edited 2 filesa.ts1,234 additions, 5 deletions+1234\u22125b.ts1 addition, 0 deletions+1Total1,235 additions, 5 deletions+1235\u22125",
 		);
 	});
 
@@ -2264,8 +2269,8 @@ describe("TurnChangesCard", () =>
 					within(item!).getByText("+1").parentElement!.children,
 					(glyph) => glyph.className,
 				),
-				seeAll: within(card).getByText("See all").className,
-				seeAllStats: within(card).getByText("+3").parentElement?.parentElement?.className,
+				total: within(card).getByText("Total").className,
+				totalStats: within(card).getByText("+3").parentElement?.parentElement?.className,
 			},
 		).toStrictEqual(
 			{
@@ -2276,8 +2281,8 @@ describe("TurnChangesCard", () =>
 				name: "min-w-0 truncate text-primary",
 				stats: "tabular-nums [font-feature-settings:'case'] flex shrink-0 items-center gap-0.5 text-body",
 				statColors: ["text-git-added", "text-git-removed"],
-				seeAll: "min-w-0 truncate text-primary",
-				seeAllStats: "tabular-nums [font-feature-settings:'case'] flex shrink-0 items-center gap-0.5",
+				total: "min-w-0 truncate text-primary",
+				totalStats: "tabular-nums [font-feature-settings:'case'] flex shrink-0 items-center gap-0.5",
 			},
 		);
 	});

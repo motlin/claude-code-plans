@@ -120,7 +120,7 @@ const ROW_BOX_CLASS =
 const ROW_CONTROL_CLASS = `${ROW_BOX_CLASS} text-start hover:before:bg-fill-ghost-hover focus-visible:before:shadow-focus focus-visible:outline-hidden`;
 /** Upstream `yG`: the row's positioned content span (icon, label, detail), lifted above the box's `::before`. */
 const ROW_INNER_CLASS = "relative flex min-w-0 items-center gap-1.5";
-/** The closing "See all" row: label at the start, the turn's totals at the end. */
+/** The closing row ("See all", or "Total" when it opens nothing): label at the start, the turn's totals at the end. */
 const SEE_ALL_CLASS = "flex min-w-0 grow items-center justify-between gap-2";
 const TRAILING_CLASS = "pointer-events-none relative flex shrink-0 items-center gap-1";
 
@@ -433,10 +433,12 @@ export function TurnChangesCard({
 	}
 
 	const hints = folderHints(changes.files.map((file) => file.path));
+	const openLabel = openChanges === undefined ? "Total" : "See all";
+	const toggleLabel = expanded ? "Show less" : "See all";
 	const seeAllContent = (
 		<>
 			<span className="relative flex min-w-0 items-center">
-				<span className="min-w-0 truncate text-primary">{toggles && expanded ? "Show less" : "See all"}</span>
+				<span className="min-w-0 truncate text-primary">{toggles ? toggleLabel : openLabel}</span>
 			</span>
 			<span className="relative flex shrink-0">
 				<DiffStat
