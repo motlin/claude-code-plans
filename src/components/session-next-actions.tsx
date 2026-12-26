@@ -4,6 +4,7 @@
  * a prompt gets any.
  */
 import {useQuery} from "@tanstack/react-query";
+import {useNavigate} from "@tanstack/react-router";
 import {type MouseEvent, useCallback, useEffect, useMemo, useRef, useState} from "react";
 
 import {useIdleOnReturn} from "../hooks/use-idle-on-return";
@@ -12,6 +13,7 @@ import {type FolderGitStatus, sessionFolderStatusQueryOptions} from "../lib/api/
 import {sessionMcpStatusQueryOptions} from "../lib/api/sessions";
 import {correctedCommand} from "../lib/command-suggest";
 import {focusComposer, prefillEmptyComposer} from "../lib/context-attach";
+import {toConnectorSlug} from "../lib/customize/mcp-tool-permissions";
 import
 {
 	advanceStreaks,
@@ -41,7 +43,7 @@ import {type FlintTurnFacts, flintTurnFacts} from "../lib/flint-turn-facts";
 import {isKeyboardClick} from "../lib/keyboard-click";
 import {lastTurnMcpFacts} from "../lib/last-turn-mcp-facts";
 import {runComposerCommand} from "../lib/run-composer-command";
-import {connectorRows, touchedReconnectCandidates} from "../lib/session-rail-connectors";
+import {type ConnectorRow, connectorRows, touchedReconnectCandidates} from "../lib/session-rail-connectors";
 import type {ToolResultInfo} from "../lib/sessions";
 import {CLI_COMMAND_NAMES, isKnownSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import type {SessionLine} from "../lib/transcript";
@@ -182,14 +184,16 @@ function slashCorrectionFor(
 	);
 }
 
-/** The labels of the user's own broken connectors the last turn touched, once the turn settles. */
+/** The user's own broken connectors the last turn touched, once the turn settles. */
 function useTouchedConnectors({
 	sessionId,
 	session,
 	lines,
 	toolResultMap,
 	isResponding,
-}: Pick<NextActionsProps, "sessionId" | "session" | "lines" | "toolResultMap" | "isResponding">): readonly string[]
+}: Pick<NextActionsProps, "sessionId" | "session" | "lines" | "toolResultMap" | "isResponding">): ReadonlyArray<
+	Pick<ConnectorRow, "id" | "label">
+>
 {
 	const folder = session.cwd ?? session.projectPath;
 	const {data: servers} = useQuery(
@@ -203,7 +207,7 @@ function useTouchedConnectors({
 	{
 		if (isResponding || servers === undefined || status === undefined) return [];
 		const rows = connectorRows(servers, folder, status.failed);
-		return touchedReconnectCandidates(rows, lastTurnMcpFacts(lines, toolResultMap)).map(({label}) => label);
+		return touchedReconnectCandidates(rows, lastTurnMcpFacts(lines, toolResultMap));
 	}, [isResponding, servers, status, folder, lines, toolResultMap]);
 }
 
@@ -221,6 +225,7 @@ function LiveNextActions({
 	onSend,
 }: NextActionsProps)
 {
+	const navigate = useNavigate();
 	const facts = useMemo(() => flintTurnFacts(lines, toolResultMap), [lines, toolResultMap]);
 	// Every rule that reads the folder needs the last turn to have done one of these.
 	const readsFolder = !isResponding && (facts.wroteFiles || facts.committed || facts.verified);
@@ -277,7 +282,7 @@ function LiveNextActions({
 			isResponding,
 		},
 	);
-	const reconnect = connectors.length === 0 ? undefined : reconnectLabel(connectors);
+	const reconnect = connectors.length === 0 ? undefined : reconnectLabel(connectors.map(({label}) => label));
 	const [shownReconnect, setShownReconnect] = useState(reconnect);
 	if (reconnect !== undefined && reconnect !== shownReconnect) setShownReconnect(reconnect);
 	const idleOnReturn = useIdleOnReturn(lastActivityMs, isResponding);
@@ -346,6 +351,21 @@ function LiveNextActions({
 		if (result === "has_draft") refuse(COMMAND_REFUSAL);
 		if (result === "inserted") setStreaks((state) => markSlashCorrectionUsed(state, unknownCommand.key));
 	};
+	/** Upstream's `xa` opens the desktop app's MCP dialog on the first connector; here that is the connector's page. */
+	const openConnector = () =>
+	{
+		const [connector] = connectors;
+		if (connector === undefined) return;
+		void navigate(
+			{
+				to: "/customize/connectors/id/$serverId",
+				params:
+				{
+					serverId: toConnectorSlug(connector.id),
+				},
+			},
+		);
+	};
 	const linkedPr = pullRequestSummary(session);
 	const conflictPr =
 		linkedPr?.url === undefined
@@ -363,8 +383,11 @@ function LiveNextActions({
 			runCorrection(event);
 			return;
 		}
-		// Upstream opens the desktop app's MCP dialog; the press has no local target yet.
-		if (ruleId === "reconnect_connector") return;
+		if (ruleId === "reconnect_connector")
+		{
+			openConnector();
+			return;
+		}
 		if (ruleId === "archive")
 		{
 			onArchive();

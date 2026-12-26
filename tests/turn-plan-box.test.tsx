@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import type {useNavigate} from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, renderHook} from "@testing-library/react";
 import {type ComponentProps} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
@@ -11,6 +12,7 @@ import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-ho
 import {SessionNextActions} from "../src/components/session-next-actions";
 import {TurnPlanBoxCard} from "../src/components/turn-plan-box";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
+import {toConnectorSlug} from "../src/lib/customize/mcp-tool-permissions";
 import {sessionFolderStatusQueryOptions} from "../src/lib/api/home-folder-status";
 import {sessionMcpStatusQueryOptions} from "../src/lib/api/sessions";
 import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
@@ -18,6 +20,13 @@ import {clearStreakMemory, type FlintChip} from "../src/lib/flint-rules";
 import {PLAN_EXIT_HOLD_MS, usePlanExitHold} from "../src/lib/plan-exit-hold";
 import type {PlanTodo} from "../src/lib/session-plan-model";
 import {processTranscript} from "../src/lib/transcript";
+
+const navigate = vi.hoisted(() => vi.fn<ReturnType<typeof useNavigate>>());
+vi.mock("@tanstack/react-router", async (importOriginal) => (
+{
+	...(await importOriginal<typeof import("@tanstack/react-router")>()),
+	useNavigate: () => navigate,
+}));
 
 afterEach(() =>
 {
@@ -906,8 +915,11 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			},
 		);
 	});
-	it("offers to reconnect the broken connectors the last turn named, explaining the chip when it leads", () =>
+	it("offers to reconnect the broken connectors the last turn named, opening the first one's page", () =>
 	{
+		const onSend = vi.fn<(text: string) => void>();
+		const {box, submitted, unregister} = fakeComposer();
+		box.value = "Fabricated draft";
 		const imcp =
 		{
 			...brokenServer("imcp"),
@@ -921,6 +933,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					session: NO_PR,
 					servers,
 					failedServers: ["imcp"],
+					onSend,
 					...props,
 				},
 			);
@@ -933,8 +946,30 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				long: chip?.className.endsWith(" min-w-24 max-w-max shrink-0 grow basis-24"),
 				short: chip?.className.endsWith(" min-w-0 !shrink"),
 			};
+			navigate.mockClear();
+			if (chip !== undefined)
+			{
+				fireEvent.click(chip);
+				fireEvent.click(
+					chip,
+					{
+						metaKey: true,
+					},
+				);
+			}
 			unmount();
-			return drawn;
+			return {
+				...drawn,
+				opened: navigate.mock.calls.map(([options]) => options),
+			};
+		};
+		const imcpPage =
+		{
+			to: "/customize/connectors/id/$serverId",
+			params:
+			{
+				serverId: toConnectorSlug("user:imcp"),
+			},
 		};
 		const explained = [
 			"A connector this session uses needs to reconnect.",
@@ -960,6 +995,9 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					},
 				),
 				unnamed: draw({}),
+				sent: onSend.mock.calls,
+				submitted,
+				draft: box.value,
 			},
 		).toStrictEqual(
 			{
@@ -969,6 +1007,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					explainer: explained,
 					long: false,
 					short: true,
+					opened: [imcpPage, imcpPage],
 				},
 				two:
 				{
@@ -976,6 +1015,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					explainer: explained,
 					long: true,
 					short: false,
+					opened: [imcpPage, imcpPage],
 				},
 				afterFixCi:
 				{
@@ -983,6 +1023,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					explainer: null,
 					long: false,
 					short: true,
+					opened: [imcpPage, imcpPage],
 				},
 				unnamed:
 				{
@@ -990,9 +1031,14 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					explainer: null,
 					long: undefined,
 					short: undefined,
+					opened: [],
 				},
+				sent: [],
+				submitted: [],
+				draft: "Fabricated draft",
 			},
 		);
+		unregister();
 	});
 	it("draws no group while responding or without a live pane", () =>
 	{
