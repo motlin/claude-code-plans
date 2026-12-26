@@ -1,5 +1,7 @@
 import {ExternalLink, Info} from "lucide-react";
+import {useLayoutEffect, useRef} from "react";
 import type {ArtifactSummary} from "../lib/api/artifacts";
+import {artifactFramePool} from "../lib/artifact-frame-pool";
 import {artifactSourceUrl} from "../lib/artifact-source-paths";
 
 type PreviewableArtifact = Pick<
@@ -20,6 +22,33 @@ function OpenOnClaudeLink({url}: {url: string})
 			<ExternalLink aria-hidden="true" className="size-3.5" />
 		</a>
 	);
+}
+
+/**
+ * The slot for the artifact's pooled iframe, which stays alive after the page is left. The key has the source's
+ * modification time, so an edited source loads fresh.
+ */
+function ArtifactFrame({artifact: {id, title, sourceModifiedAt}}: {artifact: PreviewableArtifact})
+{
+	const slotRef = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() =>
+	{
+		const slot = slotRef.current;
+		if (slot === null) return undefined;
+		artifactFramePool.hold(
+			slot,
+			{
+				key: `${id}:${sourceModifiedAt}`,
+				src: artifactSourceUrl(id),
+				title: `Local source of ${title}`,
+			},
+		);
+		return () =>
+		{
+			artifactFramePool.release(slot);
+		};
+	}, [id, title, sourceModifiedAt]);
+	return <div ref={slotRef} className="flex min-h-0 w-full flex-1" />;
 }
 
 /**
@@ -62,12 +91,7 @@ export function ArtifactSourcePreview({artifact}: {artifact: PreviewableArtifact
 					</span>
 				</div>
 			</div>
-			<iframe
-				src={artifactSourceUrl(artifact.id)}
-				sandbox="allow-scripts"
-				title={`Local source of ${artifact.title}`}
-				className="min-h-0 w-full flex-1 border-0 bg-white"
-			/>
+			<ArtifactFrame artifact={artifact} />
 		</div>
 	);
 }

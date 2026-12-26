@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {cleanup, render, screen} from "@testing-library/react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ArtifactSourcePreview} from "../src/components/artifact-source-preview";
 import type {ArtifactSummary} from "../src/lib/api/artifacts";
 import {artifactPreviewPath, artifactSourceUrl} from "../src/lib/artifact-source-paths";
@@ -70,6 +70,62 @@ describe("ArtifactSourcePreview", () =>
 				src: "/api/artifacts/546d3910-4e9a-4730-9e91-62742a47c7c6/source",
 				title: "Local source of Asap Ladder Queue",
 				banner: "Local source · may differ from the published versionMulti-file artifacts are not supported, so relative assets may not load.",
+			},
+		);
+	});
+
+	it("shows the same frame when the preview opens again, and a new one once the source changed", () =>
+	{
+		vi.useFakeTimers();
+		Object.defineProperty(
+			Element.prototype,
+			"moveBefore",
+			{
+				configurable: true,
+				value(this: Element, node: Node, child: Node | null)
+				{
+					this.insertBefore(node, child);
+				},
+			},
+		);
+		const shownFrame = () => screen.getByTitle("Local source of Asap Ladder Queue");
+		render(<ArtifactSourcePreview artifact={ARTIFACT} />);
+		const first = shownFrame();
+		const slotClass = first.parentElement?.className;
+		cleanup();
+		const {rerender} = render(<ArtifactSourcePreview artifact={ARTIFACT} />);
+		const again = shownFrame();
+		rerender(
+			<ArtifactSourcePreview
+				artifact={
+				{
+					...ARTIFACT,
+					sourceModifiedAt: 2_001,
+				}}
+			/>,
+		);
+		const edited = shownFrame();
+		const oldConnected = first.isConnected;
+		cleanup();
+		vi.runAllTimers();
+		vi.useRealTimers();
+		Reflect.deleteProperty(Element.prototype, "moveBefore");
+
+		expect(
+			{
+				slotClass,
+				againIsFirst: again === first,
+				editedIsFirst: edited === first,
+				oldConnected,
+				framesLeft: document.querySelectorAll("iframe").length,
+			},
+		).toStrictEqual(
+			{
+				slotClass: "flex min-h-0 w-full flex-1",
+				againIsFirst: true,
+				editedIsFirst: false,
+				oldConnected: false,
+				framesLeft: 0,
 			},
 		);
 	});
