@@ -363,6 +363,7 @@ export const BUILTIN_SLASH_COMMANDS: readonly SlashCommand[] = [
 		description: "Ask a quick side question without adding to the session",
 		source: "builtin",
 		argumentHint: "<question>",
+		aliases: ["side"],
 		hostHandled: true,
 	},
 	{

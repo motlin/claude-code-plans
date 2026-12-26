@@ -34,21 +34,22 @@ export function buildSideChatPrompt(messages: SideChatMessage[], question: strin
 	return ["Earlier in this side chat:", "", ...preamble, "", question].join("\n");
 }
 
-const BTW_COMMAND = /^\/btw(\s+(.*))?$/s;
+const BTW_COMMAND = /^\/btw(?:\s+(.*))?$/s;
+const SIDE_COMMAND = /^\/side(?:\s+(.*))?$/is;
 
 /**
- * The composer's `/btw` interception: `/btw <question>` asks the side chat and
- * a bare `/btw` just opens it. Anything else is an ordinary prompt (null).
+ * The composer's `/btw` interception, also reached by its `/side` alias:
+ * `/btw <question>` asks the side chat and a bare `/btw` just opens it. Anything else is an ordinary prompt (null).
  */
 export function parseBtwCommand(text: string):
 {
 	question: string;
 } | null
 {
-	const match = BTW_COMMAND.exec(text);
+	const match = BTW_COMMAND.exec(text) ?? SIDE_COMMAND.exec(text);
 	if (match === null) return null;
 	return {
-		question: (match[2] ?? "").trim(),
+		question: (match[1] ?? "").trim(),
 	};
 }
 
