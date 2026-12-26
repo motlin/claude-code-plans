@@ -250,6 +250,14 @@ describe("SessionChat column measure", () =>
 		const beforeFirstScroll = following();
 		act(flushAnimationFrames);
 		const afterFirstScroll = following();
+		const scrollUpThenBackToEnd = () =>
+		{
+			for (const scrollTop of [8_900, 9_000])
+			{
+				window.scrollY = scrollTop;
+				fireEvent.scroll(window);
+			}
+		};
 		const scrollerMark = () => document.documentElement.getAttribute("data-focus-follows-end");
 		const markAfter = (step: () => void) =>
 		{
@@ -271,7 +279,7 @@ describe("SessionChat column measure", () =>
 					},
 				),
 			),
-			backAtEnd: markAfter(() => fireEvent.scroll(window)),
+			backAtEnd: markAfter(scrollUpThenBackToEnd),
 			leftFocusView: markAfter(() =>
 			{
 				view.rerender(chat("normal"));
@@ -325,7 +333,7 @@ describe("SessionChat column measure", () =>
 				},
 			},
 		);
-		fireEvent.scroll(window);
+		scrollUpThenBackToEnd();
 		const markBeforeUnmount = scrollerMark();
 		view.unmount();
 		expect([markBeforeUnmount, scrollerMark()]).toStrictEqual(["", null]);
@@ -563,7 +571,7 @@ describe("SessionChat initial scrolling", () =>
 		);
 	});
 
-	it("stops following the end once a jump releases it, and snaps back and follows again on a snap request", () =>
+	it("stops following the end once a jump releases it, and follows again on a snap request or a downward scroll to within 1px of the end", () =>
 	{
 		const view = render(
 			<SessionChat
@@ -599,13 +607,36 @@ describe("SessionChat initial scrolling", () =>
 		const snapped = [...scrollTo.mock.calls];
 		scrollTo.mockClear();
 		resize();
+		const afterSnap = [...scrollTo.mock.calls];
+		/** How many times an append snaps to the end once the reader has scrolled to `scrollTop`. */
+		const followsAt = (scrollTop: number) =>
+		{
+			window.scrollY = scrollTop;
+			fireEvent.scroll(window);
+			scrollTo.mockClear();
+			resize();
+			return scrollTo.mock.calls.length;
+		};
+		act(() =>
+		{
+			releaseEndFollow(document.documentElement);
+		});
+		const end = 9_000;
 
 		expect(
 			{
 				followed,
 				afterRelease,
 				snapped,
-				afterSnap: scrollTo.mock.calls,
+				afterSnap,
+				releasedThenScrolled:
+				{
+					upToOnePixel: followsAt(end - 1),
+					upToHundredPixels: followsAt(end - 100),
+					downToTenPixels: followsAt(end - 10),
+					downToOnePixel: followsAt(end - 1),
+					restingAtOnePixel: followsAt(end - 1),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -625,6 +656,14 @@ describe("SessionChat initial scrolling", () =>
 						},
 					],
 				],
+				releasedThenScrolled:
+				{
+					upToOnePixel: 0,
+					upToHundredPixels: 0,
+					downToTenPixels: 0,
+					downToOnePixel: 1,
+					restingAtOnePixel: 1,
+				},
 			},
 		);
 	});

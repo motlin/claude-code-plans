@@ -612,7 +612,8 @@ const autoScrolledLocations = hmrPersist("autoScrolledLocations", () => new Set<
 const EMPTY_IMAGE_ROOTS: readonly string[] = [];
 const NO_SUBAGENTS: Subagent[] = [];
 const EMPTY_SLASH_COMMANDS: readonly SlashCommand[] = [];
-const END_FOLLOW_THRESHOLD_PIXELS = 32;
+/** Upstream `Re` re-pins only when a downward scroll ends this close to the end. */
+const END_FOLLOW_THRESHOLD_PIXELS = 1;
 const TRANSCRIPT_FEED_SELECTOR = "[data-testid='virtualized-transcript']";
 
 /**
@@ -1240,6 +1241,7 @@ export const SessionChat = React.memo(function SessionChat({
 		// Element metrics are live getters; retain values, not the element itself.
 		let previousHeight = previousMetrics.scrollHeight;
 		let previousClientHeight = previousMetrics.clientHeight;
+		let previousTop = previousMetrics.scrollTop;
 		let initialFrame: number | undefined;
 		let paintedFrame: number | undefined;
 		let resizeFrame: number | undefined;
@@ -1279,6 +1281,8 @@ export const SessionChat = React.memo(function SessionChat({
 		{
 			const {scrollHeight, scrollTop, clientHeight} = scrollMetrics(scroller);
 			if (clientHeight === 0) return;
+			const movedDown = scrollTop > previousTop;
+			previousTop = scrollTop;
 			if (restedTop !== undefined && Math.abs(scrollTop - restedTop) < REST_DRIFT_PIXELS)
 			{
 				previousHeight = scrollHeight;
@@ -1287,12 +1291,11 @@ export const SessionChat = React.memo(function SessionChat({
 			}
 			restedTop = undefined;
 			const extentChanged = scrollHeight !== previousHeight || clientHeight !== previousClientHeight;
+			const atEnd = scrollHeight - scrollTop - clientHeight <= END_FOLLOW_THRESHOLD_PIXELS;
+			// Only a downward scroll re-arms a released follow, so a small in-place expansion stays released.
 			// A row shrink and footer growth can move the browser away from the new end
 			// without reader input. Retain follow through its subsequent measurement scrolls.
-			setFollowsEnd(
-				scrollHeight - scrollTop - clientHeight <= END_FOLLOW_THRESHOLD_PIXELS ||
-					(followsEnd && (extentChanged || pendingLayoutFollow)),
-			);
+			setFollowsEnd(followsEnd ? atEnd || extentChanged || pendingLayoutFollow : atEnd && movedDown);
 			previousHeight = scrollHeight;
 			previousClientHeight = clientHeight;
 			if (followsEnd && extentChanged) queueLayoutFollow();
