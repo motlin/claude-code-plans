@@ -165,6 +165,12 @@ function subdirectories(directory: string, entries: readonly Dirent[]): string[]
 	return entries.filter((entry) => entry.isDirectory()).map((entry) => join(directory, entry.name));
 }
 
+/** Whether a file directly in a project's directory is a session's transcript, not a copy the CLI is replacing. */
+export function isSessionTranscriptName(name: string): boolean
+{
+	return name.endsWith(".jsonl") && !name.includes(".superseded-") && !name.endsWith(".filling.jsonl");
+}
+
 /** `<project>/*.jsonl`, and `agent-*.jsonl` in each session's `subagents/` and `subagents/workflows/<run>/`. */
 async function listTranscripts(projectsDir: string): Promise<TranscriptFile[]>
 {
@@ -184,12 +190,7 @@ async function listTranscripts(projectsDir: string): Promise<TranscriptFile[]>
 	{
 		const entries = await entriesOf(project);
 		for (const entry of entries)
-			if (
-				entry.isFile() &&
-				entry.name.endsWith(".jsonl") &&
-				!entry.name.includes(".superseded-") &&
-				!entry.name.endsWith(".filling.jsonl")
-			)
+			if (entry.isFile() && isSessionTranscriptName(entry.name))
 				files.push(
 					{
 						path: join(project, entry.name),

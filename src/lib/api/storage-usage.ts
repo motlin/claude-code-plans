@@ -1,0 +1,35 @@
+import {z} from "zod";
+
+/** The disk space Claude Code's data and this app's cache use, in bytes. */
+export const StorageUsageSchema = z.strictObject(
+	{
+		code: z.strictObject(
+			{
+				transcriptsBytes: z.number(),
+				fileHistoryBytes: z.number(),
+				todosBytes: z.number(),
+				shellSnapshotsBytes: z.number(),
+				sessionCount: z.number(),
+			},
+		),
+		runtime: z.strictObject(
+			{
+				claudeCodeBytes: z.number(),
+				claudeCodeVersionCount: z.number(),
+			},
+		),
+		app: z.strictObject(
+			{
+				indexBytes: z.number(),
+				logsBytes: z.number(),
+				otherCachesBytes: z.number(),
+			},
+		),
+		/** Some folders couldn't be read, so the sizes could be higher. */
+		incomplete: z.boolean(),
+		/** When the measure started, in epoch milliseconds. */
+		computedAt: z.number(),
+	},
+);
+
+export type StorageUsage = z.infer<typeof StorageUsageSchema>;
