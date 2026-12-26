@@ -960,6 +960,243 @@ describe("ToastProvider deck", () =>
 			},
 		);
 	});
+
+	const ALERT: ToastOptions =
+	{
+		message: "Couldn’t load",
+		kind: "error",
+	};
+	const pressDismiss = () =>
+	{
+		fireEvent.click(dismissButton());
+	};
+	const pressEscape = () =>
+	{
+		const toast = notifications().querySelector<HTMLElement>("[data-toast]");
+		if (!toast) throw new Error("no toast");
+		act(() =>
+		{
+			toast.focus();
+		});
+		fireEvent.keyDown(
+			toast,
+			{
+				key: "Escape",
+			},
+		);
+	};
+
+	it.each<
+	{
+		name: string;
+		first?: Partial<ToastOptions>;
+		/** When the repeat fires; past 9 s the deck is hovered until then. Null fires no repeat. */
+		repeatAt: number | null;
+		/** Closes the toast by hand; a number waits that long for its timer instead. */
+		close: number | (() => void);
+		next?: Partial<ToastOptions>;
+		muted: boolean;
+	}>([
+		{
+			name: "mutes after Dismiss",
+			repeatAt: 0,
+			close: pressDismiss,
+			muted: true,
+		},
+		{
+			name: "mutes after Escape",
+			repeatAt: 0,
+			close: pressEscape,
+			muted: true,
+		},
+		{
+			name: "mutes a warning with the error's text, which shares its identity",
+			repeatAt: 0,
+			close: pressDismiss,
+			next:
+			{
+				kind: "warning",
+			},
+			muted: true,
+		},
+		{
+			name: "mutes after a capped toast times out",
+			repeatAt: 22_000,
+			close: 8000,
+			muted: true,
+		},
+		{
+			name: "mutes after a silently folded toast times out",
+			repeatAt: 25_000,
+			close: 1000,
+			muted: true,
+		},
+		{
+			name: "shows after an uncapped toast times out",
+			repeatAt: 3500,
+			close: 10_000,
+			muted: false,
+		},
+		{
+			name: "shows after a toast that never folded is dismissed",
+			repeatAt: null,
+			close: pressDismiss,
+			muted: false,
+		},
+		{
+			name: "shows after the action closes the toast",
+			first:
+			{
+				durationMs: 10_000,
+				action:
+				{
+					label: "Reload",
+					onAction: () =>
+					{
+					},
+				},
+			},
+			repeatAt: 0,
+			close: () =>
+			{
+				fireEvent.click(within(notifications()).getByText("Reload"));
+			},
+			muted: false,
+		},
+		{
+			name: "never mutes a success toast",
+			first:
+			{
+				kind: "success",
+			},
+			repeatAt: 0,
+			close: pressDismiss,
+			next:
+			{
+				kind: "success",
+			},
+			muted: false,
+		},
+		{
+			name: "never mutes after a toast with no duration",
+			first:
+			{
+				durationMs: null,
+			},
+			repeatAt: 0,
+			close: pressDismiss,
+			muted: false,
+		},
+		{
+			name: "never mutes a keyed toast",
+			repeatAt: 0,
+			close: pressDismiss,
+			next:
+			{
+				uniqueKey: "fake-key",
+			},
+			muted: false,
+		},
+		{
+			name: "never mutes a toast with no duration",
+			repeatAt: 0,
+			close: pressDismiss,
+			next:
+			{
+				durationMs: null,
+			},
+			muted: false,
+		},
+		{
+			name: "never mutes a toast that answers a press",
+			repeatAt: 0,
+			close: pressDismiss,
+			next:
+			{
+				answersPress: true,
+			},
+			muted: false,
+		},
+	])("quiets a repeated alert for 30s once closed: $name", ({first, repeatAt, close, next, muted}) =>
+	{
+		const fire = renderTriggers([
+			{
+				...ALERT,
+				...first,
+			},
+			{
+				...ALERT,
+				...next,
+			},
+			ALERT,
+		]);
+		const advance = (ms: number) =>
+		{
+			act(() =>
+			{
+				vi.advanceTimersByTime(ms);
+			});
+		};
+		fire(0);
+		if (repeatAt !== null)
+		{
+			const hoverAt = Math.min(repeatAt, 9000);
+			advance(hoverAt);
+			fireEvent.mouseEnter(notifications());
+			advance(repeatAt - hoverAt);
+			fire(0);
+			fireEvent.mouseLeave(notifications());
+		}
+		if (typeof close === "number") advance(close);
+		else close();
+
+		const atClose = toastTexts();
+		advance(1000);
+		fire(1);
+		const secondLater = toastTexts();
+		if (secondLater.length > 0) pressDismiss();
+		advance(28_999);
+		if (muted) fire(1);
+		const beforeEnd = toastTexts();
+		advance(1);
+		fire(2);
+		expect(
+			{
+				atClose,
+				secondLater,
+				beforeEnd,
+				atEnd: toastTexts(),
+			},
+		).toStrictEqual(
+			{
+				atClose: [],
+				secondLater: muted ? [] : ["Couldn’t load"],
+				beforeEnd: [],
+				atEnd: ["Couldn’t load"],
+			},
+		);
+	});
+
+	it("does not quiet a repeated alert whose signal closed it", () =>
+	{
+		const controller = new AbortController();
+		const fire = renderTriggers([
+			{
+				...ALERT,
+				signal: controller.signal,
+			},
+			ALERT,
+		]);
+		fire(0);
+		fire(0);
+		act(() =>
+		{
+			controller.abort();
+		});
+		const atClose = toastTexts();
+		fire(1);
+		expect([atClose, toastTexts()]).toStrictEqual([[], ["Couldn’t load"]]);
+	});
 });
 
 const NO_FIZZY_PARTS: readonly FizzyLakePart[] = [];

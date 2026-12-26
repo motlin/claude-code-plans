@@ -428,6 +428,7 @@ export function ReportFindingsCard({
 			{
 				kind: "error",
 				message,
+				answersPress: true,
 			},
 		);
 	}

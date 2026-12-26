@@ -860,6 +860,7 @@ describe("ReportFindingsCard Apply fixes / Re-run review (upstream je / Y)", () 
 						{
 							kind: "error",
 							message: "Couldn’t send the fixes. Try again.",
+							answersPress: true,
 						},
 					],
 				],

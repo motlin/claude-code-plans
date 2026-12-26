@@ -76,6 +76,8 @@ const ALERT_DURATION_MS = 10_000;
 const REPEAT_MIN_MS = 6000;
 /** Upstream `ej`: repeats keep a toast up for at most this long after it first showed. */
 const FOLD_WINDOW_MS = 30_000;
+/** Upstream `YQ`: a repeated alert stays quiet this long after its folded toast closes. */
+const QUIET_MS = 30_000;
 /** Upstream's deck: each older toast sits 14px higher and 4% smaller behind the front one. */
 const DECK_OFFSET_PX = 14;
 const DECK_SCALE_STEP = 0.04;
@@ -109,11 +111,11 @@ function iconInk(variant: ToastVariant, fizzyColor: boolean): string
 	return variant === "warning" ? "text-fill-warning" : "text-fill-danger";
 }
 
-/** Upstream `yx`'s content identity; a keyed toast has a key identity and never folds. */
-function sameToast(a: ToastOptions, b: ToastOptions): boolean
+/** Upstream `yx`'s content identity; null for a keyed toast, which never folds and is never quieted. */
+function contentIdentity({kind, message, description, uniqueKey}: ToastOptions): string | null
 {
-	if (a.uniqueKey !== undefined || b.uniqueKey !== undefined) return false;
-	return VARIANT_OF[a.kind] === VARIANT_OF[b.kind] && a.message === b.message && a.description === b.description;
+	if (uniqueKey !== undefined) return null;
+	return JSON.stringify([VARIANT_OF[kind], message, description]);
 }
 
 function durationFor(entry: ToastOptions): number | null
@@ -157,6 +159,12 @@ function foldInto(open: ToastEntry, options: ToastOptions, now: number): ToastEn
 		capped,
 		resetTo: left < 0 ? full : Math.min(left, full),
 	};
+}
+
+/** Upstream `S`: closing an alert that folded at least once, silently or not, quiets its next repeats. */
+function quietsRepeats(entry: ToastEntry): boolean
+{
+	return entry.count + entry.folds > 1 && VARIANT_OF[entry.kind] !== "neutral" && durationFor(entry) !== null;
 }
 
 /** Upstream `Vw`: the pinned slot shows the notice with the highest variant. */
@@ -307,10 +315,10 @@ function useWindowFocused(): boolean
  * Upstream's toasts: the cds Toast viewport (Base UI Toast) stacked bottom-right, newest first in
  * the DOM and in front, with older ones peeking 14px above it. Toasts auto-dismiss (paused while
  * the deck is hovered or focused, or the window is blurred) unless they carry an action such as
- * [Undo]. A repeat folds into the open toast as "(×2)"; a toast with the same uniqueKey replaces it
- * instead. Every toast announces through one polite Notifications region; a danger toast's
- * alertdialog stays aria-hidden and is announced by a visually hidden role=alert until the region
- * takes focus.
+ * [Undo]. A repeat folds into the open toast as "(×2)", and an alert that folded stays quiet for 30s
+ * after it closes; a toast with the same uniqueKey replaces it instead. Every toast announces
+ * through one polite Notifications region; a danger toast's alertdialog stays aria-hidden and is
+ * announced by a visually hidden role=alert until the region takes focus.
  */
 export function ToastProvider({
 	children,
@@ -321,6 +329,8 @@ export function ToastProvider({
 {
 	const [toasts, setToasts] = useState<ToastEntry[]>([]);
 	const nextId = useRef(0);
+	/** Content identity to the time its repeats may show again. */
+	const quietUntil = useRef(new Map<string, number>());
 	const fizzyColor = useFizzyLake("color");
 	const region = useRef<HTMLDivElement>(null);
 	const [hovered, setHovered] = useState(false);
@@ -368,6 +378,13 @@ export function ToastProvider({
 		setToasts((current) => current.filter((t) => t.id !== id));
 	}, []);
 
+	const quietRepeats = useCallback((entry: ToastEntry) =>
+	{
+		const identity = contentIdentity(entry);
+		if (identity === null || !quietsRepeats(entry)) return;
+		quietUntil.current.set(identity, Date.now() + QUIET_MS);
+	}, []);
+
 	/** Base UI `handleFocusManagement`: focus the next older toast, else the newer one, else the pre-deck element. */
 	const close = useCallback(
 		(id: number, root: HTMLElement) =>
@@ -393,9 +410,15 @@ export function ToastProvider({
 		const {signal} = options;
 		if (signal?.aborted === true) return;
 		const now = Date.now();
+		const identity = contentIdentity(options);
+		if (identity !== null && options.answersPress !== true && durationFor(options) !== null)
+		{
+			const until = quietUntil.current.get(identity);
+			if (until !== undefined && now < until) return;
+		}
 		setToasts((current) =>
 		{
-			if (options.uniqueKey !== undefined)
+			if (identity === null)
 			{
 				// Upstream `ta`: close the same-key card (its action never runs) and add a new one at the front.
 				// The closed card stays mounted with data-ending-style for its exit unless motion is reduced.
@@ -427,7 +450,7 @@ export function ToastProvider({
 					},
 				];
 			}
-			const open = current.find((entry) => isLive(entry) && sameToast(entry, options));
+			const open = current.find((entry) => isLive(entry) && contentIdentity(entry) === identity);
 			if (open !== undefined)
 			{
 				return current.map((entry) => (entry === open ? foldInto(open, options, now) : entry));
@@ -564,6 +587,7 @@ export function ToastProvider({
 								fizzyColor={fizzyColor}
 								onDismiss={dismiss}
 								onClose={close}
+								onQuiet={quietRepeats}
 							/>
 						))}
 					</div>
@@ -777,6 +801,7 @@ function ToastItem({
 	fizzyColor,
 	onDismiss,
 	onClose,
+	onQuiet,
 }: {
 	entry: ToastEntry;
 	/** 0 for the front toast, 1 for the one behind it, and so on. */
@@ -793,6 +818,8 @@ function ToastItem({
 	onDismiss: (id: number) => void;
 	/** A user close (Escape, Dismiss, action): hand focus off, then drop the toast. */
 	onClose: (id: number, root: HTMLElement) => void;
+	/** Quiets repeats of a closed toast that had folded. */
+	onQuiet: (entry: ToastEntry) => void;
 })
 {
 	const {id, message, description, kind, action, count, repeat, resetTo, onClose: onCloseOption} = entry;
@@ -837,6 +864,7 @@ function ToastItem({
 		const timer = setTimeout(() =>
 		{
 			onDismiss(id);
+			if (entry.capped) onQuiet(entry);
 			onCloseOption?.();
 		}, remaining.current);
 		return () =>
@@ -844,7 +872,7 @@ function ToastItem({
 			clearTimeout(timer);
 			if (remaining.current !== null) remaining.current -= Date.now() - startedAt;
 		};
-	}, [ending, paused, id, onDismiss, repeat, resetTo, onCloseOption]);
+	}, [ending, paused, id, onDismiss, onQuiet, entry, repeat, resetTo, onCloseOption]);
 
 	const close = () =>
 	{
@@ -854,6 +882,7 @@ function ToastItem({
 	const userClose = () =>
 	{
 		close();
+		onQuiet(entry);
 		onCloseOption?.();
 	};
 	const behind = depth > 0;

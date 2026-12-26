@@ -31,6 +31,8 @@ export interface ToastOptions
 	signal?: AbortSignal;
 	/** Upstream's uniqueKey: a toast with the same key closes the open one and enters fresh (never folds as "(×N)"). */
 	uniqueKey?: string;
+	/** Upstream's answersPress: the toast answers the user's own press, so it shows even while its repeats are quieted. */
+	answersPress?: boolean;
 	/** Upstream `onClose`: runs when the timer or the user (Dismiss, Escape) closes it, not on its action. */
 	onClose?: () => void;
 }
