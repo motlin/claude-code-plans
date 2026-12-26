@@ -183,9 +183,12 @@ export function cdsButtonPaintLayerClass(variant: CdsButtonVariant): string
 export const CDS_BUTTON_SHORTCUT_CLASS =
 	"pointer-coarse:hidden ms-1 me-[calc((var(--cds-h-control)-1em-6px)/2-min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md))))]";
 
+/** The caller inks that take the place of a variant's `text-primary`. */
+const OWN_INKS: ReadonlySet<string> = new Set(["text-secondary", "text-muted", "text-inherit"]);
+
 /**
  * The `CdsButton` root: upstream `kl` at a size, in the variant's ink, square when icon-only, then the caller's classes.
- * A caller's `text-muted` or `text-inherit` replaces the variant's `text-primary`, as upstream's tailwind-merged className does.
+ * A caller's own ink (`OWN_INKS`) replaces the variant's `text-primary`, as upstream's tailwind-merged className does.
  */
 export function cdsButtonRootClass(
 	variant: CdsButtonVariant,
@@ -195,7 +198,7 @@ export function cdsButtonRootClass(
 ): string
 {
 	const ink = CDS_BUTTON_INK[variant];
-	const ownInk = className?.split(" ").some((name) => name === "text-muted" || name === "text-inherit") === true;
+	const ownInk = className?.split(" ").some((name) => OWN_INKS.has(name)) === true;
 	return [
 		CDS_BUTTON_ROOT,
 		CDS_BUTTON_SIZES[size],

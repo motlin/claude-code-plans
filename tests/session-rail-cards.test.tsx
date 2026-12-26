@@ -53,6 +53,7 @@ import
 	readRailPrEntriesHeight,
 	recordRailPrEntriesHeight,
 } from "../src/lib/session-rail-store";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {stubSettings} from "./helpers/fake-settings";
 import {installFrameQueue, stubReducedMotion} from "./helpers/frame-queue";
@@ -3382,23 +3383,20 @@ describe("Background tasks card", () =>
 				{
 					row: button.closest("[data-rail-task-row]")?.className,
 					before: button.closest("[data-rail-task-row]")?.firstElementChild?.getAttribute("aria-label"),
-					ghost: button.className.includes("hover:bg-fill-ghost-hover"),
-					flush: button.className.split(" ").includes("-me-1"),
+					anatomy: cdsButtonAnatomy(button),
 					glyph: button.querySelector<SVGElement>("[data-cds=Icon]")?.style.fontSize,
 				})),
 			).toStrictEqual([
 				{
 					row: "flex min-w-0 items-center pe-xs",
 					before: "Open Task 1 in background tasks",
-					ghost: true,
-					flush: true,
+					anatomy: restingCdsButton("ghost", "", "xs", "-me-1", true),
 					glyph: iconFontSize(16),
 				},
 				{
 					row: "flex min-w-0 items-center pe-xs",
 					before: "Open Task 2 in background tasks",
-					ghost: true,
-					flush: true,
+					anatomy: restingCdsButton("ghost", "", "xs", "-me-1", true),
 					glyph: iconFontSize(16),
 				},
 			]);
@@ -3430,14 +3428,29 @@ describe("Background tasks card", () =>
 					running: new Map(),
 				},
 			);
-			act(() =>
-			{
-				stopButtons()[0]?.click();
-			});
+			const stop = stopButtons()[0]!;
+			fireEvent.click(
+				stop,
+				{
+					detail: 2,
+				},
+			);
+			const afterDoubleClick = stop.getAttribute("aria-busy");
+			fireEvent.click(stop);
 			expect(
 				{
 					rows: rows("Background tasks"),
-					busy: stopButtons()[0]?.getAttribute("aria-busy"),
+					afterDoubleClick,
+					busy: stop.getAttribute("aria-busy"),
+					anatomy: cdsButtonAnatomy(stop),
+					announced: (
+						await screen.findByText(
+							"Stopping…",
+							{
+								selector: "[role=status] > span",
+							},
+						)
+					).parentElement?.parentElement?.tagName,
 					opened: open.mock.calls,
 				},
 			).toStrictEqual(
@@ -3446,7 +3459,15 @@ describe("Background tasks card", () =>
 						["Task 1", "Stopping…"],
 						["Task 2", null],
 					],
+					afterDoubleClick: null,
 					busy: "true",
+					anatomy:
+					{
+						...restingCdsButton("ghost", "", "xs", "-me-1", true),
+						// The spinner overlay.
+						others: 1,
+					},
+					announced: "BODY",
 					opened: [],
 				},
 			);

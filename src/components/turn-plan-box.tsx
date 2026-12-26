@@ -10,7 +10,7 @@ import type {PlanTodo} from "../lib/session-plan-model";
 import {planWindow} from "../lib/turn-plan-box";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {TodoChecklist, type TodoChecklistItem} from "./tool-renderers/task-checklist-renderer";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 
 /** Upstream `Wx`: the plan box's spinner turns once every 1.6s. */
 const PLAN_SPINNER_CLASS = "motion-safe:[&>span:last-child]:animate-[spin_1.6s_linear_infinite]";
@@ -90,17 +90,17 @@ function RunningTasksDetail({count}: {count: number})
 	const label = count === 1 ? "1 running task" : `${count} running tasks`;
 	if (host === null) return <span className="mt-0.5 flex items-center text-caption text-secondary">{label}</span>;
 	return (
-		<button
-			type="button"
-			data-size="xs"
+		<CdsButton
+			variant="ghost"
+			size="xs"
 			onClick={() =>
 			{
 				host.openPane("background-tasks");
 			}}
-			className={`${cdsButtonClass("ghost", "xs")} mt-0.5 max-w-full text-secondary`}
+			className="mt-0.5 max-w-full text-secondary"
 		>
 			{label}
-		</button>
+		</CdsButton>
 	);
 }
 

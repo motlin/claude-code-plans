@@ -20,6 +20,7 @@ import {clearStreakMemory, type FlintChip} from "../src/lib/flint-rules";
 import {PLAN_EXIT_HOLD_MS, usePlanExitHold} from "../src/lib/plan-exit-hold";
 import type {PlanTodo} from "../src/lib/session-plan-model";
 import {processTranscript} from "../src/lib/transcript";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const navigate = vi.hoisted(() => vi.fn<ReturnType<typeof useNavigate>>());
 vi.mock("@tanstack/react-router", async (importOriginal) => (
@@ -196,13 +197,13 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 		});
 		expect(
 			{
-				text: button?.textContent,
+				button: button === null ? null : cdsButtonAnatomy(button),
 				inActiveItem: button?.closest("li") === container.querySelectorAll("li")[1],
 				opened: openPane.mock.calls,
 			},
 		).toStrictEqual(
 			{
-				text: "2 running tasks",
+				button: restingCdsButton("ghost", "2 running tasks", "xs", "mt-0.5 max-w-full text-secondary"),
 				inActiveItem: true,
 				opened: [["background-tasks"]],
 			},

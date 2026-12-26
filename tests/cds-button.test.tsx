@@ -2,7 +2,7 @@
 
 import {readFileSync} from "node:fs";
 import {Scanner} from "@tailwindcss/oxide";
-import {cleanup, fireEvent, render} from "@testing-library/react";
+import {cleanup, createEvent, fireEvent, render} from "@testing-library/react";
 import {createRef} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -433,6 +433,29 @@ describe("CdsButton (upstream tw)", () =>
 				"aria-hidden": "true",
 			},
 		);
+		// Upstream's busy button prevents and stops its click (`qQ`): no handler, no form submit, no click on the row behind it.
+		const clicked = vi.fn<() => void>();
+		const busySubmit = renderButton(
+			<CdsButton busy type="submit" onClick={clicked}>
+				Send
+			</CdsButton>,
+		);
+		const click = createEvent.click(busySubmit);
+		const stopped = vi.spyOn(click, "stopPropagation");
+		fireEvent(busySubmit, click);
+		expect(
+			{
+				prevented: click.defaultPrevented,
+				stopped: stopped.mock.calls,
+				clicked: clicked.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				prevented: true,
+				stopped: [[]],
+				clicked: [],
+			},
+		);
 		const busy = shapes.busy as Exclude<Shape, string>;
 		expect(busy.attrs).toStrictEqual(
 			{
@@ -562,6 +585,21 @@ describe("CdsButton (upstream tw)", () =>
 		const root = button.className.split(" ");
 		expect([root.includes("group/btn"), root.includes("isolate")]).toStrictEqual([true, true]);
 		expect(root.filter((name) => /(^|:)(bg|layers-\d)-/.test(name))).toStrictEqual([]);
+		// A caller's own ink replaces the variant's text-primary, as upstream's tailwind-merged className does.
+		const inkOf = (className: string) =>
+			renderButton(
+				<CdsButton variant="ghost" className={className}>
+					Go
+				</CdsButton>,
+			)
+				.className.split(" ")
+				.filter((name) => /^text-(primary|secondary|muted|inherit)$/.test(name));
+		expect(["", "text-secondary", "text-muted", "text-inherit"].map(inkOf)).toStrictEqual([
+			["text-primary"],
+			["text-secondary"],
+			["text-muted"],
+			["text-inherit"],
+		]);
 		const paintOf = (variant: CdsButtonVariant, pressed: boolean) =>
 			renderButton(
 				<CdsButton variant={variant} pressed={pressed}>

@@ -1,4 +1,4 @@
-import {type ButtonHTMLAttributes, type ReactNode, type Ref, useMemo, useRef} from "react";
+import {type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref, useMemo, useRef} from "react";
 
 import {useIsMac} from "../../hooks/use-is-mac";
 import {toAriaKeyShortcuts} from "../../lib/shortcuts/format";
@@ -29,7 +29,7 @@ export interface CdsButtonProps extends Omit<
 	iconOnly?: boolean;
 	/** A "shift+cmd+k"-style keys string, drawn as keycaps and announced through `aria-keyshortcuts`. */
 	shortcut?: string;
-	/** Upstream's busy button: focusable (`aria-busy` + `aria-disabled`), clicks ignored, label hidden under a spinner. */
+	/** Upstream's busy button: focusable (`aria-busy` + `aria-disabled`), clicks swallowed, label hidden under a spinner. */
 	busy?: boolean;
 	/** Announced from a live region while busy (upstream's "Sending…"); the button keeps its name. */
 	busyLabel?: string;
@@ -39,6 +39,13 @@ export interface CdsButtonProps extends Omit<
 	/** Classes after the cds Button's own, like upstream Button's `className`. */
 	className?: string | undefined;
 	ref?: Ref<HTMLButtonElement>;
+}
+
+/** Upstream `qQ`: a busy button's click submits no form and never reaches the row behind it. */
+function swallowClick(event: MouseEvent): void
+{
+	event.preventDefault();
+	event.stopPropagation();
 }
 
 /**
@@ -116,7 +123,7 @@ export function CdsButton({
 					}
 				: {})}
 			className={cdsButtonRootClass(variant, size, iconOnly, className)}
-			onClick={busy ? undefined : onClick}
+			onClick={busy ? swallowClick : onClick}
 			onKeyDown={(event) =>
 			{
 				if (event.repeat && (event.key === "Enter" || event.key === " "))
