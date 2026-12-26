@@ -243,35 +243,52 @@ describe(
 			expect(events).toStrictEqual([]);
 		});
 
-		it("attaches one native watcher when roots overlap", async () =>
+		it("attaches one native watcher when roots overlap, and one more for a root added later", async () =>
 		{
-			const nestedDirectory = join(fixtureDirectory, "nested");
-			const filePath = join(fixtureDirectory, "alice.md");
-			await mkdir(nestedDirectory);
+			const watchedDirectory = join(fixtureDirectory, "watched");
+			const nestedDirectory = join(watchedDirectory, "nested");
+			const addedDirectory = join(fixtureDirectory, "added");
+			const filePath = join(watchedDirectory, "alice.md");
+			const addedFilePath = join(addedDirectory, "bob.md");
+			await mkdir(
+				nestedDirectory,
+				{
+					recursive: true,
+				},
+			);
+			await mkdir(addedDirectory);
 
-			watcher = createRecursiveWatcher([fixtureDirectory, nestedDirectory], () => false);
-			await waitUntilDelivering(watcher, fixtureDirectory);
+			watcher = createRecursiveWatcher([watchedDirectory, nestedDirectory], () => false);
+			await waitUntilDelivering(watcher, watchedDirectory);
+			await watcher.addRoots([nestedDirectory, addedDirectory]);
 
+			const options =
+			{
+				recursive: true,
+				persistent: true,
+			};
 			expect(
-				watchMock.mock.calls.map(([root, options]) => (
+				watchMock.mock.calls.map(([root, watchOptions]) => (
 				{
 					root,
-					options,
+					options: watchOptions,
 				})),
 			).toStrictEqual([
 				{
-					root: fixtureDirectory,
-					options:
-					{
-						recursive: true,
-						persistent: true,
-					},
+					root: watchedDirectory,
+					options,
+				},
+				{
+					root: addedDirectory,
+					options,
 				},
 			]);
 
 			const changed = waitForPath(watcher, "change", filePath);
+			const addedChanged = waitForPath(watcher, "change", addedFilePath);
 			await writeFile(filePath, "created outside nested root\n", "utf8");
-			expect(await changed).toBe(filePath);
+			await writeFile(addedFilePath, "created in the added root\n", "utf8");
+			expect(await Promise.all([changed, addedChanged])).toStrictEqual([filePath, addedFilePath]);
 		});
 
 		it("withholds ready until the native watcher proves it delivers events", async () =>

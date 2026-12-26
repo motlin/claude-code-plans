@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import {mkdir, realpath, rename, rm, stat, writeFile} from "node:fs/promises";
 import {homedir, tmpdir} from "node:os";
-import {isAbsolute, join, parse, relative, sep} from "node:path";
+import {isAbsolute, join, parse} from "node:path";
 import {z} from "zod";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {listFileSearchProjectPathsFromDb} from "./db/queries";
@@ -11,6 +11,7 @@ import {migrateLegacyNavFlags, renameLegacyNavSections, VisibleNavSectionsSchema
 import {defined} from "./defined";
 import {nonEmpty} from "./non-empty";
 import {DEFAULT_TERMINAL_HOST_SETTING, TerminalHostSettingSchema} from "./terminal-host-setting";
+import {isContainedPath} from "./workspace-files";
 import {AutoArchiveDaysSchema, DEFAULT_AUTO_ARCHIVE_DAYS} from "./auto-archive-options";
 
 /**
@@ -319,15 +320,6 @@ export async function updateAutoArchiveInactiveDays(
 		configPath,
 	);
 	return readAutoArchiveInactiveDays(configPath);
-}
-
-function isContainedPath(path: string, root: string): boolean
-{
-	const relativePath = relative(root, path);
-	return (
-		relativePath === "" ||
-		(relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
-	);
 }
 
 async function resolveRealDirectory(root: string): Promise<string | null>

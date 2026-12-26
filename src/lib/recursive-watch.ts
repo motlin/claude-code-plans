@@ -4,6 +4,7 @@ import {watch as watchNative, type FSWatcher as NativeWatcher, type Stats} from 
 import {rm, stat, writeFile} from "node:fs/promises";
 import {basename, join} from "node:path";
 import {resolveDirectoryRoots} from "./config";
+import {isContainedPath} from "./workspace-files";
 
 const DEBOUNCE_MS = 100;
 
@@ -21,6 +22,8 @@ export interface RecursiveWatcher
 	 */
 	whenReady(): Promise<void>;
 	on(event: "add" | "change" | "unlink", listener: (path: string) => void): this;
+	/** Also watch `roots`, skipping any already inside a watched root, and settle once their events are delivered. */
+	addRoots(roots: readonly string[]): Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -108,12 +111,21 @@ class RecursiveWatcherImpl extends EventEmitter implements RecursiveWatcher
 
 	private async start(roots: readonly string[]): Promise<void>
 	{
+		await this.addRoots(roots);
+		if (!this.closed) this.emit("ready");
+		this.settleReady();
+	}
+
+	async addRoots(roots: readonly string[]): Promise<void>
+	{
 		const resolvedRoots = await resolveDirectoryRoots(roots, new Set(), "widest");
 		if (this.closed) return;
 
 		const attachedRoots: string[] = [];
 		for (const root of resolvedRoots)
 		{
+			// A root that contains a watched one attaches beside it: the debounce folds their events for one path together.
+			if ([...this.nativeWatchers.keys()].some((watchedRoot) => isContainedPath(root, watchedRoot))) continue;
 			try
 			{
 				const watcher = watchNative(
@@ -141,9 +153,6 @@ class RecursiveWatcherImpl extends EventEmitter implements RecursiveWatcher
 		}
 
 		await Promise.all(attachedRoots.map(async (root) => this.waitUntilArmed(root)));
-		// oxlint-disable-next-line typescript/no-unnecessary-condition -- close() can run while the roots arm
-		if (!this.closed) this.emit("ready");
-		this.settleReady();
 	}
 
 	/**

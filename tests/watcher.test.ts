@@ -3035,6 +3035,7 @@ describe("session registry events", () =>
 			once: vi.fn<() => RecursiveWatcher>(() => recursiveWatcher),
 			on: vi.fn<() => RecursiveWatcher>(() => recursiveWatcher),
 			whenReady: vi.fn<RecursiveWatcher["whenReady"]>(async () => Promise.resolve(undefined)),
+			addRoots: vi.fn<RecursiveWatcher["addRoots"]>(async () => Promise.resolve(undefined)),
 			close: vi.fn<RecursiveWatcher["close"]>(async () => Promise.resolve(undefined)),
 		} as unknown as RecursiveWatcher;
 		vi.spyOn(recursiveWatch, "createRecursiveWatcher").mockReturnValue(recursiveWatcher);
@@ -3126,6 +3127,7 @@ describe("createWatcher with a symlinked ~/.claude", () =>
 			once: vi.fn<() => RecursiveWatcher>(() => recursiveWatcher),
 			on: vi.fn<() => RecursiveWatcher>(() => recursiveWatcher),
 			whenReady: vi.fn<RecursiveWatcher["whenReady"]>(async () => Promise.resolve(undefined)),
+			addRoots: vi.fn<RecursiveWatcher["addRoots"]>(async () => Promise.resolve(undefined)),
 			close: vi.fn<RecursiveWatcher["close"]>(async () => Promise.resolve(undefined)),
 		} as unknown as RecursiveWatcher;
 		vi.spyOn(recursiveWatch, "createRecursiveWatcher").mockReturnValue(recursiveWatcher);
@@ -3276,6 +3278,7 @@ describe("createWatcher integration", () =>
 			once,
 			on,
 			whenReady: vi.fn<RecursiveWatcher["whenReady"]>(async () => Promise.resolve(undefined)),
+			addRoots: vi.fn<RecursiveWatcher["addRoots"]>(async () => Promise.resolve(undefined)),
 			close: vi.fn<RecursiveWatcher["close"]>(async () => Promise.resolve(undefined)),
 		};
 		const createRecursiveWatcher = vi
@@ -3336,6 +3339,7 @@ describe("createWatcher integration", () =>
 			once,
 			on,
 			whenReady: vi.fn<RecursiveWatcher["whenReady"]>(async () => Promise.resolve(undefined)),
+			addRoots: vi.fn<RecursiveWatcher["addRoots"]>(async () => Promise.resolve(undefined)),
 			close: vi.fn<RecursiveWatcher["close"]>(async () => Promise.resolve(undefined)),
 		};
 		const createRecursiveWatcher = vi

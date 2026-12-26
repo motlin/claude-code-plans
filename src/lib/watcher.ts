@@ -58,7 +58,7 @@ import {toSessionSummaryPayload} from "./session-summary";
 import {getSessionTerminalHosts} from "./session-terminal-hosts";
 import {hmrPersist, hmrDispose} from "./hmr-persist";
 import {drainWithin} from "./server-shutdown";
-import {DEFAULT_IGNORED_DIR_NAMES, getConfigPath, readConfig} from "./config";
+import {DEFAULT_IGNORED_DIR_NAMES, getConfigPath, readConfig, resolveFileSearchRoots} from "./config";
 import {broadcastTyped, broadcast, addClient, removeClient} from "./sse-broadcast";
 import {handleContextMirrorEvent} from "./context-breakdown-reader";
 import {recentlyBroadcast, sessionUpdatedDedupeKey} from "./update-dedupe";
@@ -970,6 +970,52 @@ function setFileContentRoots(roots: readonly string[]): void
 	}
 }
 
+/** List each file-content root's tracked files, which the change handler checks events against. */
+async function refreshTrackedFiles(): Promise<void>
+{
+	await Promise.all(
+		fileContentRoots.map(async (root) =>
+		{
+			try
+			{
+				await trackedFileIndex.refresh(root);
+			}
+			catch
+			{
+				// A later Git index event or startup scan retries transient discovery failures.
+			}
+		}),
+	);
+}
+
+/** `dirs`, the file-content roots, and the Git index directories that lie outside them, as a linked worktree's does. */
+function withFileContentDirectories(dirs: readonly string[]): string[]
+{
+	const watchedRoots = [...new Set([...dirs, ...fileContentRoots])];
+	for (const indexPath of fileContentRootByGitIndexPath.keys())
+	{
+		const indexDirectory = dirname(indexPath);
+		if (!isPathInsideFileContentRoots(indexDirectory, watchedRoots)) watchedRoots.push(indexDirectory);
+	}
+	return watchedRoots;
+}
+
+/**
+ * Resolve the file-search roots again now that the index scan has filled in the projects, and watch any the watcher
+ * started without: a new or rebuilt index names no projects when the watcher is created. Returns the roots to scan;
+ * they are watched before this settles, so an edit made during that scan is not missed.
+ */
+export async function refreshFileContentRoots(index: IndexDb): Promise<string[]>
+{
+	const roots = await resolveFileSearchRoots(index);
+	const unchanged = roots.length === fileContentRootSet.size && roots.every((root) => fileContentRootSet.has(root));
+	if (unchanged) return roots;
+	setFileContentRoots(roots);
+	await refreshTrackedFiles();
+	await watcher?.addRoots(withFileContentDirectories([]));
+	return roots;
+}
+
 async function refreshTrackedFileRoot(db: IndexDb, root: string): Promise<void>
 {
 	const previouslyTrackedPaths = trackedFileIndex.snapshot(root);
@@ -1382,33 +1428,14 @@ export async function createWatcher(
 	if (mirrorDir) contextMirrorDir = canonicalPath(mirrorDir);
 	setFileContentRoots(configuredFileContentRoots);
 
-	await Promise.all(
-		fileContentRoots.map(async (root) =>
-		{
-			try
-			{
-				await trackedFileIndex.refresh(root);
-			}
-			catch
-			{
-				// A later Git index event or startup scan retries transient discovery failures.
-			}
-		}),
-	);
+	await refreshTrackedFiles();
 
 	// Re-resolve ignored directories at boot so config edits take effect on restart.
 	ignoredDirPattern = buildIgnoredDirPattern(resolveIgnoredDirNames());
 
 	if (watcher) await watcher.close();
 
-	const watchedRoots = [...new Set([...dirs, ...fileContentRoots])];
-	for (const indexPath of fileContentRootByGitIndexPath.keys())
-	{
-		const indexDirectory = dirname(indexPath);
-		if (!isPathInsideFileContentRoots(indexDirectory, watchedRoots)) watchedRoots.push(indexDirectory);
-	}
-
-	watcher = createRecursiveWatcher(watchedRoots, shouldIgnoreWatch);
+	watcher = createRecursiveWatcher(withFileContentDirectories(dirs), shouldIgnoreWatch);
 
 	watcher.on("add", onFileChange);
 	watcher.on("change", onFileChange);

@@ -1,6 +1,13 @@
+import {mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {dirname, join} from "node:path";
+import {sql} from "drizzle-orm";
 import {describe, expect, it, vi, beforeEach, type Mock} from "vite-plus/test";
 import {openTestDb, type AppDb, type openAppDb as realOpenAppDb} from "../src/lib/db/connection";
 import type {fullScan, scanFileContentRoots} from "../src/lib/db/indexer";
+import {encodeProjectPath} from "../src/lib/memory";
+import type {RecursiveWatcher} from "../src/lib/recursive-watch";
+import {initEmptyRepository, runGit} from "./git-fixture";
 
 type FullScan = typeof fullScan;
 type ScanFileContentRoots = typeof scanFileContentRoots;
@@ -12,7 +19,8 @@ type ScanFileContentRoots = typeof scanFileContentRoots;
  * The production boot order is:
  *   1. `initDb()` — opens the DB, runs schema migrations, returns.
  *   2. `createWatcher(...)` + `await watcher.whenReady()`
- *   3. `runInitialScan()` — runs `fullScan` (which now includes `scanPlansDir`).
+ *   3. `runInitialScan()` — runs `fullScan` (which now includes `scanPlansDir`), then resolves the
+ *      file-content folders from the projects it indexed and scans those.
  *   4. `startSweep()`
  *
  * Watcher event handlers `await awaitInitialScan()` before touching the DB
@@ -216,6 +224,13 @@ describe("db boot ordering", () =>
 	it("awaitInitialIndexScan() settles once fullScan ends, while the file-content scan still runs", async () =>
 	{
 		const order: string[] = [];
+		let fileContentStarted: () => void = () =>
+		{
+		};
+		const started = new Promise<void>((resolve) =>
+		{
+			fileContentStarted = resolve;
+		});
 		let finishFileContent: () => void = () =>
 		{
 		};
@@ -233,6 +248,7 @@ describe("db boot ordering", () =>
 						order.push("file-content-scan:done");
 						resolve();
 					};
+					fileContentStarted();
 				}),
 		);
 		mockDbModule(
@@ -243,13 +259,162 @@ describe("db boot ordering", () =>
 		);
 
 		const {runInitialScan, awaitInitialIndexScan} = await import("../src/lib/db");
-		const scan = runInitialScan(["/root"], new Set());
+		const scan = runInitialScan(async () => Promise.resolve(["/root"]), new Set());
 		await awaitInitialIndexScan();
 		order.push("index-waiter");
+		await started;
 		finishFileContent();
 		await scan;
 
 		expect(order).toStrictEqual(["index-scan:done", "index-waiter", "file-content-scan:done"]);
+	});
+
+	it("finds the projects' folders after the index scan, so a rebuilt index searches and watches them at once", async () =>
+	{
+		const fixture = realpathSync(mkdtempSync(join(tmpdir(), "initial-scan-roots-test-")));
+		vi.stubEnv("HOME", fixture);
+		vi.stubEnv("XDG_CONFIG_HOME", join(fixture, "config"));
+		const repository = join(fixture, "repository");
+		const trackedFile = join(repository, "notes.txt");
+		initEmptyRepository(repository);
+		writeFileSync(trackedFile, "first tracked text\n");
+		runGit(repository, ["add", "notes.txt"]);
+		const sessionFile = join(fixture, ".claude", "projects", encodeProjectPath(repository), "session-1.jsonl");
+		mkdirSync(
+			dirname(sessionFile),
+			{
+				recursive: true,
+			},
+		);
+		writeFileSync(
+			sessionFile,
+			`${JSON.stringify(
+				{
+					type: "user",
+					uuid: "message-1",
+					parentUuid: null,
+					sessionId: "session-1",
+					cwd: repository,
+					timestamp: "1999-12-31T00:00:00.000Z",
+					message:
+					{
+						role: "user",
+						content: "Hello",
+					},
+				},
+			)}\n`,
+		);
+
+		/** Boots as src/server.ts does, in a fresh process's module state, and reports what got scanned and watched. */
+		async function start(): Promise<unknown>
+		{
+			vi.resetModules();
+			Reflect.deleteProperty(globalThis, Symbol.for("claude-code-browser.db-state"));
+			const indexer = await vi.importActual<typeof import("../src/lib/db/indexer")>("../src/lib/db/indexer");
+			const fullScan = vi.fn<FullScan>(indexer.fullScan);
+			const scanFileContentRoots = vi.fn<ScanFileContentRoots>(indexer.scanFileContentRoots);
+			mockDbModule(
+				{
+					fullScan,
+					scanFileContentRoots,
+				},
+			);
+			const {getDb, runInitialScan} = await import("../src/lib/db");
+			const {resolveFileSearchRoots} = await import("../src/lib/config");
+			const recursiveWatch = await import("../src/lib/recursive-watch");
+			const {__testing, closeWatcher, createWatcher, refreshFileContentRoots} =
+				await import("../src/lib/watcher");
+			const addRoots = vi.fn<RecursiveWatcher["addRoots"]>(async () => {});
+			const recursiveWatcher: RecursiveWatcher =
+			{
+				once: () => recursiveWatcher,
+				on: () => recursiveWatcher,
+				whenReady: async () =>
+				{
+				},
+				addRoots,
+				close: async () =>
+				{
+				},
+			};
+			const createRecursiveWatcher = vi
+				.spyOn(recursiveWatch, "createRecursiveWatcher")
+				.mockReturnValue(recursiveWatcher);
+			const content = (): unknown[] => testDb.index.all(sql`SELECT path, content FROM file_content`);
+			try
+			{
+				const rootsBeforeScan = await resolveFileSearchRoots(getDb().index);
+				await createWatcher([], undefined, undefined, undefined, rootsBeforeScan);
+				await runInitialScan(async () => refreshFileContentRoots(getDb().index), new Set());
+				const scanned = content();
+				writeFileSync(trackedFile, "text edited while the server runs\n");
+				await __testing.handleFileChange(trackedFile);
+				return {
+					watchedAtStart: createRecursiveWatcher.mock.calls.map(([roots]) => roots),
+					watchedAfterIndexScan: addRoots.mock.calls,
+					indexScans: fullScan.mock.calls.length,
+					fileContentScans: scanFileContentRoots.mock.calls.map(([, roots]) => roots),
+					scanned,
+					afterEdit: content(),
+				};
+			}
+			finally
+			{
+				await closeWatcher();
+				createRecursiveWatcher.mockRestore();
+			}
+		}
+
+		try
+		{
+			const emptyIndex = await start();
+			writeFileSync(trackedFile, "edited while stopped\n");
+			const filledIndex = await start();
+
+			const row = (content: string): unknown => (
+			{
+				path: trackedFile,
+				content,
+			});
+			expect(
+				{
+					emptyIndex,
+					filledIndex,
+				},
+			).toStrictEqual(
+				{
+					emptyIndex:
+					{
+						watchedAtStart: [[]],
+						watchedAfterIndexScan: [[[repository]]],
+						indexScans: 1,
+						fileContentScans: [[repository]],
+						scanned: [row("first tracked text\n")],
+						afterEdit: [row("text edited while the server runs\n")],
+					},
+					filledIndex:
+					{
+						watchedAtStart: [[repository]],
+						watchedAfterIndexScan: [],
+						indexScans: 1,
+						fileContentScans: [[repository]],
+						scanned: [row("edited while stopped\n")],
+						afterEdit: [row("text edited while the server runs\n")],
+					},
+				},
+			);
+		}
+		finally
+		{
+			vi.unstubAllEnvs();
+			rmSync(
+				fixture,
+				{
+					recursive: true,
+					force: true,
+				},
+			);
+		}
 	});
 
 	function busyError(): Error
@@ -285,7 +450,7 @@ describe("db boot ordering", () =>
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
 		const {runInitialScan, isFileContentScanDone} = await import("../src/lib/db");
-		await runInitialScan(["/root"], new Set());
+		await runInitialScan(async () => Promise.resolve(["/root"]), new Set());
 
 		expect(
 			{

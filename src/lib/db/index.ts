@@ -140,9 +140,13 @@ async function runScan(label: string, signal: AbortSignal, scan: () => Promise<v
 	}
 }
 
+/**
+ * Scans the sessions and plans, then the files under `resolveFileContentRoots()`. That runs after the first scan
+ * because the folders are inferred from the projects it indexes; a new or rebuilt index has none before.
+ */
 // oxlint-disable-next-line typescript/promise-function-async -- concurrent calls share one scan promise
 export function runInitialScan(
-	fileContentRoots: readonly string[] = [],
+	resolveFileContentRoots: () => Promise<readonly string[]> = async () => Promise.resolve([]),
 	ignoredDirNames: ReadonlySet<string> = new Set(),
 ): Promise<void>
 {
@@ -160,8 +164,11 @@ export function runInitialScan(
 		{
 			await indexPromise;
 			await runScan("Initial file-content scan", signal, async () =>
-				scanFileContentRoots(getDb().index, fileContentRoots, ignoredDirNames, signal),
-			);
+			{
+				const fileContentRoots = await resolveFileContentRoots();
+				signal.throwIfAborted();
+				await scanFileContentRoots(getDb().index, fileContentRoots, ignoredDirNames, signal);
+			});
 			// A scan shutdown abandoned can end after initDb() reset this state for the next instance.
 			if (!signal.aborted) holder.fileContentScanDone = true;
 		})();

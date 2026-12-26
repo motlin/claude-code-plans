@@ -12,6 +12,7 @@ import
 	createWatcher,
 	rebroadcastProjectSessions,
 	rebroadcastSessionsById,
+	refreshFileContentRoots,
 	resolveIgnoredDirNames,
 	seedSessionSnapshots,
 } from "./lib/watcher";
@@ -193,6 +194,7 @@ void (async () =>
 	if (stopped()) return;
 
 	let watcher: RecursiveWatcher;
+	// The folders the last run indexed; the initial scan resolves them again for projects this index lacks.
 	const fileContentRoots = await trackActivity("startup file search roots", async () =>
 		resolveFileSearchRoots(getDb().index),
 	);
@@ -242,7 +244,11 @@ void (async () =>
 	{
 		await trackActivity("startup initial scan", async () =>
 		{
-			const scan = runInitialScan(fileContentRoots, ignoredDirNames);
+			const scan = runInitialScan(
+				async () =>
+					trackActivity("startup file search roots", async () => refreshFileContentRoots(getDb().index)),
+				ignoredDirNames,
+			);
 			// The file-content scan after the index scan can take minutes; open pages need the scanned rows now.
 			await awaitInitialIndexScan();
 			if (!stopped()) broadcastScannedSessions(getDb().index);
