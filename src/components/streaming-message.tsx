@@ -5,7 +5,7 @@ import {getHighlighterSync, getHighlighterVersion, subscribeHighlighter} from ".
 import {useCodeThemes} from "../hooks/use-code-themes";
 import {handleCodeCopyClick} from "../lib/code-copy";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
-import styles from "./markdown-article.module.css";
+import {MARKDOWN_ROOT_CLASS} from "./markdown-article";
 import {USER_MESSAGE_CLASS} from "./user-bubble";
 import {UserBubbleBox} from "./user-bubble-box";
 
@@ -78,7 +78,7 @@ export function StreamingMessage({text, isComplete, error, forkedSessionId, sent
 							{renderedHtml ? (
 								// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- delegates clicks from the rendered links and copy buttons inside it, which are keyboard-reachable themselves
 								<article
-									className={styles["markdown"]}
+									className={MARKDOWN_ROOT_CLASS}
 									onClick={handleCodeCopyClick}
 									dangerouslySetInnerHTML={
 									{
