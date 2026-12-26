@@ -164,6 +164,10 @@ export const SUPPRESS_NATIVE_MENU_POPUP_PROPS =
 export const NATIVE_MENU_TARGETS =
 	'input, textarea, select, [contenteditable]:not([contenteditable="false"]), a[href], img, video, audio, [role="menu"]';
 
+/** Upstream `ia`: the controls in a pane's header row, whose right-click is not one on the row's blank space. */
+export const HEADER_CONTROL_TARGETS =
+	'a, button, input, label, select, textarea, summary, [contenteditable], [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [data-cds-disabled-reason-wrapper]';
+
 /**
  * Upstream `ik`: whether a `contextmenu` reaching `root` should suppress the browser menu. Not when it is already
  * prevented, when `root` is off the native path (it only reached the handler through a React portal), when it

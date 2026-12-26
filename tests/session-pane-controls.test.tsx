@@ -1233,14 +1233,82 @@ describe("SessionPaneControls", () =>
 			withStatus: launcherRowShape("Background tasks"),
 			announced: announced(),
 		};
+		// The blank strip row opens the + button's own menu at the pointer; its controls and selected text keep the browser's.
+		const add = newTabButton();
+		if (add === null) throw new Error("no + button");
+		vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement)
+		{
+			if (this === add) return new DOMRect(500, 8, 28, 28);
+			return this.closest("[data-side-offset]") === null
+				? new DOMRect(0, 0, 1200, 800)
+				: new DOMRect(0, 0, 180, 105);
+		});
+		// The window the menu has to fit in, which jsdom leaves at 0 by 0.
+		vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1200);
+		vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800);
+		const blankRow = () => document.querySelector("[data-view-tab-bar]");
+		const headerRow = toggle.closest("[data-pane-corner-row]");
+		if (headerRow === null) throw new Error("no header row");
+		const onToggle = await rightClick(toggle);
+		const onMoveHandle = await rightClick(headerRow.querySelector(".tiles-drag-handle"));
+		window.getSelection()?.selectAllChildren(headerRow);
+		const onSelectedText = await rightClick(blankRow(), 300, 20);
+		window.getSelection()?.removeAllRanges();
+		// A real press on the blank row takes focus off the toggle first.
+		act(() =>
+		{
+			toggle.blur();
+		});
+		const onBlankRow = await rightClick(blankRow(), 300, 20);
+		const elsewhere = await rightClick(blankRow(), 340, 24);
+		const insideMenu = !fireEvent.contextMenu(screen.getByRole("menu"));
+		await closeMenu();
+		const dismissed =
+		{
+			menu: newTabMenu(),
+			focused: document.activeElement === add,
+		};
+		fireEvent.click(add);
+		await settle();
+		const byClick = newTabMenu();
+		await closeMenu();
+		await rightClick(blankRow(), 300, 20);
+		await closeMenu();
+		const onAdd = await rightClick(add, 510, 20);
+		await closeMenu();
 		fireEvent.click(sidePanelToggle());
 		await settle();
 
+		const browserMenu =
+		{
+			prevented: false,
+			menu: null,
+		};
+		const menuAt = (at: string) => (
+		{
+			labels: ["New tab"],
+			rows: ["Changes⌃Control⇧ShiftD", "Files⇧Shift⌘CommandF", "Background tasks", "Links"],
+			at,
+			sideOffset: "6",
+			expanded: "true",
+		});
 		expect(
 			{
 				closed,
 				announcedBefore,
 				open,
+				rightClicks:
+				{
+					onToggle,
+					onMoveHandle,
+					onSelectedText,
+					onBlankRow,
+					elsewhere,
+					insideMenu,
+					dismissed,
+					byClick,
+					onAdd,
+				},
 				reclosed:
 				{
 					expanded: sidePanelToggle().getAttribute("aria-expanded"),
@@ -1309,6 +1377,34 @@ describe("SessionPaneControls", () =>
 						hints: [],
 					},
 					announced: "Side panel shown",
+				},
+				rightClicks:
+				{
+					onToggle: browserMenu,
+					onMoveHandle: browserMenu,
+					onSelectedText: browserMenu,
+					onBlankRow:
+					{
+						prevented: true,
+						menu: menuAt("translate(300px, 26px)"),
+					},
+					elsewhere:
+					{
+						prevented: true,
+						menu: menuAt("translate(340px, 30px)"),
+					},
+					insideMenu: true,
+					dismissed:
+					{
+						menu: null,
+						focused: true,
+					},
+					byClick: menuAt("translate(500px, 42px)"),
+					onAdd:
+					{
+						prevented: true,
+						menu: menuAt("translate(500px, 42px)"),
+					},
 				},
 				reclosed:
 				{
@@ -1385,6 +1481,7 @@ describe("SessionPaneControls", () =>
 			add: addButton()?.getAttribute("aria-label") ?? null,
 			addDisabled: addButton()?.hasAttribute("disabled") ?? null,
 			addReason: addReason(),
+			blankRowMenu: await rightClick(document.querySelector("[data-view-tab-bar]")),
 			body: screen.queryByText("terminal pane body") !== null,
 		};
 		// The toggle keeps the panes mounted, out of sight, but a panel hidden before a reload mounts none until it shows.
@@ -1637,6 +1734,11 @@ describe("SessionPaneControls", () =>
 					add: "New tab",
 					addDisabled: true,
 					addReason: "Every view is open",
+					blankRowMenu:
+					{
+						prevented: false,
+						menu: null,
+					},
 					body: true,
 				},
 				keptMounted:
@@ -1753,6 +1855,48 @@ describe("SessionPaneControls", () =>
 		[...screen.getByRole("menu").querySelectorAll("[role=menuitem], [role=separator]")].map((row) =>
 			row.getAttribute("role") === "separator" ? "─" : row.textContent,
 		);
+	const newTabButton = () => document.querySelector<HTMLElement>('button[aria-label="New tab"]');
+	/** The open New tab menu, where its positioner sits, and what its button shows; null while no menu is open. */
+	const newTabMenu = () =>
+	{
+		const menus = screen.queryAllByRole("menu");
+		if (menus.length === 0) return null;
+		const positioner = menus[0]?.closest<HTMLElement>("[data-side-offset]");
+		return {
+			labels: menus.map((menu) => menu.getAttribute("aria-label")),
+			rows: menuRows(),
+			at: positioner?.style.transform,
+			sideOffset: positioner?.getAttribute("data-side-offset"),
+			expanded: newTabButton()?.getAttribute("aria-expanded"),
+		};
+	};
+	/** Right-clicks `target`: whether that kept the browser menu away, and the New tab menu it left open. */
+	const rightClick = async (target: Element | null | undefined, clientX = 0, clientY = 0) =>
+	{
+		if (!target) throw new Error("nothing to right-click");
+		const prevented = !fireEvent.contextMenu(
+			target,
+			{
+				clientX,
+				clientY,
+			},
+		);
+		await settle();
+		return {
+			prevented,
+			menu: newTabMenu(),
+		};
+	};
+	const closeMenu = async () =>
+	{
+		fireEvent.keyDown(
+			screen.getByRole("menu"),
+			{
+				key: "Escape",
+			},
+		);
+		await settle();
+	};
 	const openTabMenu = async (name: string) =>
 	{
 		fireEvent.contextMenu(tabNamed(name));
@@ -2916,8 +3060,11 @@ describe("SessionPaneControls", () =>
 			},
 		)[1];
 		if (add === undefined) throw new Error("no + button in the group");
-		fireEvent.click(add);
-		await settle();
+		// A right-click on the blank row of the group's strip opens that strip's menu.
+		await rightClick(add.closest("[data-view-tab-bar]"), 700, 410);
+		const addsExpanded = [...document.querySelectorAll('button[aria-label="New tab"]')].map((button) =>
+			button.getAttribute("aria-expanded"),
+		);
 		await clickRow("Files");
 		const added = groups();
 		// Closing the tab the group's tile is named after, then the main strip's last tab, renames the tile twice.
@@ -3098,6 +3245,7 @@ describe("SessionPaneControls", () =>
 				tornFromExpanded,
 				loneFromExpanded,
 				groupClosed,
+				addsExpanded,
 				added,
 				renamed,
 				promoted,
@@ -3182,6 +3330,7 @@ describe("SessionPaneControls", () =>
 					groups: [["", ["links", "files"], true]],
 					focusIn: "launcher",
 				},
+				addsExpanded: ["false", "true"],
 				added: [
 					["", ["links"], true],
 					["files", ["terminal", "files"], false],

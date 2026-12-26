@@ -9,6 +9,7 @@ import
 	useContext,
 	useEffect,
 	useId,
+	useImperativeHandle,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -40,9 +41,10 @@ import {requestFilesFocus} from "./panes/files-filter-focus";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
-import {PaneHeaderRow} from "./panes/pane-header-row";
+import {type BlankMenuHandle, PaneHeaderRow} from "./panes/pane-header-row";
 import {SidePanelTileContext, usePaneHost, useSidePanel} from "./panes/pane-host-context";
 import {InlineRenameInput} from "./inline-rename-input";
+import {virtualAnchor} from "./palette-row-actions-geometry";
 import {PanePagesContext, type PanePagesApi, type PublishedPages} from "./panes/pane-pages-context";
 import {UnderTabStripContext} from "./panes/under-tab-strip-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
@@ -584,6 +586,7 @@ function SidePanelStrip({
 	panelPages,
 	facts,
 	actions,
+	blankMenuRef,
 }: {
 	/** The tile the strip heads: `launcher` for the main one, whose frame mark is empty. */
 	tile: PaneId;
@@ -592,6 +595,8 @@ function SidePanelStrip({
 	panelPages: PanelPages;
 	facts: SidePanelFacts;
 	actions: LauncherActions;
+	/** Opens the New tab menu for a right-click on the header row's blank space. */
+	blankMenuRef: RefObject<BlankMenuHandle | null>;
 })
 {
 	const side = useSidePanel();
@@ -618,6 +623,51 @@ function SidePanelStrip({
 				];
 	});
 	const capped = offered.length === 0 && !offersSideChat && creates.length === 0;
+	const [addMenuOpen, setAddMenuOpen] = useState(false);
+	/** Where a right-click on the blank row opened the New tab menu; kept while it closes, so it fades out in place. */
+	const [addMenuPoint, setAddMenuPoint] = useState<
+	{
+		x: number;
+		y: number;
+	} | null>(null);
+	const addMenuAnchor = useMemo(
+		() =>
+			addMenuPoint === null
+				? undefined
+				: virtualAnchor(
+						{
+							...addMenuPoint,
+							width: 0,
+							height: 0,
+						},
+					),
+		[addMenuPoint],
+	);
+	const changeAddMenuOpen = (open: boolean) =>
+	{
+		if (open) setAddMenuPoint(null);
+		setAddMenuOpen(open);
+	};
+	useImperativeHandle<BlankMenuHandle | null, BlankMenuHandle | null>(
+		blankMenuRef,
+		() =>
+			capped
+				? null
+				:
+					{
+						openAt: (x, y) =>
+						{
+							setAddMenuPoint(
+								{
+									x,
+									y,
+								},
+							);
+							setAddMenuOpen(true);
+						},
+					},
+		[capped],
+	);
 	const hintId = useId();
 	const stripRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -1384,13 +1434,18 @@ function SidePanelStrip({
 				<span id={`${hintId}-move`} hidden>
 					{MOVE_HINT}
 				</span>
-				<Menu>
+				<Menu open={addMenuOpen} onOpenChange={changeAddMenuOpen}>
 					{/* Upstream's tab bar: at the cap the + stays "New tab" and a disabled-reason wrapper says why. */}
 					<DisabledReason reason={capped ? "Every view is open" : null} side="bottom">
-						<Tooltip content={NEW_TAB_LABEL} side="bottom" openWhen={() => !capped}>
+						<Tooltip content={NEW_TAB_LABEL} side="bottom" openWhen={() => !capped && !addMenuOpen}>
 							<MenuTrigger
 								aria-label={NEW_TAB_LABEL}
 								disabled={capped}
+								onContextMenu={(event) =>
+								{
+									event.preventDefault();
+									changeAddMenuOpen(true);
+								}}
 								className={PANE_HEADER_ICON_BUTTON_CLASS}
 							>
 								<Icon name="Add" size="auto" />
@@ -1400,8 +1455,16 @@ function SidePanelStrip({
 					<MenuContent
 						side="bottom"
 						align="start"
+						sideOffset={6}
+						{...(addMenuAnchor === undefined
+							? {}
+							:
+								{
+									anchor: addMenuAnchor,
+								})}
 						popupProps={
 						{
+							...SUPPRESS_NATIVE_MENU_POPUP_PROPS,
 							"aria-label": NEW_TAB_LABEL,
 						}}
 					>
@@ -1559,6 +1622,7 @@ function SidePanelTile({
 		[panelPages],
 	);
 	const tile = useContext(SidePanelTileContext);
+	const blankMenuRef = useRef<BlankMenuHandle>(null);
 	const panelHidden = side.panel === null;
 	const tabs = side.panel ?? side.parked;
 	if (tabs === null) return null;
@@ -1577,8 +1641,10 @@ function SidePanelTile({
 							panelPages={panelPages}
 							facts={facts}
 							actions={actions}
+							blankMenuRef={blankMenuRef}
 						/>
 					}
+					blankMenuRef={blankMenuRef}
 					actions={
 						<>
 							{active?.headerActions}

@@ -1,7 +1,8 @@
-import {type ReactNode, type Ref, useContext} from "react";
+import {type ReactNode, type Ref, type RefObject, useContext} from "react";
 
 import {PaneCornersContext} from "./pane-corners-context";
 import {UnderTabStripContext} from "./under-tab-strip-context";
+import {HEADER_CONTROL_TARGETS, suppressesNativeMenu} from "../../lib/native-context-menu";
 import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../../lib/use-roving-toolbar";
 
 /**
@@ -50,6 +51,12 @@ export function PaneNameTitle({children}: {children: ReactNode})
 	);
 }
 
+/** Opens a header row's menu at a point; a ref to it is null while the menu has nothing to offer. */
+export interface BlankMenuHandle
+{
+	openAt: (x: number, y: number) => void;
+}
+
 /** One pane frame toolbar: a lead (the title, or row 2's lead) and the `data-pane-actions` cluster. */
 function PaneToolbar({label, lead, actions}: {label: string; lead: ReactNode; actions: ReactNode})
 {
@@ -94,6 +101,7 @@ export function PaneHeaderRow({
 	moveHandle,
 	rowRef,
 	rowAttributes,
+	blankMenuRef,
 }: {
 	/** The pane's name; the toolbar is labelled "<label> controls". */
 	label: string;
@@ -109,6 +117,8 @@ export function PaneHeaderRow({
 	rowRef?: Ref<HTMLDivElement>;
 	/** Pane-specific hooks on the corner row, such as `data-files-header`. */
 	rowAttributes?: Readonly<Record<`data-${string}`, string>>;
+	/** The menu a right-click on the corner row's blank space opens at the pointer. */
+	blankMenuRef?: RefObject<BlankMenuHandle | null>;
 })
 {
 	const twoRows = secondRowLead !== undefined;
@@ -133,6 +143,16 @@ export function PaneHeaderRow({
 							}
 						: {})}
 					{...rowAttributes}
+					onContextMenu={(event) =>
+					{
+						const menu = blankMenuRef?.current;
+						if (!menu || !suppressesNativeMenu(event, event.currentTarget)) return;
+						if (event.target instanceof Element && event.target.closest(HEADER_CONTROL_TARGETS) === null)
+						{
+							event.preventDefault();
+							menu.openAt(event.clientX, event.clientY);
+						}
+					}}
 					className="relative shrink-0"
 				>
 					<PaneToolbar
