@@ -1198,7 +1198,7 @@ describe("viewer context menu editor items", () =>
 		);
 	});
 
-	it("starts a writable file's editor rows with Undo ⌘Z and Redo ⇧⌘Z (Ctrl+Y off the Mac), disabled at depth 0", async () =>
+	it("starts a writable file's editor rows with Undo ⌘Z and Redo ⇧⌘Z (Ctrl+Y off the Mac), disabled at depth 0, and keeps the history for a reopened file", async () =>
 	{
 		agentFlags =
 		{
@@ -1257,6 +1257,15 @@ describe("viewer context menu editor items", () =>
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36");
 		await rightClick();
 		const offMac = editorItems().slice(0, 2);
+		await pick("Undo");
+		cleanup();
+		render(wrap(<FileView path={AGENT} cwd={CWD} />));
+		await waitFor(() =>
+		{
+			if (document.querySelectorAll(".cm-line").length < 3) throw new Error("not loaded");
+		});
+		await openMenu();
+		const reopened = editorItems().slice(0, 2);
 
 		expect(
 			{
@@ -1267,6 +1276,7 @@ describe("viewer context menu editor items", () =>
 				afterUndo,
 				redone,
 				offMac,
+				reopened,
 			},
 		).toStrictEqual(
 			{
@@ -1291,6 +1301,10 @@ describe("viewer context menu editor items", () =>
 				offMac: [
 					["Undo", "Control+z", false],
 					["Redo", "Control+y", true],
+				],
+				reopened: [
+					["Undo", "Control+z", true],
+					["Redo", "Control+y", false],
 				],
 			},
 		);

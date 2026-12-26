@@ -25,6 +25,7 @@ import {editableMarkdownTarget} from "../../lib/file-edit";
 import {fileRefTexts} from "../../lib/client-markdown";
 import {splitByteOrderMark} from "../../lib/line-endings";
 import {fromMdSlug} from "../../lib/md-slug";
+import {sourceEditorMemoryKey} from "../../lib/source-editor-memory";
 import {useResolvedFileRefs} from "../use-resolved-file-refs";
 import {FileTypeIcon} from "../file-type-icon";
 import {FileViewer} from "../file-viewer";
@@ -670,6 +671,7 @@ export function FileView({
 						className={VIEWER_HOST_CLASS}
 						hostProps={viewerHostProps}
 						value={data.content}
+						memoryKey={sourceEditorMemoryKey(sessionId, path)}
 						readOnly={!editable}
 						autoSave={editable && sourceSave.autoSave}
 						onChange={sourceSave.onChange}

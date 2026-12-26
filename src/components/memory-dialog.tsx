@@ -32,6 +32,7 @@ import
 	MEMORY_VIEW_ONLY,
 	reduceDiscardGuard,
 } from "../lib/memory-dialog";
+import {sourceEditorMemoryKey} from "../lib/source-editor-memory";
 import {useMediaQuery} from "../lib/use-phone-sheet";
 import {ConfirmDialog} from "./confirm-dialog";
 import {LazySourceEditor} from "./files/lazy-source-editor";
@@ -706,6 +707,7 @@ function MemoryFileView({
 						ref={editorRef}
 						className="h-full"
 						value={file.data.content}
+						memoryKey={sourceEditorMemoryKey(sessionId, path)}
 						readOnly={!editable}
 						ariaLabel={baseName(path)}
 						autoSave={editable && save.autoSave}

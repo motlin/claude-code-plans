@@ -633,7 +633,7 @@ describe("MemoryDialog list", () =>
 
 describe("MemoryDialog editor", () =>
 {
-	it("autosaves a writable file with If-Match and never arms the guard", async () =>
+	it("autosaves a writable file with If-Match and never arms the guard, and keeps the undo history for a reopened file", async () =>
 	{
 		const {onClose} = renderDialog();
 		const view = await editorView();
@@ -655,12 +655,34 @@ describe("MemoryDialog editor", () =>
 			expect(facts()).toBe("2 lines · read at session start · view only");
 		});
 		const local = await editorView();
+		const localReadOnly = local.contentDOM.getAttribute("aria-readonly");
+		const savedPuts = [...puts];
+		fireEvent.click(screen.getAllByRole("option")[0]);
+		await waitFor(() =>
+		{
+			expect(local.dom.isConnected).toBe(false);
+		});
+		const reopened = await editorView();
+		const reopenedText = reopened.state.sliceDoc();
+		// Faked so that the undo's autosave never runs.
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
+		act(() =>
+		{
+			pressEditorKey(reopened.contentDOM, "z");
+		});
+		const undone = reopened.state.sliceDoc();
 		expect(
 			{
-				puts,
+				puts: savedPuts,
+				reopenedText,
+				undone,
 				confirm: screen.queryByRole("alertdialog"),
 				selected: listbox().getAttribute("aria-activedescendant"),
-				readOnly: local.contentDOM.getAttribute("aria-readonly"),
+				readOnly: localReadOnly,
 				closed: onClose.mock.calls.length,
 			},
 		).toStrictEqual(
@@ -672,8 +694,10 @@ describe("MemoryDialog editor", () =>
 						body: "# User\nmore\n",
 					},
 				],
+				reopenedText: "# User\nmore\n",
+				undone: "# User\n",
 				confirm: null,
-				selected: "memory-opt-2",
+				selected: "memory-opt-0",
 				readOnly: "true",
 				closed: 0,
 			},

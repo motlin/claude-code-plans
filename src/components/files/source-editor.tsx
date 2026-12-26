@@ -2,6 +2,7 @@ import
 {
 	defaultKeymap,
 	history,
+	historyField,
 	historyKeymap,
 	isolateHistory,
 	redo,
@@ -48,6 +49,7 @@ import type {CodeLinkOpener} from "../../lib/code-links";
 import type {LineSelection} from "../../lib/find-in-file";
 import {lineBreakOf, sameExceptLineBreaks, splitByteOrderMark, withLineBreak} from "../../lib/line-endings";
 import {isEditableTarget, isUnderModal} from "../../lib/shortcuts/match";
+import {rememberSourceEditor, takeSourceEditorMemory} from "../../lib/source-editor-memory";
 import {type AutoSave, createAutoSave, type SaveReason} from "../../lib/source-save";
 import {AddCommentButton} from "../add-comment-button";
 import
@@ -132,6 +134,8 @@ export interface SourceEditorProps
 {
 	/** The disk contents; the editor is dirty while its document differs from this by more than line breaks. */
 	value: string;
+	/** Names the file whose selection and undo history come back when it reopens with the same text; see `sourceEditorMemoryKey`. */
+	memoryKey?: string | undefined;
 	readOnly?: boolean;
 	ariaLabel?: string;
 	/** Save after 1s idle, on blur, when the tab is hidden and on unmount (upstream `autoSave`). */
@@ -484,14 +488,24 @@ export function SourceEditor(props: SourceEditorProps)
 		autoRef.current = auto;
 		const {body} = splitByteOrderMark(initial.value);
 		const lineBreak = lineBreakOf(body);
+		const {memoryKey: openedKey} = latest.current;
+		const memory = openedKey === undefined ? undefined : takeSourceEditorMemory(openedKey, initial.value);
 		const view = new EditorView(
 			{
 				parent,
 				state: EditorState.create(
 					{
 						doc: withLineBreak(body, lineBreak),
+						...(memory === undefined
+							? {}
+							:
+								{
+									selection: memory.selection,
+								}),
 						extensions: [
-							compartments.history.of(history()),
+							compartments.history.of(
+								memory === undefined ? history() : [historyField.init(() => memory.history), history()],
+							),
 							nativeUndoGuard,
 							compartments.lineSeparator.of(lineSeparatorExtension(lineBreak)),
 							EditorView.clipboardInputFilter.of((text, state) => withLineBreak(text, state.lineBreak)),
@@ -626,6 +640,19 @@ export function SourceEditor(props: SourceEditorProps)
 			if (win && win !== window) win.removeEventListener("pagehide", onFramePagehide);
 			window.removeEventListener("pagehide", onPagehide);
 			auto.dispose(true);
+			const {memoryKey} = latest.current;
+			const {state} = view;
+			if (memoryKey !== undefined && (undoDepth(state) > 0 || redoDepth(state) > 0))
+			{
+				rememberSourceEditor(
+					memoryKey,
+					{
+						doc: state.doc.sliceString(0, state.doc.length, "\n"),
+						selection: state.selection,
+						history: state.field(historyField),
+					},
+				);
+			}
 			view.destroy();
 			viewRef.current = null;
 			autoRef.current = null;

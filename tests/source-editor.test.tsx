@@ -365,6 +365,111 @@ describe("SourceEditor editing", () =>
 		expect(calls).toStrictEqual([["escape"], ["change", true], ["escape"]]);
 	});
 
+	it("brings a closed file's selection and undo history back only for the same text, for the last 32 files", () =>
+	{
+		/** Opens `value`, runs `steps`, and closes the file. */
+		const visit = (memoryKey: string, value: string, steps: (view: EditorView) => void) =>
+		{
+			const {view, unmount} = renderEditor(
+				{
+					memoryKey,
+					value,
+				},
+			);
+			steps(view);
+			unmount();
+		};
+		const edit = (view: EditorView) =>
+		{
+			type(view, "!");
+			view.dispatch(
+				{
+					selection:
+					{
+						anchor: 1,
+						head: 2,
+					},
+				},
+			);
+		};
+		const reopen = (memoryKey: string, value: string) =>
+		{
+			let seen: unknown;
+			visit(memoryKey, value, (view) =>
+			{
+				const {anchor, head} = view.state.selection.main;
+				pressEditorKey(view.contentDOM, "z");
+				seen = [anchor, head, view.state.sliceDoc()];
+			});
+			return seen;
+		};
+
+		visit("same", "disk", edit);
+		const same = reopen("same", "disk!");
+		visit("redo", "disk", (view) =>
+		{
+			type(view, "!");
+			pressEditorKey(view.contentDOM, "z");
+		});
+		let redone = "";
+		visit("redo", "disk", (view) =>
+		{
+			pressEditorKey(view.contentDOM, "z", true);
+			redone = view.state.sliceDoc();
+		});
+		visit("formatted", "\uFEFFa\r\nb\r\n", edit);
+		const formatted = reopen("formatted", "\uFEFFa\r\nb\r\n!");
+		visit("line breaks", "a\r\nb\r\n", edit);
+		const lineBreaks = reopen("line breaks", "a\nb\n!");
+		visit("mine", "disk", edit);
+		const otherKey = reopen("other", "disk!");
+		visit("changed", "disk", edit);
+		const changed = [reopen("changed", "other"), reopen("changed", "disk!")];
+		visit("longest", "x".repeat(999_999), edit);
+		visit("too long", "x".repeat(1_000_000), edit);
+		const lengths = ["longest", "too long"].map((key) =>
+		{
+			const [, , text] = reopen(key, `${"x".repeat(key === "longest" ? 999_999 : 1_000_000)}!`) as [
+				number,
+				number,
+				string,
+			];
+			return text.endsWith("!");
+		});
+		for (let file = 0; file < 33; file++) visit(`file ${file}`, "disk", edit);
+		const limit = [reopen("file 0", "disk!"), reopen("file 1", "disk!")];
+
+		expect(
+			{
+				same,
+				redone,
+				formatted,
+				lineBreaks,
+				otherKey,
+				changed,
+				lengths,
+				limit,
+			},
+		).toStrictEqual(
+			{
+				same: [1, 2, "disk"],
+				redone: "disk!",
+				formatted: [1, 2, "a\r\nb\r\n"],
+				lineBreaks: [1, 2, "a\nb\n"],
+				otherKey: [0, 0, "disk!"],
+				changed: [
+					[0, 0, "other"],
+					[0, 0, "disk!"],
+				],
+				lengths: [false, true],
+				limit: [
+					[0, 0, "disk!"],
+					[1, 2, "disk"],
+				],
+			},
+		);
+	});
+
 	it("undoes and redoes edits, saves an undo past a save, and leaves a read-only file alone", () =>
 	{
 		const {view, calls, rerender, handlers} = renderEditor(
