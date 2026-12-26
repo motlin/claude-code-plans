@@ -1686,7 +1686,23 @@ describe("group label: received messages", () =>
 				leading: 1,
 				trailing: 3,
 			},
-			expected: "Received a message, ran a command, received 3 messages",
+			expected: "Received 4 messages, ran a command",
+		},
+		{
+			calls: [
+				bash(),
+				...["Grep", "Glob", "WebSearch"].map((name) => (
+				{
+					name,
+					input: {},
+				})),
+			],
+			messages:
+			{
+				leading: 1,
+				trailing: 1,
+			},
+			expected: "Received 2 messages, ran a command, searched code, and 2 more actions",
 		},
 	])("labels $expected", ({calls, messages, expected}) =>
 	{

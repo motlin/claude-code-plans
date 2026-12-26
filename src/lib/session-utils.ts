@@ -1470,18 +1470,22 @@ function buildSummarySegments(
 	for (const [done, entry] of words) segments.push(wordsSegment(done, entry));
 	if (otherTools > 0) segments.push(labelledSegment(OTHER_TOOLS_LABEL, otherTools, otherOutcomes));
 
-	// Upstream names agent messages where they arrived: "Received a message, ran
-	// a command" when they led the run, "Ran 2 commands, received a message" after.
+	// Upstream (c1c1ec7b9 `o1`) counts every agent message in one part: "Received
+	// 4 messages, ran a command" when any led the run, "Ran 2 commands, received
+	// a message" when all came after.
 	if (received.leading > 0)
 	{
 		segments.unshift(
 			{
-				...labelledSegment(RECEIVED_LABEL, received.leading),
+				...labelledSegment(RECEIVED_LABEL, received.leading + received.trailing),
 				leads: true,
 			},
 		);
 	}
-	if (received.trailing > 0) segments.push(labelledSegment(RECEIVED_LABEL, received.trailing));
+	else if (received.trailing > 0)
+	{
+		segments.push(labelledSegment(RECEIVED_LABEL, received.trailing));
+	}
 
 	// Upstream folds background completions in last: "Ran a command, finished
 	// a background command", "Used a tool, finished a background task (1 stopped)",
