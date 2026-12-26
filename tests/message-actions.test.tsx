@@ -15,10 +15,11 @@ import
 	UserMessageActions,
 	WaitingMessageActions,
 } from "../src/components/message-actions";
-import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "../src/components/ui/cds-button-disabled";
+import {CDS_BUTTON_PAD} from "../src/components/ui/cds-button";
 import {type TranscriptActions, TranscriptActionsContext} from "../src/components/transcript-actions-context";
 import {toggleUserChapterAt} from "../src/lib/chapter-store";
 import {writeClipboardText} from "../src/lib/clipboard";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {PanelsOff} from "./fizzy-lake-off";
 
 vi.mock("../src/lib/clipboard", () => (
@@ -56,6 +57,12 @@ afterEach(() =>
 function withActions(actions: TranscriptActions, children: ReactNode)
 {
 	return <TranscriptActionsContext.Provider value={actions}>{children}</TranscriptActionsContext.Provider>;
+}
+
+/** What a toolbar button draws: upstream's icon-only ghost xs cds Button in the toolbar's ink. */
+function barButton(className = "text-plain-secondary", pressed = false)
+{
+	return restingCdsButton("ghost", "", "xs", className, true, pressed);
 }
 
 /** The bar's controls in document order: each button's aria-label, and the `<time>` as "time". */
@@ -206,22 +213,19 @@ describe("AssistantMessageActions", () =>
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		);
 		const classes = bar(container).className.split(" ");
-		const copyClasses = button(container, "Copy").className.split(" ");
 
 		expect(
 			{
 				bar: ["opacity-0", "group-hover/msg:opacity-100", "focus-within:opacity-100"].every((c) =>
 					classes.includes(c),
 				),
-				button: ["text-plain-secondary", "text-ink-muted", "hover:text-primary"].map((c) =>
-					copyClasses.includes(c),
-				),
+				button: cdsButtonAnatomy(button(container, "Copy")),
 				barHover: classes.includes("[&_button:hover:not([aria-pressed=true]):not(:disabled)]:text-primary"),
 			},
 		).toStrictEqual(
 			{
 				bar: true,
-				button: [true, false, false],
+				button: barButton(),
 				barHover: true,
 			},
 		);
@@ -233,6 +237,7 @@ describe("AssistantMessageActions", () =>
 			(element?.getAttribute("class") ?? "")
 				.split(" ")
 				.filter((name) => /^(?:touch:|h-|w-|size-|min-h-|rounded(?:-|$))/.test(name));
+		const buttonSize = (element: Element) => [element.getAttribute("data-size"), ...sizing(element)];
 		const assistant = render(
 			withActions(
 				{
@@ -258,23 +263,22 @@ describe("AssistantMessageActions", () =>
 			"touch:gap-y-[calc(0.5rem*var(--cds-rem-scale,1))]",
 			"touch:*:-my-[calc(0.25rem*var(--cds-rem-scale,1))]",
 		];
+		const xsButton = ["xs", "rounded-[var(--upstream-radius)]", "h-control"];
 		const stepTouchBar = [
 			"touch:[--cds-h-control--xs:calc(2rem*var(--cds-rem-scale,1))]",
 			"touch:h-[calc(1.5rem*var(--cds-rem-scale,1))]",
 		];
-		const xsButton = ["h-control", "w-control", "rounded"];
-
 		expect(
 			{
 				assistantBar: sizing(bar(assistant)),
 				userBar: sizing(user.querySelector("[data-testid=user-message-actions]")),
 				waitingBar: sizing(waiting.querySelector("[role=toolbar]")),
 				stepBar: sizing(step.querySelector("[role=toolbar]")),
-				copy: sizing(button(assistant, "Copy")),
-				fork: sizing(button(assistant, "Fork from here")),
-				rewind: sizing(button(waiting, "Rewind to here")),
-				receipt: sizing(button(user, "Read by Claude")),
-				quote: sizing(step.querySelector("button")),
+				copy: buttonSize(button(assistant, "Copy")),
+				fork: buttonSize(button(assistant, "Fork from here")),
+				rewind: buttonSize(button(waiting, "Rewind to here")),
+				receipt: buttonSize(button(user, "Read by Claude")),
+				quote: buttonSize(step.querySelector("button")!),
 				icon: sizing(button(assistant, "Copy").querySelector("svg")),
 				assistantTime: sizing(assistant.querySelector("time")),
 				userTime: sizing(user.querySelector("time")),
@@ -310,7 +314,7 @@ describe("AssistantMessageActions", () =>
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		);
 		const pin = button(container, "Unpin chapter");
-		const classes = pin.className.split(" ");
+		const pinnedButton = cdsButtonAnatomy(pin);
 		fireEvent.pointerEnter(pin);
 		act(() =>
 		{
@@ -339,11 +343,8 @@ describe("AssistantMessageActions", () =>
 					pressed: unpinned.getAttribute("aria-pressed"),
 					iconFill: unpinned.querySelector("svg")?.getAttribute("fill") ?? null,
 				},
-				ink: classes.includes("aria-pressed:text-upstream-accent"),
-				fill: classes.includes("aria-pressed:bg-upstream-accent-pressed"),
-				focusRing: ["focus-visible:shadow-focus", "focus-visible:bg-fill-ghost-hover"].map((c) =>
-					classes.includes(c),
-				),
+				pinnedButton,
+				unpinnedButton: cdsButtonAnatomy(unpinned),
 			},
 		).toStrictEqual(
 			{
@@ -359,9 +360,8 @@ describe("AssistantMessageActions", () =>
 					pressed: "false",
 					iconFill: "none",
 				},
-				ink: true,
-				fill: true,
-				focusRing: [true, false],
+				pinnedButton: barButton("text-plain-secondary", true),
+				unpinnedButton: barButton(),
 			},
 		);
 	});
@@ -406,9 +406,7 @@ describe("AssistantMessageActions", () =>
 			button(disabled, "Fork from here").disabled,
 			button(disabled, "Pin as chapter").disabled,
 		];
-		const disabledLook = button(disabled, "Fork from here")
-			.className.split(" ")
-			.filter((name) => name.includes("disabled"));
+		const disabledLook = cdsButtonAnatomy(button(disabled, "Fork from here"));
 		cleanup();
 
 		const {container} = render(
@@ -433,7 +431,7 @@ describe("AssistantMessageActions", () =>
 		).toStrictEqual(
 			{
 				disabledState: [true, true],
-				disabledLook: [...CDS_BUTTON_DISABLED.split(" "), CDS_ICON_ONLY_DISABLED],
+				disabledLook: barButton(),
 				forkFrom: [[MESSAGE]],
 				pinChapter: [[MESSAGE]],
 			},
@@ -1014,22 +1012,19 @@ describe("UserMessageActions", () =>
 			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />,
 		);
 		const receipt = button(container, "Read by Claude");
-		const classes = receipt.className.split(" ");
 		expect(
 			{
 				infoTip: receipt.hasAttribute("data-info-tip"),
 				hasPopup: receipt.getAttribute("aria-haspopup"),
 				icon: receipt.querySelector("svg")?.getAttribute("class")?.split(" ").includes("lucide-check-check"),
-				button: ["h-control", "w-control", "hover:bg-transparent"].every((c) => classes.includes(c)),
-				infoTipSpacing: ["p-1", "-m-1"].some((c) => classes.includes(c)),
+				button: cdsButtonAnatomy(receipt),
 			},
 		).toStrictEqual(
 			{
 				infoTip: false,
 				hasPopup: null,
 				icon: true,
-				button: true,
-				infoTipSpacing: false,
+				button: barButton("text-plain-secondary [&_[data-cds-part=paint]]:invisible"),
 			},
 		);
 	});
@@ -1041,10 +1036,11 @@ describe("UserMessageActions", () =>
 				<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />
 			</PanelsOff>,
 		);
+		const iconButton = ["gap-1.5", "h-control", CDS_BUTTON_PAD, "!px-0"];
 		const spacing = (element: Element) =>
 			(element.getAttribute("class") ?? "")
 				.split(" ")
-				.filter((c) => /^-?(?:[pm][xyseltrb]?|gap|size|[hw])-/.test(c));
+				.filter((c) => /^[!-]?(?:[pm][xyseltrb]?|gap|size|[hw])-/.test(c));
 		const items = Array.from(bar(container).querySelectorAll("button, time")).map((element) => [
 			element.tagName === "TIME" ? "time" : (element.getAttribute("aria-label") ?? ""),
 			spacing(element),
@@ -1060,10 +1056,10 @@ describe("UserMessageActions", () =>
 				bar: ["gap-0"],
 				items: [
 					["time", ["h-control", "pe-[6px]"]],
-					["Read by Claude", ["h-control", "w-control"]],
-					["Copy", ["h-control", "w-control"]],
-					["Rewind to here", ["h-control", "w-control"]],
-					["Fork from here", ["h-control", "w-control"]],
+					["Read by Claude", iconButton],
+					["Copy", iconButton],
+					["Rewind to here", iconButton],
+					["Fork from here", iconButton],
 				],
 			},
 		);
@@ -1612,7 +1608,7 @@ describe("message action toolbar sizing and reveal", () =>
 
 		expect(
 			{
-				button: ["h-control", "w-control", "rounded"].every((c) => copy.className.split(" ").includes(c)),
+				button: cdsButtonAnatomy(copy),
 				icon: copy.querySelector("svg")!.getAttribute("class")!.split(" ").includes("size-4"),
 				assistantTime: ["flex", "h-control", "items-center", "text-body", "text-ink-muted", "ps-2"].every((c) =>
 					assistantTime.includes(c),
@@ -1623,7 +1619,7 @@ describe("message action toolbar sizing and reveal", () =>
 			},
 		).toStrictEqual(
 			{
-				button: true,
+				button: barButton(),
 				icon: true,
 				assistantTime: true,
 				userTime: true,
@@ -2503,7 +2499,7 @@ describe("pointer-forked receipt mark (user-row-read-receipt T1)", () =>
 		expect(
 			{
 				label: html.includes('aria-label="Read by Claude"'),
-				hasPopup: html.includes("aria-haspopup"),
+				hasPopup: html.includes('aria-haspopup="'),
 			},
 		).toStrictEqual(
 			{

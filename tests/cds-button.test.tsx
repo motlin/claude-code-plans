@@ -593,12 +593,17 @@ describe("CdsButton (upstream tw)", () =>
 				</CdsButton>,
 			)
 				.className.split(" ")
-				.filter((name) => /^text-(primary|secondary|muted|muted-as-secondary|inherit)$/.test(name));
+				.filter((name) =>
+					/^text-(primary|secondary|plain-secondary|muted|muted-as-secondary|inherit)$/.test(name),
+				);
 		expect(
-			["", "text-secondary", "text-muted", "text-muted-as-secondary", "text-inherit"].map(inkOf),
+			["", "text-secondary", "text-plain-secondary", "text-muted", "text-muted-as-secondary", "text-inherit"].map(
+				inkOf,
+			),
 		).toStrictEqual([
 			["text-primary"],
 			["text-secondary"],
+			["text-plain-secondary"],
 			["text-muted"],
 			["text-muted-as-secondary"],
 			["text-inherit"],

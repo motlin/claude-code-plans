@@ -11,7 +11,7 @@ import {useRovingToolbar} from "../lib/use-roving-toolbar";
 import {viewOf} from "../lib/view-of";
 import {formatMessageTime, formatRelativeTimestamp, formatTimestamp} from "../lib/timestamp-format";
 import {type TranscriptMessageRef, TranscriptActionsContext} from "./transcript-actions-context";
-import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 import {DisabledReason} from "./ui/disabled-reason";
 import {Icon} from "./ui/icon";
 import {InfoTip} from "./ui/info-tip";
@@ -108,11 +108,8 @@ const BAR_CLASS = [
 	"motion-safe:pointer-coarse:transition-none",
 ].join(" ");
 
-/*
- * Upstream's toolbar controls are icon-only ghost cds `size="xs"` Buttons: `h-control w-control` on the bar's xs
- * scale, at --cds-radius--xs. A disabled one takes the icon-only disabled look.
- */
-const BUTTON_CLASS = `flex h-control w-control cursor-pointer items-center justify-center rounded text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover aria-pressed:bg-upstream-accent-pressed aria-pressed:text-upstream-accent ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`;
+/** The toolbar's ink on its icon-only ghost xs cds Buttons, in place of the ghost's own primary. */
+const BAR_BUTTON_INK = "text-plain-secondary";
 
 /* Upstream's Icon is an inline 1rem glyph at every density and on touch. */
 const ICON_CLASS = "size-4";
@@ -172,8 +169,11 @@ function ActionButton({
 	const blocked = disabledReason !== undefined && disabledReason !== null;
 	const control = (
 		<Tooltip content={label} description={description} openWhen={() => !blocked}>
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				size="xs"
+				iconOnly
+				icon={children}
 				aria-label={label}
 				// Upstream's toolbar drops the detail while disabled; the reason wrapper's description stands alone.
 				{...(blocked || description === undefined
@@ -186,7 +186,7 @@ function ActionButton({
 					? {}
 					:
 						{
-							"aria-pressed": pressed,
+							pressed,
 						})}
 				{...(readAloud
 					?
@@ -208,10 +208,8 @@ function ActionButton({
 						})}
 				disabled={onClick === undefined || blocked}
 				onClick={blocked ? undefined : onClick}
-				className={BUTTON_CLASS}
-			>
-				{children}
-			</button>
+				className={BAR_BUTTON_INK}
+			/>
 		</Tooltip>
 	);
 	if (disabledReason === undefined) return control;
@@ -722,8 +720,11 @@ function ReceiptMark({
 	}
 	return (
 		<Tooltip content={label} closeOnClick={false} openOnClick markOpen className={anchorClassName}>
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				size="xs"
+				iconOnly
+				icon={icon}
 				aria-label={label}
 				{...(tabIndex === undefined
 					? {}
@@ -732,11 +733,8 @@ function ReceiptMark({
 							tabIndex,
 						})}
 				onMouseDown={preventFocusSteal}
-				// `hover:bg-transparent` stands in for upstream's `[&_[data-cds-part=paint]]:invisible`.
-				className={`${BUTTON_CLASS} hover:bg-transparent`}
-			>
-				{icon}
-			</button>
+				className={`${BAR_BUTTON_INK} [&_[data-cds-part=paint]]:invisible`}
+			/>
 		</Tooltip>
 	);
 }
@@ -838,35 +836,25 @@ function CancelEditAction({onCancel}: {onCancel: () => Promise<void> | void})
 	return (
 		<span className="epitaxy-hint-fade-in flex items-center gap-[3px]">
 			<Tooltip content="Cancel and edit message">
-				<button
-					type="button"
+				<CdsButton
+					variant="ghost"
+					size="xs"
+					iconOnly
+					icon={<X aria-hidden="true" className={ICON_CLASS} />}
 					aria-label="Cancel and edit message"
-					aria-busy={removing ? true : undefined}
-					aria-disabled={removing ? true : undefined}
-					className={`relative ${BUTTON_CLASS} hover:text-primary`}
-					onMouseDown={(event) =>
-					{
-						event.preventDefault();
-					}}
+					busy={removing}
+					busyLabel="Removing…"
+					className={`${BAR_BUTTON_INK} hover:text-primary`}
+					onMouseDown={preventFocusSteal}
 					onClick={() =>
 					{
-						if (removing) return;
 						setRemoving(true);
 						void Promise.resolve(onCancel()).finally(() =>
 						{
 							setRemoving(false);
 						});
 					}}
-				>
-					{removing ? (
-						<>
-							<Spinner size="sm" />
-							<span className="sr-only">Removing…</span>
-						</>
-					) : (
-						<X aria-hidden="true" className={ICON_CLASS} />
-					)}
-				</button>
+				/>
 			</Tooltip>
 		</span>
 	);

@@ -4379,7 +4379,7 @@ function toolRowChrome(html: string): Record<string, unknown>
 		// with role/tabindex/aria attributes.
 		bareHeaderClass: html.match(/<div (?:data-cds-row="" )?class="(relative group\/tool[^"]*)"/)?.[1] ?? null,
 		roleButton: html.includes('role="button"'),
-		ariaExpanded: html.includes("aria-expanded"),
+		ariaExpanded: html.includes('aria-expanded="'),
 		bodyMounted: html.includes('class="flow-root"'),
 		chevron: html.includes(CHEVRON_MARKER),
 	};

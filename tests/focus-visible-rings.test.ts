@@ -98,10 +98,6 @@ describe("hand-rolled focus rings", () =>
 					`transition-shadow duration-[60ms] hover:text-primary ${SHADOW_FOCUS}`,
 				),
 				switch: has("src/components/settings/switch.tsx", `data-[disabled]:opacity-40 ${SHADOW_FOCUS}`),
-				messageActions: has(
-					"src/components/message-actions.tsx",
-					`text-plain-secondary outline-none ${SHADOW_FOCUS} transition-colors`,
-				),
 				customizeView: has(
 					"src/components/customize/list-row.tsx",
 					`absolute inset-0 rounded-card ${SHADOW_FOCUS}`,
@@ -162,7 +158,6 @@ describe("hand-rolled focus rings", () =>
 				chevron: true,
 				segmented: true,
 				switch: true,
-				messageActions: true,
 				customizeView: true,
 				skillKebab: true,
 				pluginKebab: true,

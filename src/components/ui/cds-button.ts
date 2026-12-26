@@ -186,6 +186,7 @@ export const CDS_BUTTON_SHORTCUT_CLASS =
 /** The caller inks that take the place of a variant's `text-primary`. */
 const OWN_INKS: ReadonlySet<string> = new Set([
 	"text-secondary",
+	"text-plain-secondary",
 	"text-muted",
 	"text-muted-as-secondary",
 	"text-inherit",

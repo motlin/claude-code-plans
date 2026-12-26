@@ -11,6 +11,7 @@ import
 	WaitingPickupStatus,
 	WaitingUserTurn,
 } from "../src/components/waiting-user-turn";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {PanelsOff} from "./fizzy-lake-off";
 import {installWidthObservers} from "./helpers/width-observer";
 import {EXCERPT_PROMPT, excerptStrip, PULSE_CLASS, REPLY_PROMPT, replyBubble} from "./pending-attachments";
@@ -23,6 +24,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 });
@@ -920,9 +922,6 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 			{
 				toolbar: row === null ? null : toolbarControls(row),
 				wrapper: cancel?.closest(".epitaxy-hint-fade-in")?.className,
-				button: cancel?.className
-					.split(" ")
-					.filter((name) => ["h-control", "w-control", "rounded"].includes(name)),
 				icon: cancel?.querySelector("svg") !== null,
 			},
 		).toStrictEqual(
@@ -959,7 +958,6 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 					],
 				},
 				wrapper: "epitaxy-hint-fade-in flex items-center gap-[3px]",
-				button: ["h-control", "w-control", "rounded"],
 				icon: true,
 			},
 		);
@@ -967,6 +965,7 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 
 	it("calls the cancel handler and shows upstream's Removing… busy state until it settles", async () =>
 	{
+		vi.useFakeTimers();
 		let settle = () =>
 		{
 		};
@@ -984,15 +983,21 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 				name: "Cancel and edit message",
 			},
 		);
+		const rest = cdsButtonAnatomy(cancel);
 		fireEvent.click(cancel);
 		fireEvent.click(cancel);
 		const busy =
 		{
 			calls: onCancel.mock.calls.length,
 			ariaBusy: cancel.getAttribute("aria-busy"),
-			busyLabel: cancel.querySelector(".sr-only")?.textContent,
 			spinner: cancel.querySelector("[data-spinner]") !== null,
 		};
+		// The live region announces its label 100ms after it mounts.
+		act(() =>
+		{
+			vi.advanceTimersByTime(100);
+		});
+		const busyLabel = document.querySelector("body > [role=status]")?.textContent;
 		await act(async () =>
 		{
 			settle();
@@ -1000,7 +1005,9 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 		});
 		expect(
 			{
+				rest,
 				busy,
+				busyLabel,
 				after:
 				{
 					ariaBusy: cancel.getAttribute("aria-busy"),
@@ -1009,13 +1016,14 @@ describe("Cancel and edit on a browser-held waiting row", () =>
 			},
 		).toStrictEqual(
 			{
+				rest: restingCdsButton("ghost", "", "xs", "text-plain-secondary hover:text-primary", true),
 				busy:
 				{
 					calls: 1,
 					ariaBusy: "true",
-					busyLabel: "Removing…",
 					spinner: true,
 				},
+				busyLabel: "Removing…",
 				after:
 				{
 					ariaBusy: null,
