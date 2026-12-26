@@ -24,6 +24,7 @@ import
 import type {McpServerSummary} from "../../lib/api/customize";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import type {StaleEngine} from "../../lib/stale-engine";
+import {homeRelative, relativeToCwd} from "../files/mention-path";
 import {StackedMeter, StackedMeterGroup, StackedMeterSwatch} from "../ui/stacked-meter";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
@@ -161,17 +162,27 @@ interface ExpanderRow
 	id: string;
 	name: string;
 	tokens: number;
-	/** A memory file's row: the absolute path it opens, or null when it can't open. */
-	openPath?: string | null;
+	/** A memory file's row: the file's absolute path, and whether the row can open it. */
+	memoryFile?:
+	{
+		path: string;
+		opens: boolean;
+	};
 	/** The connector page an MCP tool row opens (upstream's `mcpToolActionOf`). */
 	connectorId?: string;
 }
 
-/** A name clipped with a tooltip that shows the whole of it when it doesn't fit. */
-function ClippedName({name}: {name: string})
+/** A clipped name with a tooltip for the full one, which opens when the name is a shortened form or doesn't fit. */
+function ClippedName({name, fullName = name}: {name: string; fullName?: string})
 {
 	return (
-		<Tooltip portal content={name} side="right" openWhen={nameOverflows} className="min-w-0 flex-1">
+		<Tooltip
+			portal
+			content={fullName}
+			side="right"
+			openWhen={name === fullName ? nameOverflows : undefined}
+			className="min-w-0 flex-1"
+		>
 			<span data-rail-context-row-name="" className={OVERFLOW_NAME_CLASS}>
 				{name}
 			</span>
@@ -193,19 +204,19 @@ type OpenFile = (path: string) => void;
 /** A memory file's name, which opens the file when it can (upstream's `n.onOpen` span in `de`). */
 function MemoryFileName({
 	name,
-	openPath,
+	file: {path, opens},
 	onOpenFile,
 }: {
 	name: string;
-	openPath: string | null;
+	file: NonNullable<ExpanderRow["memoryFile"]>;
 	onOpenFile: OpenFile | null;
 })
 {
-	if (openPath === null || onOpenFile === null)
+	if (!opens || onOpenFile === null)
 	{
 		return (
 			<span className="flex flex-1 min-w-0 text-muted-as-secondary">
-				<ClippedName name={name} />
+				<ClippedName name={name} fullName={path} />
 			</span>
 		);
 	}
@@ -216,16 +227,16 @@ function MemoryFileName({
 			className="flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded"
 			onClick={() =>
 			{
-				onOpenFile(openPath);
+				onOpenFile(path);
 			}}
 			onKeyDown={(event) =>
 			{
 				if (event.key !== "Enter" && event.key !== " ") return;
 				event.preventDefault();
-				onOpenFile(openPath);
+				onOpenFile(path);
 			}}
 		>
-			<ClippedName name={name} />
+			<ClippedName name={name} fullName={path} />
 		</span>
 	);
 }
@@ -258,10 +269,10 @@ function ExpanderRowView({row, onOpenFile}: {row: ExpanderRow; onOpenFile: OpenF
 	return (
 		<div className={EXPANDER_ROW_CLASS}>
 			<span aria-hidden className="w-3 shrink-0" />
-			{row.openPath === undefined ? (
+			{row.memoryFile === undefined ? (
 				<RowName name={row.name} />
 			) : (
-				<MemoryFileName name={row.name} openPath={row.openPath} onOpenFile={onOpenFile} />
+				<MemoryFileName name={row.name} file={row.memoryFile} onOpenFile={onOpenFile} />
 			)}
 			<span className="shrink-0 tabular-nums text-secondary">{formatTokenCount(row.tokens)}</span>
 			<span aria-hidden className="w-11 shrink-0" />
@@ -345,13 +356,26 @@ function Expander({
 }
 
 /**
- * The absolute path a memory file's row opens, or null for an organization's managed file and for anything but an
- * absolute or `~/` markdown path (upstream's `p5`).
+ * A memory file's row, named relative to the session's folder, else to home (upstream's `ft` with `relative`). It
+ * opens unless it's an organization's managed file or anything but an absolute or `~/` markdown path (upstream's `p5`).
  */
-function memoryFileOpenPath({path, type}: ContextBreakdown["memoryFiles"][number], homeRoot: string): string | null
+function memoryFileRow(
+	file: ContextBreakdown["memoryFiles"][number],
+	homeRoot: string,
+	cwd: string | null,
+): ExpanderRow
 {
-	if (type === "Managed" || !/^~?\/.*\.(?:md|markdown)$/i.test(path)) return null;
-	return path.startsWith("~") ? `${homeRoot}${path.slice(1)}` : path;
+	const path = file.path.startsWith("~/") ? `${homeRoot}${file.path.slice(1)}` : file.path;
+	return {
+		id: file.path,
+		name: relativeToCwd(path, cwd ?? undefined) ?? homeRelative(path, homeRoot),
+		tokens: file.tokens,
+		memoryFile:
+		{
+			path,
+			opens: file.type !== "Managed" && /^\/.*\.(?:md|markdown)$/i.test(path),
+		},
+	};
 }
 
 /** A tool's short name: the last non-empty `__` segment, leading underscores stripped (upstream's `Cs`). */
@@ -402,6 +426,7 @@ function uniqueIds<
 function expanders(
 	b: ContextBreakdown,
 	homeRoot: string,
+	cwd: string | null,
 	mcpServers: readonly McpServerSummary[],
 ):
 {
@@ -441,15 +466,7 @@ function expanders(
 					{
 						key: "memory" as const,
 						label: "Memory files",
-						rows: uniqueIds(
-							b.memoryFiles.map((file) => (
-							{
-								id: file.path,
-								name: file.path,
-								tokens: file.tokens,
-								openPath: memoryFileOpenPath(file, homeRoot),
-							})),
-						),
+						rows: uniqueIds(b.memoryFiles.map((file) => memoryFileRow(file, homeRoot, cwd))),
 					},
 				]
 			: []),
@@ -680,6 +697,7 @@ export function ContextBreakdownBody({
 	breakdown,
 	liveTokens,
 	homeRoot,
+	cwd,
 	mcpServers,
 	openMemory = null,
 	onOpenFile,
@@ -687,6 +705,8 @@ export function ContextBreakdownBody({
 	breakdown: ContextBreakdown;
 	liveTokens: number | null;
 	homeRoot: string;
+	/** The session's folder, which the memory files inside it are named relative to. */
+	cwd: string | null;
 	/** The connectors the session can manage; their MCP tool rows link to the connector page. */
 	mcpServers: readonly McpServerSummary[];
 	/** Opens the session's Memory dialog from the Memory files row; null reveals the listed files instead. */
@@ -704,7 +724,7 @@ export function ContextBreakdownBody({
 		memory: useRef<ExpanderHandle>(null),
 		agents: useRef<ExpanderHandle>(null),
 	};
-	const lists = expanders(breakdown, homeRoot, mcpServers);
+	const lists = expanders(breakdown, homeRoot, cwd, mcpServers);
 	const available = new Set(lists.map((list) => list.key));
 	const reveal = (key: ExpanderKey) =>
 	{
@@ -784,7 +804,10 @@ const POPOVER_GROUP =
 	rowTrail: "w-[44px] shrink-0",
 };
 
-/** Upstream's popover expander (`se` without `rail`): caret, label, total tokens and count, then the rows. */
+/**
+ * Upstream's popover expander (`se` without `rail`): caret, label, total tokens and count, then the rows. The cards
+ * don't know the session's folder, so their memory files keep absolute paths.
+ */
 function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[]})
 {
 	const [open, setOpen] = useState(false);
@@ -818,7 +841,7 @@ function PopoverGroup({label, rows}: {label: string; rows: readonly ExpanderRow[
 					{rows.map((row) => (
 						<div key={row.id} className={POPOVER_GROUP.row}>
 							<span aria-hidden className={POPOVER_GROUP.rowLead} />
-							<RowName name={row.name} />
+							<RowName name={row.memoryFile?.path ?? row.name} />
 							<span className="text-secondary shrink-0 tabular-nums">{formatTokenCount(row.tokens)}</span>
 							<span aria-hidden className={POPOVER_GROUP.rowTrail} />
 						</div>
@@ -871,7 +894,7 @@ function ContextCardMeter({
 	expanded: boolean;
 })
 {
-	const lists = expanders(breakdown, homeRoot, mcpServers);
+	const lists = expanders(breakdown, homeRoot, null, mcpServers);
 	return (
 		<StackedMeterGroup categories={meterCategories} size={size} formatValue={formatTokenCount}>
 			<StackedMeter className="shrink-0" values={meterValues} total={barTotal} readout label="Context window" />

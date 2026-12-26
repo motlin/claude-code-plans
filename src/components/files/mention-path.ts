@@ -15,6 +15,12 @@ export function mentionPath(path: string, cwd: string | undefined): string
 	return relativeToCwd(path, cwd) ?? path;
 }
 
+/** A path with the home folder shortened to `~`, or unchanged outside it. */
+export function homeRelative(path: string, homeRoot: string): string
+{
+	return path === homeRoot || path.startsWith(`${homeRoot}/`) ? `~${path.slice(homeRoot.length)}` : path;
+}
+
 /** A path's last segment. */
 export function fileBaseName(path: string): string
 {

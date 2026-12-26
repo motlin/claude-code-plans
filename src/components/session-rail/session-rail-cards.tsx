@@ -63,7 +63,7 @@ import {sessionEnvironment, terminalHostLabel} from "../../lib/session-environme
 import {streamDropHint} from "../../lib/stream-drop";
 import {type BackgroundTasksFocus, useBackgroundTasksOpener} from "../background-tasks-opener-context";
 import {BackgroundTaskStopButton, STOP_REQUESTED_LABEL, STOPPING_LABEL} from "../background-task-stop-button";
-import {fileBaseName} from "../files/mention-path";
+import {fileBaseName, homeRelative} from "../files/mention-path";
 import {useCopyToClipboard} from "../files/use-copy-to-clipboard";
 import {ConnectorLetterTile} from "../connector-letter-tile";
 import {FileTypeIcon} from "../file-type-icon";
@@ -149,11 +149,6 @@ export interface SessionRailInputs
 
 /** Upstream lists four background tasks before its Show more row. */
 const BACKGROUND_TASKS_SHOWN = 4;
-
-function homeRelative(path: string, homeRoot: string): string
-{
-	return path === homeRoot || path.startsWith(`${homeRoot}/`) ? `~${path.slice(homeRoot.length)}` : path;
-}
 
 function Rows({children}: {children: React.ReactNode})
 {
@@ -439,6 +434,7 @@ function contextCard(
 						breakdown={breakdown}
 						liveTokens={liveTokens}
 						homeRoot={inputs.homeRoot}
+						cwd={inputs.cwd}
 						mcpServers={connectors}
 						openMemory={inputs.openMemoryDialog ?? null}
 						onOpenFile={

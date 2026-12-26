@@ -4311,6 +4311,7 @@ describe("Context card breakdown", () =>
 	{
 		const USER_PATH = "/Users/alice/.claude/CLAUDE.md";
 		const AUTO_PATH = "/Users/alice/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md";
+		const AUTO_LABEL = "~/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md";
 		const OPENER_CLASS =
 			"flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded";
 		const PLAIN_CLASS = "flex flex-1 min-w-0 text-muted-as-secondary";
@@ -4337,6 +4338,16 @@ describe("Context card breakdown", () =>
 						path: "/Users/alice/notes.txt",
 						type: "User",
 						tokens: 600,
+					},
+					{
+						path: "/Users/alice/projects/avalonlogs/CLAUDE.md",
+						type: "Project",
+						tokens: 500,
+					},
+					{
+						path: "/Users/alice/projects/avalonlogs/CLAUDE.local.md",
+						type: "Local",
+						tokens: 400,
 					},
 				],
 			},
@@ -4442,11 +4453,13 @@ describe("Context card breakdown", () =>
 				{
 					focused: true,
 					rows: [
-						opener(`${USER_PATH}1.2K`),
-						opener(`${AUTO_PATH}900`),
+						opener("~/.claude/CLAUDE.md1.2K"),
+						opener(`${AUTO_LABEL}900`),
 						opener("~/notes.markdown800"),
 						plain("/Library/Application Support/ClaudeCode/CLAUDE.md700"),
-						plain("/Users/alice/notes.txt600"),
+						plain("~/notes.txt600"),
+						opener("CLAUDE.md500"),
+						opener("CLAUDE.local.md400"),
 					],
 					unprevented:
 					{
@@ -4477,17 +4490,60 @@ describe("Context card breakdown", () =>
 			);
 		});
 
+		it("shows a shortened name's absolute path in a tooltip", async () =>
+		{
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			try
+			{
+				await renderCards(MEMORY_INPUTS);
+				fireEvent.click(toggle("Memory files"));
+
+				expect(
+					rows().map((row) =>
+					{
+						const anchor = row.querySelector("[data-rail-context-row-name]")!.parentElement!;
+						fireEvent.pointerEnter(anchor);
+						act(() =>
+						{
+							vi.advanceTimersByTime(300);
+						});
+						const tips = [...document.querySelectorAll('[role="tooltip"]')].map((tip) => tip.textContent);
+						fireEvent.pointerLeave(anchor);
+						return tips;
+					}),
+				).toStrictEqual([
+					[USER_PATH],
+					[AUTO_PATH],
+					["/Users/alice/notes.markdown"],
+					[],
+					["/Users/alice/notes.txt"],
+					["/Users/alice/projects/avalonlogs/CLAUDE.md"],
+					["/Users/alice/projects/avalonlogs/CLAUDE.local.md"],
+				]);
+			}
+			finally
+			{
+				vi.useRealTimers();
+			}
+		});
+
 		it("lists plain names without a pane host", async () =>
 		{
 			await renderCards(MEMORY_INPUTS, undefined, null, null, null);
 
 			fireEvent.click(toggle("Memory files"));
 			expect(shownRows()).toStrictEqual([
-				plain(`${USER_PATH}1.2K`),
-				plain(`${AUTO_PATH}900`),
+				plain("~/.claude/CLAUDE.md1.2K"),
+				plain(`${AUTO_LABEL}900`),
 				plain("~/notes.markdown800"),
 				plain("/Library/Application Support/ClaudeCode/CLAUDE.md700"),
-				plain("/Users/alice/notes.txt600"),
+				plain("~/notes.txt600"),
+				plain("CLAUDE.md500"),
+				plain("CLAUDE.local.md400"),
 			]);
 		});
 	});
