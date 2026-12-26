@@ -15,12 +15,6 @@ export function artifactSourceUrl(id: string): string
 	return `/api/artifacts/${encodeURIComponent(id)}/source`;
 }
 
-/** The in-app page that previews an artifact's local source. */
-export function artifactPreviewPath(id: string): string
-{
-	return `/artifact/${encodeURIComponent(id)}`;
-}
-
 const THUMBNAIL_SOURCE_PATTERN = /\.html?$/i;
 
 /** Whether the local server screenshots this source for a card cover: HTML only, since a Docs page's light rendering is undecided. */

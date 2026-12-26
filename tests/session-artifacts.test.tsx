@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -9,11 +9,11 @@ import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {SessionArtifactListResponse, type SessionArtifact} from "../src/lib/api/artifacts";
-import {artifactPreviewPath} from "../src/lib/artifact-source-paths";
 import {getSessionArtifacts} from "../src/lib/db/artifact-queries";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {installLocalStorage} from "./fake-storage";
+import {renderWithPreviewRoute} from "./helpers/preview-route";
 
 const LADDER_URL = "https://claude.ai/code/artifact/546d3910-4e9a-4730-9e91-62742a47c7c6";
 const CHART_URL = "https://claude.ai/code/artifact/17b8a2c1-4c41-46bf-b064-a272240be709";
@@ -247,7 +247,7 @@ describe("SessionArtifactsList", () =>
 
 	it("shows upstream's empty copy when the session has no artifacts", () =>
 	{
-		const {container} = render(<SessionArtifactsList artifacts={[]} />);
+		const {container} = renderWithPreviewRoute(<SessionArtifactsList artifacts={[]} />);
 
 		const empty = container.querySelector("p");
 		expect(
@@ -265,7 +265,7 @@ describe("SessionArtifactsList", () =>
 
 	it("renders one upstream card per artifact, in order, linking out to claude.ai", () =>
 	{
-		render(<SessionArtifactsList artifacts={ARTIFACTS} />);
+		renderWithPreviewRoute(<SessionArtifactsList artifacts={ARTIFACTS} />);
 
 		const cards = screen.getAllByRole(
 			"button",
@@ -304,7 +304,7 @@ describe("SessionArtifactsList", () =>
 					},
 				)
 				.map((a) => a.getAttribute("href")),
-		).toStrictEqual([artifactPreviewPath("546d3910-4e9a-4730-9e91-62742a47c7c6")]);
+		).toStrictEqual(["/artifact/546d3910-4e9a-4730-9e91-62742a47c7c6"]);
 	});
 });
 
@@ -364,7 +364,7 @@ describe("Side panel ▸ Artifacts", () =>
 
 	function renderControls(artifactCount: number)
 	{
-		return render(
+		return renderWithPreviewRoute(
 			<SettingsProvider>
 				<TileHost sessionId="session-artifacts">
 					<SessionPaneControls

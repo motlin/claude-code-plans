@@ -4,7 +4,7 @@ import {cleanup, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {ArtifactSourcePreview} from "../src/components/artifact-source-preview";
 import type {ArtifactSummary} from "../src/lib/api/artifacts";
-import {artifactPreviewPath, artifactSourceUrl} from "../src/lib/artifact-source-paths";
+import {artifactSourceUrl} from "../src/lib/artifact-source-paths";
 
 afterEach(cleanup);
 
@@ -42,19 +42,9 @@ function previewSummary()
 
 describe("artifact source paths", () =>
 {
-	it("addresses the source API and preview page by encoded id", () =>
+	it("addresses the source API by encoded id", () =>
 	{
-		expect(
-			{
-				source: artifactSourceUrl("a b/c"),
-				preview: artifactPreviewPath("a b/c"),
-			},
-		).toStrictEqual(
-			{
-				source: "/api/artifacts/a%20b%2Fc/source",
-				preview: "/artifact/a%20b%2Fc",
-			},
-		);
+		expect(artifactSourceUrl("a b/c")).toBe("/api/artifacts/a%20b%2Fc/source");
 	});
 });
 

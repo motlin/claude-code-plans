@@ -35,7 +35,6 @@ import {getArtifacts} from "../src/lib/db/artifact-queries";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {Route as ArtifactsRoute} from "../src/routes/artifacts";
-import {artifactPreviewPath} from "../src/lib/artifact-source-paths";
 import {ToastProvider} from "../src/components/toast";
 import {ARTIFACT_PIN_STORAGE_KEY} from "../src/lib/artifact-pins";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
@@ -1735,7 +1734,7 @@ describe("artifacts route", () =>
 							},
 							{
 								name: "Preview",
-								href: artifactPreviewPath("546d3910-4e9a-4730-9e91-62742a47c7c6"),
+								href: "/artifact/546d3910-4e9a-4730-9e91-62742a47c7c6",
 							},
 						],
 						private: true,

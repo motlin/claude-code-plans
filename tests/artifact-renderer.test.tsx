@@ -2,7 +2,7 @@
 
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
-import {cleanup, createEvent, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, createEvent, fireEvent, screen, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionArtifactsList} from "../src/components/panes/artifacts-pane";
 import {SessionChat} from "../src/components/session-chat";
@@ -12,6 +12,7 @@ import {FallbackRenderer} from "../src/components/tool-renderers/fallback-render
 import {buildClientToolCall, type ClientToolCall} from "../src/components/tool-renderers/types";
 import {toolLabel} from "../src/lib/tool-labels";
 import {processTranscript} from "../src/lib/transcript";
+import {renderWithPreviewRoute} from "./helpers/preview-route";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
@@ -351,7 +352,7 @@ describe("ArtifactRenderer", () =>
 	it("renders a publish as an Open artifact card titled from the toolUseResult", () =>
 	{
 		const call = transcriptCall(PUBLISH.input, QUARTO_TEXT, PUBLISH.toolUseResult);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 
 		expect(cardSummary(container)).toStrictEqual(
 			{
@@ -383,7 +384,9 @@ describe("ArtifactRenderer", () =>
 	{
 		const status = (input: Record<string, unknown>, text: string) =>
 		{
-			const {container} = render(<ArtifactRenderer toolCall={transcriptCall(input, text, undefined)} />);
+			const {container} = renderWithPreviewRoute(
+				<ArtifactRenderer toolCall={transcriptCall(input, text, undefined)} />,
+			);
 			const children = cardChildren(container);
 			cleanup();
 			return children.slice(1);
@@ -438,7 +441,7 @@ describe("ArtifactRenderer", () =>
 
 	it("mirrors the caret in RTL", () =>
 	{
-		const {container} = render(
+		const {container} = renderWithPreviewRoute(
 			<ArtifactRenderer toolCall={transcriptCall(PUBLISH.input, QUARTO_TEXT, PUBLISH.toolUseResult)} />,
 		);
 
@@ -451,7 +454,7 @@ describe("ArtifactRenderer", () =>
 
 	it("draws no status text in the session Artifacts pane", () =>
 	{
-		const {container} = render(
+		const {container} = renderWithPreviewRoute(
 			<SessionArtifactsList
 				artifacts={[
 					{
@@ -481,7 +484,7 @@ describe("ArtifactRenderer", () =>
 			QUARTO_TEXT,
 			undefined,
 		);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 
 		expect(
 			{
@@ -503,7 +506,7 @@ describe("ArtifactRenderer", () =>
 			"Created a new Artifact at https://claude.ai/artifact/88kDDG41ePqvfVZNsq4HCF (version 1790103359-22eb) from the Artifact type https://claude.ai/artifact/Rp9naXUCj2xozpUkyQy19W",
 			TYPE_CREATE.toolUseResult,
 		);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 
 		expect(
 			{
@@ -523,7 +526,7 @@ describe("ArtifactRenderer", () =>
 	// Upstream c33aef2b7 `L`: `Q$(…, "sm")` puts the typed mark's ink on the slot; untyped keeps the muted fallback.
 	it("leads a Docs-type publish with the 16px tint-blue document glyph and a plain publish with the muted fallback", () =>
 	{
-		const typed = render(
+		const typed = renderWithPreviewRoute(
 			<ArtifactRenderer
 				toolCall={transcriptCall(
 					TYPE_CREATE.input,
@@ -540,7 +543,7 @@ describe("ArtifactRenderer", () =>
 			px: mark?.querySelector("svg")?.style.fontSize,
 		};
 		cleanup();
-		const plain = render(
+		const plain = renderWithPreviewRoute(
 			<ArtifactRenderer toolCall={transcriptCall(PUBLISH.input, QUARTO_TEXT, PUBLISH.toolUseResult)} />,
 		);
 		expect(
@@ -577,7 +580,9 @@ describe("ArtifactRenderer", () =>
 	{
 		const label = (input: Record<string, unknown>, text: string) =>
 		{
-			const {container} = render(<ArtifactRenderer toolCall={transcriptCall(input, text, undefined)} />);
+			const {container} = renderWithPreviewRoute(
+				<ArtifactRenderer toolCall={transcriptCall(input, text, undefined)} />,
+			);
 			const ariaLabel = cardSummary(container).ariaLabel;
 			cleanup();
 			return ariaLabel;
@@ -602,10 +607,10 @@ describe("ArtifactRenderer", () =>
 		);
 	});
 
-	it("offers a Preview source link when the publish came from a local HTML or Markdown file", () =>
+	it("links a publish from a local HTML or Markdown file to its source preview, without a page load", async () =>
 	{
 		const call = transcriptCall(PUBLISH.input, QUARTO_TEXT, PUBLISH.toolUseResult);
-		render(<ArtifactRenderer toolCall={call} />);
+		const {router} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 
 		const link = screen.getByRole(
 			"link",
@@ -613,17 +618,36 @@ describe("ArtifactRenderer", () =>
 				name: "Preview source",
 			},
 		);
-		expect(
-			{
-				href: link.getAttribute("href"),
-				target: link.getAttribute("target"),
-			},
-		).toStrictEqual(
-			{
-				href: "/artifact/29d89ae8-e33b-4f55-bbbd-874d5d316169",
-				target: null,
-			},
-		);
+		const linked =
+		{
+			href: link.getAttribute("href"),
+			target: link.getAttribute("target"),
+			className: link.className,
+		};
+		const defaultPrevented = !fireEvent.click(link);
+
+		await waitFor(() =>
+		{
+			expect(
+				{
+					linked,
+					defaultPrevented,
+					path: router.history.location.pathname,
+				},
+			).toStrictEqual(
+				{
+					linked:
+					{
+						href: "/artifact/29d89ae8-e33b-4f55-bbbd-874d5d316169",
+						target: null,
+						className:
+							"mt-1 self-start rounded px-1 text-caption text-secondary hover:bg-fill-ghost-hover hover:text-primary",
+					},
+					defaultPrevented: true,
+					path: "/artifact/29d89ae8-e33b-4f55-bbbd-874d5d316169",
+				},
+			);
+		});
 	});
 
 	it("offers no Preview source link without a previewable local file", () =>
@@ -636,7 +660,7 @@ describe("ArtifactRenderer", () =>
 			`Opened the Artifact at ${PIN_URL}`,
 			undefined,
 		);
-		render(<ArtifactRenderer toolCall={call} />);
+		renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 
 		expect(
 			screen.queryByRole(
@@ -653,7 +677,7 @@ describe("ArtifactRenderer", () =>
 	{
 		const open = vi.spyOn(window, "open").mockReturnValue(null);
 		const call = transcriptCall(PUBLISH.input, QUARTO_TEXT, PUBLISH.toolUseResult);
-		render(<ArtifactRenderer toolCall={call} />);
+		renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 		const card = screen.getByRole(
 			"button",
 			{
@@ -706,7 +730,7 @@ describe("ArtifactRenderer", () =>
 	it("renders a list as link rows to each returned artifact", () =>
 	{
 		const call = transcriptCall(LIST.input, LIST.tool_result_text, LIST.toolUseResult);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
 		const links = [...container.querySelectorAll("a")].slice(0, 2).map((a) => (
 		{
 			text: a.textContent,
@@ -753,8 +777,8 @@ describe("ArtifactRenderer", () =>
 	])("keeps the key/value body for %s", (_action, fixture) =>
 	{
 		const call = transcriptCall(fixture.input, fixture.tool_result_text, fixture.toolUseResult);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
-		const expected = render(<FallbackRenderer toolCall={call} />).container;
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
+		const expected = renderWithPreviewRoute(<FallbackRenderer toolCall={call} />).container;
 
 		// React numbers each render's ids (a param URL's "opens in new tab" note) on, so compare without them.
 		const withoutIds = (html: string) => html.replaceAll(/_r_\w+_/g, "_r_");
@@ -781,8 +805,8 @@ describe("ArtifactRenderer", () =>
 			`${action}ned ${PIN_URL}`,
 			undefined,
 		);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
-		const expected = render(<FallbackRenderer toolCall={call} />).container;
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
+		const expected = renderWithPreviewRoute(<FallbackRenderer toolCall={call} />).container;
 		// The linked URL's "(opens in new tab)" hint takes a per-render useId.
 		const html = (element: HTMLElement) => element.innerHTML.replaceAll(/_r_\w+_/g, "id");
 
@@ -802,8 +826,8 @@ describe("ArtifactRenderer", () =>
 	it("shows a failed publish as the key/value error body", () =>
 	{
 		const call = transcriptCall(PUBLISH.input, "Error: upload failed", "Error: upload failed", true);
-		const {container} = render(<ArtifactRenderer toolCall={call} />);
-		const expected = render(<FallbackRenderer toolCall={call} />).container;
+		const {container} = renderWithPreviewRoute(<ArtifactRenderer toolCall={call} />);
+		const expected = renderWithPreviewRoute(<FallbackRenderer toolCall={call} />).container;
 
 		// React numbers each render's ids (a param URL's "opens in new tab" note) on, so compare without them.
 		const withoutIds = (html: string) => html.replaceAll(/_r_\w+_/g, "_r_");
@@ -841,7 +865,7 @@ describe("Artifact row in the session transcript", () =>
 		async (_action, input, text, toolUseResult, name) =>
 		{
 			const {lines, toolResultMap} = processTranscript(transcriptRecords(input, text, toolUseResult));
-			const {container} = render(
+			const {container} = renderWithPreviewRoute(
 				<SessionChat
 					sessionId="test-session"
 					lines={lines}

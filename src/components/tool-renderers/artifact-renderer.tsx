@@ -1,9 +1,10 @@
+import {Link} from "@tanstack/react-router";
 import {AppWindow} from "lucide-react";
 import type {ArtifactSummary} from "../../lib/api/artifacts";
 import {ARTIFACT_MARK_KINDS, ARTIFACT_TYPE_KINDS, MARK_INK, resolveArtifactMark} from "../../lib/artifact-mark";
 import {artifactCardStatus, type ArtifactCardStatus, type ParsedArtifact} from "../../lib/artifact-output";
 import type {ArtifactListEntry} from "../../lib/artifact-schemas";
-import {artifactPreviewPath, isPreviewableSourcePath} from "../../lib/artifact-source-paths";
+import {isPreviewableSourcePath} from "../../lib/artifact-source-paths";
 import {ArtifactGlyph} from "../artifact-mark";
 import {FallbackRenderer} from "./fallback-renderer";
 import {KeyValueCard} from "./shared";
@@ -54,13 +55,14 @@ const STATUS_TEXT: Record<ArtifactCardStatus, string> =
 export function ArtifactCard({
 	url,
 	label,
-	previewHref,
+	previewId,
 	typeKind,
 	status,
 }: {
 	url: string;
 	label: string;
-	previewHref: string | undefined;
+	/** The artifact's id, when its local source can be previewed. */
+	previewId: string | undefined;
 	/** The artifact's type kind, when it was made from a known type. */
 	typeKind?: ArtifactKind | undefined;
 	/** Upstream `z`'s status text; the session Artifacts pane passes none. */
@@ -81,13 +83,17 @@ export function ArtifactCard({
 			ariaLabel={`Open artifact ${label}`}
 			onOpen={open}
 			footer={
-				previewHref !== undefined && (
-					<a
-						href={previewHref}
+				previewId !== undefined && (
+					<Link
+						to="/artifact/$id"
+						params={
+						{
+							id: previewId,
+						}}
 						className="mt-1 self-start rounded px-1 text-caption text-secondary hover:bg-fill-ghost-hover hover:text-primary"
 					>
 						Preview source
-					</a>
+					</Link>
 				)
 			}
 		>
@@ -165,11 +171,7 @@ export function ArtifactRenderer({toolCall}: ToolRendererProps)
 				label={artifactLabel(toolCall.artifact, toolCall.input)}
 				typeKind={publishTypeKind(toolCall.input)}
 				status={artifactCardStatus(toolCall.input, toolCall.artifact)}
-				previewHref={
-					previewableSource(toolCall.artifact, toolCall.input)
-						? artifactPreviewPath(toolCall.artifact.id)
-						: undefined
-				}
+				previewId={previewableSource(toolCall.artifact, toolCall.input) ? toolCall.artifact.id : undefined}
 			/>
 		);
 	}

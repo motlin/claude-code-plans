@@ -1,5 +1,4 @@
 import type {SessionArtifact} from "../../lib/api/artifacts";
-import {artifactPreviewPath} from "../../lib/artifact-source-paths";
 import {ArtifactCard} from "../tool-renderers/artifact-renderer";
 
 const EMPTY_COPY = "Artifacts published in this session appear here.";
@@ -23,7 +22,7 @@ export function SessionArtifactsList({artifacts}: {artifacts: readonly SessionAr
 						url={artifact.url}
 						label={artifact.title}
 						typeKind={artifact.kind}
-						previewHref={artifact.previewable ? artifactPreviewPath(artifact.id) : undefined}
+						previewId={artifact.previewable ? artifact.id : undefined}
 					/>
 				</li>
 			))}
