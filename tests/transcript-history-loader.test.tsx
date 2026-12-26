@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {render, screen, waitFor} from "@testing-library/react";
+import {fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {TranscriptHistoryLoader} from "../src/components/transcript-history-loader";
 import {findScrollContainer, toObserverRoot} from "../src/components/scroll-container";
+import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {sessionQueryKeys, type TranscriptData} from "../src/lib/api/sessions";
 
 /**
@@ -126,13 +127,16 @@ function renderLoader(
 {
 	layOutScroller({});
 	const queryClient = new QueryClient();
+	const toast = vi.fn<(options: ToastOptions) => void>();
 	queryClient.setQueryData(sessionQueryKeys.transcript("sess-1"), cached);
 	const page = (startIndex: number, chainVersion: string) => (
 		<QueryClientProvider client={queryClient}>
-			<div>
-				<TranscriptHistoryLoader sessionId="sess-1" startIndex={startIndex} chainVersion={chainVersion} />
-				<div data-transcript-following={String(following)} />
-			</div>
+			<ToastContext.Provider value={toast}>
+				<div>
+					<TranscriptHistoryLoader sessionId="sess-1" startIndex={startIndex} chainVersion={chainVersion} />
+					<div data-transcript-following={String(following)} />
+				</div>
+			</ToastContext.Provider>
 		</QueryClientProvider>
 	);
 	const view = render(page(cached.startIndex, cached.chainVersion));
@@ -142,6 +146,7 @@ function renderLoader(
 	};
 	return {
 		queryClient,
+		toast,
 		rerenderWithStartIndex: rerenderWithWindow,
 		rerenderWithWindow,
 	};
@@ -552,7 +557,7 @@ describe("TranscriptHistoryLoader", () =>
 		);
 		await waitFor(() =>
 		{
-			expect(screen.getByText("fabricated network failure")).toBeDefined();
+			expect(screen.getByText("Couldn’t load older messages.")).toBeDefined();
 		});
 
 		scrollTo(8);
@@ -636,32 +641,118 @@ describe("TranscriptHistoryLoader", () =>
 		);
 	});
 
-	it("surfaces a failure, and retries only once the reader leaves the top and comes back", async () =>
+	it("shows upstream's failed row and toast, and loads again only on Retry or once the reader leaves the top and comes back", async () =>
 	{
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("fabricated network failure"));
-		renderLoader(
+		const {queryClient, toast} = renderLoader(
 			TAIL,
 			{
 				following: false,
 			},
 		);
-
-		await waitFor(() =>
+		const state = () => (
 		{
-			expect(screen.getByText("fabricated network failure")).toBeDefined();
+			fetches: fetchSpy.mock.calls.length,
+			toasts: toast.mock.calls.length,
+			text: screen.getByTestId("transcript-history-loader").textContent,
 		});
+		const failedText = "Couldn’t load older messages.Retry";
+
+		await screen.findByText("Couldn’t load older messages.");
 		scrollTo(10);
 		scrollTo(0);
 		await settle();
-		const atTop = fetchSpy.mock.calls.length;
+		const atTop = state();
+		const messageClass = screen.getByText("Couldn’t load older messages.").className;
+
 		scrollTo(2000);
 		scrollTo(0);
+		await settle();
+		const afterReturning = state();
 
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Retry",
+				},
+			),
+		);
+		const retrying = state();
+		await settle();
+		const retryFailed = state();
+
+		mockEarlierPage(EARLIER_PAGE);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Retry",
+				},
+			),
+		);
 		await waitFor(() =>
 		{
-			expect(fetchSpy.mock.calls.length).toBe(2);
+			expect(cachedStartIndex(queryClient)).toBe(0);
 		});
-		expect(atTop).toBe(1);
+		await settle();
+
+		expect(
+			{
+				atTop,
+				messageClass,
+				afterReturning,
+				retrying,
+				retryFailed,
+				retryLanded: state(),
+				toasts: toast.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				atTop:
+				{
+					fetches: 1,
+					toasts: 1,
+					text: failedText,
+				},
+				messageClass: "text-footnote text-muted-as-secondary",
+				afterReturning:
+				{
+					fetches: 2,
+					toasts: 2,
+					text: failedText,
+				},
+				retrying:
+				{
+					fetches: 3,
+					toasts: 2,
+					text: "Loading...",
+				},
+				retryFailed:
+				{
+					fetches: 3,
+					toasts: 3,
+					text: failedText,
+				},
+				retryLanded:
+				{
+					fetches: 4,
+					toasts: 3,
+					text: "",
+				},
+				toasts: Array.from(
+					{
+						length: 3,
+					},
+					() => [
+						{
+							kind: "error",
+							message: "Couldn’t load earlier messages. Try again.",
+						},
+					],
+				),
+			},
+		);
 	});
 });
 

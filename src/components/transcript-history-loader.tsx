@@ -11,6 +11,8 @@ import
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import {findScrollContainer, toObserverRoot} from "./scroll-container";
+import {useToast} from "./toast-context";
+import {CdsButton} from "./ui/button";
 
 interface TranscriptHistoryLoaderProps
 {
@@ -26,7 +28,7 @@ interface TranscriptHistoryLoaderProps
  * session's JSONL, so everything before `startIndex` is still on the server;
  * this pulls the previous page when the reader scrolls back near it. Like
  * claude.ai/code it loads silently, showing only a spinner while a page is in
- * flight.
+ * flight, and a Retry row plus a toast when one fails.
  */
 /**
  * Upstream `An`'s near-top distance: within this many pixels of the top, an unpinned view loads the previous page. Also
@@ -37,6 +39,7 @@ const NEAR_TOP_PX = 1200;
 export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: TranscriptHistoryLoaderProps)
 {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const hasEarlier = useHasEarlierTranscript(
 		sessionId,
 		{
@@ -45,7 +48,7 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		},
 	);
 	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState("");
+	const [failed, setFailed] = useState(false);
 	/**
 	 * Counts pages that landed. A page can land without moving `startIndex` as
 	 * this view sees it -- a few metadata records render nothing -- and nothing
@@ -57,7 +60,7 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 	const inFlightRef = useRef(false);
 	/**
 	 * A failed page stops the near-top loads until the reader leaves the top and comes back: re-checking on every
-	 * scroll event would otherwise retry a failing fetch as fast as it can fail.
+	 * scroll event would otherwise retry a failing fetch as fast as it can fail. Pressing Retry clears it too.
 	 */
 	const failedRef = useRef(false);
 	const sentinelRef = useRef<HTMLDivElement>(null);
@@ -67,26 +70,32 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 		if (inFlightRef.current) return;
 		inFlightRef.current = true;
 		setIsLoading(true);
+		setFailed(false);
 		try
 		{
 			const outcome = await fetchEarlierTranscript(queryClient, sessionId);
-			setError("");
 			if (outcome === "merged" || outcome === "nothing_above")
 			{
 				setLandedPages((count) => count + 1);
 			}
 		}
-		catch (cause)
+		catch
 		{
 			failedRef.current = true;
-			setError(cause instanceof Error ? cause.message : "Failed to load earlier messages");
+			setFailed(true);
+			toast(
+				{
+					kind: "error",
+					message: "Couldn’t load earlier messages. Try again.",
+				},
+			);
 		}
 		finally
 		{
 			inFlightRef.current = false;
 			setIsLoading(false);
 		}
-	}, [queryClient, sessionId]);
+	}, [queryClient, sessionId, toast]);
 
 	/**
 	 * Upstream's near-top load (`An`): whenever the laid-out view is not following the newest message and sits within
@@ -179,7 +188,22 @@ export function TranscriptHistoryLoader({sessionId, startIndex, chainVersion}: T
 					</div>
 				)}
 			</div>
-			{error && <span className="text-danger-000">{error}</span>}
+			{failed && (
+				<>
+					<span className="text-footnote text-muted-as-secondary">Couldn’t load older messages.</span>
+					<CdsButton
+						variant="ghost"
+						size="xxs"
+						onClick={() =>
+						{
+							failedRef.current = false;
+							void loadEarlier();
+						}}
+					>
+						Retry
+					</CdsButton>
+				</>
+			)}
 		</div>
 	);
 }
