@@ -18,7 +18,7 @@ import type {PromptContext} from "../lib/panes-in-view";
 import {HerdrRequestError, isAgentNotReady, sendHerdrPrompt} from "../lib/api/herdr";
 import {type RejectedRefill, takeBackSend} from "../lib/context-attach";
 import type {SessionLine} from "../lib/transcript";
-import {unknownCommandIn} from "../lib/unknown-command";
+import {unknownCommandsIn} from "../lib/unknown-command";
 
 /**
  * Keeps the optimistic bubble for a prompt sent to the live pane until the
@@ -118,7 +118,12 @@ export function useLiveHerdrPrompt(
 		if (active === null || active.held) return;
 		const prompt = stored.prompt.trim();
 		const echoed = lines.some(
-			(line) => line.lineIndex >= active.recordCount && echoedPromptText(line)?.trim() === prompt,
+			(line) =>
+				(line.lineIndex >= active.recordCount && echoedPromptText(line)?.trim() === prompt) ||
+				unknownCommandsIn(line).some(
+					({name, args, lineIndex}) =>
+						lineIndex >= active.recordCount && `/${name} ${args}`.trim() === prompt,
+				),
 		);
 		if (!echoed) return;
 		activeSendRef.current = null;
@@ -416,11 +421,6 @@ function echoedPromptText(line: SessionLine): string | null
 			return line.message?.content === undefined ? null : promptText(line.message.content);
 		case "attachment":
 			return line.humanPrompt === undefined ? null : promptText(line.humanPrompt.content);
-		case "hook-notice":
-		{
-			const command = unknownCommandIn(line);
-			return command === null ? null : `/${command.name} ${command.args}`;
-		}
 		default:
 			return null;
 	}

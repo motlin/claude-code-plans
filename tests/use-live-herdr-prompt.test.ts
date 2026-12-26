@@ -203,7 +203,7 @@ describe("useLiveHerdrPrompt clears only on its own echo", () =>
 		expect(result.current.state).toStrictEqual(CLEARED);
 	});
 
-	it("clears when the CLI answers the prompt as an unknown command", async () =>
+	it("clears each of two prompts in a row the CLI answers as unknown commands", async () =>
 	{
 		const {result, rerender} = await sentAt(100, "/statuss now");
 		const notice = (uuid: string, content: string) => (
@@ -216,18 +216,58 @@ describe("useLiveHerdrPrompt clears only on its own echo", () =>
 			sessionId: "s-1",
 			content,
 		});
+		const firstAnswer = [notice("n-1", "Unknown command: /statuss"), notice("n-2", "Args from unknown skill: now")];
 
 		rerender(
 			{
 				count: 102,
+				current: linesOf(firstAnswer, 100),
+			},
+		);
+		const first = result.current.state;
+		// The same mistake again: the first answer, now merged into one line with the second's, must not clear it.
+		await act(async () =>
+		{
+			await result.current.send("/statuss now");
+		});
+		rerender(
+			{
+				count: 102,
+				current: linesOf(firstAnswer, 100),
+			},
+		);
+		const second = result.current.state;
+		rerender(
+			{
+				count: 104,
 				current: linesOf(
-					[notice("n-1", "Unknown command: /statuss"), notice("n-2", "Args from unknown skill: now")],
+					[
+						...firstAnswer,
+						notice("n-3", "Unknown command: /statuss"),
+						notice("n-4", "Args from unknown skill: now"),
+					],
 					100,
 				),
 			},
 		);
 
-		expect(result.current.state).toStrictEqual(CLEARED);
+		expect(
+			{
+				first,
+				second,
+				secondAnswered: result.current.state,
+			},
+		).toStrictEqual(
+			{
+				first: CLEARED,
+				second:
+				{
+					...PENDING,
+					prompt: "/statuss now",
+				},
+				secondAnswered: CLEARED,
+			},
+		);
 	});
 
 	it("clears when the prompt is absorbed mid-turn as a human queued command", async () =>

@@ -523,7 +523,14 @@ const HookNoticeSchema = z.object(
 const HookNoticeLineSchema = z.object(
 	{
 		type: z.literal("hook-notice"),
-		notices: z.array(HookNoticeSchema),
+		notices: z.array(
+			/** Each notice keeps its own record index, since the line's is only the first one's. */
+			HookNoticeSchema.extend(
+				{
+					lineIndex: z.number(),
+				},
+			),
+		),
 		uuid: z.string().optional(),
 		timestamp: z.string().optional(),
 		lineIndex: z.number(),
@@ -1581,13 +1588,23 @@ function* processRecordBatchSteps(
 		const previous = sessionLines.findLast((line) => !(line.type === "system" && line.subtype === "turn_duration"));
 		if (previous?.type === "hook-notice")
 		{
-			previous.notices.push(notice);
+			previous.notices.push(
+				{
+					...notice,
+					lineIndex,
+				},
+			);
 			return;
 		}
 		const noticeLine: z.infer<typeof HookNoticeLineSchema> =
 		{
 			type: "hook-notice",
-			notices: [notice],
+			notices: [
+				{
+					...notice,
+					lineIndex,
+				},
+			],
 			lineIndex,
 		};
 		if (notice.uuid !== undefined) noticeLine.uuid = notice.uuid;

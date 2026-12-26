@@ -2,7 +2,7 @@ import {shellCommandKinds} from "./shell-command-kinds";
 import type {ToolResultInfo} from "./sessions";
 import type {SessionLine} from "./transcript";
 import {countedEditPath, isTurnStartLine} from "./turn-changes";
-import {type UnknownCommand, unknownCommandIn} from "./unknown-command";
+import {type UnknownCommand, unknownCommandsIn} from "./unknown-command";
 
 /** What the transcript says about the session's last turn (upstream's flint transcript facts `B_`, c73f45bc3). */
 export interface FlintTurnFacts
@@ -47,7 +47,7 @@ export function flintTurnFacts(
 	};
 	for (const line of lines)
 	{
-		facts.unknownCommand = unknownCommandIn(line) ?? facts.unknownCommand;
+		facts.unknownCommand = unknownCommandsIn(line).at(-1) ?? facts.unknownCommand;
 		if (line.type !== "user" && line.type !== "assistant") continue;
 		facts.lastMessageIndex = line.lineIndex;
 		if (isTurnStartLine(line))

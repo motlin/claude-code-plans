@@ -7,25 +7,32 @@ export interface UnknownCommand
 	key: string;
 	name: string;
 	args: string;
+	/** The answer's own record index: adjacent notices share a line, whose index is only the first one's. */
+	lineIndex: number;
 }
 
 const UNKNOWN_COMMAND = /^Unknown command: \/(\S+)$/;
 const UNKNOWN_COMMAND_ARGS = /^Args from unknown skill: ([\s\S]*)$/;
 
 /**
- * The last unknown command a notice line answers. The CLI writes no prompt for one, only this notice and, when the
+ * The unknown commands a notice line answers, in order. The CLI writes no prompt for one, only this notice and, when the
  * command had arguments, a second one right after with them.
  */
-export function unknownCommandIn(line: SessionLine): UnknownCommand | null
+export function unknownCommandsIn(line: SessionLine): UnknownCommand[]
 {
-	if (line.type !== "hook-notice") return null;
+	if (line.type !== "hook-notice") return [];
 	const texts = line.notices.map(({message}) => (typeof message === "string" ? message : ""));
-	const index = texts.findLastIndex((text) => UNKNOWN_COMMAND.test(text));
-	const name = UNKNOWN_COMMAND.exec(texts[index] ?? "")?.[1];
-	if (name === undefined) return null;
-	return {
-		key: line.notices[index]?.uuid ?? `line:${line.lineIndex}:${index}`,
-		name,
-		args: UNKNOWN_COMMAND_ARGS.exec(texts[index + 1] ?? "")?.[1] ?? "",
-	};
+	return line.notices.flatMap(({uuid, lineIndex}, index) =>
+	{
+		const name = UNKNOWN_COMMAND.exec(texts[index] ?? "")?.[1];
+		if (name === undefined) return [];
+		return [
+			{
+				key: uuid ?? `line:${lineIndex}`,
+				name,
+				args: UNKNOWN_COMMAND_ARGS.exec(texts[index + 1] ?? "")?.[1] ?? "",
+				lineIndex,
+			},
+		];
+	});
 }
