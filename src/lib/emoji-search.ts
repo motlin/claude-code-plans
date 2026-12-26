@@ -18,6 +18,7 @@ export function stripVs16(text: string): string
 
 let names: ReadonlyMap<string, string> | null = null;
 let loading: Promise<readonly EmojiItem[]> | null = null;
+const tableListeners = new Set<() => void>();
 
 /** Upstream `ps`: load the table once (again after a failure), as items plus a name→char map. */
 export async function loadEmoji(): Promise<readonly EmojiItem[]>
@@ -40,6 +41,7 @@ export async function loadEmoji(): Promise<readonly EmojiItem[]>
 				for (const alias of rowNames) byName.set(alias, char);
 			}
 			names = byName;
+			for (const listener of tableListeners) listener();
 			return items;
 		},
 		(error: unknown) =>
@@ -61,6 +63,16 @@ export function warmEmoji(): void
 export function emojiTableLoaded(): boolean
 {
 	return names !== null;
+}
+
+/** Subscribe function for useSyncExternalStore: fires once the table loads. */
+export function subscribeEmojiTable(listener: () => void): () => void
+{
+	tableListeners.add(listener);
+	return () =>
+	{
+		tableListeners.delete(listener);
+	};
 }
 
 /** Upstream `ys`: GitHub/Slack-style shortcodes, entry for entry (the integer key enumerates first, as upstream's does). */
@@ -168,6 +180,12 @@ export function needsEmojiTable(markdown: string): boolean
 	return Array.from(unescaped.matchAll(/:([\w+-]+)(?=:)/g)).some(
 		([, name = ""]) => shortcodeEmoji(name, false) === undefined,
 	);
+}
+
+/** Snapshot for useSyncExternalStore that changes only for Markdown the table's arrival can redraw. */
+export function emojiTableVersion(markdown: string, enabled: boolean): number
+{
+	return enabled && emojiTableLoaded() && needsEmojiTable(markdown) ? 1 : 0;
 }
 
 /** Upstream `Wm`: names starting with the query, then containing it, then keywords starting with it; extras last. */

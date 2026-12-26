@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, render} from "@testing-library/react";
+import {cleanup, render, waitFor} from "@testing-library/react";
 import {Component, type ReactNode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -70,9 +70,14 @@ describe("ProseMarkdown crash fallback", () =>
 		expect(container.textContent).not.toContain("outer caught");
 	});
 
-	it("renders markdown as before when nothing throws", () =>
+	it("renders markdown when nothing throws, re-rendering a table-only :shortcode: once the emoji table loads", async () =>
 	{
-		const {container} = render(<ProseMarkdown markdown="plain **bold**" />);
-		expect(container.querySelector("article strong")?.textContent).toEqual("bold");
+		const {container} = render(<ProseMarkdown markdown="plain **bold** :rocket: :unicorn:" />);
+		const html = () => container.querySelector("article")?.innerHTML;
+		expect(html()).toBe("<p>plain <strong>bold</strong> 🚀 :unicorn:</p>\n");
+		await waitFor(() =>
+		{
+			expect(html()).toBe("<p>plain <strong>bold</strong> 🚀 🦄</p>\n");
+		});
 	});
 });

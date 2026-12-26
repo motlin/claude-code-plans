@@ -279,6 +279,7 @@ function LinkedProseMarkdown({
 			currentSessionId={sessionId}
 			smartQuotes={smartQuotes}
 			zonedTimes={smartQuotes}
+			shortcodes
 			diagrams={diagrams}
 			reply={reply}
 		/>
@@ -286,7 +287,7 @@ function LinkedProseMarkdown({
 }
 
 /**
- * Assistant prose whose inline-code paths become clickable file refs; with
+ * Assistant prose whose inline-code paths become clickable file refs and whose `:shortcodes:` draw as emoji; with
  * `smartQuotes`, its quotes curl and its zoned clock times underline as
  * upstream's assistant text does. With `diagrams` (upstream's "diagram" context, assistant transcript text
  * only), mermaid fences draw as diagrams. With `reply` (the assistant transcript reply), the root carries
@@ -317,6 +318,7 @@ export function ProseMarkdown({
 					markdown={markdown}
 					smartQuotes={smartQuotes}
 					zonedTimes={smartQuotes}
+					shortcodes
 					diagrams={diagrams}
 					reply={reply}
 				/>

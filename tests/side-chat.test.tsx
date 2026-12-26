@@ -1409,7 +1409,7 @@ describe("openSideChatWithContext", () =>
 {
 	it("opens the side chat with an excerpt row in the composer card, focuses the input, and draws the sent question as one folding bubble led by the quote", async () =>
 	{
-		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(ndjsonResponse([textDelta("Crabs.")])));
+		const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(ndjsonResponse([textDelta("Crabs :tada:")])));
 		vi.stubGlobal("fetch", fetchMock);
 		vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1000);
 		renderSideChat();
@@ -1535,7 +1535,7 @@ describe("openSideChatWithContext", () =>
 		});
 		fireEvent.click(send);
 		expect(document.activeElement).toBe(input);
-		await screen.findByText("Crabs.");
+		await screen.findByText("Crabs 🎉");
 
 		const thread = within(aside()).getByRole(
 			"group",
@@ -1576,7 +1576,7 @@ describe("openSideChatWithContext", () =>
 					question: "<!-- attach -->\n> Hermit crabs\n> live in shells\n\nWhat does `molt()` do?",
 				},
 				pendingExcerpts: [],
-				headings: ["You said: What does `molt()` do?", "Claude responded: Crabs."],
+				headings: ["You said: What does `molt()` do?", "Claude responded: Crabs :tada:"],
 				bubbles: [
 					{
 						excerptLabels: ["Excerpt, Hermit crabs"],
@@ -1585,7 +1585,7 @@ describe("openSideChatWithContext", () =>
 						buttons: ["Show more"],
 					},
 				],
-				answers: ["Crabs."],
+				answers: ["Crabs 🎉"],
 				listItems: 0,
 				tiles: 0,
 			},

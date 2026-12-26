@@ -240,7 +240,7 @@ export function SideChatTurn({
 								ref={proseRef}
 								className="[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] [overflow-wrap:anywhere]"
 							>
-								<MarkdownArticle markdown={entry.answer} typographer reply />
+								<MarkdownArticle markdown={entry.answer} typographer shortcodes reply />
 							</div>
 						</div>
 						{entry.status === "done" && (

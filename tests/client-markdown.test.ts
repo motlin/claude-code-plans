@@ -12,6 +12,7 @@ import
 	sessionLinkIds,
 } from "../src/lib/client-markdown";
 import {CHIP_PROSE} from "../src/components/session-link-chip-classes";
+import {loadEmoji} from "../src/lib/emoji-search";
 import type {FileRef} from "../src/lib/file-refs";
 import {ARTIFACT_ICON_SVG} from "../src/lib/icon-paths";
 
@@ -224,6 +225,27 @@ describe("renderMarkdownToHtml", () =>
 			),
 			renderMarkdownToHtml('He said "hi" -- ok'),
 		]).toStrictEqual(["<p>He said “hi” – ok</p>\n", "<p>He said &quot;hi&quot; -- ok</p>\n"]);
+	});
+
+	it("turns :shortcodes: in prose into emoji when asked, table-only names once the table loads", async () =>
+	{
+		const source = "go :rocket: **:tada:** `:rocket:` [:bug: list](https://example.com) :unicorn:\n\n    :rocket:";
+		const renders = () => [
+			renderMarkdownToHtml(
+				source,
+				{
+					shortcodes: true,
+				},
+			),
+			renderMarkdownToHtml(source),
+		];
+		const html = (rocket: string, tada: string, bug: string, unicorn: string) =>
+			`<p>go ${rocket} <strong>${tada}</strong> <code>:rocket:</code> <a href="https://example.com" target="_blank" rel="noreferrer">${bug} list</a> ${unicorn}</p>\n${renderMarkdownToHtml("    :rocket:")}`;
+		const literal = html(":rocket:", ":tada:", ":bug:", ":unicorn:");
+
+		expect(renders()).toStrictEqual([html("🚀", "🎉", "🐛", ":unicorn:"), literal]);
+		await loadEmoji();
+		expect(renders()).toStrictEqual([html("🚀", "🎉", "🐛", "🦄"), literal]);
 	});
 
 	it("caches plain markdown instances by typographer setting", () =>

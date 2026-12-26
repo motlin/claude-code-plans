@@ -20,6 +20,7 @@ import
 } from "./file-refs";
 import {normalizeArtifactUrl} from "./artifact-output";
 import {COPY_UNWRAP_ATTR} from "./copy-unwrap";
+import {emojiTableLoaded, needsEmojiTable, replaceShortcodes, warmEmoji} from "./emoji-search";
 import {ARTIFACT_ICON_SVG, COPY_ICON_SVG, EYE_ICON_SVG, PR_ICON_SVG} from "./icon-paths";
 import
 {
@@ -73,6 +74,8 @@ interface MarkdownRenderOptions
 	smartQuotes?: boolean;
 	/** Underline zoned clock times ("19:24 UTC") with the reader's local time, as upstream's assistant text does. */
 	zonedTimes?: boolean;
+	/** Draw `:rocket:` in prose as its emoji, as upstream does everywhere but in a rendered file. */
+	shortcodes?: boolean;
 	/** Upstream `headingsUnder`: headings keep their tag but announce as levels below this one; see `headingsUnder`. */
 	headingsUnder?: number;
 	/**
@@ -100,6 +103,7 @@ class MarkdownEnv
 	readonly currentSessionId: string | undefined;
 	readonly smartQuotes: boolean;
 	readonly zonedTimes: boolean;
+	readonly shortcodes: boolean;
 	readonly headingsUnder: number | undefined;
 	readonly headingSize: "sm" | undefined;
 	readonly diagrams: boolean;
@@ -115,6 +119,7 @@ class MarkdownEnv
 		this.currentSessionId = options?.currentSessionId;
 		this.smartQuotes = options?.smartQuotes === true;
 		this.zonedTimes = options?.zonedTimes === true;
+		this.shortcodes = options?.shortcodes === true;
 		this.headingsUnder = options?.headingsUnder;
 		this.headingSize = options?.headingSize;
 		this.diagrams = options?.diagrams === true;
@@ -679,6 +684,25 @@ function smartQuotes(state: StateCore): void
 	}
 }
 
+/**
+ * Upstream `Pl`/`qe`: replace each known `:shortcode:` in the prose, link labels included, when the render asks for it.
+ * Names only the lazy table knows stay literal until it loads; {@link import("./emoji-search").subscribeEmojiTable}
+ * tells subscribers to re-render.
+ */
+function shortcodes(state: StateCore): void
+{
+	if (envOf(state.env)?.shortcodes !== true) return;
+	if (!emojiTableLoaded() && needsEmojiTable(state.src)) warmEmoji();
+	for (const block of state.tokens)
+	{
+		if (block.type !== "inline") continue;
+		for (const token of block.children ?? [])
+		{
+			if (token.type === "text") token.content = replaceShortcodes(token.content, true);
+		}
+	}
+}
+
 const ZONED_TIME_TOKEN = "time_with_zone";
 
 /**
@@ -896,6 +920,7 @@ function applyPlugins(instance: MarkdownIt): void
 		sessionChipHtml(defined(tokens[idx], "session chip token"), envOf(env), instance.utils.escapeHtml);
 	instance.core.ruler.push("numeric_table_columns", numericTableColumns);
 	instance.core.ruler.push("smart_quotes", smartQuotes);
+	instance.core.ruler.push("shortcodes", shortcodes);
 	instance.core.ruler.push(ZONED_TIME_TOKEN, zonedTimes);
 	instance.core.ruler.push("mask_link_secrets", maskLinkText);
 	instance.core.ruler.push("headings_under", headingsUnder);

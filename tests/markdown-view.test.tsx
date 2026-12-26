@@ -109,11 +109,11 @@ describe("MarkdownView", () =>
 		);
 	});
 
-	it("preserves typographer output", () =>
+	it("preserves typographer output and leaves a file's :shortcodes: as written", () =>
 	{
-		const {container} = render(<MarkdownView markdown={'He said "hi" -- ok'} />);
+		const {container} = render(<MarkdownView markdown={'He said "hi" -- ok :rocket:'} />);
 
-		expect(container.querySelector("article")?.innerHTML).toBe("<p>He said “hi” – ok</p>\n");
+		expect(container.querySelector("article")?.innerHTML).toBe("<p>He said “hi” – ok :rocket:</p>\n");
 	});
 
 	it("rewrites relative .md links against the supplied base but leaves external ones", () =>

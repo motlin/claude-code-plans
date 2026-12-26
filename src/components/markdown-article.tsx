@@ -19,6 +19,7 @@ import
 	subscribeZonedTimes,
 	zonedTimesVersion,
 } from "../lib/client-markdown";
+import {emojiTableVersion, subscribeEmojiTable} from "../lib/emoji-search";
 import {DISABLED_REASON_WRAPPER_ATTR, type FileRef, fileRefReasonId} from "../lib/file-refs";
 import {getHighlighterSync, getHighlighterVersion, subscribeHighlighter} from "../hooks/use-shiki";
 import {useCodeThemes} from "../hooks/use-code-themes";
@@ -55,6 +56,8 @@ interface FileRefProps
 	smartQuotes?: boolean | undefined;
 	/** Underline zoned clock times with the reader's local time, as upstream does for assistant text. */
 	zonedTimes?: boolean | undefined;
+	/** Draw `:shortcodes:` as emoji, as upstream does in all prose but a rendered file. */
+	shortcodes?: boolean | undefined;
 	/**
 	 * Upstream's "document" markdown mode (the Plan pane), which skips
 	 * remark-breaks: soft line breaks wrap as spaces instead of breaking lines.
@@ -282,6 +285,12 @@ export function MarkdownArticle(props: MarkdownArticleProps)
 		() => zonedTimesVersion(props.markdown ?? "", props.zonedTimes ?? false),
 		() => 0,
 	);
+	// The same for the lazily loaded emoji table, for prose holding a shortcode only the table knows.
+	const emojiVersion = useSyncExternalStore(
+		subscribeEmojiTable,
+		() => emojiTableVersion(props.markdown ?? "", props.shortcodes ?? false),
+		() => 0,
+	);
 
 	const codeThemes = useCodeThemes();
 
@@ -289,6 +298,7 @@ export function MarkdownArticle(props: MarkdownArticleProps)
 	{
 		void highlighterVersion;
 		void timesVersion;
+		void emojiVersion;
 		if (props.html !== undefined) return props.html;
 		return renderMarkdownWithHighlighting(
 			props.markdown,
@@ -297,6 +307,7 @@ export function MarkdownArticle(props: MarkdownArticleProps)
 				typographer: props.typographer ?? false,
 				smartQuotes: props.smartQuotes ?? false,
 				zonedTimes: props.zonedTimes ?? false,
+				shortcodes: props.shortcodes ?? false,
 				diagrams: props.diagrams ?? false,
 				codeThemes,
 				...(props.mdLinkBase === undefined
@@ -342,10 +353,12 @@ export function MarkdownArticle(props: MarkdownArticleProps)
 		props.currentSessionId,
 		props.smartQuotes,
 		props.zonedTimes,
+		props.shortcodes,
 		props.diagrams,
 		codeThemes,
 		highlighterVersion,
 		timesVersion,
+		emojiVersion,
 	]);
 
 	const reasonTooltip = useReasonTooltip();
