@@ -9,9 +9,11 @@ import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-conte
 import {cutBreadcrumb} from "../src/components/files/breadcrumb-cut";
 import {FileView} from "../src/components/files/file-view";
 import {ToastProvider} from "../src/components/toast";
+import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {decodeFilePath, encodeFilePath} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
 import {formatFileSize} from "../src/lib/file-preview";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installWidthObservers} from "./helpers/width-observer";
 
 vi.mock("../src/lib/clipboard", () => (
@@ -1289,14 +1291,14 @@ describe("non-previewable files", () =>
 
 		const message = await screen.findByText("This file looks like binary data and can’t be previewed as text.");
 		const messageText = message.textContent;
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "View as text anyway",
-				},
-			),
+		const viewAsText = screen.getByRole(
+			"button",
+			{
+				name: "View as text anyway",
+			},
 		);
+		const anatomy = cdsButtonAnatomy(viewAsText);
+		fireEvent.click(viewAsText);
 		await waitFor(() =>
 		{
 			expect(sourceLines()).toStrictEqual(["A\u0000B"]);
@@ -1305,10 +1307,12 @@ describe("non-previewable files", () =>
 		expect(
 			{
 				messageText,
+				anatomy,
 				requests,
 			},
 		).toStrictEqual(
 			{
+				anatomy: restingCdsButton("secondary", "View as text anyway"),
 				messageText: "This file looks like binary data and can’t be previewed as text.",
 				requests: [path, `${path}?force=text`],
 			},
@@ -1338,24 +1342,23 @@ describe("non-previewable files", () =>
 		);
 
 		const summary = await screen.findByText("TXT file · 6.0 MB");
+		const download = screen.getByRole(
+			"link",
+			{
+				name: "Download",
+			},
+		);
 		expect(
 			{
 				summary: summary.textContent,
 				detail: screen.getByText("It’s too large to preview here.").textContent,
-				download: screen
-					.getByRole(
-						"link",
-						{
-							name: "Download",
-						},
-					)
-					.getAttribute("href"),
+				download: [download.getAttribute("href"), download.className],
 			},
 		).toStrictEqual(
 			{
 				summary: "TXT file · 6.0 MB",
 				detail: "It’s too large to preview here.",
-				download: `/api/file/${encodeFilePath(path)}?download=1`,
+				download: [`/api/file/${encodeFilePath(path)}?download=1`, cdsButtonClass("secondary")],
 			},
 		);
 	});

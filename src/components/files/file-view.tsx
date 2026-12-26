@@ -50,6 +50,7 @@ import {useFileComments} from "./use-file-comments";
 import {useFindInFile} from "./use-find-in-file";
 import type {LineSpan, SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
+import {CdsButton} from "../ui/button";
 import {cdsButtonClass} from "../ui/cds-button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 import {BOX_ROOM_SCROLL_CLASS} from "../panes/pane-classes";
@@ -247,9 +248,6 @@ function ViewerMessage({
 		</div>
 	);
 }
-
-const MESSAGE_BUTTON =
-	"inline-flex h-7 cursor-pointer items-center rounded-r5 border border-strong px-2.5 text-footnote text-primary hover:bg-fill-ghost-hover";
 
 function ImageView({path}: {path: string})
 {
@@ -566,16 +564,14 @@ export function FileView({
 		{
 			return (
 				<ViewerMessage title="This file looks like binary data and can’t be previewed as text." fileName={path}>
-					<button
-						type="button"
-						className={MESSAGE_BUTTON}
+					<CdsButton
 						onClick={() =>
 						{
 							setForceText(true);
 						}}
 					>
 						View as text anyway
-					</button>
+					</CdsButton>
 				</ViewerMessage>
 			);
 		}
@@ -595,7 +591,7 @@ export function FileView({
 							},
 						)}
 						download
-						className={MESSAGE_BUTTON}
+						className={cdsButtonClass("secondary")}
 					>
 						Download
 					</a>
@@ -708,30 +704,27 @@ export function FileView({
 		{
 			return (
 				<>
-					<button
-						type="button"
+					<CdsButton
+						variant="ghost"
 						disabled={sourceSave.saving}
 						onMouseDown={(event) =>
 						{
 							event.preventDefault();
 						}}
 						onClick={sourceSave.discard}
-						className={cdsButtonClass("ghost")}
 					>
 						Cancel
-					</button>
-					<button
-						type="button"
+					</CdsButton>
+					<CdsButton
 						disabled={sourceSave.saving || sourceSave.error !== null}
 						onMouseDown={(event) =>
 						{
 							event.preventDefault();
 						}}
 						onClick={sourceSave.save}
-						className={cdsButtonClass("secondary")}
 					>
 						Save
-					</button>
+					</CdsButton>
 				</>
 			);
 		}

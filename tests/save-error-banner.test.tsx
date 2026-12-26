@@ -4,8 +4,8 @@ import {cleanup, createEvent, fireEvent, render, screen} from "@testing-library/
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {SaveErrorBanner} from "../src/components/files/save-error-banner";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
 import type {SaveError} from "../src/lib/source-save";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(cleanup);
 
@@ -36,7 +36,7 @@ function describeBanner(alert: HTMLElement)
 {
 	return {
 		text: alert.querySelector("span")?.textContent,
-		buttons: [...alert.querySelectorAll("button")].map((button) => [button.textContent, button.className]),
+		buttons: [...alert.querySelectorAll("button")].map(cdsButtonAnatomy),
 		dataKind: alert.dataset["saveError"],
 		className: alert.className,
 	};
@@ -62,8 +62,7 @@ describe("SaveErrorBanner", () =>
 				kind: "denied",
 			},
 		];
-		const ghost = cdsButtonClass("ghost");
-		const secondary = cdsButtonClass("secondary");
+		const discard = restingCdsButton("ghost", "Discard");
 		expect(
 			errors.map((error) =>
 			{
@@ -74,34 +73,25 @@ describe("SaveErrorBanner", () =>
 		).toStrictEqual([
 			{
 				text: "Couldn’t save this file.",
-				buttons: [
-					["Discard", ghost],
-					["Try again", secondary],
-				],
+				buttons: [discard, restingCdsButton("secondary", "Try again")],
 				dataKind: "writeFailed",
 				className: ROOT_CLASS,
 			},
 			{
 				text: "This file changed on disk since you started editing.",
-				buttons: [
-					["Discard", ghost],
-					["Override", secondary],
-				],
+				buttons: [discard, restingCdsButton("secondary", "Override")],
 				dataKind: "conflict",
 				className: ROOT_CLASS,
 			},
 			{
 				text: "This file was deleted on disk since you started editing.",
-				buttons: [
-					["Discard", ghost],
-					["Save anyway", secondary],
-				],
+				buttons: [discard, restingCdsButton("secondary", "Save anyway")],
 				dataKind: "missing",
 				className: ROOT_CLASS,
 			},
 			{
 				text: "This file can’t be saved. Its path is outside the working directory, or this is a remote session.",
-				buttons: [["Discard", ghost]],
+				buttons: [discard],
 				dataKind: "denied",
 				className: ROOT_CLASS,
 			},

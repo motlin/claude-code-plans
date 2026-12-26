@@ -29,7 +29,6 @@ import {TileHost} from "../src/components/panes/tile-host";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
-import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../src/components/ui/cds-button-disabled";
 import {decodeFilePath} from "../src/lib/api/file";
 import {SettingsResponse} from "../src/lib/api/settings";
 import
@@ -49,6 +48,7 @@ import {Route as PlanDetailRoute} from "../src/routes/api/plans.$filename";
 import {Route as SettingsRoute} from "../src/routes/api/settings";
 import {Route as SettingsFileRoute} from "../src/routes/api/settings.$filename";
 import {Route as MemoryDetailRoute} from "../src/routes/api/projects.$id.memories.$filename";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {pressEditorKey} from "./helpers/editor-key";
 import {showLazyChunks} from "./helpers/lazy-chunks";
@@ -1386,7 +1386,7 @@ describe("FileView editing", () =>
 		);
 	});
 
-	it("holds a clean Save disabled in upstream's cds Button disabled look and paint", async () =>
+	it("draws upstream's ghost Cancel and secondary Save, with a clean Save disabled", async () =>
 	{
 		renderView(
 			{
@@ -1404,12 +1404,21 @@ describe("FileView editing", () =>
 		expect(
 			{
 				disabled: save.hasAttribute("disabled"),
-				disabledLook: save.className.split(" ").filter((name) => name.includes("disabled")),
+				cancel: cdsButtonAnatomy(
+					screen.getByRole(
+						"button",
+						{
+							name: "Cancel",
+						},
+					),
+				),
+				save: cdsButtonAnatomy(save),
 			},
 		).toStrictEqual(
 			{
 				disabled: true,
-				disabledLook: [...CDS_BUTTON_DISABLED.split(" "), CDS_BUTTON_DISABLED_FILL],
+				cancel: restingCdsButton("ghost", "Cancel"),
+				save: restingCdsButton("secondary", "Save"),
 			},
 		);
 	});
@@ -2078,7 +2087,7 @@ describe("FileView source editing", () =>
 		]);
 	});
 
-	it("manual mode shows ghost Cancel and secondary Save only while dirty; Save keeps editor focus", async () =>
+	it("manual mode shows ghost Cancel and secondary Save only while dirty; both keep editor focus", async () =>
 	{
 		localStorage.setItem("epitaxy-thimble", "false");
 		const onDirtyChange = vi.fn<(dirty: boolean) => void>();
@@ -2111,7 +2120,8 @@ describe("FileView source editing", () =>
 				name: "Cancel",
 			},
 		);
-		const mouseDownAllowed = fireEvent.mouseDown(save);
+		const anatomy = [cancel, save].map(cdsButtonAnatomy);
+		const mouseDownAllowed = [cancel, save].map((button) => fireEvent.mouseDown(button));
 		fireEvent.click(save);
 		await flush();
 		await flush();
@@ -2120,11 +2130,7 @@ describe("FileView source editing", () =>
 			{
 				clean,
 				dirtyButtons,
-				classes:
-				{
-					cancel: cancel.className.includes("hover:bg-fill-ghost-hover"),
-					save: save.className.includes("bg-fill-secondary"),
-				},
+				anatomy,
 				putsAfterIdle,
 				mouseDownAllowed,
 				puts,
@@ -2135,13 +2141,9 @@ describe("FileView source editing", () =>
 			{
 				clean: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
 				dirtyButtons: [`Copy path ${SOURCE_PATH}`, "Cancel", "Save"],
-				classes:
-				{
-					cancel: true,
-					save: true,
-				},
+				anatomy: [restingCdsButton("ghost", "Cancel"), restingCdsButton("secondary", "Save")],
 				putsAfterIdle: 0,
-				mouseDownAllowed: false,
+				mouseDownAllowed: [false, false],
 				puts: [
 					{
 						url: SOURCE_PATH,

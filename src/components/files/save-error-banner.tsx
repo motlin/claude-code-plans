@@ -1,7 +1,7 @@
 import type {MouseEvent} from "react";
 
 import {bannerCopy, retryLabel, type SaveError} from "../../lib/source-save";
-import {cdsButtonClass} from "../ui/cds-button";
+import {CdsButton} from "../ui/button";
 
 /** Upstream's shared-viewer save band (`GS`); in a pane header line the start pad matches the header text. */
 const BAND = "shrink-0 pe-sm py-sm bg-alpha-2 flex flex-wrap items-center gap-1";
@@ -43,25 +43,13 @@ export function SaveErrorBanner({
 		>
 			<span className="grow basis-40 text-body text-primary">{bannerCopy(error)}</span>
 			<div className="ms-auto flex flex-wrap justify-end gap-1">
-				<button
-					type="button"
-					className={cdsButtonClass("ghost")}
-					onMouseDown={keepEditorFocus}
-					onClick={onDiscard}
-					disabled={busy}
-				>
+				<CdsButton variant="ghost" onMouseDown={keepEditorFocus} onClick={onDiscard} disabled={busy}>
 					Discard
-				</button>
+				</CdsButton>
 				{retry !== null && (
-					<button
-						type="button"
-						className={cdsButtonClass("secondary")}
-						onMouseDown={keepEditorFocus}
-						onClick={onRetry}
-						disabled={busy}
-					>
+					<CdsButton onMouseDown={keepEditorFocus} onClick={onRetry} disabled={busy}>
 						{retry}
-					</button>
+					</CdsButton>
 				)}
 			</div>
 		</div>

@@ -9,7 +9,7 @@ import {isMacPlatform} from "../../lib/shortcuts/match";
 import {detachedSaveMessage, retryEtag, type SaveError} from "../../lib/source-save";
 import {PANE_HEADER_ICON_BUTTON_CLASS} from "../panes/pane-classes";
 import {useToast} from "../toast-context";
-import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "../ui/cds-button-disabled";
+import {CdsButton} from "../ui/button";
 import {Tooltip} from "../ui/tooltip";
 import {LazyMarkdownEditor} from "./lazy-markdown-editor";
 import {SaveErrorBanner} from "./save-error-banner";
@@ -38,9 +38,6 @@ type EditState =
 			/** Bumped by Discard to remount the editor on the saved text. */
 			editorKey: number;
 	  };
-
-/* Upstream's Cancel and Save are cds Buttons, so a disabled one takes its disabled look. */
-const TEXT_BUTTON = `inline-flex h-6 shrink-0 cursor-pointer items-center rounded-r5 px-2 text-footnote ${CDS_BUTTON_DISABLED}`;
 
 function isSaveShortcut(event: KeyboardEvent): boolean
 {
@@ -334,21 +331,15 @@ export function useMarkdownEdit({
 	const toolbar: ReactNode =
 		state.phase === "editing" ? (
 			<>
-				<button
-					type="button"
-					onClick={exit}
-					className={`${TEXT_BUTTON} text-secondary hover:bg-fill-ghost-hover hover:text-primary`}
-				>
+				<CdsButton variant="ghost" onClick={exit}>
 					{dirty ? "Discard" : "Cancel"}
-				</button>
-				<button
-					type="button"
+				</CdsButton>
+				<CdsButton
 					disabled={!dirty || state.saving || state.error !== null}
 					onClick={() => void save("explicit")}
-					className={`${TEXT_BUTTON} ${CDS_BUTTON_DISABLED_FILL} bg-fill-primary text-on-primary hover:bg-fill-primary-hover`}
 				>
 					Save
-				</button>
+				</CdsButton>
 			</>
 		) : null;
 
