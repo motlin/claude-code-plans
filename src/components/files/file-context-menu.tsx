@@ -7,7 +7,7 @@ import {canMentionPath} from "../../lib/file-mentions";
 import type {FileTabsAction} from "../../lib/file-tabs";
 import {requestFindInFile} from "../../lib/find-in-file-request";
 import {CopySubmenu, FileActionsMenuItems, OpenInSubmenu, ShowInFinderItem} from "./file-actions-menu";
-import {useCopyToClipboard} from "./use-copy-to-clipboard";
+import {lossyCopyWarning, useCopyToClipboard} from "./use-copy-to-clipboard";
 import {type LoadedText, useDownloadFile} from "./use-download-file";
 import {MenuItem, MenuSeparator} from "../ui/menu";
 import {mentionPath, relativeToCwd} from "./mention-path";
@@ -103,7 +103,9 @@ function CopyContentsItem({readLoaded}: {readLoaded: (() => LoadedText) | undefi
 			disabled={readLoaded === undefined}
 			onSelect={() =>
 			{
-				if (readLoaded !== undefined) copy(readLoaded().text);
+				if (readLoaded === undefined) return;
+				const loaded = readLoaded();
+				copy(loaded.text, lossyCopyWarning(loaded));
 			}}
 		>
 			Copy file contents
@@ -156,6 +158,7 @@ export function TabMenuItems({path, cwd, onAttachContext, onRevealInTree, dispat
 				{
 					text: data.content,
 					lossy: data.lossy === true,
+					editable: data.writable === true,
 				})
 			: undefined;
 	return (

@@ -422,6 +422,8 @@ export function FileView({
 	const textData = file.data?.kind === "text" ? file.data : undefined;
 	const content = textData?.content;
 	const download = useDownloadFile();
+	// Upstream's desktop local session: a writable text file edits in place, with no Edit button.
+	const editable = textData?.writable === true;
 	const readLoaded =
 		textData === undefined
 			? undefined
@@ -429,9 +431,8 @@ export function FileView({
 				{
 					text: editorRef.current?.getValue() ?? textData.content,
 					lossy: textData.lossy === true,
+					editable,
 				});
-	// Upstream's desktop local session: a writable text file edits in place, with no Edit button.
-	const editable = textData?.writable === true;
 	const lossy = editable && textData.lossy === true;
 	const sourceSave = useSourceFileSave(
 		{

@@ -451,6 +451,7 @@ describe("ViewerMenuItems", () =>
 							{
 								text: "const alice = 1;",
 								lossy: false,
+								editable: false,
 							})}
 							line={1}
 							attachment={attachment}

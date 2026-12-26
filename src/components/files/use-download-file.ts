@@ -8,6 +8,8 @@ export interface LoadedText
 	text: string;
 	/** Decoding replaced invalid UTF-8, so the text is not the file's exact contents. */
 	lossy: boolean;
+	/** The source editor can save the file, so the viewer already shows a notice about lossy text. */
+	editable: boolean;
 }
 
 /** Upstream's description of a failed read, by the status the file API answered; null when it could not be reached. */

@@ -90,6 +90,12 @@ let fetchCalls: Array<
 	url: string;
 	init: RequestInit | undefined;
 }>;
+/** What the GET reports about AGENT beside its text. */
+let agentFlags:
+{
+	lossy?: boolean;
+	writable?: boolean;
+};
 
 function stubFetch(): void
 {
@@ -113,6 +119,7 @@ function stubFetch(): void
 							{
 								content: path === AGENT ? AGENT_SOURCE : NOTES_SOURCE,
 								path,
+								...(path === AGENT && agentFlags),
 							},
 						),
 					);
@@ -287,6 +294,7 @@ beforeEach(() =>
 {
 	installLocalStorage();
 	fetchCalls = [];
+	agentFlags = {};
 	stubFetch();
 	vi.stubGlobal("ResizeObserver", FakeObserver);
 	vi.stubGlobal("IntersectionObserver", FakeObserver);
@@ -754,6 +762,72 @@ describe("tab context menu", () =>
 				newFetches: [],
 			},
 		);
+	});
+
+	it.each([
+		[
+			"a clean read-only file",
+			{
+				lossy: false,
+				writable: false,
+			},
+			["Copied to clipboard. (×2)"],
+		],
+		[
+			"a lossy writable file, whose notice already says so",
+			{
+				lossy: true,
+				writable: true,
+			},
+			["Copied to clipboard. (×2)"],
+		],
+		[
+			"a lossy read-only file",
+			{
+				lossy: true,
+				writable: false,
+			},
+			["Some characters in this file couldn’t be read, so the copy has \uFFFD in their place. (×3)"],
+		],
+	])("Copy file contents from the tab menu, viewer menu and header toasts for %s", async (_name, flags, toasts) =>
+	{
+		agentFlags = flags;
+		await renderLoaded();
+		const copied = async (count: number) =>
+			waitFor(() =>
+			{
+				expect(writeClipboardText).toHaveBeenCalledTimes(count);
+			});
+
+		await openTabMenu(/agent\.ts/);
+		clickItem("Copy file contents");
+		await copied(1);
+		fireEvent.contextMenu(
+			document.querySelector(".cm-line")!,
+			{
+				clientX: 10,
+				clientY: 10,
+			},
+		);
+		await waitFor(() => menuRows());
+		clickItem("Copy file contents");
+		await copied(2);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Copy file contents",
+				},
+			),
+		);
+		await copied(3);
+
+		await waitFor(() =>
+		{
+			expect(
+				[...document.querySelectorAll("[data-toast-message]")].map((message) => message.textContent),
+			).toStrictEqual(toasts);
+		});
 	});
 
 	it("Reload file refetches the file", async () =>

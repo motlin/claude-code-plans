@@ -4,6 +4,7 @@ import {useToast} from "../toast-context";
 import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
+import {lossyCopyWarning} from "./use-copy-to-clipboard";
 import {type LoadedText, useDownloadFile} from "./use-download-file";
 
 const COPIED_MS = 1500;
@@ -21,16 +22,22 @@ function CopyContentsButton({readLoaded}: {readLoaded: () => LoadedText})
 				aria-label="Copy file contents"
 				onClick={() =>
 				{
-					void writeClipboardText(readLoaded().text).then((ok) =>
+					const loaded = readLoaded();
+					void writeClipboardText(loaded.text).then((ok) =>
 					{
-						if (ok) showCopied();
-						else
+						if (!ok)
+						{
 							toast(
 								{
 									kind: "error",
 									message: "Couldn’t copy to clipboard.",
 								},
 							);
+							return;
+						}
+						showCopied();
+						const warning = lossyCopyWarning(loaded);
+						if (warning !== undefined) toast(warning);
 					});
 				}}
 			/>
