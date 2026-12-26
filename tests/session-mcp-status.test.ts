@@ -7,6 +7,7 @@ import * as schema from "../src/lib/db/schema";
 import {SessionMcpStatusResponse} from "../src/lib/api/sessions";
 import {lastTurnMcpFacts} from "../src/lib/last-turn-mcp-facts";
 import {isFailedMcpSnapshot, readSessionMcpStatus} from "../src/lib/session-mcp-status";
+import {processTranscript} from "../src/lib/transcript";
 
 function delta(fields: Record<string, unknown>): Record<string, unknown>
 {
@@ -163,7 +164,7 @@ describe("readSessionMcpStatus", () =>
 		expect(
 			[
 				failingTurn,
-				// Records the user didn't type, and a subagent's, leave the turn as it is.
+				// Records the user didn't type leave the turn as it is.
 				[
 					...failingTurn,
 					message(
@@ -183,18 +184,15 @@ describe("readSessionMcpStatus", () =>
 					message("user", "[Request interrupted by user]"),
 					message("user", "<local-command-stdout>out</local-command-stdout>"),
 					message("user", "<bash-stdout>out</bash-stdout><bash-stderr></bash-stderr>"),
-					message(
-						"assistant",
-						"subagent reply",
-						{
-							isSidechain: true,
-						},
-					),
 					PARTIAL,
 				],
 				[...failingTurn, message("user", [textBlock("thanks")]), message("assistant", "x".repeat(601))],
 				[],
-			].map(lastTurnMcpFacts),
+			].map((records) =>
+			{
+				const {lines, toolResultMap} = processTranscript(records);
+				return lastTurnMcpFacts(lines, toolResultMap);
+			}),
 		).toStrictEqual([
 			failingFacts,
 			failingFacts,

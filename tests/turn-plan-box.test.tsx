@@ -10,7 +10,9 @@ import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionNextActions} from "../src/components/session-next-actions";
 import {TurnPlanBoxCard} from "../src/components/turn-plan-box";
+import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
 import {sessionFolderStatusQueryOptions} from "../src/lib/api/home-folder-status";
+import {sessionMcpStatusQueryOptions} from "../src/lib/api/sessions";
 import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {clearStreakMemory, type FlintChip} from "../src/lib/flint-rules";
 import {PLAN_EXIT_HOLD_MS, usePlanExitHold} from "../src/lib/plan-exit-hold";
@@ -214,7 +216,7 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 const FOLDER = "/fabricated/repo";
 
 /** One settled turn: a prompt, an edit, and `command` when the turn ran one. */
-function turnRecords(command?: string)
+function turnRecords(command?: string, prompt = "Fabricated request")
 {
 	const tools = [
 		{
@@ -247,7 +249,7 @@ function turnRecords(command?: string)
 			message:
 			{
 				role: "user",
-				content: "Fabricated request",
+				content: prompt,
 			},
 		},
 		...tools.flatMap((tool) => [
@@ -315,8 +317,27 @@ const NO_PR: NextActionsProps["session"] =
 	ghStatus: "ok",
 };
 
+function brokenServer(name: string): McpServerSummary
+{
+	return {
+		id: `user:${name}`,
+		name,
+		scope: "user",
+		transport: "stdio",
+		urlOrCommand: "npx fabricated",
+		enabled: true,
+		envKeys: [],
+		headerKeys: [],
+		needsAuth: true,
+		offIn: [],
+	};
+}
+
 function renderNextActions({
 	command,
+	prompt,
+	servers = [],
+	failedServers = [],
 	uncommittedFiles = 1,
 	notices = [],
 	toast = vi.fn<(options: ToastOptions) => void>(),
@@ -324,6 +345,10 @@ function renderNextActions({
 }: Partial<Omit<NextActionsProps, "lines" | "toolResultMap">> &
 {
 	command?: string;
+	prompt?: string;
+	servers?: McpServerSummary[];
+	/** The names of the servers the session failed to connect. */
+	failedServers?: string[];
 	/** What the CLI answered to a command typed after the turn. */
 	notices?: string[];
 	toast?: (options: ToastOptions) => void;
@@ -332,7 +357,7 @@ function renderNextActions({
 {
 	const {lines, toolResultMap} = processTranscript(
 		[
-			...turnRecords(command),
+			...turnRecords(command, prompt),
 			...notices.map((content, index) => (
 			{
 				type: "system",
@@ -354,6 +379,16 @@ function renderNextActions({
 			defaultBranch: "main",
 			uncommittedFiles,
 			hasRemote: true,
+		},
+	);
+	client.setQueryData(customizeMcpServersQueryOptions.queryKey, servers);
+	client.setQueryData(
+		sessionMcpStatusQueryOptions("s1", true).queryKey,
+		{
+			failed: failedServers.map((name) => (
+			{
+				name,
+			})),
 		},
 	);
 	const isResponding = props.isResponding ?? false;
@@ -868,6 +903,94 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				back: ["Archive session", "New session"],
 				runs: [[[]], [[]]],
 				held: [],
+			},
+		);
+	});
+	it("offers to reconnect the broken connectors the last turn named, explaining the chip when it leads", () =>
+	{
+		const imcp =
+		{
+			...brokenServer("imcp"),
+			needsAuth: false,
+		};
+		const servers = [imcp, brokenServer("test-mail")];
+		const draw = (props: Parameters<typeof renderNextActions>[0]) =>
+		{
+			const {container, unmount} = renderNextActions(
+				{
+					session: NO_PR,
+					servers,
+					failedServers: ["imcp"],
+					...props,
+				},
+			);
+			const explainer = container.querySelector("[data-turn-next] p");
+			const chip = drawnButtons(container).find((button) => button.textContent.startsWith("Reconnect"));
+			const drawn =
+			{
+				labels: drawnLabels(container),
+				explainer: explainer && [explainer.textContent, explainer.getAttribute("dir"), explainer.className],
+				long: chip?.className.endsWith(" min-w-24 max-w-max shrink-0 grow basis-24"),
+				short: chip?.className.endsWith(" min-w-0 !shrink"),
+			};
+			unmount();
+			return drawn;
+		};
+		const explained = [
+			"A connector this session uses needs to reconnect.",
+			"auto",
+			"text-body text-primary select-text break-words",
+		];
+		expect(
+			{
+				one: draw(
+					{
+						prompt: "is imcp ok?",
+					},
+				),
+				two: draw(
+					{
+						prompt: "are imcp and test-mail ok?",
+					},
+				),
+				afterFixCi: draw(
+					{
+						prompt: "is imcp ok?",
+						session: FAILING_PR,
+					},
+				),
+				unnamed: draw({}),
+			},
+		).toStrictEqual(
+			{
+				one:
+				{
+					labels: ["Reconnect Imcp", "Create PR", "Commit changes"],
+					explainer: explained,
+					long: false,
+					short: true,
+				},
+				two:
+				{
+					labels: ["Reconnect 2 connectors", "Create PR", "Commit changes"],
+					explainer: explained,
+					long: true,
+					short: false,
+				},
+				afterFixCi:
+				{
+					labels: ["Fix CI", "Reconnect Imcp", "Commit changes"],
+					explainer: null,
+					long: false,
+					short: true,
+				},
+				unnamed:
+				{
+					labels: ["Create PR", "Commit changes", "Verify the changes"],
+					explainer: null,
+					long: undefined,
+					short: undefined,
+				},
 			},
 		);
 	});

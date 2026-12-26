@@ -5,7 +5,7 @@
 import {type MouseEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {flushSync} from "react-dom";
 
-import {chipLabel, type FlintChip} from "../lib/flint-rules";
+import {chipLabel, type ChipNames, type FlintChip} from "../lib/flint-rules";
 import {CdsButton} from "./ui/button";
 import {cdsButtonClass} from "./ui/cds-button";
 import {Menu, MenuContent, MenuItem, MenuTrigger} from "./ui/menu";
@@ -91,6 +91,17 @@ function useFittingCount(
 	return fit?.identity === identity ? fit.count : null;
 }
 
+/** Upstream's `Ve`: a longer connector name truncates instead of pushing other chips into "+N". */
+const LONG_LABEL = 16;
+
+/** Upstream's chip width classes. The measuring copy keeps every chip at its narrowest allowed width. */
+function chipWidthClass({ruleId}: FlintChip, label: string, measuring: boolean): string
+{
+	const long = ruleId === "reconnect_connector" && label.length > LONG_LABEL;
+	if (measuring) return long ? "w-24 shrink-0" : "shrink-0";
+	return long ? "min-w-24 max-w-max shrink-0 grow basis-24" : "min-w-0 !shrink";
+}
+
 type PressChip = (chip: FlintChip, event: MouseEvent) => void;
 
 /**
@@ -102,15 +113,14 @@ function Chip({chip, label, onPress}: {chip: FlintChip; label: string; onPress?:
 	return (
 		<CdsButton
 			variant="secondary"
+			className={chipWidthClass(chip, label, onPress === undefined)}
 			{...(onPress === undefined
 				?
 					{
 						tabIndex: -1,
-						className: "shrink-0",
 					}
 				:
 					{
-						className: "min-w-0 !shrink",
 						onClick: (event: MouseEvent) =>
 						{
 							onPress(chip, event);
@@ -124,21 +134,22 @@ function Chip({chip, label, onPress}: {chip: FlintChip; label: string; onPress?:
 
 const MORE_CLASS = `${cdsButtonClass("secondary")} shrink-0 tabular-nums`;
 
+const NO_NAMES: ChipNames = {};
+
 export function NextActionChips({
 	chips,
-	slashCorrection,
+	names = NO_NAMES,
 	onShown,
 	onPress,
 }: {
 	chips: readonly FlintChip[];
-	/** The command a correct_slash_command chip runs. */
-	slashCorrection?: string | undefined;
+	names?: ChipNames;
 	/** Upstream's `onPainted`: the chips outside the "+N" menu, once they are on screen. */
 	onShown: (shown: readonly FlintChip[]) => void;
 	onPress: PressChip;
 })
 {
-	const label = ({ruleId}: FlintChip) => chipLabel(ruleId, slashCorrection);
+	const label = ({ruleId}: FlintChip) => chipLabel(ruleId, names);
 	const boxRef = useRef<HTMLDivElement>(null);
 	const sizerRef = useRef<HTMLDivElement>(null);
 	const count = useFittingCount(boxRef, sizerRef, chips.map(label).join("|"));

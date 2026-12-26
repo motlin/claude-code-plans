@@ -7,7 +7,9 @@ import {useQuery} from "@tanstack/react-query";
 import {type MouseEvent, useCallback, useEffect, useMemo, useRef, useState} from "react";
 
 import {useIdleOnReturn} from "../hooks/use-idle-on-return";
+import {customizeMcpServersQueryOptions} from "../lib/api/customize";
 import {type FolderGitStatus, sessionFolderStatusQueryOptions} from "../lib/api/home-folder-status";
+import {sessionMcpStatusQueryOptions} from "../lib/api/sessions";
 import {correctedCommand} from "../lib/command-suggest";
 import {focusComposer, prefillEmptyComposer} from "../lib/context-attach";
 import
@@ -30,13 +32,16 @@ import
 	NO_CHIP_MEMORY,
 	PREFILL_REFUSAL,
 	recallStreaks,
+	reconnectLabel,
 	rememberStreaks,
 	settleRetiredChips,
 	type StreakState,
 } from "../lib/flint-rules";
 import {type FlintTurnFacts, flintTurnFacts} from "../lib/flint-turn-facts";
 import {isKeyboardClick} from "../lib/keyboard-click";
+import {lastTurnMcpFacts} from "../lib/last-turn-mcp-facts";
 import {runComposerCommand} from "../lib/run-composer-command";
+import {connectorRows, touchedReconnectCandidates} from "../lib/session-rail-connectors";
 import type {ToolResultInfo} from "../lib/sessions";
 import {CLI_COMMAND_NAMES, isKnownSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import type {SessionLine} from "../lib/transcript";
@@ -46,7 +51,12 @@ import {NextActionChips} from "./next-action-chips";
 import {useToast} from "./toast-context";
 
 /** Upstream also runs create_pr as a command; there is no runner for it here, so Create PR sends its prompt. */
-const COMMANDS: ReadonlySet<FlintRuleId> = new Set(["correct_slash_command", "archive", "new_session"]);
+const COMMANDS: ReadonlySet<FlintRuleId> = new Set([
+	"correct_slash_command",
+	"reconnect_connector",
+	"archive",
+	"new_session",
+]);
 
 type PrSignals = Pick<
 	FlintSignals,
@@ -172,6 +182,31 @@ function slashCorrectionFor(
 	);
 }
 
+/** The labels of the user's own broken connectors the last turn touched, once the turn settles. */
+function useTouchedConnectors({
+	sessionId,
+	session,
+	lines,
+	toolResultMap,
+	isResponding,
+}: Pick<NextActionsProps, "sessionId" | "session" | "lines" | "toolResultMap" | "isResponding">): readonly string[]
+{
+	const folder = session.cwd ?? session.projectPath;
+	const {data: servers} = useQuery(
+		{
+			...customizeMcpServersQueryOptions,
+			enabled: !isResponding,
+		},
+	);
+	const {data: status} = useQuery(sessionMcpStatusQueryOptions(sessionId, !isResponding));
+	return useMemo(() =>
+	{
+		if (isResponding || servers === undefined || status === undefined) return [];
+		const rows = connectorRows(servers, folder, status.failed);
+		return touchedReconnectCandidates(rows, lastTurnMcpFacts(lines, toolResultMap)).map(({label}) => label);
+	}, [isResponding, servers, status, folder, lines, toolResultMap]);
+}
+
 function LiveNextActions({
 	sessionId,
 	session,
@@ -233,6 +268,18 @@ function LiveNextActions({
 	// A pressed chip stays one more frame, so it keeps the name it had.
 	const [shownCorrection, setShownCorrection] = useState(slashCorrection);
 	if (slashCorrection !== undefined && slashCorrection !== shownCorrection) setShownCorrection(slashCorrection);
+	const connectors = useTouchedConnectors(
+		{
+			sessionId,
+			session,
+			lines,
+			toolResultMap,
+			isResponding,
+		},
+	);
+	const reconnect = connectors.length === 0 ? undefined : reconnectLabel(connectors);
+	const [shownReconnect, setShownReconnect] = useState(reconnect);
+	if (reconnect !== undefined && reconnect !== shownReconnect) setShownReconnect(reconnect);
 	const idleOnReturn = useIdleOnReturn(lastActivityMs, isResponding);
 
 	const [chipMemory, setChipMemory] = useState(NO_CHIP_MEMORY);
@@ -245,6 +292,7 @@ function LiveNextActions({
 				commands: COMMANDS,
 				ignoredTurns: ignoredTurns(streaks),
 				slashCorrection,
+				connectorsTouchedLastTurn: connectors.length,
 				...pr,
 				...tree,
 				treeIsWrittenRepo: false,
@@ -315,6 +363,8 @@ function LiveNextActions({
 			runCorrection(event);
 			return;
 		}
+		// Upstream opens the desktop app's MCP dialog; the press has no local target yet.
+		if (ruleId === "reconnect_connector") return;
 		if (ruleId === "archive")
 		{
 			onArchive();
@@ -350,7 +400,23 @@ function LiveNextActions({
 		send(prompt, event);
 	};
 	return chips.length === 0 ? null : (
-		<NextActionChips chips={chips} slashCorrection={shownCorrection} onShown={noteShown} onPress={press} />
+		<div className="flex min-w-0 flex-col gap-md">
+			{chips[0]?.ruleId === "reconnect_connector" && (
+				<p dir="auto" className="text-body text-primary select-text break-words">
+					A connector this session uses needs to reconnect.
+				</p>
+			)}
+			<NextActionChips
+				chips={chips}
+				names={
+				{
+					slashCorrection: shownCorrection,
+					reconnect: shownReconnect,
+				}}
+				onShown={noteShown}
+				onPress={press}
+			/>
+		</div>
 	);
 }
 

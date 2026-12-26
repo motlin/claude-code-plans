@@ -19,6 +19,7 @@ import
 	markVerifySent,
 	NO_CHIP_MEMORY,
 	recallStreaks,
+	reconnectLabel,
 	rememberStreaks,
 	settleRetiredChips,
 	type FlintChip,
@@ -43,9 +44,10 @@ const NONE_IGNORED =
 const QUIET: FlintSignals =
 {
 	isResponding: false,
-	commands: new Set(["correct_slash_command", "create_pr", "archive", "new_session"]),
+	commands: new Set(["correct_slash_command", "reconnect_connector", "create_pr", "archive", "new_session"]),
 	ignoredTurns: NONE_IGNORED,
 	slashCorrection: undefined,
+	connectorsTouchedLastTurn: 0,
 	prState: "none",
 	prOnGithub: false,
 	conflicting: undefined,
@@ -96,6 +98,10 @@ const FIRING: Record<FlintRuleId, Partial<FlintSignals>> =
 		reviewDecision: "APPROVED",
 		ciGreen: true,
 		conflicting: false,
+	},
+	reconnect_connector:
+	{
+		connectorsTouchedLastTurn: 1,
 	},
 	create_pr:
 	{
@@ -157,6 +163,7 @@ describe("firedRules", () =>
 			["fix_ci", ["fix_ci"]],
 			["address_comments", ["address_comments"]],
 			["merge", ["merge"]],
+			["reconnect_connector", ["reconnect_connector"]],
 			["create_pr", ["create_pr"]],
 			["commit", ["commit"]],
 			["verify", ["verify"]],
@@ -189,12 +196,14 @@ describe("firedRules", () =>
 					ciFailed: true,
 					reviewDecision: "CHANGES_REQUESTED",
 					idleOnReturn: true,
+					connectorsTouchedLastTurn: 2,
 				},
 			),
 		).toStrictEqual([
 			send("resolve_conflicts"),
 			send("fix_ci"),
 			send("address_comments"),
+			command("reconnect_connector"),
 			command("archive"),
 			command("new_session"),
 		]);
@@ -828,19 +837,30 @@ describe("chip copy", () =>
 	it("labels each rule and gives the prompt a press sends", () =>
 	{
 		expect(
-			FLINT_RULE_ORDER.map((ruleId) => [chipLabel(ruleId, "review"), chipPrompt(ruleId, undefined)]),
+			FLINT_RULE_ORDER.map((ruleId) => [
+				chipLabel(
+					ruleId,
+					{
+						slashCorrection: "review",
+						reconnect: reconnectLabel(["Imcp"]),
+					},
+				),
+				chipPrompt(ruleId, undefined),
+			]),
 		).toStrictEqual([
 			["Run /review", ""],
 			["Fix merge conflicts", "Merge the base branch into this branch and resolve the conflicts."],
 			["Fix CI", "CI is failing on the PR. Find out why, fix it, and push."],
 			["Address comments", "Address the open review comments on the PR, then push the changes."],
 			["Merge it", "The PR is approved and green. Merge it."],
+			["Reconnect Imcp", ""],
 			["Create PR", "Create a pull request for these changes."],
 			["Commit changes", "Commit the working tree changes with a sensible message."],
 			["Verify the changes", "Verify the changes you made actually work."],
 			["Archive session", ""],
 			["New session", ""],
 		]);
+		expect(reconnectLabel(["Imcp", "Test mail"])).toBe("Reconnect 2 connectors");
 	});
 
 	it("names a conflicting PR, unless its URL makes the prompt unsafe to send", () =>

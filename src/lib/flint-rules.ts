@@ -16,7 +16,7 @@ export const FLINT_RULE_ORDER = [
 	"fix_ci",
 	"address_comments",
 	"merge",
-	// Upstream's `reconnect_connector` goes here.
+	"reconnect_connector",
 	"create_pr",
 	"commit",
 	"verify",
@@ -66,6 +66,8 @@ export interface FlintSignals
 	ignoredTurns: IgnoredTurns;
 	/** The command a mistyped slash command in the last prompt was close to. */
 	slashCorrection: string | undefined;
+	/** How many broken connectors of the user's own the last turn touched. */
+	connectorsTouchedLastTurn: number;
 	prState: FlintPrState;
 	prOnGithub: boolean;
 	conflicting: boolean | undefined;
@@ -147,6 +149,11 @@ const RULES: Record<FlintRuleId, FlintRule> =
 			signals.reviewDecision === "APPROVED" &&
 			signals.ciGreen === true &&
 			signals.conflicting === false,
+	},
+	reconnect_connector:
+	{
+		kind: "command",
+		fires: (signals) => signals.connectorsTouchedLastTurn >= 1,
 	},
 	create_pr:
 	{
@@ -648,7 +655,7 @@ export function settleRetiredChips(memory: ChipMemory): ChipMemory
 }
 
 /** Upstream's `Y`, with the shared create-PR labels for create_pr and commit. */
-const LABELS: Record<Exclude<FlintRuleId, "correct_slash_command">, string> =
+const LABELS: Record<Exclude<FlintRuleId, "correct_slash_command" | "reconnect_connector">, string> =
 {
 	resolve_conflicts: "Fix merge conflicts",
 	fix_ci: "Fix CI",
@@ -673,10 +680,26 @@ const PROMPTS: Partial<Record<FlintRuleId, string>> =
 	verify: "Verify the changes you made actually work.",
 };
 
-/** Upstream's `vt`; `slashCorrection` names the command a correct_slash_command chip runs. */
-export function chipLabel(ruleId: FlintRuleId, slashCorrection: string | undefined): string
+/** What the chips that name their target are called after. */
+export interface ChipNames
 {
-	return ruleId === "correct_slash_command" ? `Run /${slashCorrection ?? ""}` : LABELS[ruleId];
+	/** The command a correct_slash_command chip runs. */
+	slashCorrection?: string | undefined;
+	/** A reconnect_connector chip's whole label, from `reconnectLabel`. */
+	reconnect?: string | undefined;
+}
+
+/** Upstream's `yt`: names a lone connector and counts several. */
+export function reconnectLabel(connectors: readonly string[]): string
+{
+	return connectors.length === 1 ? `Reconnect ${connectors[0]}` : `Reconnect ${connectors.length} connectors`;
+}
+
+/** Upstream's `vt`. */
+export function chipLabel(ruleId: FlintRuleId, {slashCorrection = "", reconnect = ""}: ChipNames): string
+{
+	if (ruleId === "correct_slash_command") return `Run /${slashCorrection}`;
+	return ruleId === "reconnect_connector" ? reconnect : LABELS[ruleId];
 }
 
 /** Upstream's `Ct` and `wt`: why a chip left the message box alone. */
@@ -711,7 +734,7 @@ export function chipPrompt(
 {
 	const prompt = PROMPTS[ruleId];
 	if (prompt === undefined) return "";
-	const texts = [prompt, chipLabel(ruleId, undefined)];
+	const texts = [prompt, chipLabel(ruleId, {})];
 	if (ruleId === "resolve_conflicts" && conflictPr !== undefined)
 	{
 		texts.unshift(
