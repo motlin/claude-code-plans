@@ -79,66 +79,99 @@ function summarizeArtifacts(artifacts: ClassifierArtifacts): ClassifierArtifactS
 	return [...summaries.values()];
 }
 
-/** The request log carried by a session's records, in file order. Records the strict schemas reject are skipped. */
-export function buildApiRequestLog(records: readonly unknown[]): ApiRequestLog
+type RequestRecord = z.infer<typeof ApiRequestRecordSchema>;
+
+/** What a session's records say about its API requests, in file order. */
+export interface ApiRequestLogState
+{
+	/** Without `toolChanges`: a shape may be logged after the requests that use it. */
+	requests: ApiRequestSummary[];
+	shapes: ApiRequestLog["shapes"];
+}
+
+export function createApiRequestLogState(): ApiRequestLogState
+{
+	return {
+		requests: [],
+		shapes: {},
+	};
+}
+
+function summarizeRequest(record: RequestRecord): ApiRequestSummary
+{
+	const {params} = record;
+	const summary: ApiRequestSummary =
+	{
+		id: record.id,
+		timestamp: record.timestamp,
+		querySource: record.querySource,
+		shapeHash: record.shapeHash,
+		model: params.model,
+		betas: params.betas,
+		maxTokens: params.max_tokens,
+		thinking: params.thinking,
+		effort: params.output_config.effort,
+	};
+	const classifierContext = params.safeguards?.[0]?.classifier_context;
+	if (classifierContext !== undefined) summary.permissionMode = classifierContext.permission_mode;
+	const artifacts = classifierContext?.artifacts === undefined ? [] : summarizeArtifacts(classifierContext.artifacts);
+	if (artifacts.length > 0) summary.artifacts = artifacts;
+	return summary;
+}
+
+/** Adds one transcript record to `state`. Records the schemas reject are skipped. */
+export function addApiRequestLogRecord({requests, shapes}: ApiRequestLogState, record: unknown): void
+{
+	const shape = ApiRequestShapeRecordSchema.safeParse(record);
+	if (shape.success)
+	{
+		shapes[shape.data.shapeHash] =
+		{
+			shapeHash: shape.data.shapeHash,
+			system: shape.data.shape.system.map((block) => block.text),
+			tools: shape.data.shape.tools.map((tool) => tool.name),
+		};
+		return;
+	}
+	const parsed = ApiRequestRecordSchema.safeParse(record);
+	if (parsed.success) requests.push(summarizeRequest(parsed.data));
+}
+
+/** The request log of the records added so far. It stays as it is when more are added. */
+export function apiRequestLogOf(state: ApiRequestLogState): ApiRequestLog
 {
 	const requests: ApiRequestLog["requests"] = {};
-	const shapes: ApiRequestLog["shapes"] = {};
-	const parsedRequests: z.infer<typeof ApiRequestRecordSchema>[] = [];
-
-	for (const record of records)
+	const shapes =
 	{
-		const shape = ApiRequestShapeRecordSchema.safeParse(record);
-		if (shape.success)
-		{
-			shapes[shape.data.shapeHash] =
-			{
-				shapeHash: shape.data.shapeHash,
-				system: shape.data.shape.system.map((block) => block.text),
-				tools: shape.data.shape.tools.map((tool) => tool.name),
-			};
-			continue;
-		}
-		const parsed = ApiRequestRecordSchema.safeParse(record);
-		if (parsed.success) parsedRequests.push(parsed.data);
-	}
-
-	// Shapes may be logged after the requests that use them, so diff once every shape is known.
+		...state.shapes,
+	};
 	const previousShapeBySource = new Map<string, string>();
-	for (const record of parsedRequests)
+	for (const request of state.requests)
 	{
-		const {params} = record;
-		const summary: ApiRequestSummary =
-		{
-			id: record.id,
-			timestamp: record.timestamp,
-			querySource: record.querySource,
-			shapeHash: record.shapeHash,
-			model: params.model,
-			betas: params.betas,
-			maxTokens: params.max_tokens,
-			thinking: params.thinking,
-			effort: params.output_config.effort,
-		};
-		const classifierContext = params.safeguards?.[0]?.classifier_context;
-		if (classifierContext !== undefined) summary.permissionMode = classifierContext.permission_mode;
-		const artifacts =
-			classifierContext?.artifacts === undefined ? [] : summarizeArtifacts(classifierContext.artifacts);
-		if (artifacts.length > 0) summary.artifacts = artifacts;
-
-		const previousHash = previousShapeBySource.get(record.querySource);
+		const {id, querySource, shapeHash} = request;
+		const previousHash = previousShapeBySource.get(querySource);
 		const previousShape = previousHash === undefined ? undefined : shapes[previousHash];
-		const currentShape = shapes[record.shapeHash];
-		if (previousHash !== record.shapeHash && previousShape !== undefined && currentShape !== undefined)
-		{
-			summary.toolChanges = toolChanges(previousShape.tools, currentShape.tools);
-		}
-		previousShapeBySource.set(record.querySource, record.shapeHash);
-		requests[record.id] = summary;
+		const currentShape = shapes[shapeHash];
+		requests[id] =
+			previousHash !== shapeHash && previousShape !== undefined && currentShape !== undefined
+				?
+					{
+						...request,
+						toolChanges: toolChanges(previousShape.tools, currentShape.tools),
+					}
+				: request;
+		previousShapeBySource.set(querySource, shapeHash);
 	}
-
 	return {
 		requests,
 		shapes,
 	};
+}
+
+/** The request log carried by a session's records, in file order. */
+export function buildApiRequestLog(records: readonly unknown[]): ApiRequestLog
+{
+	const state = createApiRequestLogState();
+	for (const record of records) addApiRequestLogRecord(state, record);
+	return apiRequestLogOf(state);
 }

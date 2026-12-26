@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/sessions/$id/api-requests")(
 						const {readSessionApiRequestLog} = await import("../../lib/session-api-requests");
 						const {index} = getDb();
 						return Response.json(
-							ApiRequestLogSchema.parse(readSessionApiRequestLog(index, params.id)),
+							ApiRequestLogSchema.parse(await readSessionApiRequestLog(index, params.id)),
 							{
 								headers:
 								{

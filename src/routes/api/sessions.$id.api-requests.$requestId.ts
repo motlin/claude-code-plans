@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/sessions/$id/api-requests/$requestId"
 						const {index} = getDb();
 						return Response.json(
 							ApiRequestMessagesSchema.parse(
-								readSessionApiRequestMessages(index, params.id, params.requestId),
+								await readSessionApiRequestMessages(index, params.id, params.requestId),
 							),
 							{
 								headers:

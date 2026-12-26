@@ -1,5 +1,5 @@
 import {describe, expect, it, vi, beforeEach, afterEach} from "vite-plus/test";
-import {mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
@@ -75,10 +75,19 @@ async function getMessages(sessionId: string, requestId: string): Promise<unknow
 	).json();
 }
 
+function transcriptPath(sessionId: string): string
+{
+	return join(tempDir, `${sessionId}.jsonl`);
+}
+
 function seedSession(sessionId: string, records: unknown[]): void
 {
-	const filePath = join(tempDir, `${sessionId}.jsonl`);
-	writeFileSync(filePath, records.map((record) => JSON.stringify(record)).join("\n") + "\n");
+	writeFileSync(transcriptPath(sessionId), records.map((record) => JSON.stringify(record)).join("\n") + "\n");
+	indexSession(sessionId);
+}
+
+function indexSession(sessionId: string): void
+{
 	db.index
 		.insert(schema.sessions)
 		.values(
@@ -88,7 +97,7 @@ function seedSession(sessionId: string, records: unknown[]): void
 				title: sessionId,
 				createdAt: 0,
 				mtimeMs: 0,
-				filePath,
+				filePath: transcriptPath(sessionId),
 			},
 		)
 		.run();
@@ -538,8 +547,16 @@ describe("GET /api/sessions/$id/api-requests/$requestId", () =>
 		);
 	});
 
-	it("reports an unknown session as not found", async () =>
+	it("reports an unknown session or a deleted transcript as not found", async () =>
 	{
+		indexSession("deleted");
+		expect(await getMessages("deleted", "r1")).toStrictEqual(
+			{
+				found: false,
+				messages: [],
+				missing: [],
+			},
+		);
 		expect(await getMessages("missing", "r1")).toStrictEqual(
 			{
 				found: false,
@@ -547,5 +564,12 @@ describe("GET /api/sessions/$id/api-requests/$requestId", () =>
 				missing: [],
 			},
 		);
+	});
+
+	it("throws a read error other than a missing transcript", async () =>
+	{
+		mkdirSync(transcriptPath("unreadable"));
+		indexSession("unreadable");
+		await expect(getMessages("unreadable", "r1")).rejects.toThrow("EISDIR");
 	});
 });
