@@ -6229,6 +6229,7 @@ describe("sidebar Recents placeholder rows", () =>
 		);
 		expect(
 			{
+				recentsClasses: [...(section?.parentElement?.classList ?? [])],
 				section: section?.getAttribute("class") ?? null,
 				block: describePlaceholder(section?.querySelector(":scope > .df-placeholder-rows") ?? null),
 				column: container.querySelector('[data-testid="sidebar-column-placeholder"]'),
@@ -6236,6 +6237,7 @@ describe("sidebar Recents placeholder rows", () =>
 			},
 		).toStrictEqual(
 			{
+				recentsClasses: ["df-recents-anchor", "grow", "shrink-0", "min-h-[120px]"],
 				section: "group/section flex flex-col gap-px",
 				block:
 				{

@@ -1221,11 +1221,13 @@ describe("sidebar Group and sort menu", () =>
 				classes: empty?.className
 					.split(" ")
 					.filter((name) => ["items-center", "text-center", "py-6"].includes(name)),
+				recentsClasses: [...(container.querySelector('[data-testid="sidebar-recents"]')?.classList ?? [])],
 			},
 		).toStrictEqual(
 			{
 				text: "No sessions match the current filters",
 				classes: ["items-center", "py-6", "text-center"],
+				recentsClasses: ["df-recents-anchor", "grow", "shrink-0", "min-h-[120px]"],
 			},
 		);
 
@@ -1254,6 +1256,7 @@ describe("sidebar Group and sort menu", () =>
 		expect(
 			{
 				text: container.querySelector("[data-sidebar-empty]")?.textContent,
+				recentsClasses: [...(container.querySelector('[data-testid="sidebar-recents"]')?.classList ?? [])],
 				showAll: screen.queryByRole(
 					"button",
 					{
@@ -1264,6 +1267,7 @@ describe("sidebar Group and sort menu", () =>
 		).toStrictEqual(
 			{
 				text: "Sessions you start will show up here",
+				recentsClasses: ["df-recents-anchor", "grow", "shrink-0", "min-h-[120px]", "flex", "flex-col"],
 				showAll: null,
 			},
 		);

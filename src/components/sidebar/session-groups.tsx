@@ -839,7 +839,7 @@ export function SessionGroups({
 						data-tab-section=""
 						data-recents-list=""
 						data-perf-region="sidebar_recents"
-						className="flex min-h-[120px] shrink-0 grow flex-col"
+						className={`${RECENTS_CLASS}${groups.length === 0 && emptyListReason.kind === "none" ? " flex flex-col" : ""}`}
 					>
 						<SortableSections
 							sectionIds={projectOrderKeys}
@@ -1106,16 +1106,14 @@ function RecentsPlaceholder({
 		);
 	}
 	return (
-		<div
-			data-testid="sidebar-recents"
-			data-tab-section=""
-			data-recents-list=""
-			className="flex min-h-[120px] shrink-0 grow flex-col"
-		>
+		<div data-testid="sidebar-recents" data-tab-section="" data-recents-list="" className={RECENTS_CLASS}>
 			{slot}
 		</div>
 	);
 }
+
+/** Upstream `Xs`: the Recents column is a block, and a flex column only when the account has no sessions. */
+const RECENTS_CLASS = "df-recents-anchor grow shrink-0 min-h-[120px]";
 
 const PINNED_LIST = "pinned";
 const PIN_DROP_ZONE = "pin-drop";

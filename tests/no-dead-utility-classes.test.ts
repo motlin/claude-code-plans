@@ -248,6 +248,7 @@ const ALLOWLIST: Record<string, string> =
 	"df-footer-row": HOOK,
 	"df-footer-suffix-text": HOOK,
 	"df-nav-scroll-box": HOOK,
+	"df-recents-anchor": HOOK,
 	"df-session-list": HOOK,
 	"df-sortable-section": HOOK,
 	"df-user-menu-btn": HOOK,

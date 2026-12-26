@@ -272,16 +272,19 @@ describe("sidebar Pinned section", () =>
 	it("marks the Pinned and recents lists with the upstream data-perf-region anchors", async () =>
 	{
 		const {container} = await renderGroups(FIXTURE);
+		const recents = container.querySelector('[data-testid="sidebar-recents"]');
 
 		expect(
 			{
 				pinned: pinnedSection(container).getAttribute("data-perf-region"),
-				recents: container.querySelector('[data-testid="sidebar-recents"]')?.getAttribute("data-perf-region"),
+				recents: recents?.getAttribute("data-perf-region"),
+				recentsClasses: [...(recents?.classList ?? [])],
 			},
 		).toStrictEqual(
 			{
 				pinned: "sidebar_pinned",
 				recents: "sidebar_recents",
+				recentsClasses: ["df-recents-anchor", "grow", "shrink-0", "min-h-[120px]"],
 			},
 		);
 	});
