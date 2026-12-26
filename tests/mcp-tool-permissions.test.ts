@@ -648,9 +648,11 @@ describe("readMcpServerDetail", () =>
 			join(root, "claude", "settings.json"),
 			JSON.stringify(
 				{
+					model: 5,
 					permissions:
 					{
-						allow: ["mcp__render__*", "mcp__render__update_service"],
+						allow: ["mcp__render__*", 5, "mcp__render__update_service"],
+						ask: "example",
 						deny: ["mcp__render__delete_service"],
 					},
 				},

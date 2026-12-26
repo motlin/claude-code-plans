@@ -212,8 +212,13 @@ describe("listSkills", () =>
 				{
 					skillOverrides:
 					{
+						alpha: 5,
 						beta: "off",
 						"tools:format": "off",
+					},
+					enabledPlugins:
+					{
+						"tools@market": "example",
 					},
 				},
 			),

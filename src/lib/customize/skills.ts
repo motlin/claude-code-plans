@@ -4,8 +4,7 @@ import {basename, join} from "node:path";
 import {z} from "zod";
 import type {SkillDetail, SkillSource, SkillSummary} from "../api/customize";
 import {type PluginInstall, readEnabledPluginInstalls, readPluginInstalls, scanPluginTree} from "../plugins";
-import {readJson} from "../read-json";
-import {ClaudeSettingsSchema} from "../runtime-schemas";
+import {readSettingsByKey} from "../settings-by-key";
 
 type FrontmatterValue = string | string[] | Record<string, string>;
 
@@ -224,12 +223,6 @@ async function scanSkillsDir(skillsDir: string): Promise<ParsedSkill[]>
 	return skills.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
-async function readSkillOverrides(claudeDir: string): Promise<Record<string, string>>
-{
-	const parsed = ClaudeSettingsSchema.safeParse(await readJson(join(claudeDir, "settings.json")));
-	return parsed.success ? (parsed.data.skillOverrides ?? {}) : {};
-}
-
 interface InstalledPlugin
 {
 	id: string;
@@ -291,7 +284,7 @@ export async function listSkills({
 	plugins,
 }: ListSkillsOptions): Promise<SkillSummary[]>
 {
-	const overrides = await readSkillOverrides(claudeDir);
+	const {skillOverrides} = await readSettingsByKey(join(claudeDir, "settings.json"));
 
 	const toSummary = (
 		skill: ParsedSkill,
@@ -308,7 +301,7 @@ export async function listSkills({
 		sourceLabel,
 		dir: skill.dir,
 		mtime: skill.mtime,
-		enabled: overrides[overrideKey] !== "off",
+		enabled: skillOverrides[overrideKey] !== "off",
 	});
 
 	const result: SkillSummary[] = [];

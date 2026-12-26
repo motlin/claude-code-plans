@@ -6,7 +6,6 @@ import
 {
 	ClaudeJsonMcpSchema,
 	ClaudeJsonProjectMcpSchema,
-	ClaudeSettingsSchema,
 	McpConfigSchema,
 	McpNeedsAuthCacheSchema,
 	McpServersSchema,
@@ -17,10 +16,10 @@ import
 	isReadOnlyToolName,
 	mcpServerKey,
 	mcpToolsForServer,
-	type PermissionRules,
 	resolveToolPermission,
 } from "./mcp-tool-permissions";
 import {readJson} from "../read-json";
+import {readSettingsByKey, type SettingsByKey} from "../settings-by-key";
 import {readInstalledPlugins} from "./skills";
 
 type McpServers = z.infer<typeof McpServersSchema>;
@@ -145,8 +144,6 @@ async function readPluginServers(installPath: string): Promise<McpServers>
 	return bare.success ? bare.data : {};
 }
 
-type ClaudeSettings = z.infer<typeof ClaudeSettingsSchema>;
-
 /** The server names the CLI last found needing authentication; empty when the cache is absent or malformed. */
 async function readNeedsAuth(claudeDir: string): Promise<ReadonlySet<string>>
 {
@@ -176,10 +173,9 @@ function pluginServerKey(pluginId: string, name: string): string
 	return `plugin:${pluginId.split("@")[0] ?? pluginId}:${name}`;
 }
 
-async function readSettings(claudeDir: string): Promise<ClaudeSettings>
+async function readSettings(claudeDir: string): Promise<SettingsByKey>
 {
-	const parsed = ClaudeSettingsSchema.safeParse(await readJson(join(claudeDir, "settings.json")));
-	return parsed.success ? parsed.data : {};
+	return readSettingsByKey(join(claudeDir, "settings.json"));
 }
 
 export interface ListMcpServersOptions
@@ -244,10 +240,10 @@ export async function listMcpServers({
 		const parsed = McpConfigSchema.safeParse(await readJson(join(path, ".mcp.json")));
 		if (!parsed.success) continue;
 		const disabled = new Set([...(mcp.disabledMcpServers ?? []), ...(mcp.disabledMcpjsonServers ?? [])]);
-		const approved = new Set([...(mcp.enabledMcpjsonServers ?? []), ...(settings.enabledMcpjsonServers ?? [])]);
+		const approved = new Set([...(mcp.enabledMcpjsonServers ?? []), ...settings.enabledMcpjsonServers]);
 		for (const [name, entry] of sortedEntries(parsed.data.mcpServers))
 		{
-			const enabled = !disabled.has(name) && (settings.enableAllProjectMcpServers === true || approved.has(name));
+			const enabled = !disabled.has(name) && (settings.enableAllProjectMcpServers || approved.has(name));
 			result.push(
 				summarize(name, entry, "project", `project:${path}:`, enabled, needsAuth.has(name), offFor(name), path),
 			);
@@ -268,12 +264,12 @@ async function pluginServers(
 		id: string;
 		installPath: string;
 	},
-	settings: ClaudeSettings,
+	settings: SettingsByKey,
 	needsAuth: ReadonlySet<string>,
 	offIn: ReadonlyMap<string, readonly string[]>,
 ): Promise<McpServerSummary[]>
 {
-	const enabled = settings.enabledPlugins?.[plugin.id] === true;
+	const enabled = settings.enabledPlugins[plugin.id] === true;
 	return sortedEntries(await readPluginServers(plugin.installPath)).map(([name, entry]) =>
 	{
 		const key = pluginServerKey(plugin.id, name);
@@ -314,9 +310,9 @@ export interface McpToolOptions extends ListMcpServersOptions
 	toolNames: readonly string[];
 }
 
-function permissionRuleNames(rules: PermissionRules): string[]
+function permissionRuleNames(rules: SettingsByKey["permissions"]): string[]
 {
-	return [...(rules.allow ?? []), ...(rules.ask ?? []), ...(rules.deny ?? [])];
+	return [...rules.allow, ...rules.ask, ...rules.deny];
 }
 
 /**
@@ -332,7 +328,7 @@ export async function readMcpServerDetail(
 	const server = (await listMcpServers(options)).find((candidate) => candidate.id === id);
 	if (server === undefined) return null;
 	const claudeDir = options.claudeDir ?? join(homedir(), ".claude");
-	const rules: PermissionRules = (await readSettings(claudeDir)).permissions ?? {};
+	const {permissions: rules} = await readSettings(claudeDir);
 	const serverKey = mcpServerKey(server);
 	const tools = mcpToolsForServer([...toolNames, ...permissionRuleNames(rules)], serverKey).map((name) => (
 	{
@@ -353,6 +349,6 @@ export async function listClaudeAiConnectors({
 	claudeDir = join(homedir(), ".claude"),
 }: McpToolOptions): Promise<ClaudeAiConnectorSummary[]>
 {
-	const rules: PermissionRules = (await readSettings(claudeDir)).permissions ?? {};
+	const {permissions: rules} = await readSettings(claudeDir);
 	return claudeAiConnectors([...toolNames, ...permissionRuleNames(rules)]);
 }

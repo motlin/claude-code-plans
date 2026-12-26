@@ -151,6 +151,7 @@ function writeFixtures(): void
 			{
 				"docs@market": true,
 				"flat@market": false,
+				"unknown-value@market": "example",
 			},
 		},
 	);
@@ -366,7 +367,7 @@ describe("listMcpServers", () =>
 		]).toStrictEqual([false, false, false]);
 	});
 
-	it("enables every project server when enableAllProjectMcpServers is set", async () =>
+	it("reads each settings.json approval key on its own, past unusable values", async () =>
 	{
 		writeJson(
 			claudeJsonPath,
@@ -386,38 +387,62 @@ describe("listMcpServers", () =>
 					{
 						command: "any-mcp",
 					},
+					named:
+					{
+						command: "named-mcp",
+					},
 				},
 			},
 		);
-		writeJson(
-			join(claudeDir, "settings.json"),
-			{
-				enableAllProjectMcpServers: true,
-			},
-		);
-
-		expect(
-			await listMcpServers(
+		const list = async (settings: unknown) =>
+		{
+			writeJson(join(claudeDir, "settings.json"), settings);
+			return listMcpServers(
 				{
 					claudeDir,
 					claudeJsonPath,
 				},
-			),
-		).toStrictEqual([
+			);
+		};
+		const server = (name: string, enabled: boolean) => (
+		{
+			id: `project:${projectPath}:${name}`,
+			name,
+			scope: "project",
+			transport: "stdio",
+			urlOrCommand: `${name}-mcp`,
+			enabled,
+			projectPath,
+			envKeys: [],
+			headerKeys: [],
+			needsAuth: false,
+			offIn: [],
+		});
+
+		expect(
 			{
-				id: `project:${projectPath}:any`,
-				name: "any",
-				scope: "project",
-				transport: "stdio",
-				urlOrCommand: "any-mcp",
-				enabled: true,
-				projectPath,
-				envKeys: [],
-				headerKeys: [],
-				needsAuth: false,
-				offIn: [],
+				all: await list(
+					{
+						enableAllProjectMcpServers: true,
+						enabledMcpjsonServers: "example",
+						model: 5,
+					},
+				),
+				named: await list(
+					{
+						enableAllProjectMcpServers: "example",
+						enabledMcpjsonServers: [5, "named"],
+					},
+				),
+				notAnObject: await list([]),
 			},
-		]);
+		).toStrictEqual(
+			{
+				all: [server("any", true), server("named", true)],
+				named: [server("any", false), server("named", true)],
+				notAnObject: [server("any", false), server("named", false)],
+			},
+		);
 	});
 
 	it("flags the servers the CLI's mcp-needs-auth-cache.json names, keying plugin servers by plugin name", async () =>

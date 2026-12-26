@@ -8,6 +8,7 @@ import {resolveProjectName} from "./memory.js";
 import {nonEmpty} from "./non-empty";
 import {readJson, warnOnce} from "./read-json";
 import {PluginInstallSchema} from "./schemas";
+import {readSettingsByKey} from "./settings-by-key";
 import {z} from "zod";
 
 export interface FileTreeNode
@@ -237,13 +238,6 @@ const PluginRegistrySchema = z.object(
 	},
 );
 
-/** Only the plugin switches of a settings file, so a problem elsewhere in the file turns no plugin off. */
-const EnabledPluginsSettingsSchema = z.object(
-	{
-		enabledPlugins: z.record(z.string(), z.unknown()).catch({}),
-	},
-);
-
 /** The plugin.json fields listPlugins shows; a field of the wrong type reads as absent. */
 const PluginJsonSchema = z.object(
 	{
@@ -288,11 +282,6 @@ export async function readPluginInstalls(claudeDir: string): Promise<Map<string,
 	return installs;
 }
 
-async function readEnabledPluginsSetting(path: string): Promise<Record<string, unknown>>
-{
-	return EnabledPluginsSettingsSchema.safeParse(await readJson(path)).data?.enabledPlugins ?? {};
-}
-
 /**
  * The installs Claude Code loads: those `enabledPlugins` sets to true. For a session in `cwd` that folder's
  * .claude/settings.local.json overrides its .claude/settings.json, which overrides the user's settings.json.
@@ -306,7 +295,7 @@ export async function readEnabledPluginInstalls(claudeDir: string, cwd?: string)
 			: [join(cwd, ".claude", "settings.json"), join(cwd, ".claude", "settings.local.json")]),
 	];
 	const enabled = new Map(
-		(await Promise.all(paths.map(readEnabledPluginsSetting))).flatMap((setting) => Object.entries(setting)),
+		(await Promise.all(paths.map(readSettingsByKey))).flatMap(({enabledPlugins}) => Object.entries(enabledPlugins)),
 	);
 	return new Map([...(await readPluginInstalls(claudeDir))].filter(([id]) => enabled.get(id) === true));
 }
