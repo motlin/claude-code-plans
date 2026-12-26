@@ -7,6 +7,9 @@ import {BashRenderer, MonitorRenderer} from "../src/components/tool-renderers/ba
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import type {FileStubOptions} from "./helpers/rendered-file-stub";
 
+const FAKE_GH = `ghp_${"A".repeat(36)}`;
+const MASKED_GH = `ghp_AAAA${"•".repeat(32)}`;
+
 /** The masked labelled region (upstream `X`): the 400px cap with its 10-spacing scroll fade. */
 const MASKED_CAP =
 	"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
@@ -383,8 +386,20 @@ describe("BashRenderer code card", () =>
 		);
 	});
 
-	it("draws each Monitor outcome as upstream `Py`'s output column: the error, a denial's reply, or a muted outcome row", () =>
+	it("draws each Monitor outcome as upstream `Py`'s output column: the error with its secrets cloaked, a denial's reply, or an outcome row", () =>
 	{
+		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				value:
+				{
+					writeText,
+				},
+				configurable: true,
+			},
+		);
 		const rejected =
 			"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 		const stoppedRunning = `${rejected.replace(/ STOP.*$/, "")} STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
@@ -412,11 +427,13 @@ describe("BashRenderer code card", () =>
 				className: child.className,
 				text: child.textContent,
 			}));
-			const copy = row?.querySelector("button[aria-label='Copy output']") !== null;
+			writeText.mockClear();
+			const copyOutput = row?.querySelector("button[aria-label='Copy output']");
+			if (copyOutput) fireEvent.click(copyOutput);
 			cleanup();
 			return {
 				rows,
-				copy,
+				copied: writeText.mock.calls.flat(),
 			};
 		};
 		expect(
@@ -429,7 +446,7 @@ describe("BashRenderer code card", () =>
 				),
 				failed: column(
 					{
-						result: "tail: log.txt: No such file",
+						result: `\u001b[31mtail: log.txt\u001b[0m: denied for ${FAKE_GH}`,
 						isError: true,
 					},
 				),
@@ -479,18 +496,18 @@ describe("BashRenderer code card", () =>
 				started:
 				{
 					rows: [],
-					copy: false,
+					copied: [],
 				},
 				failed:
 				{
 					rows: [
 						{
 							className:
-								"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-all text-danger",
-							text: "tail: log.txt: No such file",
+								"max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-words [font-variant-ligatures:none] text-danger",
+							text: `tail: log.txt: denied for Redacted GitHub token${MASKED_GH}`,
 						},
 					],
-					copy: true,
+					copied: [`tail: log.txt: denied for ${MASKED_GH}`],
 				},
 				denied:
 				{
@@ -501,47 +518,47 @@ describe("BashRenderer code card", () =>
 							text: "Denied: watch the other log",
 						},
 					],
-					copy: true,
+					copied: ["watch the other log"],
 				},
 				rejected:
 				{
 					rows: [
 						{
-							className: "font-sans text-body text-muted-as-secondary",
+							className: "font-sans text-body text-secondary",
 							text: "Denied",
 						},
 					],
-					copy: false,
+					copied: [],
 				},
 				stoppedRunning:
 				{
 					rows: [
 						{
-							className: "font-sans text-body text-muted-as-secondary",
+							className: "font-sans text-body text-secondary",
 							text: "Stopped while running. Some or all of it may have taken effect.",
 						},
 					],
-					copy: false,
+					copied: [],
 				},
 				neverBegan:
 				{
 					rows: [
 						{
-							className: "font-sans text-body text-muted-as-secondary",
+							className: "font-sans text-body text-secondary",
 							text: "Stopped before it started",
 						},
 					],
-					copy: false,
+					copied: [],
 				},
 				interrupted:
 				{
 					rows: [
 						{
-							className: "font-sans text-body text-muted-as-secondary",
+							className: "font-sans text-body text-secondary",
 							text: "Stopped",
 						},
 					],
-					copy: false,
+					copied: [],
 				},
 			},
 		);
@@ -576,7 +593,7 @@ describe("BashRenderer code card", () =>
 						description: "ladder edits",
 					},
 					param: "",
-					result: "connection refused",
+					result: `\u001b[31mconnection refused\u001b[0m for ${FAKE_GH}`,
 					isError: true,
 					sourceUuid: "uuid-3",
 				}}
@@ -612,15 +629,15 @@ describe("BashRenderer code card", () =>
 				parts: [
 					[
 						"SPAN",
-						"text-code text-secondary whitespace-pre-wrap break-all select-text",
+						"text-code text-secondary whitespace-pre-wrap break-all select-text [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
 						"ws://127.0.0.1:3100/api/v1/events",
 					],
-					["DIV", "contents", "connection refused"],
+					["DIV", "contents", `connection refused for Redacted GitHub token${MASKED_GH}`],
 				],
-				error: "max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-all text-danger",
+				error: "max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 whitespace-pre-wrap break-words [font-variant-ligatures:none] text-danger",
 				tile: false,
 				copyBesideColumn: true,
-				writes: [["ws://127.0.0.1:3100/api/v1/events\n\nconnection refused"]],
+				writes: [[`ws://127.0.0.1:3100/api/v1/events\n\nconnection refused for ${MASKED_GH}`]],
 			},
 		);
 	});

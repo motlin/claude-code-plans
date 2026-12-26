@@ -9,7 +9,6 @@ import {commandNeedsFrame} from "../../lib/code-tile";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
 import
 {
-	AnsiText,
 	CloakedAnsiText,
 	PolicyDenialReason,
 	SecretRevealButton,
@@ -143,7 +142,7 @@ export function BashRenderer({toolCall, nested = false}: ToolRendererProps)
 	return <CommandToolBody toolCall={toolCall} nested={nested} />;
 }
 
-/** Upstream `py`'s outcomes: what a refused or cut-short call's muted row says. */
+/** Upstream `py`'s outcomes: what a refused or cut-short call's outcome row says. */
 const OUTCOME_LABEL =
 {
 	denied: "Denied",
@@ -231,12 +230,16 @@ function MonitorBody({
 		toolCall.isError === true && outcome === undefined && !blocked && reply === undefined
 			? nonEmpty(toolCall.result)
 			: undefined;
-	// Upstream's copied output: the error, else the reply, else the policy reason.
-	const outputCopyText = error ?? reply ?? (blocked ? toolCall.blockedReason : undefined);
+	// Upstream's copied output: the error, else the reply, else the policy reason, without ANSI codes or secrets.
+	const output = error ?? reply ?? (blocked ? toolCall.blockedReason : undefined);
+	const outputCopyText = output === undefined ? undefined : stripAnsi(maskSecrets(output));
 
 	const view =
 		command === undefined ? (
-			<span dir="ltr" className="text-code text-secondary whitespace-pre-wrap break-all select-text">
+			<span
+				dir="ltr"
+				className="text-code text-secondary whitespace-pre-wrap break-all select-text [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]"
+			>
 				{"url" in source && source.url}
 			</span>
 		) : (
@@ -265,10 +268,10 @@ function MonitorBody({
 						dir="ltr"
 						{...TOOL_OUTPUT_REGION}
 						{...outputScroll}
-						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all text-danger`}
+						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-danger`}
 						style={TOOL_OUTPUT_MASK}
 					>
-						<AnsiText content={error} />
+						<CloakedAnsiText content={error} />
 					</div>
 				)}
 				{reply !== undefined && (
@@ -288,7 +291,7 @@ function MonitorBody({
 					</div>
 				)}
 				{outcome !== undefined && (
-					<div data-find-omitted="" className="font-sans text-body text-muted-as-secondary">
+					<div data-find-omitted="" className="font-sans text-body text-secondary">
 						{OUTCOME_LABEL[outcome]}
 					</div>
 				)}
