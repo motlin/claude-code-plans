@@ -19,7 +19,6 @@ import {DIFFS_HOST_CLASS, INLINE_DIFFS_STYLE_OVERRIDES, diffsInjectedCss} from "
 import {useSettings} from "../settings-context";
 import {useResolvedTheme} from "../theme-context";
 import {type PureSide, PureSideFile} from "./pure-side-diff";
-import {LabelledSection} from "./tool-output-section";
 import {TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 
@@ -213,7 +212,7 @@ function TooLargeDiff({path, removed, added}: {path: string; removed: string; ad
 	);
 }
 
-/** One side of a too-large edit, scrolling on its own under upstream's `ay` clamp. */
+/** One side of a too-large edit, scrolling on its own under upstream's `ay` clamp; its label is only for screen readers. */
 function TooLargeSide({
 	label,
 	slot,
@@ -230,11 +229,9 @@ function TooLargeSide({
 {
 	const scroll = useToolOutputScroll(slot);
 	return (
-		<LabelledSection label={label}>
-			<div {...TOOL_OUTPUT_REGION} {...scroll} aria-label={label} className="max-h-[200px] overflow-y-auto">
-				<ReservedPureSideFile path={path} content={content} side={side} excerpt={false} />
-			</div>
-		</LabelledSection>
+		<div {...TOOL_OUTPUT_REGION} {...scroll} aria-label={label} className="max-h-[200px] overflow-y-auto">
+			<ReservedPureSideFile path={path} content={content} side={side} excerpt={false} />
+		</div>
 	);
 }
 

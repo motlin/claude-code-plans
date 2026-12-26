@@ -654,18 +654,21 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 		await waitFor(() =>
 		{
 			const note = container.querySelector("p[data-find-omitted]");
+			if (!note?.parentElement) throw new Error("no note yet");
+			const [first, ...regions] = [...note.parentElement.children] as HTMLElement[];
 			expect(
 				{
+					noteIsFirst: first === note,
 					note:
 					{
-						className: note?.className,
-						text: note?.textContent,
+						className: note.className,
+						text: note.textContent,
 					},
-					sections: [...container.querySelectorAll<HTMLElement>("[role=group] [role=group]")].map((region) =>
+					regions: regions.map((region) =>
 					{
 						const {lines: drawn, diff, sign, excerpt, minHeight} = pureSideMarkup(region);
 						return {
-							visibleLabel: region.previousElementSibling?.textContent,
+							role: region.getAttribute("role"),
 							label: region.getAttribute("aria-label"),
 							tabIndex: region.tabIndex,
 							className: region.className,
@@ -680,14 +683,15 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 				},
 			).toStrictEqual(
 				{
+					noteIsFirst: true,
 					note:
 					{
 						className: "px-md py-xs font-sans text-caption text-secondary",
 						text: "Too many changes to show as a diff. Showing the removed and added text separately.",
 					},
-					sections: [
+					regions: [
 						{
-							visibleLabel: "Removed text",
+							role: "group",
 							label: "Removed text",
 							tabIndex: 0,
 							className: "max-h-[200px] overflow-y-auto",
@@ -698,7 +702,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 							minHeight: "400px",
 						},
 						{
-							visibleLabel: "Added text",
+							role: "group",
 							label: "Added text",
 							tabIndex: 0,
 							className: "max-h-[200px] overflow-y-auto",
