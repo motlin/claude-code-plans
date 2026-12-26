@@ -44,6 +44,7 @@ import
 	colorChips as colorChipsExtension,
 	type CommentCard,
 	commentCards,
+	commentRangeExtension,
 	type CommentSlot,
 	findExtension,
 	type FindHighlight,
@@ -54,6 +55,8 @@ import
 	hoveredLineAt,
 	indentGuides as indentGuidesExtension,
 	jumpRangeExtension,
+	type LineRange,
+	setCommentRange,
 	setCommentSlots,
 	setFindHighlight,
 	setJumpRange,
@@ -64,6 +67,14 @@ import
 } from "./source-editor-extensions";
 
 export type {FindHighlight} from "./source-editor-extensions";
+
+/** Whole lines, one-based, with their text joined with LF. */
+export interface LineSpan
+{
+	start: number;
+	end: number;
+	text: string;
+}
 
 export interface SourceEditorHandle
 {
@@ -85,12 +96,11 @@ export interface SourceEditorHandle
 	/** The main selection when it stays within one line, or null for a caret. */
 	selectionInLine(): LineSelection | null;
 	/** The whole lines the main selection touches, joined with LF, or null for a caret. */
-	selectedLines():
-	{
-		start: number;
-		end: number;
-		text: string;
-	} | null;
+	selectedLines(): LineSpan | null;
+	/** The lines {@link addComment} comments on: the selected lines, or the caret's. */
+	commentLines(): LineSpan | null;
+	/** Comment on {@link commentLines} through `onAddComment`, and collapse the selection. */
+	addComment(): void;
 }
 
 export interface SourceEditorProps
@@ -129,6 +139,8 @@ export interface SourceEditorProps
 	/** Select and centre this line, painting `line..endLine` as the jump range, whenever they change. */
 	line?: number | undefined;
 	endLine?: number | undefined;
+	/** A new value jumps to `line` again. */
+	scrollNonce?: number | undefined;
 	/** Follow `#L<n>[-L<m>]` in the page URL. */
 	hashNavigation?: boolean;
 	/** Ctrl-G; upstream opens the go to line bar. */
@@ -140,6 +152,8 @@ export interface SourceEditorProps
 	/** Line comments, each drawn by `renderComment` in a card under its line. */
 	comments?: readonly CommentSlot[] | undefined;
 	renderComment?: ((id: string) => ReactNode) | undefined;
+	/** Lines to paint for the active multi-line comment. */
+	commentRange?: LineRange | null | undefined;
 	/** Comment on lines `startLine..endLine`, holding `text`. Enables the hovered line's gutter "+". */
 	onAddComment?: ((startLine: number, endLine: number, text: string) => void) | undefined;
 	className?: string;
@@ -261,6 +275,18 @@ function caretOf(state: EditorState): [number, number]
 	return [state.doc.lineAt(state.selection.main.head).number, state.doc.lines];
 }
 
+/** The whole lines the main selection or caret touches. */
+function mainLines({doc, selection: {main}}: EditorState): LineSpan
+{
+	const first = doc.lineAt(main.from);
+	const last = doc.lineAt(main.to);
+	return {
+		start: first.number,
+		end: last.number,
+		text: doc.sliceString(first.from, last.to, "\n"),
+	};
+}
+
 const NO_COMMENTS: readonly CommentSlot[] = [];
 
 /** Keeps the editor's own context menu and touch handling out of the comment cards. */
@@ -290,10 +316,12 @@ export function SourceEditor(props: SourceEditorProps)
 		language,
 		line,
 		endLine,
+		scrollNonce,
 		hashNavigation = false,
 		findHighlight,
 		comments = NO_COMMENTS,
 		renderComment,
+		commentRange,
 		onAddComment,
 		ariaLabel = "File contents",
 		className,
@@ -493,6 +521,7 @@ export function SourceEditor(props: SourceEditorProps)
 							shikiExtension,
 							compartments.palette.of([]),
 							jumpRangeExtension,
+							commentRangeExtension,
 							findExtension,
 							commentCards((event, card) =>
 							{
@@ -565,6 +594,23 @@ export function SourceEditor(props: SourceEditorProps)
 			latest.current.onChange?.(false);
 		};
 	}, [compartments, initial, isDirty, textOf]);
+
+	const commentOn = useCallback((view: EditorView, {start, end, text}: LineSpan) =>
+	{
+		const {selection} = view.state;
+		latest.current.onAddComment?.(start, end, text);
+		if (selection.ranges.some((range) => !range.empty))
+		{
+			view.dispatch(
+				{
+					selection:
+					{
+						anchor: selection.main.head,
+					},
+				},
+			);
+		}
+	}, []);
 
 	useImperativeHandle(
 		ref,
@@ -644,17 +690,16 @@ export function SourceEditor(props: SourceEditorProps)
 			selectedLines: () =>
 			{
 				const state = viewRef.current?.state;
-				if (!state || state.selection.main.empty) return null;
-				const first = state.doc.lineAt(state.selection.main.from);
-				const last = state.doc.lineAt(state.selection.main.to);
-				return {
-					start: first.number,
-					end: last.number,
-					text: state.doc.sliceString(first.from, last.to, "\n"),
-				};
+				return !state || state.selection.main.empty ? null : mainLines(state);
+			},
+			commentLines: () => (viewRef.current ? mainLines(viewRef.current.state) : null),
+			addComment: () =>
+			{
+				const view = viewRef.current;
+				if (view) commentOn(view, mainLines(view.state));
 			},
 		}),
-		[isDirty, replaceFromDisk, textOf],
+		[commentOn, isDirty, replaceFromDisk, textOf],
 	);
 
 	// Upstream `Zr`: new disk contents replace a clean document and leave a dirty draft alone. The editor's own
@@ -772,7 +817,7 @@ export function SourceEditor(props: SourceEditorProps)
 					endLine: endLine ?? line,
 				},
 			);
-	}, [jumpTo, line, endLine]);
+	}, [jumpTo, line, endLine, scrollNonce]);
 
 	useEffect(() =>
 	{
@@ -782,6 +827,25 @@ export function SourceEditor(props: SourceEditorProps)
 			},
 		);
 	}, [comments]);
+
+	const commentRangeLine = commentRange?.line;
+	const commentRangeEndLine = commentRange?.endLine;
+	useEffect(() =>
+	{
+		viewRef.current?.dispatch(
+			{
+				effects: setCommentRange.of(
+					commentRangeLine === undefined || commentRangeEndLine === undefined
+						? null
+						:
+							{
+								line: commentRangeLine,
+								endLine: commentRangeEndLine,
+							},
+				),
+			},
+		);
+	}, [commentRangeLine, commentRangeEndLine]);
 
 	const findMatcher = findHighlight?.matcher;
 	const findActive = findHighlight?.active;
@@ -881,21 +945,17 @@ export function SourceEditor(props: SourceEditorProps)
 	{
 		const view = viewRef.current;
 		if (!view) return;
-		const {doc, selection} = view.state;
+		const {doc} = view.state;
 		// The document may have shrunk under a resting pointer.
 		const {number, text} = doc.line(Math.min(hovered, doc.lines));
-		onAddComment?.(number, number, text);
-		if (selection.ranges.some((range) => !range.empty))
-		{
-			view.dispatch(
-				{
-					selection:
-					{
-						anchor: selection.main.head,
-					},
-				},
-			);
-		}
+		commentOn(
+			view,
+			{
+				start: number,
+				end: number,
+				text,
+			},
+		);
 	};
 
 	return (

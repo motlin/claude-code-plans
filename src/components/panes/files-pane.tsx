@@ -11,6 +11,7 @@ import
 	useEffectEvent,
 	useLayoutEffect,
 	useMemo,
+	useReducer,
 	useRef,
 	useState,
 } from "react";
@@ -949,6 +950,21 @@ function relativeToCwd(cwd: string | undefined, path: string): string | null
 	return label === path ? null : label;
 }
 
+interface LineTarget extends FileRef
+{
+	findQuery?: string;
+	/** Counts the requests, so that asking for the same line again jumps to it again. */
+	scrollNonce: number;
+}
+
+function nextLineTarget(previous: LineTarget | null, target: Omit<LineTarget, "scrollNonce">): LineTarget
+{
+	return {
+		...target,
+		scrollNonce: (previous?.scrollNonce ?? 0) + 1,
+	};
+}
+
 interface FilesPaneViewProps
 {
 	chrome: PaneChrome;
@@ -1031,13 +1047,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 			return relPath === null ? [] : [relPath];
 		}),
 	);
-	const [lineTarget, setLineTarget] = useState<
-		| (FileRef &
-		  {
-				findQuery?: string;
-		  })
-		| null
-	>(null);
+	const [lineTarget, setLineTarget] = useReducer(nextLineTarget, null);
 	const treeOnRight = useFileColumnOnRight();
 	const [shownPath, setShownPath] = useState(openPath);
 	const [shownRestored, setShownRestored] = useState(tabsRestored);
@@ -1548,6 +1558,7 @@ export function FilesPaneView({chrome, sessionId, cwd, sessionFiles, unscannedRe
 								cwd={cwd}
 								line={target?.line}
 								endLine={target?.endLine}
+								scrollNonce={target?.scrollNonce}
 								findQuery={target?.findQuery}
 								headerSlots={
 								{

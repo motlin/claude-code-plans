@@ -40,10 +40,12 @@ import {SavedDraftPill} from "./saved-draft-pill";
 import
 {
 	diffCommentWhere,
+	highlightDiffComment,
 	type QueuedDiffComment,
 	removeQueuedDiffComment,
 	revealDiffComment,
 } from "../lib/diff-comments";
+import {requestFileOpen} from "../lib/file-open-requests";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {TEXT_PREVIEW_LIMIT} from "../lib/text-preview";
 import {isTextPreviewable} from "../lib/text-preview-extensions";
@@ -518,15 +520,38 @@ function Tile({
 }
 
 /**
- * A queued Changes pane comment as upstream's tray Comment tile (`Ha`): its text over a "Comment" badge
- * hinted with where it is, a CardLink that reveals it in the Changes pane, never restored, so it always enters and scrolls in.
+ * A queued line comment as upstream's tray Comment tile (`Ha`): its text over a "Comment" badge
+ * hinted with where it is, a CardLink that reveals it in the Changes or Files pane, never restored, so it always enters and scrolls in.
  */
-function CommentChip({sessionId, comment}: {sessionId: string; comment: QueuedDiffComment})
+function CommentChip({
+	sessionId,
+	comment,
+	cwd,
+}: {
+	sessionId: string;
+	comment: QueuedDiffComment;
+	cwd: string | undefined;
+})
 {
 	const host = useOptionalPaneHost();
-	// Upstream `d_` (onClickAnnotation): open the Changes pane, scroll to the comment and highlight it.
+	// Upstream `d_` (onClickAnnotation): open the comment's pane, scroll to the comment and highlight it.
 	const open = () =>
 	{
+		if (comment.source === "file")
+		{
+			const path = absoluteMentionPath(comment.path, cwd);
+			if (path === null) return;
+			requestFileOpen(
+				sessionId,
+				{
+					path,
+					line: comment.endLine ?? comment.line,
+				},
+			);
+			host?.openPane("files");
+			highlightDiffComment(sessionId, comment.id);
+			return;
+		}
 		host?.openPane(comment.tileId ?? "changes");
 		revealDiffComment(sessionId, comment);
 	};
@@ -1256,7 +1281,7 @@ export function AttachedContextChips({
 							);
 						})}
 						{comments.map((comment) => (
-							<CommentChip key={comment.id} sessionId={sessionId} comment={comment} />
+							<CommentChip key={comment.id} sessionId={sessionId} comment={comment} cwd={cwd} />
 						))}
 						{hasPills ? (
 							<li className="contents *:shrink-0">

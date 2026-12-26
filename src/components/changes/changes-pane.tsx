@@ -2326,7 +2326,9 @@ export function ChangesPaneView({
 														{
 															clearDiffCommentHighlight(
 																sessionId,
-																commentPath(file.path),
+																{
+																	path: commentPath(file.path),
+																},
 															);
 														}
 											}

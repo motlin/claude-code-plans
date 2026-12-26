@@ -849,6 +849,27 @@ describe("SourceEditor line targeting", () =>
 		);
 	});
 
+	it("jumps to the same line again when scrollNonce changes", () =>
+	{
+		const {container, rerender} = render(<SourceEditor value={FIVE} readOnly line={3} scrollNonce={1} />);
+		const head = () => viewOf(container).state.selection.main.head;
+		act(() =>
+		{
+			viewOf(container).dispatch(
+				{
+					selection:
+					{
+						anchor: 0,
+					},
+				},
+			);
+		});
+		rerender(<SourceEditor value={FIVE} readOnly line={3} scrollNonce={1} />);
+		const same = head();
+		rerender(<SourceEditor value={FIVE} readOnly line={3} scrollNonce={2} />);
+		expect([same, head()]).toStrictEqual([0, 8]);
+	});
+
 	it("follows #L hashes when hashNavigation is on", () =>
 	{
 		const {container} = render(<SourceEditor value={FIVE} readOnly hashNavigation />);
@@ -1311,6 +1332,52 @@ describe("SourceEditor comments", () =>
 					["line", "three"],
 					["line", "four"],
 				],
+			},
+		);
+	});
+
+	it("paints the comment range while nothing is selected", () =>
+	{
+		const range =
+		{
+			line: 2,
+			endLine: 3,
+		};
+		const {container, rerender} = render(<SourceEditor value={value} commentRange={range} />);
+		const flags = () => lineFlags(container, "cm-epitaxyJumpRange");
+		const select = (head: number) =>
+		{
+			act(() =>
+			{
+				viewOf(container).dispatch(
+					{
+						selection:
+						{
+							anchor: 0,
+							head,
+						},
+					},
+				);
+			});
+			return flags();
+		};
+		const painted = flags();
+		const selected = select(2);
+		const collapsed = select(0);
+		rerender(<SourceEditor value={value} commentRange={null} />);
+		expect(
+			{
+				painted,
+				selected,
+				collapsed,
+				cleared: flags(),
+			},
+		).toStrictEqual(
+			{
+				painted: [false, true, true],
+				selected: [false, false, false],
+				collapsed: [false, true, true],
+				cleared: [false, false, false],
 			},
 		);
 	});

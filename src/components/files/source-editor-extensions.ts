@@ -358,32 +358,47 @@ const jumpLine = Decoration.line(
 	},
 );
 
-const jumpField = StateField.define<DecorationSet>(
+function updateLineRange(ranges: DecorationSet, tr: Transaction, setRange: typeof setJumpRange): DecorationSet
+{
+	for (const effect of tr.effects)
+	{
+		if (!effect.is(setRange)) continue;
+		if (effect.value === null) return Decoration.none;
+		const {doc} = tr.state;
+		const builder = new RangeSetBuilder<Decoration>();
+		const last = Math.min(effect.value.endLine, doc.lines);
+		for (let number = effect.value.line; number <= last; number += 1)
+		{
+			const from = doc.line(number).from;
+			builder.add(from, from, jumpLine);
+		}
+		return builder.finish();
+	}
+	return tr.docChanged ? ranges.map(tr.changes) : ranges;
+}
+
+export const jumpRangeExtension: Extension = StateField.define<DecorationSet>(
 	{
 		create: () => Decoration.none,
-		update: (ranges, tr) =>
-		{
-			for (const effect of tr.effects)
-			{
-				if (!effect.is(setJumpRange)) continue;
-				if (effect.value === null) return Decoration.none;
-				const {doc} = tr.state;
-				const builder = new RangeSetBuilder<Decoration>();
-				const last = Math.min(effect.value.endLine, doc.lines);
-				for (let number = effect.value.line; number <= last; number += 1)
-				{
-					const from = doc.line(number).from;
-					builder.add(from, from, jumpLine);
-				}
-				return builder.finish();
-			}
-			return tr.docChanged ? ranges.map(tr.changes) : ranges;
-		},
+		update: (ranges, tr) => updateLineRange(ranges, tr, setJumpRange),
 		provide: (field) => EditorView.decorations.from(field),
 	},
 );
 
-export const jumpRangeExtension: Extension = jumpField;
+/** The active multi-line comment's lines, painted like a jump range (upstream `Dd`). */
+export const setCommentRange = StateEffect.define<LineRange | null>();
+
+/** Hidden while anything is selected, whose own background would be hard to tell apart. */
+export const commentRangeExtension: Extension = StateField.define<DecorationSet>(
+	{
+		create: () => Decoration.none,
+		update: (ranges, tr) => updateLineRange(ranges, tr, setCommentRange),
+		provide: (field) =>
+			EditorView.decorations.compute([field, "selection"], (state) =>
+				state.selection.ranges.some((range) => !range.empty) ? Decoration.none : state.field(field),
+			),
+	},
+);
 
 /* ---------- Find in file ---------- */
 

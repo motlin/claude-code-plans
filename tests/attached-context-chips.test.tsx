@@ -5,10 +5,12 @@ import {readFileSync} from "node:fs";
 import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {AttachedContextChips} from "../src/components/attached-context-chips";
+import {type PaneHostApi, PaneHostContext} from "../src/components/panes/pane-host-context";
 import {ToastProvider} from "../src/components/toast";
 import
 {
 	attachContext,
+	composePrompt,
 	type ContextChip,
 	getContextChips,
 	hydrateStagedChips,
@@ -19,13 +21,19 @@ import
 } from "../src/lib/context-attach";
 import
 {
+	clearDiffCommentHighlight,
 	clearDiffComments,
+	getDiffCommentEditing,
 	getDiffComments,
 	openDiffCommentDraft,
 	type QueuedDiffComment,
 	saveDiffComment,
+	takeQueuedDiffComments,
 	useDiffComments,
 } from "../src/lib/diff-comments";
+import {diffScrollTarget} from "../src/lib/diff-scroll-target";
+import {takePendingFileOpen} from "../src/lib/file-open-requests";
+import type {PaneId} from "../src/lib/pane-layout";
 import {ruleStart} from "./css-rule";
 import {compileAll} from "./helpers/tailwind-design-system";
 
@@ -2249,6 +2257,84 @@ describe("AttachedContextChips queued comment tiles", () =>
 				queued: ["Restore it"],
 				focused: true,
 				names: ["Comment on demo.ts:5-7 (before changes)"],
+			},
+		);
+	});
+
+	it("opens a Files pane comment's file at its line, and sends it with the diff comments", () =>
+	{
+		queue(
+			{
+				path: "src/demo.ts",
+				source: "file",
+				side: "additions",
+				line: 3,
+				endLine: 4,
+				snippet: "const three = 3;\nconst four = 4;",
+				lang: "typescript",
+			},
+			"Merge these",
+		);
+		const openPane = vi.fn<(kind: PaneId) => void>();
+		const host: PaneHostApi =
+		{
+			layout: {} as PaneHostApi["layout"],
+			openKinds: [],
+			isOpen: () => false,
+			openPane,
+			closePane: () =>
+			{
+			},
+			togglePane: () =>
+			{
+			},
+		};
+		const {queued} = getDiffComments(SESSION);
+		const {container} = render(
+			<PaneHostContext value={host}>
+				<AttachedContextChips sessionId={SESSION} context={[]} comments={queued} cwd="/w" />
+			</PaneHostContext>,
+		);
+		fireEvent.click(container.querySelectorAll("[data-cds=CardLink]")[2]!);
+		const highlight = () => getDiffCommentEditing(SESSION).highlightId;
+		const highlighted = highlight();
+		// A press in the same file's diff.
+		clearDiffCommentHighlight(
+			SESSION,
+			{
+				path: "src/demo.ts",
+			},
+		);
+		const afterDiffPress = highlight();
+		clearDiffCommentHighlight(
+			SESSION,
+			{
+				path: "src/demo.ts",
+				source: "file",
+			},
+		);
+		expect(
+			{
+				opened: openPane.mock.calls,
+				file: takePendingFileOpen(SESSION),
+				diffTarget: diffScrollTarget(SESSION),
+				highlights: [highlighted, afterDiffPress, highlight()],
+				prompt: composePrompt("Go", [], takeQueuedDiffComments(SESSION)),
+			},
+		).toStrictEqual(
+			{
+				opened: [["files"]],
+				file:
+				{
+					path: "/w/src/demo.ts",
+					line: 4,
+				},
+				diffTarget: undefined,
+				highlights: [queued[2]!.id, queued[2]!.id, null],
+				prompt:
+					"In `src/demo.ts` at line 3:\nRename this constant\n\n" +
+					"In `src/demo.ts` at lines 3-4:\n```typescript\nconst three = 3;\nconst four = 4;\n```\nMerge these\n\n" +
+					"In `src/demo.ts` at lines 5-7 (before changes):\nRestore it\n\n\nGo",
 			},
 		);
 	});

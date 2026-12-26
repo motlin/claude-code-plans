@@ -45,8 +45,9 @@ import {useMarkdownEdit} from "./markdown-edit";
 import {SaveErrorBanner} from "./save-error-banner";
 import {GoToLineBar} from "./go-to-line-bar";
 import {LazySourceEditor} from "./lazy-source-editor";
+import {useFileComments} from "./use-file-comments";
 import {useFindInFile} from "./use-find-in-file";
-import type {SourceEditorHandle} from "./source-editor";
+import type {LineSpan, SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
 import {cdsButtonClass} from "../ui/cds-button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
@@ -93,11 +94,13 @@ export interface FileViewProps
 	cwd?: string | undefined;
 	line?: number | undefined;
 	endLine?: number | undefined;
+	/** A new value jumps to `line` again. */
+	scrollNonce?: number | undefined;
 	/** The content search query that opened the file, handed to find in file. */
 	findQuery?: string | undefined;
 	/** Follow `#L<n>` in the page URL; only the full-page `/file/$` route owns the hash. */
 	hashNavigation?: boolean;
-	/** The session whose working directory the header path's folder popovers list. */
+	/** The session whose working directory the header path's folder popovers list, and which line comments go to. */
 	sessionId?: string | undefined;
 	/** Opens another file, such as a sibling `.md` link in rendered markdown; `pin` keeps its tab. */
 	onOpenFile?: BreadcrumbFolder["onOpenFile"] | undefined;
@@ -345,6 +348,11 @@ function selectionAttachment(
 	};
 }
 
+function addCommentLabel({start, end}: LineSpan): string
+{
+	return start === end ? `Add comment on line ${start}` : `Add comment on lines ${start}–${end}`;
+}
+
 function errorTitle(error: unknown): string
 {
 	if (error instanceof ApiResponseError && error.status === 404) return "Couldn’t find this file";
@@ -363,6 +371,7 @@ export function FileView({
 	cwd,
 	line,
 	endLine,
+	scrollNonce,
 	findQuery,
 	hashNavigation = false,
 	sessionId,
@@ -390,7 +399,11 @@ export function FileView({
 	const viewerRef = hostViewerRef ?? ownViewerRef;
 	const editorRef = useRef<SourceEditorHandle>(null);
 	const [menuSelection, setMenuSelection] = useState<ContextAttachment | null>(null);
-	const [menuEditorText, setMenuEditorText] = useState<string | null>(null);
+	const [menuEditor, setMenuEditor] = useState<
+	{
+		selectedText: string;
+		commentLines: LineSpan | null;
+	} | null>(null);
 	const [goToLine, setGoToLine] = useState<
 	{
 		focusRequest: number;
@@ -438,6 +451,14 @@ export function FileView({
 	const sourceMode = edit.editor === null && content !== undefined && content !== "" && (!markdown || showSource);
 	// detectLanguage leaves markdown out for diffs; source mode still highlights it like upstream.
 	const language = fileViewerLanguage(path) ?? (markdown ? "markdown" : null);
+	const comments = useFileComments(sessionId, mentionPath(path, cwd), language);
+	// A comment tile reveals its card, which only the source view shows.
+	const [wasRevealed, setWasRevealed] = useState(false);
+	if (comments.revealed !== wasRevealed)
+	{
+		setWasRevealed(comments.revealed);
+		if (comments.revealed) setShowSource(true);
+	}
 	// Colours and matches are placed by column in the editor, whose document has no byte order mark.
 	const sourceText = content === undefined ? undefined : splitByteOrderMark(content).body;
 	const tokens = useHighlightedLines(sourceMode && sourceText !== undefined ? sourceText : "", language);
@@ -471,17 +492,28 @@ export function FileView({
 	};
 
 	const editorMenu = (): SourceEditorMenuActions | undefined =>
-		menuEditorText === null
+		menuEditor === null
 			? undefined
 			:
 				{
-					selectedText: menuEditorText,
+					selectedText: menuEditor.selectedText,
 					onSelectAll: () =>
 					{
 						editorRef.current?.selectAll();
 						editorRef.current?.focus();
 					},
 					onGoToLine: openGoToLine,
+					comment:
+						comments.addComment === undefined || menuEditor.commentLines === null
+							? undefined
+							:
+								{
+									label: addCommentLabel(menuEditor.commentLines),
+									onAdd: () =>
+									{
+										editorRef.current?.addComment();
+									},
+								},
 				};
 
 	// A viewer kept mounted behind another side panel tab leaves the shortcut to the shown pane.
@@ -635,6 +667,11 @@ export function FileView({
 						language={language}
 						line={line}
 						endLine={endLine}
+						scrollNonce={scrollNonce}
+						comments={comments.slots}
+						renderComment={comments.renderComment}
+						commentRange={comments.activeRange}
+						onAddComment={comments.addComment}
 						hashNavigation={hashNavigation}
 						findHighlight={find.findHighlight}
 						onGoToLine={openGoToLine}
@@ -789,10 +826,19 @@ export function FileView({
 									"data-find-query": findQuery,
 								})}
 						className={`min-h-0 flex-1 outline-none select-text ${sourceMode ? "flex flex-col" : `overflow-auto ${BOX_ROOM_SCROLL_CLASS}`}`}
+						onPointerDownCapture={comments.clearHighlight}
 						onContextMenu={() =>
 						{
 							const editor = editorRef.current;
-							setMenuEditorText(editor === null ? null : editor.selectedText());
+							setMenuEditor(
+								editor === null
+									? null
+									:
+										{
+											selectedText: editor.selectedText(),
+											commentLines: editor.commentLines(),
+										},
+							);
 							setMenuSelection(selectionAttachment(viewerRef.current, path, cwd, content, editor));
 						}}
 					>

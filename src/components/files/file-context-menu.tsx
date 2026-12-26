@@ -1,4 +1,5 @@
 import {useQuery, useQueryClient} from "@tanstack/react-query";
+import type {ReactNode} from "react";
 
 import {fileContentUrl, fileViewQueryOptions} from "../../lib/api/file";
 import type {AttachContextHandler, ContextAttachment} from "../../lib/context-attach";
@@ -29,12 +30,22 @@ interface SharedItemsProps
 	onAttachContext: AttachContextHandler | undefined;
 	/** Show ⇧⌘L beside "Attach as context", where the shortcut applies. */
 	attachShortcut?: string | undefined;
+	/** Rows after "Attach as context". */
+	children?: ReactNode;
 	/** Offer Absolute path under Copy ▸; file tabs, like claude.ai/code, don't. */
 	absolutePath?: boolean;
 }
 
-/** Attach as context · Copy ▸ {Absolute path?, Relative path, Filename}. */
-function SharedItems({path, cwd, attachment, onAttachContext, attachShortcut, absolutePath = true}: SharedItemsProps)
+/** Attach as context · {children} · Copy ▸ {Absolute path?, Relative path, Filename}. */
+function SharedItems({
+	path,
+	cwd,
+	attachment,
+	onAttachContext,
+	attachShortcut,
+	children,
+	absolutePath = true,
+}: SharedItemsProps)
 {
 	const attachable = attachment.kind !== "file" || (attachment.path !== undefined && canMentionPath(attachment.path));
 	return (
@@ -55,6 +66,7 @@ function SharedItems({path, cwd, attachment, onAttachContext, attachShortcut, ab
 					Attach as context
 				</MenuItem>
 			)}
+			{children}
 			<CopySubmenu path={path} cwd={cwd} absolutePath={absolutePath} />
 		</>
 	);
@@ -251,6 +263,14 @@ export interface SourceEditorMenuActions
 	selectedText: string;
 	onSelectAll: () => void;
 	onGoToLine: () => void;
+	/** "Add comment" on these lines; absent where the file takes no comments. */
+	comment?:
+		|
+		  {
+				label: string;
+				onAdd: () => void;
+		  }
+		| undefined;
 }
 
 /** Upstream `Md`'s editor rows, each in its own group: Copy ⌘C · Select all ⌘A · Go to line ⌃G. */
@@ -316,7 +336,13 @@ export function ViewerMenuItems({
 				attachment={attachment}
 				onAttachContext={onAttachContext}
 				attachShortcut={attachShortcut}
-			/>
+			>
+				{editor?.comment !== undefined && (
+					<MenuItem aria-label={editor.comment.label} onSelect={editor.comment.onAdd}>
+						Add comment
+					</MenuItem>
+				)}
+			</SharedItems>
 			{editor !== undefined && <SourceEditorItems {...editor} />}
 			<CopyContentsItem content={content} />
 			<DownloadItem path={path} />

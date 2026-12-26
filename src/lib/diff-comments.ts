@@ -314,6 +314,12 @@ export function isInDiffOf(comment: DiffCommentTarget, path: string): boolean
 	return comment.path === path && comment.source !== "file";
 }
 
+/** Whether a comment belongs in `path`'s Files pane source view. */
+export function isInSourceViewOf(comment: DiffCommentTarget, path: string): boolean
+{
+	return comment.path === path && comment.source === "file";
+}
+
 export function getDiffComments(sessionId: string): DiffComments
 {
 	hydrate();
@@ -468,9 +474,19 @@ export function activateDiffComment(sessionId: string, id: string): void
 	}));
 }
 
+/** Upstream `setActive({highlightOnly})`: highlights a saved comment's card without opening it for editing. */
+export function highlightDiffComment(sessionId: string, id: string): void
+{
+	updateEditing(sessionId, (state) => (
+	{
+		...state,
+		highlightId: id,
+	}));
+}
+
 /**
- * Upstream `onClickAnnotation`'s store half: scrolls the Changes pane to a queued comment's last line
- * (`scrollToAnnotation`) and highlights its card without opening it for editing (`setActive({highlightOnly})`).
+ * Upstream `onClickAnnotation`'s store half for a diff comment: scrolls the Changes pane to its last line
+ * (`scrollToAnnotation`) and highlights its card.
  */
 export function revealDiffComment(sessionId: string, comment: QueuedDiffComment): void
 {
@@ -486,19 +502,22 @@ export function revealDiffComment(sessionId: string, comment: QueuedDiffComment)
 			},
 		},
 	);
-	updateEditing(sessionId, (state) => (
-	{
-		...state,
-		highlightId: comment.id,
-	}));
+	highlightDiffComment(sessionId, comment.id);
 }
 
-/** Upstream `clearHighlight`: the next interaction in the highlighted comment's file drops its highlight. */
-export function clearDiffCommentHighlight(sessionId: string, path: string): void
+/**
+ * Upstream `clearHighlight`: the next interaction in the highlighted comment's file drops its highlight. A press in the
+ * file's diff leaves a Files pane comment's alone, and the other way round.
+ */
+export function clearDiffCommentHighlight(
+	sessionId: string,
+	{path, source}: Pick<DiffCommentTarget, "path" | "source">,
+): void
 {
 	const {highlightId} = getDiffCommentEditing(sessionId);
 	if (highlightId === null) return;
-	if (getDiffComments(sessionId).queued.find((comment) => comment.id === highlightId)?.path !== path) return;
+	const highlighted = getDiffComments(sessionId).queued.find((comment) => comment.id === highlightId);
+	if (highlighted?.path !== path || highlighted.source !== source) return;
 	updateEditing(sessionId, (state) => (
 	{
 		...state,

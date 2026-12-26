@@ -29,6 +29,15 @@ import
 	requestComposerInsert,
 	takeContextChips,
 } from "../src/lib/context-attach";
+import
+{
+	clearDiffComments,
+	getDiffCommentEditing,
+	getDiffComments,
+	highlightDiffComment,
+	openDiffCommentDraft,
+	saveDiffComment,
+} from "../src/lib/diff-comments";
 import {type FileTabsAction, type FileTabsState, fileTabsReducer} from "../src/lib/file-tabs";
 import {handleRevealInFinder} from "../src/lib/open-in-finder";
 import {installLocalStorage} from "./fake-storage";
@@ -72,6 +81,8 @@ class FakeObserver
 const CWD = "/home/alice/project";
 const AGENT = `${CWD}/src/agent.ts`;
 const AGENT_SOURCE = "const alice = 1;\nconst bob = 2;\nconst carol = 3;\n";
+const NOTES = `${CWD}/notes.md`;
+const NOTES_SOURCE = "# Alice\nBob\n";
 
 let fetchCalls: Array<
 {
@@ -95,11 +106,11 @@ function stubFetch(): void
 			if (url.pathname.startsWith("/api/file/"))
 			{
 				const path = decodeFilePath(url.pathname.slice("/api/file/".length)) ?? "";
-				if (path === AGENT)
+				if (path === AGENT || path === NOTES)
 					return Promise.resolve(
 						Response.json(
 							{
-								content: AGENT_SOURCE,
+								content: path === AGENT ? AGENT_SOURCE : NOTES_SOURCE,
 								path,
 							},
 						),
@@ -1079,6 +1090,208 @@ describe("viewer context menu editor items", () =>
 				copied: [[AGENT_SOURCE]],
 				status: "Line 4 of 4",
 				focused: true,
+			},
+		);
+	});
+});
+
+describe("viewer Add comment", () =>
+{
+	const SESSION = "alice-session";
+
+	afterEach(() =>
+	{
+		cleanup();
+		clearDiffComments(SESSION);
+	});
+
+	async function renderViewer(sessionId?: string)
+	{
+		const result = render(
+			wrap(
+				<FileView
+					path={AGENT}
+					cwd={CWD}
+					sessionId={sessionId}
+					onAttachContext={() =>
+					{
+					}}
+				/>,
+			),
+		);
+		await waitFor(() =>
+		{
+			if (document.querySelectorAll(".cm-line").length < 3) throw new Error("not loaded");
+		});
+		return result;
+	}
+
+	async function openMenu(): Promise<string[]>
+	{
+		fireEvent.contextMenu(
+			document.querySelectorAll(".cm-line")[0]!,
+			{
+				clientX: 10,
+				clientY: 10,
+			},
+		);
+		return waitFor(() => menuRows());
+	}
+
+	function addCommentRow(): string | null
+	{
+		return (
+			screen
+				.getAllByRole("menuitem")
+				.find((item) => item.textContent === "Add comment")
+				?.getAttribute("aria-label") ?? null
+		);
+	}
+
+	/** The editor's rows: each line's text, or its comment card's. */
+	function blocks(): (string | null)[]
+	{
+		return [...document.querySelector(".cm-content")!.children].map((block) =>
+			block.querySelector("[data-file-comment-card]") === null
+				? block.textContent
+				: `card: ${block.querySelector("[data-line-comment], [data-saved-comment]")?.textContent}`,
+		);
+	}
+
+	it("offers no Add comment without a session", async () =>
+	{
+		await renderViewer();
+		expect((await openMenu()).slice(0, 3)).toStrictEqual(["Attach as context", "Copy", "─"]);
+	});
+
+	it("opens a draft card under the caret line or the selected lines, and drops a blank one on unmount", async () =>
+	{
+		const {unmount} = await renderViewer(SESSION);
+		act(() =>
+		{
+			editorView().dispatch(
+				{
+					selection:
+					{
+						anchor: editorView().state.doc.line(2).from,
+					},
+				},
+			);
+		});
+		const rows = (await openMenu()).slice(0, 4);
+		const caretRow = addCommentRow();
+		clickItem("Add comment");
+		const caretBlocks = blocks();
+		const caretDraft = getDiffComments(SESSION).drafts[0]!;
+		act(() =>
+		{
+			saveDiffComment(SESSION, caretDraft.id, "Rename bob");
+		});
+		const savedBlocks = blocks();
+
+		selectLines(1, 3);
+		await openMenu();
+		const rangeRow = addCommentRow();
+		clickItem("Add comment");
+		const painted = [...document.querySelectorAll(".cm-line")].map((line) =>
+			line.classList.contains("cm-epitaxyJumpRange"),
+		);
+		const {drafts, queued} = getDiffComments(SESSION);
+		const selectionEmpty = editorView().state.selection.main.empty;
+		unmount();
+
+		expect(
+			{
+				rows,
+				caretRow,
+				caretBlocks,
+				savedBlocks,
+				rangeRow,
+				painted,
+				selectionEmpty,
+				drafts: drafts.map(({id: _id, ...draft}) => draft),
+				queued: queued.map(({id: _id, ...comment}) => comment),
+				draftsAfterUnmount: getDiffComments(SESSION).drafts,
+			},
+		).toStrictEqual(
+			{
+				rows: ["Attach as context", "Add comment", "Copy", "─"],
+				caretRow: "Add comment on line 2",
+				caretBlocks: ["const alice = 1;", "const bob = 2;", "card: Line 2", "const carol = 3;", ""],
+				savedBlocks: ["const alice = 1;", "const bob = 2;", "card: Line 2Rename bob", "const carol = 3;", ""],
+				rangeRow: "Add comment on lines 1–3",
+				painted: [true, true, true, false],
+				selectionEmpty: true,
+				drafts: [
+					{
+						path: "src/agent.ts",
+						source: "file",
+						side: "additions",
+						line: 1,
+						endLine: 3,
+						snippet: "const alice = 1;\nconst bob = 2;\nconst carol = 3;",
+						lang: "typescript",
+					},
+				],
+				queued: [
+					{
+						path: "src/agent.ts",
+						source: "file",
+						side: "additions",
+						line: 2,
+						snippet: "const bob = 2;",
+						lang: "typescript",
+						text: "Rename bob",
+					},
+				],
+				draftsAfterUnmount: [],
+			},
+		);
+	});
+
+	it("shows a previewed markdown file's source when its comment is revealed, until the next press", async () =>
+	{
+		const id = openDiffCommentDraft(
+			SESSION,
+			{
+				path: "notes.md",
+				source: "file",
+				side: "additions",
+				line: 2,
+			},
+		);
+		saveDiffComment(SESSION, id, "Who?");
+		render(wrap(<FileView path={NOTES} cwd={CWD} sessionId={SESSION} />));
+		await screen.findByRole(
+			"heading",
+			{
+				name: "Alice",
+			},
+		);
+		const previewed = document.querySelector(".cm-editor") === null;
+		act(() =>
+		{
+			highlightDiffComment(SESSION, id);
+		});
+		await waitFor(() =>
+		{
+			if (document.querySelector("[data-saved-comment]") === null) throw new Error("no card");
+		});
+		const revealed = blocks();
+		fireEvent.pointerDown(document.querySelector(".cm-line")!);
+		expect(
+			{
+				previewed,
+				revealed,
+				highlightId: getDiffCommentEditing(SESSION).highlightId,
+				afterPress: blocks(),
+			},
+		).toStrictEqual(
+			{
+				previewed: true,
+				revealed: ["# Alice", "Bob", "card: Line 2Who?", ""],
+				highlightId: null,
+				afterPress: ["# Alice", "Bob", "card: Line 2Who?", ""],
 			},
 		);
 	});
