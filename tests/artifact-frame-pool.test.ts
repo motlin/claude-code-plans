@@ -110,10 +110,10 @@ describe("ArtifactFramePool, as upstream's laid-out frame pen", () =>
 		).toStrictEqual(
 			{
 				parked: [
-					`<div data-persistent-frame-pen="laid-out" inert="" style="${PEN_STYLE}"><iframe sandbox="allow-scripts" class="h-full w-full border-0 bg-white select-none" src="/source/a" title="Title a" style="width: 984px; height: 761px;"></iframe></div>`,
+					`<div data-persistent-frame-pen="laid-out" inert="" style="${PEN_STYLE}"><iframe sandbox="allow-scripts" class="w-full border-0 bg-white select-none" src="/source/a" title="Title a" style="width: 984px; height: 761px;"></iframe></div>`,
 				],
 				sameElement: true,
-				slot: '<iframe sandbox="allow-scripts" class="h-full w-full border-0 bg-white select-none" src="/source/a" title="Title a" style=""></iframe>',
+				slot: '<iframe sandbox="allow-scripts" class="w-full border-0 bg-white select-none" src="/source/a" title="Title a" style=""></iframe>',
 				pens: [`<div data-persistent-frame-pen="laid-out" inert="" style="${PEN_STYLE}"></div>`],
 			},
 		);

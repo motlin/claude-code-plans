@@ -82,6 +82,7 @@ describe("ArtifactSourcePreview", () =>
 		render(<ArtifactSourcePreview artifact={ARTIFACT} />);
 		const first = shownFrame();
 		const slotClass = first.parentElement?.className;
+		const frameClass = first.className;
 		cleanup();
 		const {rerender} = render(<ArtifactSourcePreview artifact={ARTIFACT} />);
 		const again = shownFrame();
@@ -104,6 +105,7 @@ describe("ArtifactSourcePreview", () =>
 		expect(
 			{
 				slotClass,
+				frameClass,
 				againIsFirst: again === first,
 				editedIsFirst: edited === first,
 				oldConnected,
@@ -112,6 +114,7 @@ describe("ArtifactSourcePreview", () =>
 		).toStrictEqual(
 			{
 				slotClass: "flex min-h-0 w-full flex-1",
+				frameClass: "w-full border-0 bg-white select-none",
 				againIsFirst: true,
 				editedIsFirst: false,
 				oldConnected: false,

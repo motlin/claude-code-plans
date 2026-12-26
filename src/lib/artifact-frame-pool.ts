@@ -150,7 +150,9 @@ function createFrame(document: Document, src: string): HTMLIFrameElement
 {
 	const frame = document.createElement("iframe");
 	frame.setAttribute("sandbox", "allow-scripts");
-	frame.className = "h-full w-full border-0 bg-white select-none";
+	// No `h-full`: the slot's height comes from flex growth, so a percentage would not resolve and the frame would fall
+	// back to 150px. The slot is a flex row, whose default stretch fills its height.
+	frame.className = "w-full border-0 bg-white select-none";
 	frame.src = src;
 	return frame;
 }
