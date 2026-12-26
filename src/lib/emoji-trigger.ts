@@ -1,4 +1,6 @@
-/** The composer's `:shortcode` emoji popup: trigger detection and placement (upstream's emoji-suggestion `allow`/`M` and `G`). */
+/** `:shortcode` typing: the composer popup's trigger and placement (upstream's emoji-suggestion `allow`/`M` and `G`), and closed-token conversion. */
+
+import {SHORTCODE_RUN, shortcodeEmoji} from "./emoji-search";
 
 export interface EmojiTrigger
 {
@@ -23,6 +25,29 @@ export function emojiTrigger(text: string, caret: number): EmojiTrigger | null
 	return {
 		start: caret - query.length - 1,
 		query,
+	};
+}
+
+export interface ShortcodeConversion
+{
+	value: string;
+	/** Just after the inserted emoji. */
+	caret: number;
+}
+
+/** Upstream `fc`: replace the known `:name:` token that ends at `caret` with its emoji. */
+export function shortcodeBeforeCaret(text: string, caret: number): ShortcodeConversion | null
+{
+	if (/\w/.test(text.charAt(caret))) return null;
+	const run = Array.from(text.slice(0, caret).matchAll(SHORTCODE_RUN)).at(-1);
+	if (run === undefined || run.index + run[0].length !== caret) return null;
+	const name = run[0].slice(run[0].lastIndexOf(":", run[0].length - 2) + 1, -1);
+	const emoji = shortcodeEmoji(name, true);
+	if (emoji === undefined) return null;
+	const start = caret - name.length - 2;
+	return {
+		value: text.slice(0, start) + emoji + text.slice(caret),
+		caret: start + emoji.length,
 	};
 }
 

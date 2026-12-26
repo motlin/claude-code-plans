@@ -144,14 +144,14 @@ export const EXTRA_SHORTCODES: Readonly<Record<string, string>> =
 };
 
 /** Upstream `nc`: the emoji for a whole shortcode name, from the extras and then (when `full`) the loaded table. */
-function shortcodeEmoji(name: string, full: boolean): string | undefined
+export function shortcodeEmoji(name: string, full: boolean): string | undefined
 {
 	if (Object.hasOwn(EXTRA_SHORTCODES, name)) return EXTRA_SHORTCODES[name];
 	return full ? names?.get(name) : undefined;
 }
 
 /** Upstream `lc`/`cc`: back-to-back `:name:` tokens, with no word character on either side and no colon before. */
-const SHORTCODE_RUN = /(?<![\w:])(?::[\w+-]+:(?!\w))+/g;
+export const SHORTCODE_RUN = /(?<![\w:])(?::[\w+-]+:(?!\w))+/g;
 
 /** Upstream `dc`: replace every known `:name:` with its emoji and leave the rest as it is. */
 export function replaceShortcodes(text: string, full: boolean): string

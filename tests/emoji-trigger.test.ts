@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {emojiMenuPosition, emojiTrigger} from "../src/lib/emoji-trigger";
+import {emojiMenuPosition, emojiTrigger, shortcodeBeforeCaret} from "../src/lib/emoji-trigger";
 
 describe("emojiTrigger", () =>
 {
@@ -43,6 +43,50 @@ describe("emojiTrigger", () =>
 			emojiTrigger(":sm:x", 5),
 			emojiTrigger("hello", 5),
 		]).toEqual([null, null, null, null]);
+	});
+});
+
+describe("shortcodeBeforeCaret (upstream fc)", () =>
+{
+	it("replaces only a known whole shortcode that ends at the caret, and puts the caret after the emoji", () =>
+	{
+		expect([
+			shortcodeBeforeCaret("ship :rocket:", 13),
+			shortcodeBeforeCaret(":+1:", 4),
+			shortcodeBeforeCaret(":tada: :rocket: it", 15),
+			shortcodeBeforeCaret(":rocket::tada:", 14),
+			shortcodeBeforeCaret(":rocket::tada:", 8),
+		]).toEqual([
+			{
+				value: "ship 🚀",
+				caret: 7,
+			},
+			{
+				value: "👍",
+				caret: 2,
+			},
+			{
+				value: ":tada: 🚀 it",
+				caret: 9,
+			},
+			{
+				value: ":rocket:🎉",
+				caret: 10,
+			},
+			{
+				value: "🚀:tada:",
+				caret: 2,
+			},
+		]);
+		expect([
+			shortcodeBeforeCaret(":nope:", 6),
+			shortcodeBeforeCaret("a:rocket", 8),
+			shortcodeBeforeCaret("a:rocket:", 9),
+			shortcodeBeforeCaret(":rocket: a:rocket:", 18),
+			shortcodeBeforeCaret(":rocket:s", 8),
+			shortcodeBeforeCaret(":rocket: ", 9),
+			shortcodeBeforeCaret(":rocket:", 0),
+		]).toEqual([null, null, null, null, null, null, null]);
 	});
 });
 
