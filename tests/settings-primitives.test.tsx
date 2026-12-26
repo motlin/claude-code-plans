@@ -285,7 +285,12 @@ describe("SettingsSection and SettingsRow", () =>
 	// (density-default-tokens), so upstream's mb-xl / gap-lg / py-md resolve to 40 / 28 / 12px.
 	it("keeps the comfortable section and row spacing", () =>
 	{
-		render(<ControlledSwitchRow />);
+		render(
+			<>
+				<ControlledSwitchRow />
+				<SettingsRow slug="refused" title="Refused" below={<p>x</p>} />
+			</>,
+		);
 
 		const heading = screen.getByRole(
 			"heading",
@@ -299,6 +304,21 @@ describe("SettingsSection and SettingsRow", () =>
 				name: "Response completions",
 			},
 		);
+		const refused = screen.getByRole(
+			"group",
+			{
+				name: "Refused",
+			},
+		);
+		// Upstream shared-1 `$8.inNarrowPane`: the text column stacks over the control in a narrow settings pane.
+		const narrowPaneStack = [
+			"@max-md/settings-pane:flex-col",
+			"@max-md/settings-pane:items-stretch",
+			"@max-md/settings-pane:justify-start",
+			"@max-md/settings-pane:gap-sm",
+		];
+		const sideBySide = ["flex", "items-center", "justify-between", "gap-7"];
+		const column = ["flex", "flex-col", "gap-2", "py-3"];
 		const pick = (element: Element | null, names: string[]) =>
 			names.filter((name) => element?.classList.contains(name));
 
@@ -306,13 +326,17 @@ describe("SettingsSection and SettingsRow", () =>
 			{
 				section: pick(heading.closest("section"), ["mb-10", "last:mb-0"]),
 				header: pick(heading.closest("[data-settings-group-header]"), ["mb-4"]),
-				row: pick(group, ["gap-7", "py-3"]),
+				row: pick(group, [...sideBySide, "py-3", ...narrowPaneStack]),
+				rowWithBelow: pick(refused, [...column, ...narrowPaneStack]),
+				rowWithBelowInner: [...(refused.firstElementChild?.classList ?? [])],
 			},
 		).toStrictEqual(
 			{
 				section: ["mb-10", "last:mb-0"],
 				header: ["mb-4"],
-				row: ["gap-7", "py-3"],
+				row: [...sideBySide, "py-3", ...narrowPaneStack],
+				rowWithBelow: column,
+				rowWithBelowInner: [...sideBySide, ...narrowPaneStack],
 			},
 		);
 	});

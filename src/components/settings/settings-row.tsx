@@ -65,6 +65,13 @@ export function SettingsSection({
 	);
 }
 
+/** Upstream shared-1 `$8.inNarrowPane`: below 28rem of settings pane, the control stacks under the text column. */
+const NARROW_PANE_STACK =
+	"@max-md/settings-pane:flex-col @max-md/settings-pane:items-stretch @max-md/settings-pane:justify-start @max-md/settings-pane:gap-sm";
+
+/** The title/control layout: on the row itself, or on its inner div when the row has `below` content. */
+const TITLE_CONTROL_LAYOUT = `flex items-center justify-between gap-7 ${NARROW_PANE_STACK}`;
+
 interface SettingsRowProps
 {
 	slug: string;
@@ -200,13 +207,13 @@ export function SettingsRow({
 				// Upstream's data-settings-row is empty; here it holds the slug, which search and the deep-link flash key off.
 				data-settings-row={slug}
 				data-settings-item=""
-				className={`group/setting ${below === undefined ? "flex items-center justify-between gap-7" : "flex flex-col gap-2"} py-3${indent ? " ps-lg" : ""} ${lit ? "feature-anchor-row-fill" : ""} ${className ?? ""}`}
+				className={`group/setting ${below === undefined ? TITLE_CONTROL_LAYOUT : "flex flex-col gap-2"} py-3${indent ? " ps-lg" : ""} ${lit ? "feature-anchor-row-fill" : ""} ${className ?? ""}`}
 			>
 				{below === undefined ? (
 					inner
 				) : (
 					<>
-						<div className="flex items-center justify-between gap-7">{inner}</div>
+						<div className={TITLE_CONTROL_LAYOUT}>{inner}</div>
 						{below}
 					</>
 				)}
