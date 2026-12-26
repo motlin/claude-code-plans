@@ -1,4 +1,4 @@
-import {type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
+import {type CSSProperties, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 import {ansiPartStyle, parseAnsiCodes} from "../../lib/ansi-codes";
 import {findSecrets, maskSecrets, maskUrlSecrets, secretToggleLabel} from "../../lib/secret-mask";
 import {paramValueText} from "../../lib/param-value-text";
@@ -14,6 +14,7 @@ import {SecretCloak} from "../secret-cloak";
 import {FILE_LINK_CLASS} from "./file-link-class";
 import {linkifyToolText} from "../linkify-plain";
 import {PlainText} from "./plain-text";
+import {CdsButton} from "../ui/button";
 import * as Collapsible from "../ui/collapsible";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
@@ -302,11 +303,18 @@ export function TerminalOutput({content}: {content: string})
 	);
 }
 
+/** Upstream cb557955f `A`: a revealed toggle takes the control fill and primary ink in place of the accent. */
+const REVEALED_STYLE =
+{
+	"--upstream-accent-pressed": "var(--upstream-fill-control)",
+	"--upstream-accent": "var(--upstream-text-primary)",
+} as CSSProperties;
+
 /**
  * Upstream's block toggle (cb557955f `D`): the same ghost icon-only cds Button as the Copy beside it (xs on a
- * Bash strip, the density control height elsewhere), Eye / EyeSlash, always labelled "Reveal secret(s)"
- * (upstream keeps MT4Yqa while pressed), pressed while revealed with the fill-control accent. Placed before the
- * Copy; nothing renders when there is no secret.
+ * Bash strip, the density control height elsewhere) in secondary ink, Eye / EyeSlash, always labelled "Reveal
+ * secret(s)" (upstream keeps MT4Yqa while pressed), pressed while revealed with the fill-control accent. Placed
+ * before the Copy; nothing renders when there is no secret.
  */
 export function SecretRevealButton({
 	count,
@@ -320,27 +328,24 @@ export function SecretRevealButton({
 {
 	if (count === 0) return null;
 	const label = secretToggleLabel(count, false);
-	const compact = size === "xs";
 	return (
 		<Tooltip content={label}>
-			<button
-				type="button"
+			<CdsButton
 				data-reveal-secrets=""
-				data-cds="Button"
-				data-cds-icon-only=""
-				data-cds-ghost=""
-				data-size={compact ? "xs" : undefined}
-				aria-pressed={revealed}
+				variant="ghost"
+				size={size ?? "default"}
+				iconOnly
+				icon={<Icon name={revealed ? "EyeSlash" : "Eye"} size={size === "xs" ? "auto-sm" : "auto"} />}
 				aria-label={label}
+				pressed={revealed}
 				onMouseDown={(event) =>
 				{
 					event.preventDefault();
 				}}
 				onClick={onToggle}
-				className={`${TOOL_BODY_COPY_BUTTON} ${TOOL_BODY_COPY_SIZE[compact ? "xs" : "base"]} ${revealed ? "bg-fill-control text-primary" : ""}`}
-			>
-				<Icon name={revealed ? "EyeSlash" : "Eye"} size={compact ? "auto-sm" : "auto"} />
-			</button>
+				className="text-secondary"
+				style={revealed ? REVEALED_STYLE : undefined}
+			/>
 		</Tooltip>
 	);
 }
@@ -509,15 +514,6 @@ export function CopyButton({
 const TOOL_BODY_COPY_REVEAL =
 	"opacity-0 group-hover/body:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-snap group-hover/body:duration-snap group-hover/body:delay-100 group-has-[:focus-visible]/body:duration-snap focus-within:duration-snap starting:opacity-0 motion-reduce:transition-none pointer-coarse:transition-none [@media(hover:none)]:transition-none";
 
-/** Upstream's ghost icon-only cds Button, at the xs control scale (`data-size="xs"`) or the density control height. */
-const TOOL_BODY_COPY_BUTTON =
-	"inline-flex shrink-0 cursor-pointer items-center justify-center text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover hover:text-primary";
-const TOOL_BODY_COPY_SIZE =
-{
-	xs: "h-control w-control rounded",
-	base: "h-control w-control rounded-[var(--upstream-radius)]",
-} as const;
-
 /** Upstream `ge`'s copied / failed hold. */
 const TOOL_BODY_COPY_RESET_MS = 1200;
 
@@ -585,22 +581,18 @@ export function ToolBodyCopyButton({
 	return (
 		<div className={alwaysVisible ? "shrink-0" : TOOL_BODY_COPY_REVEAL}>
 			<Tooltip content={label}>
-				<button
-					type="button"
-					data-cds="Button"
-					data-cds-icon-only=""
-					data-cds-ghost=""
-					data-size={compact ? "xs" : undefined}
+				<CdsButton
+					variant="ghost"
+					size={compact ? "xs" : "default"}
+					iconOnly
+					icon={<Icon name={icon} size={compact ? "auto-sm" : "auto"} />}
 					aria-label={label}
 					onMouseDown={(event) =>
 					{
 						event.preventDefault();
 					}}
 					onClick={handleClick}
-					className={`${TOOL_BODY_COPY_BUTTON} ${TOOL_BODY_COPY_SIZE[compact ? "xs" : "base"]}`}
-				>
-					<Icon name={icon} size={compact ? "auto-sm" : "auto"} />
-				</button>
+				/>
 			</Tooltip>
 		</div>
 	);

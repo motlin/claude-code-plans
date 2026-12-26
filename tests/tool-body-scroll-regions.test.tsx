@@ -11,6 +11,7 @@ import {WriteRenderer} from "../src/components/tool-renderers/write-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import {processTranscript} from "../src/lib/transcript";
 import {TOUCH_REVEAL} from "../src/lib/touch-reveal";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {fakeSettings} from "./helpers/fake-settings";
 
 /** The code tile's lazily loaded pierre File, as a bare `diffs-container` holding its code. */
@@ -663,18 +664,17 @@ describe("CopyButton", () =>
 			/>,
 		);
 		const action = container.querySelector<HTMLElement>(".epitaxy-code-card > .flex.h-\\[1lh\\]")!;
-		const button = action.querySelector("button[aria-label='Copy command']");
+		const button = action.querySelector("button[aria-label='Copy command']")!;
 
 		expect(
 			{
-				size: button?.getAttribute("data-size"),
-				className: button?.className,
+				size: button.getAttribute("data-size"),
+				anatomy: cdsButtonAnatomy(button),
 			},
 		).toStrictEqual(
 			{
 				size: "xs",
-				className:
-					"inline-flex shrink-0 cursor-pointer items-center justify-center text-plain-secondary outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus transition-colors hover:bg-fill-ghost-hover hover:text-primary h-control w-control rounded",
+				anatomy: restingCdsButton("ghost", "", "xs", undefined, true),
 			},
 		);
 	});
