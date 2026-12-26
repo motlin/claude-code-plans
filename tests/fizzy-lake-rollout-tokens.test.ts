@@ -511,11 +511,11 @@ describe("fizzy-lake rollout: type", () =>
 				type: tokens(block(FIZZY_TYPE), ["--font-weight-header"]),
 				headings: rule(
 					[
-						':root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"])',
+						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font])',
 						'\t:is([role="dialog"], [role="alertdialog"])\n\t:is(h1, h2).break-words.font-semibold,',
-						':root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [data-settings-group-title],',
-						':root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [data-sidebar-group-label],',
-						':root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [data-review-file-header]',
+						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-settings-group-title],',
+						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-sidebar-group-label],',
+						':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-review-file-header]',
 					].join("\n"),
 				),
 			},

@@ -9,6 +9,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
 	INTERFACE_FONT_FAMILIES,
+	interfaceFontHtmlAttrs,
 	InterfaceFontSchema,
 	SYSTEM_FONT_STACK,
 	TRANSCRIPT_TEXT_SIZES,
@@ -143,11 +144,41 @@ afterEach(() =>
 	cleanup();
 	vi.unstubAllGlobals();
 	for (const name of HTML_VARS) document.documentElement.style.removeProperty(name);
-	delete document.documentElement.dataset["interfaceFont"];
 });
 
 describe("appearance setting schemas", () =>
 {
+	it("maps each interface font to upstream's <html> font attributes", () =>
+	{
+		expect(
+			Object.fromEntries(InterfaceFontSchema.options.map((font) => [font, interfaceFontHtmlAttrs(font)])),
+		).toStrictEqual(
+			{
+				sans:
+				{
+					"data-font": null,
+					"data-system-font": null,
+					"data-dyslexic-font": null,
+					"data-atkinson-font": null,
+				},
+				system:
+				{
+					"data-font": "system",
+					"data-system-font": "",
+					"data-dyslexic-font": null,
+					"data-atkinson-font": null,
+				},
+				dyslexic:
+				{
+					"data-font": "system",
+					"data-system-font": null,
+					"data-dyslexic-font": "",
+					"data-atkinson-font": null,
+				},
+			},
+		);
+	});
+
 	it("accepts only the upstream interface fonts and transcript text sizes", () =>
 	{
 		expect(
@@ -731,7 +762,7 @@ describe("Appearance settings", () =>
 		choose("Interface font", "OpenDyslexic");
 		const dyslexic =
 		{
-			dataset: document.documentElement.dataset["interfaceFont"] ?? null,
+			dyslexicFont: document.documentElement.getAttribute("data-dyslexic-font"),
 			fontSans: document.documentElement.style.getPropertyValue("--font-sans"),
 			stored: localStorage.getItem("ccp-interface-font"),
 			placeholder: screen
@@ -756,7 +787,7 @@ describe("Appearance settings", () =>
 			{
 				placeholderBefore,
 				dyslexic,
-				reverted: document.documentElement.dataset["interfaceFont"] ?? null,
+				reverted: document.documentElement.getAttribute("data-dyslexic-font"),
 				link: screen.queryByRole(
 					"link",
 					{
@@ -778,7 +809,7 @@ describe("Appearance settings", () =>
 				placeholderBefore: "e.g. JetBrains Mono",
 				dyslexic:
 				{
-					dataset: "dyslexic",
+					dyslexicFont: "",
 					fontSans: "",
 					stored: "dyslexic",
 					placeholder: "e.g. OpenDyslexic Mono",
@@ -859,10 +890,10 @@ describe("Appearance settings", () =>
 		);
 	});
 
-	it("maps html[data-interface-font=dyslexic] to the self-hosted OpenDyslexic face", () =>
+	it("maps html[data-dyslexic-font] to the self-hosted OpenDyslexic face", () =>
 	{
 		const css = readFileSync("src/styles/globals.css", "utf8");
-		const rule = /html\[data-interface-font="dyslexic"\]\s*\{([^}]*)\}/.exec(css)?.[1]?.trim() ?? null;
+		const rule = /html\[data-dyslexic-font\]\s*\{([^}]*)\}/.exec(css)?.[1]?.trim() ?? null;
 		expect(
 			{
 				imports: css.includes('@import "@fontsource/opendyslexic/400.css";'),

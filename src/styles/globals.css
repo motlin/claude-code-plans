@@ -230,8 +230,9 @@
 	--cds-prose-quiet: ;
 }
 
-/* Upstream's `[data-font=system]` type axes, for Settings ▸ Interface font ▸ System. */
-:root[data-cds-fizzy-lake~="type"][data-interface-font="system"]
+/* Upstream's `[data-font=system]` type axes, for Settings ▸ Interface font ▸ System. Keyed on `[data-system-font]`
+   because OpenDyslexic also carries `data-font="system"`, and this selector would outrank its reset below. */
+:root[data-cds-fizzy-lake~="type"][data-system-font]
 {
 	--cds-font-wght-body: "wght" 380;
 	--cds-font-wght-control: "wght" 420;
@@ -240,14 +241,14 @@
 }
 
 /* Settings ▸ Interface font ▸ OpenDyslexic, self-hosted from @fontsource/opendyslexic. */
-html[data-interface-font="dyslexic"]
+html[data-dyslexic-font]
 {
 	--font-sans: "OpenDyslexic", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 /* Upstream `:root[data-dyslexic-font]`: no type role axes, so dark text falls back to the regular axis
    (OpenDyslexic is static, so the axis draws nothing anyway). After the type blocks so it wins. */
-:root[data-interface-font="dyslexic"]
+:root[data-dyslexic-font]
 {
 	--cds-font-wght-body: initial;
 	--cds-font-wght-control: initial;
@@ -1726,19 +1727,19 @@ html[data-interface-font="dyslexic"]
 /* Fizzy-lake `type`: upstream's `font-weight: var(--cds-font-weight-header)` on dialog headings and settings
    group titles (rule 211), the sidebar group labels (measured 520 live 2026-11-03) and the code review card's
    file headers (measured 520 live 2026-11-21). OpenDyslexic opts out. */
-:root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"])
+:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font])
 	:is([role="dialog"], [role="alertdialog"])
 	:is(h1, h2).break-words.font-semibold,
-:root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [data-settings-group-title],
-:root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [data-sidebar-group-label],
-:root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [data-review-file-header]
+:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-settings-group-title],
+:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-sidebar-group-label],
+:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [data-review-file-header]
 {
 	font-weight: var(--font-weight-header);
 }
 
 /* Fizzy-lake `type`: upstream's dialog nav rows (`[role=dialog] nav :is(a,button).text-body.h-list-row.px-sm`) take
    the control weight, so rest and selected settings nav rows both render at 435. */
-:root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"])
+:root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font])
 	[role="dialog"]
 	nav
 	:is(a, button).text-body.h-8.px-2

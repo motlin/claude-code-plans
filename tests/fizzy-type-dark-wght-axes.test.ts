@@ -102,7 +102,7 @@ describe("dark-mode wght axis tokens (T1)", () =>
 			{
 				type: pickDeclarations(cssDeclarations(globals, ':root[data-cds-fizzy-lake~="type"]'), AXIS_TOKENS),
 				system: pickDeclarations(
-					cssDeclarations(globals, ':root[data-cds-fizzy-lake~="type"][data-interface-font="system"]'),
+					cssDeclarations(globals, ':root[data-cds-fizzy-lake~="type"][data-system-font]'),
 					AXIS_TOKENS,
 				),
 			},
@@ -128,7 +128,7 @@ describe("dark-mode wght axis tokens (T1)", () =>
 
 	it("OpenDyslexic resets the role axes like upstream's [data-dyslexic-font], after the type block so it wins", () =>
 	{
-		const selector = ':root[data-interface-font="dyslexic"]';
+		const selector = ":root[data-dyslexic-font]";
 		const typeIndex = globals.findIndex((rule) => rule.selector === ':root[data-cds-fizzy-lake~="type"]');
 		const dyslexicIndex = globals.findIndex((rule) => rule.selector === selector);
 		expect(

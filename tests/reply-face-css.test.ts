@@ -2,11 +2,13 @@ import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {blockEnd} from "./css-rule";
 
-// Whitespace-collapsed, so the formatter is free to wrap the long selector.
-const css = readFileSync("src/components/markdown-article.module.css", "utf8").replace(/\s+/g, " ");
+// Whitespace-collapsed, and trimmed inside parentheses, so the formatter is free to wrap the long selector.
+const css = readFileSync("src/components/markdown-article.module.css", "utf8")
+	.replace(/\s+/g, " ")
+	.replace(/(?<=\() | (?=\))/g, "");
 
 const GATE =
-	':global(html[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]):not([data-reply-face="interface"])) :global([data-transcript-prose]) .markdown :is(h1, h2, h3, h4, h5, h6)';
+	':global(html[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]):not([data-reply-face="interface"])) :global([data-transcript-prose]) .markdown :is(h1, h2, h3, h4, h5, h6)';
 const SELECTOR = GATE;
 
 function ruleBody(selector: string): string | null

@@ -1199,7 +1199,11 @@
    th and body strong stay at bold 600 above. Deliberately left out:
    the Windows/Linux `--cds-reply-weight-floor` rules (no local OS meaning) and the System-font role weight and
    axis reset (rule 3), since local prose has no role weights to reset. */
-:global(html[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]):not([data-reply-face="interface"]))
+:global(
+		html[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]):not(
+				[data-reply-face="interface"]
+			)
+	)
 	:global([data-transcript-prose])
 	.markdown
 	:is(h1, h2, h3, h4, h5, h6)

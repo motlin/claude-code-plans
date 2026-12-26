@@ -52,7 +52,7 @@ describe("settings nav row CSS (upstream S6 / Mc)", () =>
 	{
 		expect(
 			rule(
-				':root[data-cds-fizzy-lake~="type"]:not([data-interface-font="dyslexic"]) [role="dialog"] nav :is(a, button).text-body.h-8.px-2',
+				':root[data-cds-fizzy-lake~="type"]:not([data-atkinson-font], [data-dyslexic-font]) [role="dialog"] nav :is(a, button).text-body.h-8.px-2',
 			),
 		).toBe(
 			'font-weight: var(--font-weight-control); --cds-font-axis-wght: var(--cds-font-axis-wght-control, var(--cds-font-axis-wght-regular)); font-variation-settings: var(--font-opsz-axis,) var(--cds-font-axis-wght,) "GRAD" var(--cds-font-grad, 0);',

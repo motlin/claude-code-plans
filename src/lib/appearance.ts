@@ -7,6 +7,23 @@ import {TRANSCRIPT_WIDTH_PX, type TranscriptWidth} from "./transcript-width";
 export const InterfaceFontSchema = z.enum(["sans", "system", "dyslexic"]);
 export type InterfaceFont = z.infer<typeof InterfaceFontSchema>;
 
+type InterfaceFontAttribute = "data-font" | "data-system-font" | "data-dyslexic-font" | "data-atkinson-font";
+
+/**
+ * The `<html>` attributes an interface font sets; null removes the attribute. Upstream `EL` (shared-l-p-m-w-3):
+ * `{"data-font":t==="system"?t:null,"data-system-font":e==="system"?"":null,"data-dyslexic-font":e==="dyslexic"?"":null,"data-atkinson-font":e==="atkinson"?"":null}`,
+ * where `t` is "system" for every font but the default. Local has no Atkinson option, so its attribute is always null.
+ */
+export function interfaceFontHtmlAttrs(font: InterfaceFont): Record<InterfaceFontAttribute, string | null>
+{
+	return {
+		"data-font": font === "sans" ? null : "system",
+		"data-system-font": font === "system" ? "" : null,
+		"data-dyslexic-font": font === "dyslexic" ? "" : null,
+		"data-atkinson-font": null,
+	};
+}
+
 /**
  * Settings ▸ General ▸ Appearance ▸ Response font: the face of assistant prose in the transcript. Upstream's
  * chat font also has `default` and legacy system / atkinson / dyslexia values; local offers only the two

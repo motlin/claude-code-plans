@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useState} from "react";
 
-import {appearanceCssVars, applyReplyFace} from "../lib/appearance";
+import {appearanceCssVars, applyReplyFace, interfaceFontHtmlAttrs} from "../lib/appearance";
 import {codeFontFamily, codeFontSizeCssVars} from "../lib/code-themes";
 import {FIZZY_LAKE_TYPE} from "../lib/fizzy-lake";
 import {objectKeys} from "../lib/narrow";
@@ -78,8 +78,16 @@ export function SettingsProvider({children}: {children: React.ReactNode})
 	useEffect(() =>
 	{
 		const root = document.documentElement;
-		if (settings.interfaceFont === "sans") delete root.dataset["interfaceFont"];
-		else root.dataset["interfaceFont"] = settings.interfaceFont;
+		const attributes = Object.entries(interfaceFontHtmlAttrs(settings.interfaceFont));
+		for (const [name, value] of attributes)
+		{
+			if (value === null) root.removeAttribute(name);
+			else root.setAttribute(name, value);
+		}
+		return () =>
+		{
+			for (const [name] of attributes) root.removeAttribute(name);
+		};
 	}, [settings.interfaceFont]);
 
 	useEffect(() =>
