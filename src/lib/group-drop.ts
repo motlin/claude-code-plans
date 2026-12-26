@@ -142,8 +142,23 @@ export function multiGroupDropOutcome({srcIds, srcGroupIds, target, lists}: Mult
 {
 	if (target === null) return null;
 	const selected = new Set(srcIds);
-	const firstHead = (groupId: string, slot: number) =>
-		(lists[groupId] ?? []).slice(slot).find((row) => !row.nested && !selected.has(row.id))?.id ?? null;
+	const placeAt = (groupId: string, slot: number): GroupDropOutcome =>
+	{
+		const rows = lists[groupId] ?? [];
+		const before = rows.slice(slot).find((row) => !row.nested && !selected.has(row.id))?.id ?? null;
+		if (srcGroupIds.every((id) => id === groupId))
+		{
+			const current = heads(rows);
+			const rest = current.filter((id) => !selected.has(id));
+			const index = before === null ? rest.length : rest.indexOf(before);
+			if (sameOrder(current, rest.toSpliced(index, 0, ...srcIds))) return null;
+		}
+		return {
+			type: "group",
+			groupId,
+			before,
+		};
+	};
 	if (target.type === "zone")
 	{
 		if (target.zoneId === UNGROUP_ZONE || target.zoneId === UNGROUPED_SECTION_ZONE)
@@ -156,24 +171,10 @@ export function multiGroupDropOutcome({srcIds, srcGroupIds, target, lists}: Mult
 				: null;
 		}
 		const groupId = stripPrefix(target.zoneId, HEADER_PREFIX);
-		return groupId === null
-			? null
-			:
-				{
-					type: "group",
-					groupId,
-					before: firstHead(groupId, 0),
-				};
+		return groupId === null ? null : placeAt(groupId, 0);
 	}
 	const groupId = stripPrefix(target.listId, LIST_PREFIX);
-	return groupId === null
-		? null
-		:
-			{
-				type: "group",
-				groupId,
-				before: firstHead(groupId, target.slot),
-			};
+	return groupId === null ? null : placeAt(groupId, target.slot);
 }
 
 /** Each manual section's displayed rows in DOM order: heads, then their families' listed nested rows. */

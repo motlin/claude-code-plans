@@ -2,7 +2,18 @@
 
 import {act, renderHook} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {PIN_STORAGE_KEY, isPinned, movePin, orderedPins, pin, readPinState, unpin, usePins} from "../src/lib/pin-store";
+import
+{
+	PIN_STORAGE_KEY,
+	isPinned,
+	movePin,
+	orderedPins,
+	pin,
+	readPinState,
+	restorePins,
+	unpin,
+	usePins,
+} from "../src/lib/pin-store";
 import {installLocalStorage} from "./fake-storage";
 
 interface Row
@@ -246,6 +257,24 @@ describe("pin store", () =>
 			{
 				pinnedIds: [],
 				pinnedOrder: [],
+			},
+		);
+	});
+
+	it("re-pins removed sessions at their old places, keeping pins made since", () =>
+	{
+		for (const id of ["session-alice", "session-bob", "session-carol"]) pin(id, 9);
+		const before = readPinState();
+		unpin("session-alice");
+		unpin("session-bob");
+		pin("session-dave");
+
+		restorePins(before, ["session-alice", "session-bob", "session-erin"]);
+
+		expect(readPinState()).toStrictEqual(
+			{
+				pinnedIds: ["session-alice", "session-bob", "session-carol", "session-dave"],
+				pinnedOrder: ["session-alice", "session-bob", "session-carol"],
 			},
 		);
 	});

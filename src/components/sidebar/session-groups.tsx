@@ -12,7 +12,7 @@ import {ackedAt, useAwaitingAckVersion} from "../../lib/awaiting-ack-store";
 import {withFailedError} from "../../lib/failed-error-overlay";
 import {releaseLiveApprovals, useLiveApprovalIds} from "../../lib/live-approval-sessions";
 import {closeDragPinHint} from "../../lib/drag-pin-hint";
-import {readPinState, unpin, usePins, writePinState} from "../../lib/pin-store";
+import {readPinState, restorePins, unpin, usePins, writePinState} from "../../lib/pin-store";
 import {mergeProjectOrder, moveProjectIndex, moveProjectKey} from "../../lib/project-order";
 import {readProjectOrder, resetProjectOrder, setProjectOrder, useProjectOrder} from "../../lib/project-order-store";
 import {dropOutcome, placePin, splitPinned, type SplitPinned} from "../../lib/pinned-sessions";
@@ -45,7 +45,14 @@ import
 import {swallowGuardedClick} from "../../lib/sidebar-click-guard";
 import {offerSessionUndo} from "../../lib/session-undo";
 import {revealThrough} from "../../lib/sidebar-section-reveal";
-import {assign, readSessionGroupState, setGroupOrder, useSessionGroups} from "../../lib/session-group-store";
+import
+{
+	assign,
+	readSessionGroupState,
+	restoreSessionGroups,
+	setGroupOrder,
+	useSessionGroups,
+} from "../../lib/session-group-store";
 import
 {
 	moveSidebarSection,
@@ -1050,6 +1057,31 @@ function applySectionMove(activeId: string, overId: string): void
 }
 
 /**
+ * Upstream `q8("move")`: run a custom-group drop, then offer to put back the groups, orders and pins it changed
+ * and bring the last moved row into view.
+ */
+function moveWithUndo(sessionIds: readonly string[], move: () => void): void
+{
+	const pinsBefore = readPinState();
+	const groupsBefore = readSessionGroupState();
+	move();
+	const groupsAfter = readSessionGroupState();
+	offerSessionUndo(
+		{
+			kind: "move",
+			sessionIds,
+			restore: () =>
+			{
+				restoreSessionGroups(groupsBefore, groupsAfter);
+				restorePins(pinsBefore, sessionIds);
+				const last = sessionIds.at(-1);
+				if (last !== undefined) requestRevealRow(last);
+			},
+		},
+	);
+}
+
+/**
  * Apply a released multi-row drag: every selected row joins the group it was dropped
  * on (in display order, at the slot) or leaves its group on Remove from … or Recents. Pinned rows
  * among them are unpinned so they show where they were dropped. False when nothing moved.
@@ -1074,29 +1106,43 @@ function applyMultiGroupDrop(
 	);
 	if (outcome === null) return false;
 	const pinned = new Set(split?.pinned.map((row) => row.id));
-	for (const id of srcIds) if (pinned.has(id)) unpin(id);
+	const unpinDropped = () =>
+	{
+		for (const id of srcIds) if (pinned.has(id)) unpin(id);
+	};
 	switch (outcome.type)
 	{
 		case "ungroup":
-			for (const id of srcIds) assign(id, null);
+		{
+			const moved = srcIds.filter((id) => assignments[id] !== undefined || pinned.has(id));
+			moveWithUndo(moved, () =>
+			{
+				unpinDropped();
+				for (const id of moved) assign(id, null);
+			});
 			return true;
+		}
 		case "group":
 		{
 			const selected = new Set(srcIds);
-			setGroupOrder(
-				outcome.groupId,
-				(lists[outcome.groupId] ?? [])
-					.filter((row) => !row.nested && !selected.has(row.id))
-					.map((row) => row.id),
-			);
-			for (const id of srcIds)
-				assign(
-					id,
+			moveWithUndo(srcIds, () =>
+			{
+				unpinDropped();
+				setGroupOrder(
 					outcome.groupId,
-					{
-						before: outcome.before,
-					},
+					(lists[outcome.groupId] ?? [])
+						.filter((row) => !row.nested && !selected.has(row.id))
+						.map((row) => row.id),
 				);
+				for (const id of srcIds)
+					assign(
+						id,
+						outcome.groupId,
+						{
+							before: outcome.before,
+						},
+					);
+			});
 			return true;
 		}
 		default:
@@ -1127,11 +1173,18 @@ function applyGroupDrop(
 		},
 	);
 	if (outcome === null) return false;
-	if (split?.pinned.some((row) => row.id === srcId) === true) unpin(srcId);
+	const unpinDropped = () =>
+	{
+		if (split?.pinned.some((row) => row.id === srcId) === true) unpin(srcId);
+	};
 	switch (outcome.type)
 	{
 		case "ungroup":
-			assign(srcId, null);
+			moveWithUndo([srcId], () =>
+			{
+				unpinDropped();
+				assign(srcId, null);
+			});
 			// Upstream restores a row put back in Recents into view (`Sy`).
 			requestRevealRow(srcId);
 			return true;
@@ -1140,14 +1193,18 @@ function applyGroupDrop(
 			const displayed = (lists[outcome.groupId] ?? [])
 				.filter((row) => !row.nested && row.id !== srcId)
 				.map((row) => row.id);
-			setGroupOrder(outcome.groupId, displayed);
-			assign(
-				srcId,
-				outcome.groupId,
-				{
-					before: outcome.before,
-				},
-			);
+			moveWithUndo([srcId], () =>
+			{
+				unpinDropped();
+				setGroupOrder(outcome.groupId, displayed);
+				assign(
+					srcId,
+					outcome.groupId,
+					{
+						before: outcome.before,
+					},
+				);
+			});
 			return true;
 		}
 		default:

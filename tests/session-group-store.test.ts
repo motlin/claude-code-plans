@@ -12,6 +12,7 @@ import
 	listGroups,
 	readSessionGroupState,
 	renameGroup,
+	restoreSessionGroups,
 	setGroupAppearance,
 	setGroupOrder,
 	setPendingLaunchGroup,
@@ -455,6 +456,46 @@ describe("session group store", () =>
 						"session-alice": a.id,
 					},
 					order: {},
+				},
+			},
+		);
+	});
+
+	it("puts back what a move changed, keeping later changes and leaving out a group deleted since", () =>
+	{
+		const a = createGroup("A");
+		const b = createGroup("B");
+		const gone = createGroup("Gone");
+		assign("session-alice", a.id);
+		assign("session-bob", gone.id);
+		setGroupOrder(a.id, ["session-alice"]);
+		const before = readSessionGroupState();
+		for (const id of ["session-alice", "session-bob", "session-carol"])
+			assign(
+				id,
+				b.id,
+				{
+					before: null,
+				},
+			);
+		const after = readSessionGroupState();
+		deleteGroup(gone.id);
+		const later = createGroup("Later");
+		assign("session-dave", later.id);
+
+		restoreSessionGroups(before, after);
+
+		expect(readSessionGroupState()).toStrictEqual(
+			{
+				groups: [a, b, later],
+				assignments:
+				{
+					"session-alice": a.id,
+					"session-dave": later.id,
+				},
+				order:
+				{
+					[a.id]: ["session-alice"],
 				},
 			},
 		);

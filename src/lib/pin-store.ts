@@ -120,6 +120,24 @@ export function unpin(id: string): void
 	);
 }
 
+/** Undo unpinning `ids`: those pinned in `before` go back to their places there; pins changed since stay. */
+export function restorePins(before: PinState, ids: readonly string[]): void
+{
+	const now = readPinState();
+	const returning = new Set(ids.filter((id) => !now.pinnedIds.includes(id)));
+	const putBack = (current: readonly string[], previous: readonly string[]) =>
+		previous.reduce<string[]>(
+			(list, id, index) => (returning.has(id) ? list.toSpliced(index, 0, id) : list),
+			[...current],
+		);
+	writePinState(
+		{
+			pinnedIds: putBack(now.pinnedIds, before.pinnedIds),
+			pinnedOrder: putBack(now.pinnedOrder, before.pinnedOrder),
+		},
+	);
+}
+
 /**
  * Move a pinned session in the user order to just before `beforeId`, or to the
  * end of the ordered pins when `beforeId` is null or itself unordered.

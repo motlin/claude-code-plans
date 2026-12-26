@@ -228,6 +228,7 @@ describe("multiGroupDropOutcome", () =>
 				before: null,
 			},
 		],
+		["rows dropped where they already are do nothing", ["a1", "a2"], ["A", "A"], slot("A", 0), null],
 		[
 			"rows on a group header go to its top",
 			["u1", "u2"],

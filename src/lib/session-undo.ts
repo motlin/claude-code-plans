@@ -1,13 +1,12 @@
 /*
  * Upstream's session-undo stack (c39a247c4 `zt`, singleton `X`), gated by GrowthBook `__gb__3095207653` (shared-39
  * `wU`), which is off on the live account as of 2026-11-06. Local turns it on (upstream-sync M6, 11-04 Q2 answer c);
- * set this to false to turn the stack off: Mark as completed then offers no undo, and archiving and
- * drag-unpinning show no toast. The `complete`, `archive`, `unpin` and `close_side_chat` kinds are built; move has no
- * toast yet (session-undo-toast-stack).
+ * set this to false to turn the stack off: Mark as completed then offers no undo, and archiving,
+ * drag-unpinning and dragging between custom groups show no toast (session-undo-toast-stack).
  */
 export const SESSION_UNDO: boolean = true;
 
-export type SessionUndoKind = "complete" | "archive" | "unpin" | "close_side_chat";
+export type SessionUndoKind = "complete" | "archive" | "unpin" | "move" | "close_side_chat";
 
 /** Upstream `Rt`: the toast's auto-dismiss window, restarted by every offer. */
 const UNDO_WINDOW_MS = 6000;
@@ -18,6 +17,7 @@ export const SESSION_UNDO_DURATION_MS =
 	complete: UNDO_WINDOW_MS,
 	archive: UNDO_WINDOW_MS,
 	unpin: UNDO_WINDOW_MS,
+	move: UNDO_WINDOW_MS,
 	close_side_chat: null,
 } as const satisfies Record<SessionUndoKind, number | null>;
 
@@ -178,6 +178,7 @@ const KIND_TITLES =
 	complete: (count: number) => `Marked ${count} ${count === 1 ? "session" : "sessions"} as completed`,
 	archive: (count: number) => `Archived ${count} ${count === 1 ? "session" : "sessions"}`,
 	unpin: (count: number) => `Unpinned ${count} ${count === 1 ? "session" : "sessions"}`,
+	move: (count: number) => `Moved ${count} ${count === 1 ? "session" : "sessions"}`,
 	/* id `lsCH9J` */
 	close_side_chat: (count: number) => `Closed ${count} ${count === 1 ? "side chat" : "side chats"}`,
 } as const satisfies Record<SessionUndoKind, (count: number) => string>;

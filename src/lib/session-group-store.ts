@@ -264,6 +264,50 @@ export function assign(sessionId: string, groupId: string | null, options: Assig
 	);
 }
 
+/** `current` with every key that differs between `before` and `after` put back to its `before` value. */
+function revertChanges<Value>(
+	current: Readonly<Record<string, Value>>,
+	before: Readonly<Record<string, Value>>,
+	after: Readonly<Record<string, Value>>,
+): Record<string, Value>
+{
+	const changed = new Set(
+		Object.keys(
+			{
+				...before,
+				...after,
+			},
+		).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])),
+	);
+	return Object.fromEntries([
+		...Object.entries(current).filter(([key]) => !changed.has(key)),
+		...Object.entries(before).filter(([key]) => changed.has(key)),
+	]);
+}
+
+/**
+ * Undo a move: the assignments and orders it changed from `before` to `after` go back. Groups themselves and
+ * everything else changed since stay, and a session whose old group is gone becomes ungrouped.
+ */
+export function restoreSessionGroups(before: SessionGroupState, after: SessionGroupState): void
+{
+	const {groups, assignments, order} = readSessionGroupState();
+	const ids = new Set(groups.map((group) => group.id));
+	write(
+		{
+			groups,
+			assignments: Object.fromEntries(
+				Object.entries(revertChanges(assignments, before.assignments, after.assignments)).filter(
+					([, groupId]) => ids.has(groupId),
+				),
+			),
+			order: Object.fromEntries(
+				Object.entries(revertChanges(order, before.order, after.order)).filter(([groupId]) => ids.has(groupId)),
+			),
+		},
+	);
+}
+
 let pendingLaunchGroupId: string | null = null;
 const pendingListeners = new Set<() => void>();
 

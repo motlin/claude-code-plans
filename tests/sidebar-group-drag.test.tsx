@@ -290,6 +290,18 @@ function drag(element: HTMLElement, fromY: number, toY: number): void
 	pointerUp(toY);
 }
 
+function clickUndo(): void
+{
+	fireEvent.click(
+		screen.getByRole(
+			"button",
+			{
+				name: "Undo",
+			},
+		),
+	);
+}
+
 /** Section labels with their row titles, in display order. */
 function sections(container: HTMLElement): [string, string[]][]
 {
@@ -370,6 +382,59 @@ describe("sidebar drag to custom groups", () =>
 		expect(readSessionGroupState().order).toStrictEqual(
 			{
 				"cg-b": ["u2", "b1"],
+			},
+		);
+	});
+
+	it("offers Undo for a row dropped into another group, restoring its old group and both orders", async () =>
+	{
+		const before =
+		{
+			groups: [ALPHA, BETA],
+			assignments: SEEDED_ASSIGNMENTS,
+			order:
+			{
+				"cg-a": ["a2", "a1"],
+			},
+		};
+		localStorage.setItem(SESSION_GROUP_STORAGE_KEY, JSON.stringify(before));
+		const {container} = await renderGroups();
+
+		drag(rowLink("Alpha two"), unitY(1), unitY(3));
+		await screen.findByText("Moved 1 session");
+		const moved = readSessionGroupState();
+		clickUndo();
+
+		await waitFor(() =>
+		{
+			expect(sections(container)).toStrictEqual([
+				["Alpha", ["Alpha two", "Alpha one"]],
+				["Beta", ["Beta one"]],
+				["Recents", ["Loose one", "Loose two"]],
+			]);
+		});
+		expect(
+			{
+				moved,
+				undone: readSessionGroupState(),
+			},
+		).toStrictEqual(
+			{
+				moved:
+				{
+					groups: [ALPHA, BETA],
+					assignments:
+					{
+						...SEEDED_ASSIGNMENTS,
+						a2: "cg-b",
+					},
+					order:
+					{
+						"cg-a": ["a1"],
+						"cg-b": ["a2", "b1"],
+					},
+				},
+				undone: before,
 			},
 		);
 	});
@@ -511,6 +576,20 @@ describe("sidebar drag to custom groups", () =>
 				a2: "cg-a",
 			},
 		);
+
+		await screen.findByText("Moved 2 sessions");
+		clickUndo();
+
+		await waitFor(() =>
+		{
+			expect(readSessionGroupState()).toStrictEqual(
+				{
+					groups: [ALPHA, BETA],
+					assignments: SEEDED_ASSIGNMENTS,
+					order: {},
+				},
+			);
+		});
 	});
 
 	it("unpins a pinned row dropped into a group and places it there", async () =>
@@ -554,6 +633,33 @@ describe("sidebar drag to custom groups", () =>
 				},
 			},
 		);
+
+		await screen.findByText("Moved 1 session");
+		clickUndo();
+
+		await waitFor(() =>
+		{
+			expect(
+				{
+					pins: readPinState(),
+					groups: readSessionGroupState(),
+				},
+			).toStrictEqual(
+				{
+					pins:
+					{
+						pinnedIds: ["u2"],
+						pinnedOrder: [],
+					},
+					groups:
+					{
+						groups: [ALPHA, BETA],
+						assignments: SEEDED_ASSIGNMENTS,
+						order: {},
+					},
+				},
+			);
+		});
 	});
 
 	it("still unpins a pinned row dropped on Recents", async () =>
