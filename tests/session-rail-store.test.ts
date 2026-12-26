@@ -8,8 +8,12 @@ import
 	RAIL_BAND_HEIGHTS_STORAGE_KEY,
 	railFirstCardKey,
 	railFirstCardStyle,
+	railPrEntriesHeight,
+	railPrEntriesSplit,
 	readRailBandHeights,
+	readRailPrEntriesHeight,
 	recordRailFirstCardHeight,
+	recordRailPrEntriesHeight,
 	isRailSectionOpen,
 	isRailSectionsPristine,
 	orderRailSections,
@@ -678,5 +682,85 @@ describe("rail first card height", () =>
 			undefined,
 			undefined,
 		]);
+	});
+});
+
+describe("rail PR entries height", () =>
+{
+	it("converts between a height and upstream's 46px entries and 32px rows with 4px gaps", () =>
+	{
+		expect(
+			{
+				splits: [46, 32, 82, 96, 0, 20].map((px) => railPrEntriesSplit(px)),
+				heights: [railPrEntriesHeight(1, 1), railPrEntriesHeight(2, 0), railPrEntriesHeight(0, 0)],
+			},
+		).toStrictEqual(
+			{
+				splits: [
+					{
+						entries: 1,
+						rows: 0,
+					},
+					{
+						entries: 0,
+						rows: 1,
+					},
+					{
+						entries: 1,
+						rows: 1,
+					},
+					{
+						entries: 2,
+						rows: 0,
+					},
+					{
+						entries: 0,
+						rows: 0,
+					},
+					{
+						entries: 0,
+						rows: 1,
+					},
+				],
+				heights: [82, 96, 0],
+			},
+		);
+	});
+
+	it("stores the capped height beside the session's first-card key, and a 0 only over a remembered height", () =>
+	{
+		recordRailFirstCardHeight("s1", "session-rail-first-card:k", 112);
+		recordRailPrEntriesHeight("s1", 500);
+		recordRailPrEntriesHeight("s2", 0);
+		const recorded = readRailBandHeights();
+		const remembered = ["s1", "s2"].map((id) => readRailPrEntriesHeight(id));
+		recordRailPrEntriesHeight("s1", 0);
+
+		expect(
+			{
+				recorded,
+				remembered,
+				emptied: readRailPrEntriesHeight("s1"),
+			},
+		).toStrictEqual(
+			{
+				recorded:
+				{
+					s1:
+					{
+						"session-rail-first-card:k":
+						{
+							px: 112,
+						},
+						"session-rail-pr-entries":
+						{
+							px: 462,
+						},
+					},
+				},
+				remembered: [462, undefined],
+				emptied: 0,
+			},
+		);
 	});
 });

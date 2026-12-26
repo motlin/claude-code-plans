@@ -506,29 +506,102 @@ export function railFirstCardKey(state: RailSectionsState, sessionId: string): s
 	);
 }
 
+/** Moves the session to the newest slot with these bands, keeping only the newest `MAX_FOLDED_SESSIONS` sessions. */
+function writeSessionBands(sessionId: string, bands: BandHeights[string]): void
+{
+	const {[sessionId]: _previous, ...rest} = readRailBandHeights();
+	const entries = Object.entries(
+		{
+			...rest,
+			[sessionId]: bands,
+		},
+	);
+	bandHeightsStore.write(Object.fromEntries(entries.slice(Math.max(0, entries.length - MAX_FOLDED_SESSIONS))));
+}
+
 /** Upstream's `tF`: the rounded height replaces the session's other first-card entries; heights at or below 0 are dropped. */
 export function recordRailFirstCardHeight(sessionId: string, key: string, height: number): void
 {
 	const px = Math.round(height);
 	if (!(px > 0)) return;
-	const all = readRailBandHeights();
-	const {[sessionId]: bands = {}, ...rest} = all;
-	const kept = Object.entries(bands).filter(([each]) => !each.startsWith(FIRST_CARD_KEY_PREFIX));
-	const entries = Object.entries(
+	const kept = Object.entries(readRailBandHeights()[sessionId] ?? {}).filter(
+		([each]) => !each.startsWith(FIRST_CARD_KEY_PREFIX),
+	);
+	writeSessionBands(
+		sessionId,
 		{
-			...rest,
-			[sessionId]: Object.fromEntries([
-				...kept,
-				[
-					key,
-					{
-						px,
-					},
-				],
-			]),
+			...Object.fromEntries(kept),
+			[key]:
+			{
+				px,
+			},
 		},
 	);
-	bandHeightsStore.write(Object.fromEntries(entries.slice(Math.max(0, entries.length - MAX_FOLDED_SESSIONS))));
+}
+
+/** Upstream's `mi` (`ca80fca8d`): the band key for the pull-requests (Changes) card body's height. */
+const PR_ENTRIES_KEY = "session-rail-pr-entries";
+/** Upstream's `hi`, the row height in `xi`, `gi` and `_i`. */
+const PR_ENTRY_PX = 46;
+const PR_ROW_PX = 32;
+const PR_ENTRIES_GAP_PX = 4;
+const PR_ENTRIES_MAX_PX = 462;
+
+export interface RailPrEntriesSplit
+{
+	entries: number;
+	rows: number;
+}
+
+/** Upstream's `xi`: the height of this many PR entries and plain rows, with a gap between each. */
+export function railPrEntriesHeight(entries: number, rows: number): number
+{
+	return entries * PR_ENTRY_PX + rows * PR_ROW_PX + Math.max(0, entries + rows - 1) * PR_ENTRIES_GAP_PX;
+}
+
+/** Upstream's `bi`: the split with the most entries that fills `px` exactly, or whole entries (at least one row) when none does. */
+export function railPrEntriesSplit(px: number): RailPrEntriesSplit
+{
+	const entryStep = PR_ENTRY_PX + PR_ENTRIES_GAP_PX;
+	const rowStep = PR_ROW_PX + PR_ENTRIES_GAP_PX;
+	const most = Math.floor((px + PR_ENTRIES_GAP_PX) / entryStep);
+	for (let entries = most; entries >= 0; entries--)
+	{
+		const left = px + PR_ENTRIES_GAP_PX - entries * entryStep;
+		if (left % rowStep === 0)
+			return {
+				entries,
+				rows: left / rowStep,
+			};
+	}
+	return {
+		entries: most,
+		rows: px > 0 && most === 0 ? 1 : 0,
+	};
+}
+
+/** Upstream's `Ci`: the session's remembered PR entries height, 0 when the card was empty last time. */
+export function readRailPrEntriesHeight(sessionId: string): number | undefined
+{
+	return readRailBandHeights()[sessionId]?.[PR_ENTRIES_KEY]?.px;
+}
+
+/** Upstream's `wi`: the rounded, capped height joins the session's other bands; a 0 only replaces a remembered height. */
+export function recordRailPrEntriesHeight(sessionId: string, height: number): void
+{
+	const px = Math.min(Math.max(0, Math.round(height)), PR_ENTRIES_MAX_PX);
+	const remembered = readRailPrEntriesHeight(sessionId);
+	if (px === (remembered ?? 0)) return;
+	writeSessionBands(
+		sessionId,
+		{
+			...readRailBandHeights()[sessionId],
+			[PR_ENTRIES_KEY]:
+			{
+				px,
+			},
+		},
+	);
 }
 
 /** Upstream's `Pha`: the skeleton's first-card vars for a remembered px, or nothing to fall back to the default 170px. */
