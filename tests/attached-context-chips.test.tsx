@@ -2,6 +2,7 @@
 
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {readFileSync} from "node:fs";
+import {useState} from "react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {AttachedContextChips} from "../src/components/attached-context-chips";
 import {ToastProvider} from "../src/components/toast";
@@ -2756,7 +2757,7 @@ describe("Saved draft pill", () =>
 
 	function pill(container: HTMLElement)
 	{
-		const root = container.querySelector<HTMLElement>("li[data-cds-attachment]");
+		const root = container.querySelector<HTMLElement>("[data-cds-attachment]");
 		if (root === null) throw new Error("no saved draft pill");
 		const body = root.querySelector<HTMLButtonElement>("button.epitaxy-pill-body");
 		const remove = root.querySelector<HTMLButtonElement>("button.epitaxy-pill-remove");
@@ -2904,6 +2905,118 @@ describe("Saved draft pill", () =>
 			return [...menu.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent);
 		});
 		expect(rows).toStrictEqual(["Edit", "Remove"]);
+	});
+
+	it("groups the agent and saved draft after the tiles, moving focus between them by arrows, Home and End", () =>
+	{
+		function Strip()
+		{
+			const [agentPicked, setAgentPicked] = useState(true);
+			return (
+				<AttachedContextChips
+					sessionId={SESSION}
+					context={[DRAFT, IMAGE]}
+					comments={[]}
+					agent={
+						agentPicked
+							?
+								{
+									name: "code-reviewer",
+									onRemove: () =>
+									{
+										setAgentPicked(false);
+									},
+								}
+							: undefined
+					}
+				/>
+			);
+		}
+		const bubbled: string[] = [];
+		const {container} = render(
+			<div
+				role="presentation"
+				onKeyDown={(event) =>
+				{
+					bubbled.push(event.key);
+				}}
+			>
+				<Strip />
+			</div>,
+		);
+		const labels = (root: Element | null) =>
+			Array.from(root?.querySelectorAll("[data-cds-attachment]") ?? [], (item) =>
+				item.getAttribute("data-chip-label"),
+			);
+		const focused = () => document.activeElement?.closest("[data-cds-attachment]")?.getAttribute("data-chip-label");
+		const press = (key: string) =>
+		{
+			const prevented = !fireEvent.keyDown(
+				document.activeElement ?? document.body,
+				{
+					key,
+				},
+			);
+			return [key, focused(), prevented];
+		};
+		const group = container.querySelector('[role="group"]');
+		const order = labels(container);
+		const grouped =
+		{
+			className: group?.className,
+			labels: labels(group),
+			item: [group?.parentElement?.tagName, group?.parentElement?.parentElement?.tagName],
+		};
+		act(() =>
+		{
+			group?.querySelector<HTMLElement>(".epitaxy-pill-body")?.focus();
+		});
+		const ltr = ["ArrowLeft", "ArrowRight", "ArrowRight", "ArrowLeft", "End", "Home"].map(press);
+		if (group instanceof HTMLElement) group.style.direction = "rtl";
+		const rtl = ["ArrowLeft", "ArrowRight"].map(press);
+		press("Delete");
+		expect(
+			{
+				order,
+				grouped,
+				ltr,
+				rtl,
+				bubbled,
+				afterDelete:
+				{
+					order: labels(container),
+					focused: focused(),
+				},
+			},
+		).toStrictEqual(
+			{
+				order: ["shot.png", "code-reviewer", "Saved draft"],
+				grouped:
+				{
+					className: "flex flex-wrap items-center gap-1",
+					labels: ["code-reviewer", "Saved draft"],
+					item: ["LI", "UL"],
+				},
+				ltr: [
+					["ArrowLeft", "code-reviewer", true],
+					["ArrowRight", "Saved draft", true],
+					["ArrowRight", "Saved draft", true],
+					["ArrowLeft", "code-reviewer", true],
+					["End", "Saved draft", true],
+					["Home", "code-reviewer", true],
+				],
+				rtl: [
+					["ArrowLeft", "Saved draft", true],
+					["ArrowRight", "code-reviewer", true],
+				],
+				bubbled: ["Delete"],
+				afterDelete:
+				{
+					order: ["shot.png", "Saved draft"],
+					focused: "Saved draft",
+				},
+			},
+		);
 	});
 
 	describe("removing the only copy", () =>

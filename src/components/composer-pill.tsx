@@ -1,4 +1,4 @@
-import {type ReactNode, type RefObject, useRef} from "react";
+import {type KeyboardEvent, type ReactNode, type RefObject, useRef} from "react";
 
 import {isRemoveKey} from "../lib/remove-key";
 import {Icon} from "./ui/icon";
@@ -16,9 +16,41 @@ const PILL_QUIET_FILL_CLASS = "epitaxy-pill-body--flat bg-alpha-2 text-muted-con
 const PILL_REMOVE_CLASS =
 	"epitaxy-pill-remove absolute -top-1.5 -end-1.5 z-10 grid place-items-center size-4 rounded-full bg-surface-2 text-secondary ring-1 ring-alpha-2 opacity-0 pointer-events-none transition-opacity motion-reduce:transition-none group-hover/pill:opacity-100 group-hover/pill:pointer-events-auto group-focus-within/pill:opacity-100 group-focus-within/pill:pointer-events-auto hover:text-primary";
 
+/** The pill that an arrow key, Home or End on `pill` moves to: null past either end, undefined for any other key. */
+function pillForKey(key: string, pill: Element): Element | null | undefined
+{
+	const rtl = getComputedStyle(pill).direction === "rtl";
+	switch (key)
+	{
+		case "ArrowLeft":
+			return rtl ? pill.nextElementSibling : pill.previousElementSibling;
+		case "ArrowRight":
+			return rtl ? pill.previousElementSibling : pill.nextElementSibling;
+		case "Home":
+			return pill.parentElement?.firstElementChild ?? null;
+		case "End":
+			return pill.parentElement?.lastElementChild ?? null;
+		default:
+			return undefined;
+	}
+}
+
+/** Upstream's `Me` arrow, Home and End cases: moves focus within the pill group and reports whether the key was one. */
+function moveBetweenPills(event: KeyboardEvent<HTMLButtonElement>): boolean
+{
+	const pill = event.currentTarget.closest("[data-cds-attachment]");
+	const target = pill === null ? undefined : pillForKey(event.key, pill);
+	if (target === undefined) return false;
+	event.preventDefault();
+	event.stopPropagation();
+	target?.querySelector<HTMLElement>(".epitaxy-pill-body")?.focus();
+	return true;
+}
+
 /**
  * Upstream's attachment pill (cc4a5adb7 `ya`): a thumbnail and label in a flat 40px button, a corner remove button on
  * hover or focus, and a right-click menu of `menuItems` then Remove. Without a remove handler it can't be removed.
+ * Arrow keys, Home and End move focus among the pills of its group.
  */
 export function ComposerPill({
 	value,
@@ -78,7 +110,6 @@ export function ComposerPill({
 	return (
 		<ContextMenu>
 			<ContextMenuTrigger
-				render={<li />}
 				data-cds-attachment=""
 				data-value={value}
 				data-chip-label={label}
@@ -104,6 +135,7 @@ export function ComposerPill({
 						onClick={onClick}
 						onKeyDown={(event) =>
 						{
+							if (moveBetweenPills(event)) return;
 							if (!removable || !isRemoveKey(event)) return;
 							event.preventDefault();
 							remove(event.key);

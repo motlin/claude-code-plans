@@ -134,8 +134,8 @@ function scrollTileIntoRow(row: HTMLElement, tile: Element): void
 		);
 }
 
-/** Upstream's `A0`: once the removed item leaves its parent, scrolls the tile that took focus into the row's view. */
-function scrollIntoRowAfterRemoval(parent: Element, row: HTMLElement, tile: Element, removed: Element): void
+/** Upstream's `A0`: once the removed item leaves the tray, scrolls the tile that took focus into the row's view. */
+function scrollIntoRowAfterRemoval(tray: Element, row: HTMLElement, tile: Element, removed: Element): void
 {
 	let done = false;
 	const observer =
@@ -147,9 +147,10 @@ function scrollIntoRowAfterRemoval(parent: Element, row: HTMLElement, tile: Elem
 			: null;
 	const timer = setTimeout(finish, 300);
 	observer?.observe(
-		parent,
+		tray,
 		{
 			childList: true,
+			subtree: true,
 		},
 	);
 	function finish()
@@ -222,14 +223,17 @@ function handOffFocus(item: Element | null, sessionId: string, key: string | nul
 			preventScroll: true,
 		},
 	);
-	const tile = target.closest("li");
-	const row = tile?.parentElement;
-	const removedFrom = item.parentElement;
-	if (tile && row && removedFrom) scrollIntoRowAfterRemoval(removedFrom, row, tile, item);
+	const tile = attachmentItemOf(target);
+	const row = tile?.closest<HTMLElement>("[data-cds-composer-attachments-row]");
+	const tray = item.closest("[data-cds-composer-attachments]");
+	if (tile && row && tray) scrollIntoRowAfterRemoval(tray, row, tile, item);
 }
 
-/** The tray's items, Quote rows and then tiles and pills: what a removal's focus hand-off walks. */
-const ATTACHMENT_ITEM = "[data-cds-attachment], [data-cds-composer-attachments-row] > li";
+/**
+ * The tray's items, Quote rows and then tiles and pills: what a removal's focus hand-off walks. The `contents` item
+ * only holds the pill group.
+ */
+const ATTACHMENT_ITEM = "[data-cds-attachment], [data-cds-composer-attachments-row] > li:not(.contents)";
 
 /** The tray item an element sits in: a Quote row, a tile or a pill. */
 function attachmentItemOf(element: Element): Element | null
@@ -311,8 +315,8 @@ function scrollFocusedTileIntoRow(row: HTMLElement, event: globalThis.FocusEvent
 		// A browser that can't parse :focus-visible scrolls nothing.
 	}
 	if (!visible) return;
-	const tile = target.closest("li");
-	if (tile?.parentElement === row) scrollTileIntoRow(row, tile);
+	const tile = attachmentItemOf(target);
+	if (tile !== null) scrollTileIntoRow(row, tile);
 }
 
 interface TransitionDocument
@@ -990,7 +994,7 @@ export function AttachedContextChips({
 }: {
 	sessionId: string;
 	context: readonly ContextChip[];
-	/** The home draft's picked `@` agent, the strip's first item. */
+	/** The home draft's picked `@` agent, the first pill after the tiles. */
 	agent?: PickedAgent | undefined;
 	comments: readonly QueuedDiffComment[];
 	/** The session's working directory: a path chip's right-click opens the file-actions menu. */
@@ -1008,8 +1012,11 @@ export function AttachedContextChips({
 	const uploading = context.some((chip) => chip.status === "pending");
 	// Upstream's `Bn`: replies and plain excerpts are Quote rows above the tile row, in staging order.
 	const quoteRows = context.filter(isQuoteRowChip);
-	const tileChips = context.filter((chip) => !isQuoteRowChip(chip));
-	const hasTiles = agent !== undefined || tileChips.length > 0 || comments.length > 0;
+	const savedDrafts = context.filter((chip) => chip.kind === "saved-draft");
+	const tileChips = context.filter((chip) => !isQuoteRowChip(chip) && chip.kind !== "saved-draft");
+	// Upstream's `Mt` group: the agent and then the saved drafts, after every tile.
+	const hasPills = agent !== undefined || savedDrafts.length > 0;
+	const hasTiles = hasPills || tileChips.length > 0 || comments.length > 0;
 	const showTiles = hasTiles || quoteRows.length === 0;
 	const rowRef = useRef<HTMLUListElement>(null);
 	useEffect(() =>
@@ -1134,18 +1141,6 @@ export function AttachedContextChips({
 						ref={rowRef}
 						className="flex items-end gap-[6px] *:shrink-0 overflow-x-auto overscroll-x-contain scroll-fade-x p-2 pt-2.5 pe-2.5 -m-2 -mt-2.5 -me-2.5"
 					>
-						{agent !== undefined && (
-							<ComposerPill
-								value="agent"
-								thumbnail={<Icon name="Agent" size="xs" />}
-								label={agent.name}
-								onRemove={(item, key) =>
-								{
-									handOffFocus(item, sessionId, key);
-									agent.onRemove();
-								}}
-							/>
-						)}
 						{tileChips.map((chip) =>
 						{
 							if (chip.kind === "image" && chip.previewUrl !== undefined)
@@ -1169,30 +1164,6 @@ export function AttachedContextChips({
 										chip={chip}
 										restored={restored.has(chip.id)}
 										onOpen={openFilePreview}
-									/>
-								);
-							}
-							if (chip.kind === "saved-draft")
-							{
-								return (
-									<SavedDraftPill
-										key={chip.id}
-										sessionId={sessionId}
-										chip={chip}
-										restored={restored.has(chip.id)}
-										readOnly={uploading}
-										onRemove={(item) =>
-										{
-											const target = item === null ? null : siblingFocusTarget(item);
-											removeChip(sessionId, chip);
-											if (target === null) focusComposer(sessionId);
-											else
-												target.focus(
-													{
-														preventScroll: true,
-													},
-												);
-										}}
 									/>
 								);
 							}
@@ -1287,6 +1258,45 @@ export function AttachedContextChips({
 						{comments.map((comment) => (
 							<CommentChip key={comment.id} sessionId={sessionId} comment={comment} />
 						))}
+						{hasPills ? (
+							<li className="contents *:shrink-0">
+								<div role="group" className="flex flex-wrap items-center gap-1">
+									{agent !== undefined && (
+										<ComposerPill
+											value="agent"
+											thumbnail={<Icon name="Agent" size="xs" />}
+											label={agent.name}
+											onRemove={(item, key) =>
+											{
+												handOffFocus(item, sessionId, key);
+												agent.onRemove();
+											}}
+										/>
+									)}
+									{savedDrafts.map((chip) => (
+										<SavedDraftPill
+											key={chip.id}
+											sessionId={sessionId}
+											chip={chip}
+											restored={restored.has(chip.id)}
+											readOnly={uploading}
+											onRemove={(item) =>
+											{
+												const target = item === null ? null : siblingFocusTarget(item);
+												removeChip(sessionId, chip);
+												if (target === null) focusComposer(sessionId);
+												else
+													target.focus(
+														{
+															preventScroll: true,
+														},
+													);
+											}}
+										/>
+									))}
+								</div>
+							</li>
+						) : null}
 					</ul>
 				) : null}
 			</div>
