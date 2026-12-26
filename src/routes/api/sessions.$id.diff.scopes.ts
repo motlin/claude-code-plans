@@ -9,15 +9,17 @@ export const Route = createFileRoute("/api/sessions/$id/diff/scopes")(
 				{
 					GET: async ({
 						params,
+						request,
 					}: {
 						params:
 						{
 							id: string;
 						};
+						request: Request;
 					}) =>
 					{
 						const {handleSessionDiffScopesRequest} = await import("../../lib/session-diff-handler");
-						return handleSessionDiffScopesRequest(params.id);
+						return handleSessionDiffScopesRequest(params.id, new URL(request.url).searchParams);
 					},
 				},
 			),

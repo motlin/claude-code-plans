@@ -1,7 +1,8 @@
+import {QueryClient} from "@tanstack/react-query";
 import {appendFileSync, chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
 	formatDiffScope,
@@ -11,8 +12,10 @@ import
 	SessionDiffFileLinesResponseSchema,
 	SessionDiffFileResponseSchema,
 	type SessionDiffFileResponse,
+	type SessionDiffQueryFlags,
 	SessionDiffResponseSchema,
 	SessionDiffScopesResponseSchema,
+	sessionDiffFileImagesQueryOptions,
 	sessionDiffFileLinesQueryOptions,
 	sessionDiffFileQueryOptions,
 	sessionDiffQueryOptions,
@@ -642,6 +645,91 @@ describe("handleSessionDiffRequest", () =>
 		expect([body.root, calls]).toStrictEqual(["/repo", [join(repository, "nested")]]);
 	});
 
+	it("diffs one of the session's repositories named by repo, and refuses any other", async () =>
+	{
+		insertSession("/w/main");
+		const built: [string, string][] = [];
+		const overrides: Partial<SessionDiffHandlerDependencies> =
+		{
+			readEditedFilePaths: async (filePath) =>
+				Promise.resolve(filePath === `/transcripts/${SESSION_ID}.jsonl` ? ["/w/peer/b.ts"] : []),
+			buildScopeDiff: async (directory, scope) =>
+			{
+				built.push([directory, formatDiffScope(scope)]);
+				return Promise.resolve(
+					{
+						kind: "ok",
+						patch: "",
+						files: [],
+					},
+				);
+			},
+		};
+		const results = [];
+		for (const repo of [
+			{
+				repo: "/w/peer",
+			},
+			{
+				repo: "/w/main",
+			},
+			{},
+			{
+				repo: "/w/other",
+			},
+			{
+				repo: "",
+			},
+		])
+		{
+			const parameters = query(
+				{
+					scope: "uncommitted",
+					...repo,
+				},
+			);
+			const response = await handleSessionDiffRequest(SESSION_ID, parameters, dependencies(overrides));
+			results.push([response.status, await response.json()]);
+		}
+
+		const served = (root: string) => [
+			200,
+			{
+				scope: "uncommitted",
+				source: "git",
+				root,
+				stats:
+				{
+					files: 0,
+					additions: 0,
+					deletions: 0,
+				},
+				files: [],
+			},
+		];
+		const refused = [
+			400,
+			{
+				error: "Not one of the session's repositories",
+			},
+		];
+		expect(
+			{
+				results,
+				built,
+			},
+		).toStrictEqual(
+			{
+				results: [served("/w/peer"), served("/w/main"), served("/w/main"), refused, refused],
+				built: [
+					["/w/peer", "uncommitted"],
+					["/w/main", "uncommitted"],
+					["/w/main", "uncommitted"],
+				],
+			},
+		);
+	});
+
 	it("serves the session cwd as the root of session-edit scopes", async () =>
 	{
 		const calls: string[] = [];
@@ -1077,6 +1165,14 @@ describe("handleSessionDiffImagesRequest (upstream fetchFileImages)", () =>
 			],
 			[
 				{
+					scope: "uncommitted",
+					path: "a.png",
+					repo: "/w/other",
+				},
+				{},
+			],
+			[
+				{
 					scope: "session",
 					path: "chart.png",
 				},
@@ -1100,6 +1196,7 @@ describe("handleSessionDiffImagesRequest (upstream fetchFileImages)", () =>
 					[400, "Invalid diff scope"],
 					[404, "File not in diff"],
 					[404, "File not in diff"],
+					[400, "Not one of the session's repositories"],
 					[404, "No checkout"],
 				] as const
 			).map(([status, error]) => (
@@ -1196,7 +1293,7 @@ describe("handleSessionDiffScopesRequest", () =>
 {
 	it("returns 404 for an unknown session", async () =>
 	{
-		const response = await handleSessionDiffScopesRequest("missing", dependencies());
+		const response = await handleSessionDiffScopesRequest("missing", query({}), dependencies());
 
 		expect(response.status).toBe(404);
 	});
@@ -1205,7 +1302,7 @@ describe("handleSessionDiffScopesRequest", () =>
 	{
 		insertSession(null);
 
-		const response = await handleSessionDiffScopesRequest(SESSION_ID, dependencies());
+		const response = await handleSessionDiffScopesRequest(SESSION_ID, query({}), dependencies());
 
 		expect(response.status).toBe(422);
 	});
@@ -1216,7 +1313,7 @@ describe("handleSessionDiffScopesRequest", () =>
 		insertSession(repository);
 
 		const body = SessionDiffScopesResponseSchema.parse(
-			await (await handleSessionDiffScopesRequest(SESSION_ID, dependencies())).json(),
+			await (await handleSessionDiffScopesRequest(SESSION_ID, query({}), dependencies())).json(),
 		);
 
 		expect(body).toStrictEqual(
@@ -1247,12 +1344,81 @@ describe("handleSessionDiffScopesRequest", () =>
 		);
 	});
 
+	it("lists the scopes of the repository named by repo, and refuses one that isn't the session's", async () =>
+	{
+		insertSession("/w/main");
+		const listed: string[] = [];
+		const results = [];
+		for (const repo of ["/w/peer", "/w/other"])
+		{
+			const response = await handleSessionDiffScopesRequest(
+				SESSION_ID,
+				query(
+					{
+						repo,
+					},
+				),
+				dependencies(
+					{
+						readEditedFilePaths: async () => Promise.resolve(["/w/peer/b.ts"]),
+						listScopes: async (directory) =>
+						{
+							listed.push(directory);
+							return Promise.resolve(
+								{
+									kind: "no-git",
+								},
+							);
+						},
+					},
+				),
+			);
+			results.push([response.status, await response.json()]);
+		}
+
+		expect(
+			{
+				results,
+				listed,
+			},
+		).toStrictEqual(
+			{
+				results: [
+					[
+						200,
+						{
+							kind: "no-git",
+							repos: [
+								{
+									root: "/w/main",
+									primary: true,
+								},
+								{
+									root: "/w/peer",
+									primary: false,
+								},
+							],
+						},
+					],
+					[
+						400,
+						{
+							error: "Not one of the session's repositories",
+						},
+					],
+				],
+				listed: ["/w/peer"],
+			},
+		);
+	});
+
 	it("reports no-git when the repository is gone", async () =>
 	{
 		insertSession(repository);
 
 		const response = await handleSessionDiffScopesRequest(
 			SESSION_ID,
+			query({}),
 			dependencies(
 				{
 					resolveDirectory: async () => Promise.resolve(null),
@@ -1296,6 +1462,7 @@ describe("handleSessionDiffScopesRequest over a transcript file", () =>
 			{
 				const response = await handleSessionDiffScopesRequest(
 					SESSION_ID,
+					query({}),
 					dependencies(
 						{
 							resolveDirectory: async () => Promise.resolve(null),
@@ -1359,6 +1526,112 @@ describe("handleSessionDiffScopesRequest over a transcript file", () =>
 
 describe("session diff query options", () =>
 {
+	it("requests the named repository and keys it apart from the cwd's, whose requests name none", async () =>
+	{
+		const requested: string[] = [];
+		vi.stubGlobal("fetch", async (input: string) =>
+		{
+			const url = new URL(input, "http://localhost");
+			requested.push(`${url.pathname}${decodeURIComponent(url.search)}`);
+			return Promise.resolve(
+				Response.json(
+					{
+						error: "fake",
+					},
+					{
+						status: 404,
+					},
+				),
+			);
+		});
+		const optionsFor = (repo?: string) =>
+		{
+			const flags =
+				repo === undefined
+					? {}
+					:
+						{
+							repo,
+						};
+			return [
+				sessionDiffQueryOptions(SESSION_ID, "branch", flags),
+				sessionDiffFileQueryOptions(
+					SESSION_ID,
+					"branch",
+					"a.ts",
+					{
+						contentKey: "k",
+						...flags,
+					},
+				),
+				sessionDiffFileLinesQueryOptions(
+					SESSION_ID,
+					"branch",
+					"a.ts",
+					{
+						contentKey: "k",
+						...flags,
+					},
+				),
+				sessionDiffFileImagesQueryOptions(SESSION_ID, "branch", "a.png", repo),
+				sessionDiffScopesQueryOptions(SESSION_ID, repo),
+			];
+		};
+		const all = [...optionsFor("/w/peer"), ...optionsFor()];
+		const queryClient = new QueryClient();
+		try
+		{
+			for (const {queryKey, queryFn} of all)
+			{
+				await queryClient
+					.query(
+						{
+							queryKey,
+							queryFn: queryFn as () => Promise<unknown>,
+							retry: false,
+						},
+					)
+					.catch(() => undefined);
+			}
+		}
+		finally
+		{
+			vi.unstubAllGlobals();
+		}
+
+		const base = `/api/sessions/${SESSION_ID}/diff`;
+		const key = (repo: string | null, ...rest: unknown[]) => ["sessions", SESSION_ID, "diff", repo, ...rest];
+		const keys = (repo: string | null) => [
+			key(repo, "branch", false),
+			key(repo, "branch", false, "file", "a.ts", "k"),
+			key(repo, "branch", "lines", "a.ts", "k"),
+			key(repo, "branch", "images", "a.png"),
+			key(repo, "scopes"),
+		];
+		expect(
+			{
+				keys: all.map(({queryKey}) => queryKey),
+				requested,
+			},
+		).toStrictEqual(
+			{
+				keys: [...keys("/w/peer"), ...keys(null)],
+				requested: [
+					`${base}?scope=branch&ws=0&repo=/w/peer`,
+					`${base}?scope=branch&ws=0&file=a.ts&repo=/w/peer`,
+					`${base}?scope=branch&ws=0&file=a.ts&lines=1&repo=/w/peer`,
+					`${base}/images?path=a.png&scope=branch&repo=/w/peer`,
+					`${base}/scopes?repo=/w/peer`,
+					`${base}?scope=branch&ws=0`,
+					`${base}?scope=branch&ws=0&file=a.ts`,
+					`${base}?scope=branch&ws=0&file=a.ts&lines=1`,
+					`${base}/images?path=a.png&scope=branch`,
+					`${base}/scopes`,
+				],
+			},
+		);
+	});
+
 	it("keys on session, scope, whitespace flag, and file", () =>
 	{
 		const fileOptions = sessionDiffFileQueryOptions(
@@ -1381,10 +1654,10 @@ describe("session diff query options", () =>
 			fileOptions.queryKey,
 			sessionDiffScopesQueryOptions(SESSION_ID).queryKey,
 		]).toStrictEqual([
-			["sessions", SESSION_ID, "diff", "turn:prompt-1", false],
-			["sessions", SESSION_ID, "diff", "branch", true],
-			["sessions", SESSION_ID, "diff", "branch", false, "file", "src/a.ts", "modified:3:1:"],
-			["sessions", SESSION_ID, "diff", "scopes"],
+			["sessions", SESSION_ID, "diff", null, "turn:prompt-1", false],
+			["sessions", SESSION_ID, "diff", null, "branch", true],
+			["sessions", SESSION_ID, "diff", null, "branch", false, "file", "src/a.ts", "modified:3:1:"],
+			["sessions", SESSION_ID, "diff", null, "scopes"],
 		]);
 
 		const response = (patch: string | null): SessionDiffFileResponse => (
@@ -1417,7 +1690,7 @@ describe("session diff query options", () =>
 				} as Parameters<typeof staleTime>[0],
 			);
 		const previous = response("fake patch");
-		const placeholderFrom = (sessionId: string, path: string) =>
+		const placeholderFrom = (sessionId: string, path: string, flags: SessionDiffQueryFlags = {}) =>
 			placeholderData(
 				previous,
 				{
@@ -1427,6 +1700,7 @@ describe("session diff query options", () =>
 						path,
 						{
 							contentKey: "modified:2:1:",
+							...flags,
 						},
 					).queryKey,
 				} as unknown as Parameters<typeof placeholderData>[1],
@@ -1439,6 +1713,13 @@ describe("session diff query options", () =>
 					sameFile: placeholderFrom(SESSION_ID, "src/a.ts"),
 					otherPath: placeholderFrom(SESSION_ID, "src/b.ts"),
 					otherSession: placeholderFrom("other-session", "src/a.ts"),
+					otherRepo: placeholderFrom(
+						SESSION_ID,
+						"src/a.ts",
+						{
+							repo: "/w/peer",
+						},
+					),
 					noPrevious: placeholderData(undefined, undefined),
 				},
 			},
@@ -1450,6 +1731,7 @@ describe("session diff query options", () =>
 					sameFile: previous,
 					otherPath: undefined,
 					otherSession: undefined,
+					otherRepo: undefined,
 					noPrevious: undefined,
 				},
 			},
@@ -1473,7 +1755,7 @@ describe("session diff query options", () =>
 			},
 		).toStrictEqual(
 			{
-				key: ["sessions", SESSION_ID, "diff", "branch", "lines", "src/a.ts", "ids:1..2"],
+				key: ["sessions", SESSION_ID, "diff", null, "branch", "lines", "src/a.ts", "ids:1..2"],
 				gcTime: 300_000,
 			},
 		);

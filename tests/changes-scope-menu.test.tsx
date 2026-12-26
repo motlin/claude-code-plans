@@ -502,7 +502,7 @@ describe("ChangesPane scope", () =>
 			.getQueryCache()
 			.getAll()
 			.map((query) => query.queryKey)
-			.filter((key) => key[2] === "diff" && key[3] !== "scopes");
+			.filter((key) => key[2] === "diff" && key[4] !== "scopes");
 	}
 
 	it("refetches with each scope's query key and persists the choice per session", async () =>
@@ -568,10 +568,10 @@ describe("ChangesPane scope", () =>
 			{
 				fetchedScopes: ["branch", "uncommitted", "session", `commit:${FIX_COMMIT.sha}`],
 				keys: [
-					["sessions", "s1", "diff", "branch", false],
-					["sessions", "s1", "diff", "uncommitted", false],
-					["sessions", "s1", "diff", "session", false],
-					["sessions", "s1", "diff", `commit:${FIX_COMMIT.sha}`, false],
+					["sessions", "s1", "diff", null, "branch", false],
+					["sessions", "s1", "diff", null, "uncommitted", false],
+					["sessions", "s1", "diff", null, "session", false],
+					["sessions", "s1", "diff", null, `commit:${FIX_COMMIT.sha}`, false],
 				],
 				afterUncommitted: "uncommitted",
 				stored: `commit:${FIX_COMMIT.sha}`,

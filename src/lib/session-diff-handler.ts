@@ -245,6 +245,43 @@ export function findSession(
 	};
 }
 
+function repoRefusal(repos: readonly SessionRepo[], repo: string | null): Response | null
+{
+	if (repo === null || repos.some(({root}) => root === repo)) return null;
+	return errorResponse("Not one of the session's repositories", 400);
+}
+
+async function locationRepos(
+	dependencies: SessionDiffHandlerDependencies,
+	location: SessionLocation,
+): Promise<SessionRepo[]>
+{
+	return sessionRepos(await dependencies.readEditedFilePaths(location.filePath), location.cwd, dependencies);
+}
+
+/** The session, with the repository `repo` names standing in for its cwd. Without `repo`, no repository is looked up. */
+async function findSessionInRepo(
+	dependencies: SessionDiffHandlerDependencies,
+	sessionId: string,
+	repo: string | null,
+): Promise<ReturnType<typeof findSession>>
+{
+	const session = findSession(dependencies.index, sessionId);
+	if ("error" in session || repo === null) return session;
+	const refusal = repoRefusal(await locationRepos(dependencies, session.location), repo);
+	if (refusal !== null)
+		return {
+			error: refusal,
+		};
+	return {
+		location:
+		{
+			...session.location,
+			cwd: repo,
+		},
+	};
+}
+
 function displayPath(path: string, cwd: string): string
 {
 	const relativePath = relative(cwd, path);
@@ -422,7 +459,7 @@ function fileLocation({path, oldPath, status}: DiffFile): Pick<DiffFile, "path" 
 			};
 }
 
-/** `GET /api/sessions/$id/diff?scope=…&ws=0|1[&file=<path>[&lines=1]]` */
+/** `GET /api/sessions/$id/diff?scope=…&ws=0|1[&file=<path>[&lines=1]][&repo=<root>]` */
 export async function handleSessionDiffRequest(
 	sessionId: string,
 	parameters: URLSearchParams,
@@ -436,7 +473,7 @@ export async function handleSessionDiffRequest(
 	if (ws !== "0" && ws !== "1") return errorResponse("Invalid ws flag", 400);
 
 	const resolvedDependencies = dependencies ?? defaultDependencies();
-	const session = findSession(resolvedDependencies.index, sessionId);
+	const session = await findSessionInRepo(resolvedDependencies, sessionId, parameters.get("repo"));
 	if ("error" in session) return session.error;
 
 	const diff = await resolveDiff(resolvedDependencies, session.location, scope, ws === "1");
@@ -492,7 +529,7 @@ export async function handleSessionDiffRequest(
 	);
 }
 
-/** `GET /api/sessions/$id/diff/images?path=<path>&scope=…`: a changed image's bytes before and after, as data URLs. */
+/** `GET /api/sessions/$id/diff/images?path=<path>&scope=…[&repo=<root>]`: a changed image's bytes before and after, as data URLs. */
 export async function handleSessionDiffImagesRequest(
 	sessionId: string,
 	parameters: URLSearchParams,
@@ -507,7 +544,7 @@ export async function handleSessionDiffImagesRequest(
 	if (contentType === null) return errorResponse("Not an image path", 400);
 
 	const resolvedDependencies = dependencies ?? defaultDependencies();
-	const session = findSession(resolvedDependencies.index, sessionId);
+	const session = await findSessionInRepo(resolvedDependencies, sessionId, parameters.get("repo"));
 	if ("error" in session) return session.error;
 
 	const diff = await resolveDiff(resolvedDependencies, session.location, scope, false);
@@ -535,9 +572,10 @@ function dataUrl(contentType: string, bytes: Buffer | null): string | null
 	return bytes === null ? null : `data:${contentType};base64,${bytes.toString("base64")}`;
 }
 
-/** `GET /api/sessions/$id/diff/scopes` */
+/** `GET /api/sessions/$id/diff/scopes[?repo=<root>]` */
 export async function handleSessionDiffScopesRequest(
 	sessionId: string,
+	parameters: URLSearchParams,
 	dependencies?: SessionDiffHandlerDependencies,
 ): Promise<Response>
 {
@@ -546,7 +584,12 @@ export async function handleSessionDiffScopesRequest(
 	const session = findSession(resolvedDependencies.index, sessionId);
 	if ("error" in session) return session.error;
 
-	const directory = await resolvedDependencies.resolveDirectory(session.location.cwd);
+	const repos = await locationRepos(resolvedDependencies, session.location);
+	const repo = parameters.get("repo");
+	const refusal = repoRefusal(repos, repo);
+	if (refusal !== null) return refusal;
+
+	const directory = await resolvedDependencies.resolveDirectory(repo ?? session.location.cwd);
 	const scopes: DiffScopes | NoGit =
 		directory === null
 			?
@@ -554,8 +597,6 @@ export async function handleSessionDiffScopesRequest(
 					kind: "no-git",
 				}
 			: await resolvedDependencies.listScopes(directory);
-	const editedPaths = await resolvedDependencies.readEditedFilePaths(session.location.filePath);
-	const repos = await sessionRepos(editedPaths, session.location.cwd, resolvedDependencies);
 	return jsonResponse(
 		SessionDiffScopesResponseSchema.parse(
 			{

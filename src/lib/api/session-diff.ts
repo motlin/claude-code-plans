@@ -164,23 +164,44 @@ export const SessionDiffErrorResponseSchema = z
 export interface SessionDiffQueryFlags
 {
 	hideWhitespace?: boolean;
+	/** The root of one of the scopes response's `repos`, to diff in place of the session's cwd. */
+	repo?: string | undefined;
 }
 
 const sessionDiffQueryKeys =
 {
 	all: (sessionId: string) => ["sessions", sessionId, "diff"] as const,
-	diff: (sessionId: string, scope: string, hideWhitespace: boolean) =>
-		["sessions", sessionId, "diff", scope, hideWhitespace] as const,
-	file: (sessionId: string, scope: string, hideWhitespace: boolean, path: string, contentKey: string) =>
-		["sessions", sessionId, "diff", scope, hideWhitespace, "file", path, contentKey] as const,
-	lines: (sessionId: string, scope: string, path: string, contentKey: string) =>
-		["sessions", sessionId, "diff", scope, "lines", path, contentKey] as const,
-	images: (sessionId: string, scope: string, path: string) =>
-		["sessions", sessionId, "diff", scope, "images", path] as const,
-	scopes: (sessionId: string) => ["sessions", sessionId, "diff", "scopes"] as const,
+	/** Null stands for the session's cwd. */
+	repo: (sessionId: string, repo: string | undefined) => ["sessions", sessionId, "diff", repo ?? null] as const,
+	diff: (sessionId: string, repo: string | undefined, scope: string, hideWhitespace: boolean) =>
+		[...sessionDiffQueryKeys.repo(sessionId, repo), scope, hideWhitespace] as const,
+	file: (
+		sessionId: string,
+		repo: string | undefined,
+		scope: string,
+		hideWhitespace: boolean,
+		path: string,
+		contentKey: string,
+	) => [...sessionDiffQueryKeys.diff(sessionId, repo, scope, hideWhitespace), "file", path, contentKey] as const,
+	lines: (sessionId: string, repo: string | undefined, scope: string, path: string, contentKey: string) =>
+		[...sessionDiffQueryKeys.repo(sessionId, repo), scope, "lines", path, contentKey] as const,
+	images: (sessionId: string, repo: string | undefined, scope: string, path: string) =>
+		[...sessionDiffQueryKeys.repo(sessionId, repo), scope, "images", path] as const,
+	scopes: (sessionId: string, repo: string | undefined) =>
+		[...sessionDiffQueryKeys.repo(sessionId, repo), "scopes"] as const,
 };
 
-function diffUrl(sessionId: string, scope: string, hideWhitespace: boolean, file?: string, lines = false): string
+interface DiffUrlOptions extends SessionDiffQueryFlags
+{
+	file?: string;
+	lines?: boolean;
+}
+
+function diffUrl(
+	sessionId: string,
+	scope: string,
+	{hideWhitespace = false, repo, file, lines = false}: DiffUrlOptions,
+): string
 {
 	const parameters = new URLSearchParams(
 		{
@@ -190,25 +211,66 @@ function diffUrl(sessionId: string, scope: string, hideWhitespace: boolean, file
 	);
 	if (file !== undefined) parameters.set("file", file);
 	if (lines) parameters.set("lines", "1");
+	if (repo !== undefined) parameters.set("repo", repo);
 	return `/api/sessions/${encodeURIComponent(sessionId)}/diff?${parameters.toString()}`;
 }
 
-export const sessionDiffQueryOptions = (sessionId: string, scope: string, flags: SessionDiffQueryFlags = {}) =>
-{
-	const hideWhitespace = flags.hideWhitespace === true;
-	return queryOptions(
+export const sessionDiffQueryOptions = (
+	sessionId: string,
+	scope: string,
+	{hideWhitespace = false, repo}: SessionDiffQueryFlags = {},
+) =>
+	queryOptions(
 		{
-			queryKey: sessionDiffQueryKeys.diff(sessionId, scope, hideWhitespace),
-			queryFn: async () => apiFetch(diffUrl(sessionId, scope, hideWhitespace), SessionDiffResponseSchema),
+			queryKey: sessionDiffQueryKeys.diff(sessionId, repo, scope, hideWhitespace),
+			queryFn: async () =>
+				apiFetch(
+					diffUrl(
+						sessionId,
+						scope,
+						{
+							hideWhitespace,
+							repo,
+						},
+					),
+					SessionDiffResponseSchema,
+				),
 		},
 	);
-};
 
-export const fetchSessionDiffFile = async (sessionId: string, scope: string, path: string, hideWhitespace: boolean) =>
-	apiFetch(diffUrl(sessionId, scope, hideWhitespace, path), SessionDiffFileResponseSchema);
+export const fetchSessionDiffFile = async (
+	sessionId: string,
+	scope: string,
+	path: string,
+	hideWhitespace: boolean,
+	repo?: string,
+) =>
+	apiFetch(
+		diffUrl(
+			sessionId,
+			scope,
+			{
+				hideWhitespace,
+				repo,
+				file: path,
+			},
+		),
+		SessionDiffFileResponseSchema,
+	);
 
-export const fetchSessionDiffFileLines = async (sessionId: string, scope: string, path: string) =>
-	apiFetch(diffUrl(sessionId, scope, false, path, true), SessionDiffFileLinesResponseSchema);
+export const fetchSessionDiffFileLines = async (sessionId: string, scope: string, path: string, repo?: string) =>
+	apiFetch(
+		diffUrl(
+			sessionId,
+			scope,
+			{
+				repo,
+				file: path,
+				lines: true,
+			},
+		),
+		SessionDiffFileLinesResponseSchema,
+	);
 
 /** Upstream `ld`: how long a fetched patch is reused before a remount fetches it again. */
 const FILE_PATCH_STALE_TIME = 30_000;
@@ -227,18 +289,20 @@ export const sessionDiffFileQueryOptions = (
 	sessionId: string,
 	scope: string,
 	path: string,
-	{hideWhitespace = false, contentKey}: SessionDiffFileFlags,
+	{hideWhitespace = false, repo, contentKey}: SessionDiffFileFlags,
 ) =>
 	queryOptions(
 		{
-			queryKey: sessionDiffQueryKeys.file(sessionId, scope, hideWhitespace, path, contentKey),
-			queryFn: async () => fetchSessionDiffFile(sessionId, scope, path, hideWhitespace),
+			queryKey: sessionDiffQueryKeys.file(sessionId, repo, scope, hideWhitespace, path, contentKey),
+			queryFn: async () => fetchSessionDiffFile(sessionId, scope, path, hideWhitespace, repo),
 			staleTime: (query) => (query.state.data?.file.patch === null ? 0 : FILE_PATCH_STALE_TIME),
 			placeholderData: (previous, previousQuery) =>
 			{
 				if (previousQuery === undefined) return undefined;
-				const [, previousSessionId, , , , , previousPath] = previousQuery.queryKey;
-				return previousSessionId === sessionId && previousPath === path ? previous : undefined;
+				const [, previousSessionId, , previousRepo, , , , previousPath] = previousQuery.queryKey;
+				const sameFile =
+					previousSessionId === sessionId && previousRepo === (repo ?? null) && previousPath === path;
+				return sameFile ? previous : undefined;
 			},
 		},
 	);
@@ -248,7 +312,7 @@ const FILE_LINES_GC_TIME = 300_000;
 /** Upstream `id`: how soon to recheck a side that should exist but couldn't be read. */
 const MISSING_SIDE_STALE_TIME = 30_000;
 
-export interface SessionDiffFileLinesFlags
+export interface SessionDiffFileLinesFlags extends Pick<SessionDiffQueryFlags, "repo">
 {
 	/** Upstream `ed`: identifies the patch the lines are read for, so a changed file reads them afresh. */
 	contentKey: string;
@@ -271,22 +335,22 @@ export const sessionDiffFileLinesQueryOptions = (
 	sessionId: string,
 	scope: string,
 	path: string,
-	{contentKey, status = "modified"}: SessionDiffFileLinesFlags,
+	{contentKey, status = "modified", repo}: SessionDiffFileLinesFlags,
 ) =>
 	queryOptions(
 		{
-			queryKey: sessionDiffQueryKeys.lines(sessionId, scope, path, contentKey),
-			queryFn: async () => fetchSessionDiffFileLines(sessionId, scope, path),
+			queryKey: sessionDiffQueryKeys.lines(sessionId, repo, scope, path, contentKey),
+			queryFn: async () => fetchSessionDiffFileLines(sessionId, scope, path, repo),
 			gcTime: FILE_LINES_GC_TIME,
 			staleTime: (query) => fileLinesStaleTime(query.state.data, status),
 		},
 	);
 
 /** An image file's bytes on both sides of a git scope, dropped once no dialog shows them: they can be large. */
-export const sessionDiffFileImagesQueryOptions = (sessionId: string, scope: string, path: string) =>
+export const sessionDiffFileImagesQueryOptions = (sessionId: string, scope: string, path: string, repo?: string) =>
 	queryOptions(
 		{
-			queryKey: sessionDiffQueryKeys.images(sessionId, scope, path),
+			queryKey: sessionDiffQueryKeys.images(sessionId, repo, scope, path),
 			queryFn: async () =>
 			{
 				const parameters = new URLSearchParams(
@@ -295,6 +359,7 @@ export const sessionDiffFileImagesQueryOptions = (sessionId: string, scope: stri
 						scope,
 					},
 				);
+				if (repo !== undefined) parameters.set("repo", repo);
 				return apiFetch(
 					`/api/sessions/${encodeURIComponent(sessionId)}/diff/images?${parameters.toString()}`,
 					SessionDiffFileImagesResponseSchema,
@@ -304,12 +369,25 @@ export const sessionDiffFileImagesQueryOptions = (sessionId: string, scope: stri
 		},
 	);
 
-export const sessionDiffScopesQueryOptions = (sessionId: string) =>
+export const sessionDiffScopesQueryOptions = (sessionId: string, repo?: string) =>
 	queryOptions(
 		{
-			queryKey: sessionDiffQueryKeys.scopes(sessionId),
+			queryKey: sessionDiffQueryKeys.scopes(sessionId, repo),
 			queryFn: async () =>
-				apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}/diff/scopes`, SessionDiffScopesResponseSchema),
+			{
+				const search =
+					repo === undefined
+						? ""
+						: `?${new URLSearchParams(
+								{
+									repo,
+								},
+							).toString()}`;
+				return apiFetch(
+					`/api/sessions/${encodeURIComponent(sessionId)}/diff/scopes${search}`,
+					SessionDiffScopesResponseSchema,
+				);
+			},
 		},
 	);
 
