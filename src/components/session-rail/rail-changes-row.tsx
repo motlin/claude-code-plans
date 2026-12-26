@@ -100,6 +100,7 @@ export function RailChangesRow({
 	branch,
 	repoName,
 	onOpen,
+	onToggle = onOpen,
 }: {
 	added: number;
 	removed: number;
@@ -107,6 +108,8 @@ export function RailChangesRow({
 	/** Shown only for a multi-checkout session (upstream `hideRepo`). */
 	repoName?: string | undefined;
 	onOpen: () => void;
+	/** The stat button's click, when it also closes the pane; the menu's "View changes" always opens it. */
+	onToggle?: () => void;
 })
 {
 	const repoLabelId = useId();
@@ -148,7 +151,7 @@ export function RailChangesRow({
 						added={added}
 						removed={removed}
 						statClassName="inline-flex shrink-0 gap-1 text-body"
-						onOpen={onOpen}
+						onOpen={onToggle}
 					/>
 					<span aria-hidden="true" className="flex-1" />
 					<span className={MENU_WRAPPER_CLASS}>

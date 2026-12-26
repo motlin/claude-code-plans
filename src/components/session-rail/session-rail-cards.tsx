@@ -1,4 +1,4 @@
-import {useQuery} from "@tanstack/react-query";
+import {useQueries, useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import
@@ -21,7 +21,7 @@ import
 import type {SessionArtifact} from "../../lib/api/artifacts";
 import {customizeMcpServersQueryOptions, type McpServerSummary, sessionConnectors} from "../../lib/api/customize";
 import type {HerdrPaneIndexData} from "../../lib/api/herdr";
-import {sessionDiffQueryOptions} from "../../lib/api/session-diff";
+import {sessionDiffQueryOptions, sessionDiffScopesQueryOptions} from "../../lib/api/session-diff";
 import
 {
 	sessionDevServersQueryOptions,
@@ -35,6 +35,7 @@ import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import {autoCompactHint, type CompactActionState} from "../../lib/compact-action";
 import {buildContextLegend, contextRefreshHint, type ContextBreakdown} from "../../lib/context-breakdown";
 import {formatContextSummary, formatTokenCount, formatUpdatedAgo, type ComposerUsage} from "../../lib/composer-state";
+import {changesTileId} from "../../lib/pane-layout";
 import type {PrStatus} from "../../lib/pr-status";
 import {resolveStaleEngine} from "../../lib/stale-engine";
 import {requestFileOpen} from "../../lib/file-open-requests";
@@ -53,6 +54,7 @@ import
 import type {OutputFile} from "../../lib/session-outputs";
 import {loopCronChip, loopNextRunText, loopsByNextRun, loopTitle, type SessionLoop} from "../../lib/routines";
 import {goalTurnsSummary, type SessionGoal} from "../../lib/session-goal";
+import {paneShownIn} from "../../lib/side-panel-tabs";
 import {type BackgroundTaskStop, useStoppingTaskIds} from "../../hooks/use-background-task-stop";
 import {type LoopStop, useLoopStopAnnouncement, useStoppingLoops} from "../../hooks/use-loop-stop";
 import {useNow} from "../../hooks/use-now";
@@ -61,10 +63,11 @@ import {sessionEnvironment, terminalHostLabel} from "../../lib/session-environme
 import {streamDropHint} from "../../lib/stream-drop";
 import {type BackgroundTasksFocus, useBackgroundTasksOpener} from "../background-tasks-opener-context";
 import {BackgroundTaskStopButton, STOP_REQUESTED_LABEL, STOPPING_LABEL} from "../background-task-stop-button";
+import {fileBaseName} from "../files/mention-path";
 import {useCopyToClipboard} from "../files/use-copy-to-clipboard";
 import {ConnectorLetterTile} from "../connector-letter-tile";
 import {FileTypeIcon} from "../file-type-icon";
-import {usePaneHost} from "../panes/pane-host-context";
+import {usePaneHost, useSidePanel} from "../panes/pane-host-context";
 import {CompactActionRow} from "./compact-action-row";
 import
 {
@@ -806,17 +809,58 @@ interface DiffStats
 	deletions: number;
 }
 
-/** Upstream's Changes card: the session's pull request, and locally its uncommitted working-copy diff. */
+/** Another repository the session edited files in, with its uncommitted changes. */
+interface PeerChanges
+{
+	root: string;
+	diff: DiffStats;
+}
+
+/** Upstream `Uo` for a repository other than the cwd's: its stat button toggles that repository's own Changes pane. */
+function PeerChangesRow({root, diff}: PeerChanges)
+{
+	const host = usePaneHost();
+	const {panel} = useSidePanel();
+	const tileId = changesTileId(root);
+	const shown = host.openKinds.some((tile) => paneShownIn(panel, tile) === tileId);
+	return (
+		<RailChangesRow
+			added={diff.additions}
+			removed={diff.deletions}
+			branch={null}
+			repoName={fileBaseName(root)}
+			onOpen={() =>
+			{
+				host.openPane(tileId);
+			}}
+			onToggle={() =>
+			{
+				if (shown) host.closePane(tileId);
+				else host.openPane(tileId);
+			}}
+		/>
+	);
+}
+
+/**
+ * Upstream's Changes card: the session's pull request, and locally its uncommitted working-copy diff, then a row per
+ * other repository.
+ */
 function ChangesBody({
 	pr,
 	prStatus,
 	diff,
 	branch,
+	repoName,
+	peers,
 }: {
 	pr: NonNullable<SessionDetailData["pr"]> | null;
 	prStatus: PrStatus | null;
 	diff: DiffStats | null;
 	branch: string | null;
+	/** The cwd's repository, named only when the session has others. */
+	repoName: string | undefined;
+	peers: readonly PeerChanges[];
 })
 {
 	const host = usePaneHost();
@@ -843,6 +887,7 @@ function ChangesBody({
 									removed: diff.deletions,
 								}
 					}
+					repoName={repoName}
 					onOpen={openChanges}
 				/>
 			) : (
@@ -851,19 +896,28 @@ function ChangesBody({
 						added={diff.additions}
 						removed={diff.deletions}
 						branch={branch}
+						repoName={repoName}
 						onOpen={openChanges}
 					/>
 				)
 			)}
+			{peers.map(({root, diff: peerDiff}) => (
+				<PeerChangesRow key={root} root={root} diff={peerDiff} />
+			))}
 		</Rows>
 	);
 }
 
-function changesCard(inputs: SessionRailInputs, diff: DiffStats | null): RailCard | null
+function changesCard(
+	inputs: SessionRailInputs,
+	diff: DiffStats | null,
+	repoName: string | undefined,
+	peers: readonly PeerChanges[],
+): RailCard | null
 {
 	const hasPr = inputs.pr !== null || inputs.prStatus !== null;
 	const liveDiff = diff !== null && diff.files > 0 ? diff : null;
-	if (!hasPr && liveDiff === null) return null;
+	if (!hasPr && liveDiff === null && peers.length === 0) return null;
 	return {
 		id: "pullRequests",
 		...(hasPr
@@ -873,7 +927,14 @@ function changesCard(inputs: SessionRailInputs, diff: DiffStats | null): RailCar
 				}
 			: {}),
 		body: (
-			<ChangesBody pr={inputs.pr ?? null} prStatus={inputs.prStatus} diff={liveDiff} branch={inputs.gitBranch} />
+			<ChangesBody
+				pr={inputs.pr ?? null}
+				prStatus={inputs.prStatus}
+				diff={liveDiff}
+				branch={inputs.gitBranch}
+				repoName={repoName}
+				peers={peers}
+			/>
 		),
 	};
 }
@@ -1283,6 +1344,55 @@ function useLeavingValue<T>(value: T | null):
 	};
 }
 
+/** The cwd's repository name, undefined unless the session has others, and each other repository with changes. */
+function useRepoChanges(
+	sessionId: string,
+	enabled: boolean,
+):
+{
+	repoName: string | undefined;
+	peers: PeerChanges[];
+}
+{
+	const repos =
+		useQuery(
+			{
+				...sessionDiffScopesQueryOptions(sessionId),
+				enabled,
+			},
+		).data?.repos ?? [];
+	const peerRepos = repos.filter(({primary}) => !primary);
+	const peerDiffs = useQueries(
+		{
+			queries: peerRepos.map(({root}) =>
+				sessionDiffQueryOptions(
+					sessionId,
+					"uncommitted",
+					{
+						repo: root,
+					},
+				),
+			),
+		},
+	);
+	const primary = repos.find((repo) => repo.primary);
+	return {
+		repoName: primary === undefined || peerRepos.length === 0 ? undefined : fileBaseName(primary.root),
+		peers: peerRepos.flatMap(({root}, index) =>
+		{
+			const diff = peerDiffs[index]?.data?.stats;
+			return diff === undefined || diff.files === 0
+				? []
+				: [
+						{
+							root,
+							diff,
+						},
+					];
+		}),
+	};
+}
+
 /**
  * The rail's lazy chunk: the cards the session has content for, in upstream's
  * default order. Connectors, Servers and the working-copy diff are fetched only
@@ -1313,6 +1423,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 			enabled: inputs.cwd !== null,
 		},
 	).data?.stats;
+	const {repoName, peers} = useRepoChanges(inputs.sessionId, inputs.cwd !== null);
 	const connectors = sessionConnectors(mcpServers ?? [], inputs.cwd);
 	const goal = useLeavingValue(inputs.goal);
 	const cards = [
@@ -1332,7 +1443,7 @@ export function SessionRailCards({inputs}: {inputs: SessionRailInputs})
 			? null
 			: connectorsCard(shownConnectorRows, rememberedConnectors?.none === true, connectorsRoom),
 		outputsCard(inputs),
-		changesCard(inputs, diff ?? null),
+		changesCard(inputs, diff ?? null, repoName, peers),
 		serversCard(devServers ?? []),
 		backgroundTasksCard(inputs),
 	].filter((card) => card !== null);

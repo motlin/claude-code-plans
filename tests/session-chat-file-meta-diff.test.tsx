@@ -6,10 +6,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionFileRefs} from "../src/components/file-refs";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionChat} from "../src/components/session-chat";
-import {type SessionDiffResponse, sessionDiffQueryOptions} from "../src/lib/api/session-diff";
+import
+{
+	type SessionDiffResponse,
+	sessionDiffQueryOptions,
+	sessionDiffScopesQueryOptions,
+} from "../src/lib/api/session-diff";
 import {clearDiffScrollTarget, diffScrollTarget} from "../src/lib/diff-scroll-target";
 import {takePendingFileOpen} from "../src/lib/file-open-requests";
-import {saveChangesScope} from "../src/lib/pane-layout";
+import {changesTileId, type DiffTileId, saveChangesScope} from "../src/lib/pane-layout";
 import {processTranscript} from "../src/lib/transcript";
 import {installLocalStorage} from "./fake-storage";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -138,12 +143,12 @@ const RECORDS = [
 	})),
 ];
 
-function diffOf(path: string): SessionDiffResponse
+function diffOf(path: string, scope: string, root: string): SessionDiffResponse
 {
 	return {
-		scope: "uncommitted",
+		scope,
 		source: "git",
-		root: "/repo",
+		root,
 		stats:
 		{
 			files: 1,
@@ -164,13 +169,51 @@ function diffOf(path: string): SessionDiffResponse
 	};
 }
 
+interface CachedDiff
+{
+	path: string;
+	scope?: string;
+	/** Another repository of the session, which holds the edited file; the cwd's when absent. */
+	repo?: string;
+}
+
 /** Draws the turn in a session whose cwd is below the repository root, and activates the group header's file link. */
-async function activate(diffPath: string, act: (link: HTMLElement) => void)
+async function activate({path, scope = "uncommitted", repo}: CachedDiff, act: (link: HTMLElement) => void)
 {
 	openPane.mockClear();
-	saveChangesScope(SESSION_ID, "changes", "uncommitted");
+	const tileId: DiffTileId = repo === undefined ? "changes" : changesTileId(repo);
+	saveChangesScope(SESSION_ID, tileId, scope);
 	const client = new QueryClient();
-	client.setQueryData(sessionDiffQueryOptions(SESSION_ID, "uncommitted").queryKey, diffOf(diffPath));
+	client.setQueryData(
+		sessionDiffQueryOptions(
+			SESSION_ID,
+			scope,
+			{
+				repo,
+			},
+		).queryKey,
+		diffOf(path, scope, repo ?? "/repo"),
+	);
+	client.setQueryData(
+		sessionDiffScopesQueryOptions(SESSION_ID).queryKey,
+		{
+			kind: "no-git",
+			repos: [
+				{
+					root: "/repo",
+					primary: true,
+				},
+				...(repo === undefined
+					? []
+					: [
+							{
+								root: repo,
+								primary: false,
+							},
+						]),
+			],
+		},
+	);
 	const {lines, toolResultMap} = processTranscript(RECORDS);
 	const {container} = render(
 		<QueryClientProvider client={client}>
@@ -229,7 +272,7 @@ async function activate(diffPath: string, act: (link: HTMLElement) => void)
 
 describe("a group header's edited file name", () =>
 {
-	it("opens Changes at the file when the cached diff lists it, else the Files pane", async () =>
+	it("opens the Changes of the file's repository at the file when its cached diff lists it, else the Files pane", async () =>
 	{
 		const click = (link: HTMLElement) => fireEvent.click(link);
 		const pressEnter = (link: HTMLElement) =>
@@ -260,10 +303,51 @@ describe("a group header's edited file name", () =>
 		};
 		expect(
 			{
-				clicked: await activate("src/cache.ts", click),
-				entered: await activate("src/cache.ts", pressEnter),
-				commandClicked: await activate("src/cache.ts", commandClick),
-				unlisted: await activate("lib/src/cache.ts", click),
+				clicked: await activate(
+					{
+						path: "src/cache.ts",
+					},
+					click,
+				),
+				entered: await activate(
+					{
+						path: "src/cache.ts",
+					},
+					pressEnter,
+				),
+				commandClicked: await activate(
+					{
+						path: "src/cache.ts",
+					},
+					commandClick,
+				),
+				unlisted: await activate(
+					{
+						path: "lib/src/cache.ts",
+					},
+					click,
+				),
+				fuzzy: await activate(
+					{
+						path: "lib/src/cache.ts",
+						scope: "branch",
+					},
+					click,
+				),
+				inPeer: await activate(
+					{
+						path: "cache.ts",
+						repo: "/repo/src",
+					},
+					click,
+				),
+				unlistedInPeer: await activate(
+					{
+						path: "other.ts",
+						repo: "/repo/src",
+					},
+					click,
+				),
 			},
 		).toStrictEqual(
 			{
@@ -278,6 +362,38 @@ describe("a group header's edited file name", () =>
 					diffFetches: [],
 				},
 				unlisted:
+				{
+					name: "cache.ts",
+					opened: [["files"]],
+					target: undefined,
+					file:
+					{
+						path: FILE_PATH,
+					},
+					diffFetches: [],
+				},
+				fuzzy:
+				{
+					...inChanges,
+					target:
+					{
+						filePath: "lib/src/cache.ts",
+						nonce: 1,
+						fuzzy: true,
+					},
+				},
+				inPeer:
+				{
+					...inChanges,
+					opened: [[changesTileId("/repo/src")]],
+					target:
+					{
+						filePath: "cache.ts",
+						nonce: 1,
+						tileId: changesTileId("/repo/src"),
+					},
+				},
+				unlistedInPeer:
 				{
 					name: "cache.ts",
 					opened: [["files"]],

@@ -25,7 +25,7 @@ import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-backgr
 import type {StreamDrop} from "../src/lib/stream-drop";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
 import type {HerdrPaneIndexData, SendHerdrPromptOptions} from "../src/lib/api/herdr";
-import {sessionDiffQueryOptions} from "../src/lib/api/session-diff";
+import {sessionDiffQueryOptions, sessionDiffScopesQueryOptions} from "../src/lib/api/session-diff";
 import
 {
 	sessionDevServersQueryOptions,
@@ -39,6 +39,7 @@ import type {ContextBreakdown} from "../src/lib/context-breakdown";
 import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {toConnectorSlug} from "../src/lib/customize/mcp-tool-permissions";
 import {iconFontSize} from "../src/lib/icon-sizes";
+import {changesTileId} from "../src/lib/pane-layout";
 import {RAIL_NO_CONNECTORS_KEY} from "../src/lib/rail-no-connectors";
 import type {SessionLoop} from "../src/lib/routines";
 import {DEFAULT_RAIL_SECTIONS_STATE, RAIL_SECTIONS_STORAGE_KEY} from "../src/lib/session-rail-store";
@@ -2322,6 +2323,137 @@ describe("cards from local data", () =>
 			fireEvent.click(changesRow());
 			await flush();
 			expect(screen.queryAllByText("changes pane body").map((body) => body.tagName)).toStrictEqual(["P"]);
+		});
+
+		it("draws a row per repository, with the PR on the cwd's only, and toggles another repository's own pane", async () =>
+		{
+			stubReducedMotion(true);
+			const definition = (title: string) => (
+			{
+				title,
+				render: () => <p>{`${title} body`}</p>,
+			});
+			unregisters.push(
+				registerPane(
+					"changes",
+					{
+						...definition("Changes"),
+						forRepo: (root) => definition(`Changes: ${root}`),
+					},
+				),
+			);
+			const peerDiff = (root: string, files: number) => (
+			{
+				scope: "uncommitted",
+				source: "git" as const,
+				root,
+				stats:
+				{
+					files,
+					additions: files * 5,
+					deletions: files,
+				},
+				files: [],
+			});
+			await renderCards(FULL, (client) =>
+			{
+				seed(client);
+				client.setQueryData(
+					sessionDiffScopesQueryOptions(SESSION_ID).queryKey,
+					{
+						kind: "no-git",
+						repos: [
+							{
+								root: "/w/main",
+								primary: true,
+							},
+							{
+								root: "/w/peer",
+								primary: false,
+							},
+							{
+								root: "/w/clean",
+								primary: false,
+							},
+						],
+					},
+				);
+				for (const [root, files] of [
+					["/w/peer", 1],
+					["/w/clean", 0],
+				] as const)
+					client.setQueryData(
+						sessionDiffQueryOptions(
+							SESSION_ID,
+							"uncommitted",
+							{
+								repo: root,
+							},
+						).queryKey,
+						peerDiff(root, files),
+					);
+			});
+			const changesRows = () =>
+				screen
+					.getAllByRole(
+						"button",
+						{
+							name: /^Open changes,/,
+						},
+					)
+					.map((button) =>
+					{
+						const row = button.closest("[role='group']");
+						return {
+							name: row
+								?.getAttribute("aria-labelledby")
+								?.split(" ")
+								.map((id) => document.getElementById(id)?.textContent)
+								.join(" "),
+							stat: button.getAttribute("aria-label"),
+							links: [...(row?.querySelectorAll("a") ?? [])].map((link) => link.getAttribute("href")),
+						};
+					});
+			const panes = () =>
+				[...document.querySelectorAll("[data-pane-kind]")].map((pane) => pane.getAttribute("data-pane-kind"));
+			const drawn = changesRows();
+			const seen: Array<Array<string | null>> = [];
+			for (const name of [/^Open changes, 5 added/, /^Open changes, 120 added/, /^Open changes, 5 added/])
+			{
+				fireEvent.click(
+					screen.getByRole(
+						"button",
+						{
+							name,
+						},
+					),
+				);
+				await flush();
+				seen.push(panes());
+			}
+
+			expect(
+				{
+					drawn,
+					seen,
+				},
+			).toStrictEqual(
+				{
+					drawn: [
+						{
+							name: "Sync fork with upstream main #42",
+							stat: "Open changes, 120 added, 8 removed",
+							links: ["https://github.com/alice/avalonlogs/pull/42"],
+						},
+						{
+							name: "peer",
+							stat: "Open changes, 5 added, 1 removed",
+							links: [],
+						},
+					],
+					seen: [[changesTileId("/w/peer")], [changesTileId("/w/peer"), "changes"], ["changes"]],
+				},
+			);
 		});
 
 		it("keeps the More options trigger sr-only until focused, named for the branch", async () =>
