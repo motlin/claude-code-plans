@@ -1729,6 +1729,7 @@ function PalettePopup({
 	{
 		const command = SETTINGS_COMMANDS.find(({key}) => selectedValue === `settings:${key}`);
 		if (command !== undefined) warmSettingsCommand(command);
+		else if (SETTING_ROW_COMMANDS.some(({key}) => key === selectedValue)) void loadSettingsDialog();
 	}, [selectedValue]);
 	// Opening a session or jumping to a question puts focus somewhere new, so closing must not pull it back.
 	const restoreFocusRef = useRef(true);
@@ -3000,8 +3001,12 @@ function PalettePopup({
 				{
 					runAfterOverlayDelay(() =>
 					{
-						openSettings(command.tab);
+						openSettings(command.tab, command.rowSlug);
 					}, "dialog");
+				},
+				warm: () =>
+				{
+					void loadSettingsDialog();
 				},
 			})),
 		] satisfies PaletteAction[]

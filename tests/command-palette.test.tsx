@@ -8811,6 +8811,42 @@ describe("CommandPalette filter values", () =>
 				],
 			},
 		);
+
+		// Choosing a settings row closes the palette and deep-links Settings to that row; selecting it warms the dialog.
+		vi.mocked(loadSettingsDialog).mockClear();
+		typeQuery(dialog, "actions:true theme");
+		const theme = within(dialog).getByRole("option", byLabel("Theme"));
+		const warmed =
+		{
+			selected: theme.getAttribute("aria-selected"),
+			onSelect: vi.mocked(loadSettingsDialog).mock.calls.length,
+			onHover: 0,
+		};
+		fireEvent.pointerEnter(theme);
+		warmed.onHover = vi.mocked(loadSettingsDialog).mock.calls.length - warmed.onSelect;
+		fireEvent.click(theme);
+
+		await waitFor(() =>
+		{
+			expect(
+				{
+					warmed,
+					hash: currentRouter?.state.location.hash,
+					palette: screen.queryByRole("dialog"),
+				},
+			).toStrictEqual(
+				{
+					warmed:
+					{
+						selected: "true",
+						onSelect: 1,
+						onHover: 1,
+					},
+					hash: "settings/general/theme",
+					palette: null,
+				},
+			);
+		});
 	});
 
 	it("lists settings rows outside the 7-row organic cap, which session rows still fill", async () =>
