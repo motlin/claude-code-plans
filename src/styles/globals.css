@@ -5236,6 +5236,11 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 {
 	margin-inline-start: calc(var(--cds-outset-x, 0px) * -1);
 }
+/* Upstream's `me-outset`: the same pull on the end edge (a cds Button's `flush="end"`). */
+@utility me-outset
+{
+	margin-inline-end: calc(var(--cds-outset-x, 0px) * -1);
+}
 /* Upstream's `mx-outset`: the same pull on both edges (a cds Button's `flush="both"`). */
 @utility mx-outset
 {

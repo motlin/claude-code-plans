@@ -10,8 +10,6 @@ import {SessionChat} from "../src/components/session-chat";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
 import {TurnChangesCard} from "../src/components/turn-changes-card";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
-import {CDS_BUTTON_DISABLED} from "../src/components/ui/cds-button-disabled";
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {fileViewerPath} from "../src/lib/api/file";
 import {CHANGES_SCOPE_REQUEST_EVENT} from "../src/lib/changes-scope-request";
@@ -26,6 +24,7 @@ import
 	type TurnChanges,
 	type TurnFileChange,
 } from "../src/lib/turn-changes";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
 
@@ -2552,7 +2551,7 @@ describe("TurnChangesCard", () =>
 			},
 		).toStrictEqual(
 			{
-				header: "flex h-6 min-w-0 items-center justify-between gap-2 px-1",
+				header: "flex h-control min-w-0 items-center justify-between gap-2 px-1",
 				headerTag: "DIV",
 				headerButtons: ["Undo"],
 				title: "min-w-0 truncate text-primary",
@@ -2644,21 +2643,6 @@ const READY_PREVIEW =
 
 describe("TurnChangesCard Undo", () =>
 {
-	const UNDO_LOOK = [
-		"h-6",
-		"px-2",
-		"text-[12px]/[15px]",
-		"text-muted-as-secondary",
-		"hover:text-secondary",
-		"hover:bg-fill-ghost-hover",
-		"rounded-r5",
-		"focus-visible:shadow-focus",
-		"sr-only",
-		"group-hover/card:not-sr-only",
-		"-me-2",
-	];
-	const undoLook = (undo: HTMLElement) => UNDO_LOOK.filter((name) => undo.classList.contains(name));
-
 	function undoTooltipOnFocus(files: number, send: ((text: string) => void) | null)
 	{
 		vi.useFakeTimers();
@@ -2685,8 +2669,7 @@ describe("TurnChangesCard Undo", () =>
 				vi.advanceTimersByTime(400);
 			});
 			return {
-				look: undoLook(undo),
-				disabledLook: [...undo.classList].filter((name) => name.includes("disabled")),
+				anatomy: cdsButtonAnatomy(undo),
 				mouseDownPrevented: !mouseDown,
 				tooltip: screen.queryByRole("tooltip")?.textContent,
 				wrapped: undo.parentElement?.classList.contains("inline-flex"),
@@ -2702,16 +2685,7 @@ describe("TurnChangesCard Undo", () =>
 	{
 		expect(undoTooltipOnFocus(1, () => {})).toStrictEqual(
 			{
-				look: [
-					"h-6",
-					"px-2",
-					"text-muted-as-secondary",
-					"hover:text-secondary",
-					"hover:bg-fill-ghost-hover",
-					"rounded-r5",
-					"focus-visible:shadow-focus",
-				],
-				disabledLook: CDS_BUTTON_DISABLED.split(" "),
+				anatomy: restingCdsButton("ghost", "Undo", "default", "text-muted-as-secondary hover:text-secondary"),
 				mouseDownPrevented: true,
 				tooltip: "Ask Claude to undo this turn\u2019s file changes",
 				wrapped: false,
@@ -2723,17 +2697,12 @@ describe("TurnChangesCard Undo", () =>
 	{
 		expect(undoTooltipOnFocus(2, () => {})).toStrictEqual(
 			{
-				look: [
-					"h-6",
-					"px-2",
-					"text-muted-as-secondary",
-					"hover:text-secondary",
-					"hover:bg-fill-ghost-hover",
-					"rounded-r5",
-					"focus-visible:shadow-focus",
-					"-me-2",
-				],
-				disabledLook: CDS_BUTTON_DISABLED.split(" "),
+				anatomy: restingCdsButton(
+					"ghost",
+					"Undo",
+					"default",
+					"me-outset [--cds-outset-x:min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] text-muted-as-secondary hover:text-secondary",
+				),
 				mouseDownPrevented: true,
 				tooltip: "Ask Claude to undo this turn\u2019s file changes",
 				wrapped: false,
@@ -3616,15 +3585,13 @@ describe("TurnChangesCard artifact lead row (upstream eQ with artifactPage)", ()
 
 		expect(
 			{
-				text: button.textContent,
-				cls: button.className,
+				anatomy: cdsButtonAnatomy(button),
 				parent: button.parentElement?.className,
 				calls: open.mock.calls,
 			},
 		).toStrictEqual(
 			{
-				text: "Open",
-				cls: `${cdsButtonClass("secondary", "xxs")} shrink-0`,
+				anatomy: restingCdsButton("secondary", "Open", "xxs"),
 				parent: "pointer-events-auto flex items-center gap-1",
 				calls: [[URL, "_blank", "noopener,noreferrer"]],
 			},

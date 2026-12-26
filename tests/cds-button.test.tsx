@@ -563,7 +563,7 @@ describe("CdsButton (upstream tw)", () =>
 		},
 	);
 
-	it("paints through upstream's paint span: solid layers inset half a pixel, the label hides while busy, a pressed button drops the press-down paints", () =>
+	it("paints through upstream's paint span: solid layers inset half a pixel, the label hides while busy, a pressed button drops the press-down paints", async () =>
 	{
 		const layers = (["secondary", "ghost", "primary", "danger", "brand"] as const).map(
 			(variant) => renderButton(<CdsButton variant={variant}>Go</CdsButton>).firstElementChild?.className,
@@ -593,13 +593,26 @@ describe("CdsButton (upstream tw)", () =>
 				</CdsButton>,
 			)
 				.className.split(" ")
-				.filter((name) => /^text-(primary|secondary|muted|inherit)$/.test(name));
-		expect(["", "text-secondary", "text-muted", "text-inherit"].map(inkOf)).toStrictEqual([
+				.filter((name) => /^text-(primary|secondary|muted|muted-as-secondary|inherit)$/.test(name));
+		expect(
+			["", "text-secondary", "text-muted", "text-muted-as-secondary", "text-inherit"].map(inkOf),
+		).toStrictEqual([
 			["text-primary"],
 			["text-secondary"],
 			["text-muted"],
+			["text-muted-as-secondary"],
 			["text-inherit"],
 		]);
+		// A caller's text-footnote is emitted after the xxs size's own text class, so it wins.
+		expect(await ruleOrder(["text-footnote", "text-[12px]/[17px]"])).toStrictEqual([
+			"text-[12px]/[17px]",
+			"text-footnote",
+		]);
+		expect(await compileAll(["me-outset"])).toStrictEqual(
+			{
+				"me-outset": ".me-outset { margin-inline-end: calc(var(--cds-outset-x, 0px) * -1); }",
+			},
+		);
 		const paintOf = (variant: CdsButtonVariant, pressed: boolean) =>
 			renderButton(
 				<CdsButton variant={variant} pressed={pressed}>

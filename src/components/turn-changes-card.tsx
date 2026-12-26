@@ -16,8 +16,7 @@ import {ToastContext} from "./toast-context";
 import {TurnUndoConfirm} from "./turn-undo";
 import {TurnUndoSendContext} from "./turn-undo-send-context";
 import {useTurnUndo} from "./use-turn-undo";
-import {cdsButtonClass} from "./ui/cds-button";
-import {CDS_BUTTON_DISABLED} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {Tooltip} from "./ui/tooltip";
 
@@ -125,10 +124,12 @@ const SEE_ALL_CLASS = "flex min-w-0 grow items-center justify-between gap-2";
 const TRAILING_CLASS = "pointer-events-none relative flex shrink-0 items-center gap-1";
 
 /**
- * Upstream's cds ghost Button (size base) with `text-muted-as-secondary hover:text-secondary`. Its "type"
- * fizzy-lake token (`nX`) strips `text-footnote`, so Undo, the stats and folder hints inherit the card's body size.
+ * Upstream's Undo ink. Its "type" fizzy-lake token (`nX`) strips `text-footnote`, so Undo keeps the cds Button's body
+ * size, and the stats and folder hints inherit the card's.
  */
-const UNDO_CLASS = `h-6 shrink-0 cursor-pointer rounded-r5 px-2 font-control-regular text-muted-as-secondary transition-shadow hover:bg-fill-ghost-hover hover:text-secondary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CDS_BUTTON_DISABLED}`;
+const UNDO_INK_CLASS = "text-muted-as-secondary hover:text-secondary";
+/** Upstream's `flush="end"`: the header's Undo is pulled out by its own inline pad. */
+const UNDO_FLUSH_END_CLASS = `me-outset [--cds-outset-x:min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] ${UNDO_INK_CLASS}`;
 
 /**
  * Upstream's Undo: tooltipped "Ask Claude to undo this turn’s file changes", and pressing it keeps focus in the
@@ -150,27 +151,21 @@ function UndoButton({
 		<Tooltip
 			content={sendsPrompt ? "Ask Claude to undo this turn\u2019s file changes" : "Undo this turn's file changes"}
 		>
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
 				disabled={busy}
 				onMouseDown={(event) =>
 				{
 					event.preventDefault();
 				}}
 				onClick={onUndo}
-				className={flushEnd ? `${UNDO_CLASS} -me-2` : UNDO_CLASS}
+				className={flushEnd ? UNDO_FLUSH_END_CLASS : UNDO_INK_CLASS}
 			>
 				Undo
-			</button>
+			</CdsButton>
 		</Tooltip>
 	);
 }
-
-/**
- * Upstream's artifact row Open: cds secondary Button `size="xxs"` with only `shrink-0` (20px tall, padding 0 6px,
- * 12/17 body text at the control weight, radius 5, and no ring or drop shadow under fizzy colour).
- */
-const OPEN_ARTIFACT_CLASS = `${cdsButtonClass("secondary", "xxs")} shrink-0`;
 
 const UNTITLED_ARTIFACT = "Untitled artifact";
 
@@ -224,14 +219,9 @@ function ArtifactLeadRow({page, artifact}: {page: TurnArtifactPage; artifact: Se
 			<span className={ARTIFACT_TRAILING_CLASS}>
 				<span className="pointer-events-auto flex items-center gap-1">
 					<Tooltip content={`Open artifact ${label}`}>
-						<button
-							type="button"
-							aria-label={`Open artifact ${label}`}
-							onClick={open}
-							className={OPEN_ARTIFACT_CLASS}
-						>
+						<CdsButton size="xxs" aria-label={`Open artifact ${label}`} onClick={open}>
 							Open
-						</button>
+						</CdsButton>
 					</Tooltip>
 				</span>
 			</span>
@@ -488,7 +478,7 @@ export function TurnChangesCard({
 		<div data-turn-changes-card className={CARD_CLASS}>
 			{page === undefined && (
 				<>
-					<div className="flex h-6 min-w-0 items-center justify-between gap-2 px-1">
+					<div className="flex h-control min-w-0 items-center justify-between gap-2 px-1">
 						<span className="min-w-0 truncate text-primary">{title}</span>
 						{offersUndo && (
 							<UndoButton

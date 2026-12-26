@@ -61,13 +61,11 @@ describe("fizzy-lake type tokens (upstream data-cds-fizzy-lake~=type)", () =>
 				selectionBar: weights(
 					constant("src/components/transcript-selection-bar.tsx", "SELECTION_BAR_BUTTON_CLASS"),
 				),
-				turnChanges: weights(constant("src/components/turn-changes-card.tsx", "UNDO_CLASS")),
 				combobox: weights(constant("src/components/ui/select.tsx", "CONTROL_CLASS")),
 			},
 		).toStrictEqual(
 			{
 				selectionBar: ["font-control-regular"],
-				turnChanges: ["font-control-regular"],
 				combobox: ["font-control-regular"],
 			},
 		);

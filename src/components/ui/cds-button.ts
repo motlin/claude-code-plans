@@ -184,7 +184,12 @@ export const CDS_BUTTON_SHORTCUT_CLASS =
 	"pointer-coarse:hidden ms-1 me-[calc((var(--cds-h-control)-1em-6px)/2-min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md))))]";
 
 /** The caller inks that take the place of a variant's `text-primary`. */
-const OWN_INKS: ReadonlySet<string> = new Set(["text-secondary", "text-muted", "text-inherit"]);
+const OWN_INKS: ReadonlySet<string> = new Set([
+	"text-secondary",
+	"text-muted",
+	"text-muted-as-secondary",
+	"text-inherit",
+]);
 
 /**
  * The `CdsButton` root: upstream `kl` at a size, in the variant's ink, square when icon-only, then the caller's classes.

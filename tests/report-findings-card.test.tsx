@@ -3,13 +3,7 @@
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-import
-{
-	ReportFindingsCard,
-	type ReportFindingsCardProps,
-	VIEW_IN_CHANGES_CLASS,
-	WALK_THROUGH_CLASS,
-} from "../src/components/report-findings-card";
+import {ReportFindingsCard, type ReportFindingsCardProps} from "../src/components/report-findings-card";
 import type {ToastOptions} from "../src/components/toast-context";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import {formatApplyFindingsPrompt} from "../src/lib/changes-review";
@@ -24,6 +18,7 @@ import
 	resolveReviewFindingPaths,
 	reviewFindingsSnapshot,
 } from "../src/lib/review-findings-store";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 
 const SESSION = "card-session";
@@ -313,7 +308,7 @@ describe("ReportFindingsCard (upstream c3fef5c6f iC/rC)", () =>
 			lineClass: row.querySelector(".text-footnote.text-secondary > .shrink-0")?.className,
 			locationTitle: row.querySelector(".text-footnote.text-secondary")?.getAttribute("title"),
 			path: pathLabel(row.querySelector(".text-footnote.text-secondary")?.firstElementChild),
-			viewClass: view.className,
+			view: cdsButtonAnatomy(view),
 		};
 		first.unmount();
 		const second = render(<ReportFindingsCard {...props()} />);
@@ -342,15 +337,11 @@ describe("ReportFindingsCard (upstream c3fef5c6f iC/rC)", () =>
 						["index.ts", "max-w-full shrink-0 truncate"],
 					],
 				},
-				viewClass: VIEW_IN_CHANGES_CLASS,
+				view: restingCdsButton("secondary", "View in Changes", "xxs", "ms-auto text-footnote"),
 				remounted: "true",
 				oldLabels: null,
 			},
 		);
-		expect(
-			VIEW_IN_CHANGES_CLASS.endsWith(" ms-auto shrink-0 text-footnote") &&
-				!VIEW_IN_CHANGES_CLASS.includes(" text-secondary"),
-		).toBe(true);
 		expand(second.container, 0);
 	});
 
@@ -402,12 +393,15 @@ describe("ReportFindingsCard (upstream c3fef5c6f iC/rC)", () =>
 			);
 		const view = render(<ReportFindingsCard {...props()} />);
 		const actionable = walk().disabled;
-		const applyClass = screen.getByRole(
-			"button",
-			{
-				name: "Apply fixes",
-			},
-		).className;
+		const walkAnatomy = cdsButtonAnatomy(walk());
+		const applyAnatomy = cdsButtonAnatomy(
+			screen.getByRole(
+				"button",
+				{
+					name: "Apply fixes",
+				},
+			),
+		);
 		act(() =>
 		{
 			markReviewFindingsFixing(SESSION, ["finding-t1-0", "finding-t1-1", "finding-t1-2", "finding-t1-3"]);
@@ -425,26 +419,21 @@ describe("ReportFindingsCard (upstream c3fef5c6f iC/rC)", () =>
 				actionable,
 				applying,
 				terminal,
-				className:
-					WALK_THROUGH_CLASS.endsWith(" shrink-0 text-footnote") &&
-					!WALK_THROUGH_CLASS.includes(" text-secondary"),
-				applyHover: applyClass.includes("hover:text-primary") && !applyClass.includes("hover:text-secondary"),
-				xxsRadius: [WALK_THROUGH_CLASS, VIEW_IN_CHANGES_CLASS, applyClass].map((name) =>
-					name.split(" ").filter((token) => token.startsWith("[--upstream-radius:")),
-				),
+				walkAnatomy,
+				applyAnatomy,
 			},
 		).toStrictEqual(
 			{
 				actionable: false,
 				applying: false,
 				terminal: true,
-				className: true,
-				applyHover: true,
-				xxsRadius: [
-					["[--upstream-radius:0.3125rem]"],
-					["[--upstream-radius:0.3125rem]"],
-					["[--upstream-radius:0.3125rem]"],
-				],
+				walkAnatomy: restingCdsButton("secondary", "Walk through in Changes", "xxs", "text-footnote"),
+				applyAnatomy: restingCdsButton(
+					"ghost",
+					"Apply fixes",
+					"xxs",
+					"text-muted-as-secondary hover:text-primary text-footnote",
+				),
 			},
 		);
 	});
@@ -949,6 +938,7 @@ describe("ReportFindingsCard Apply fixes / Re-run review (upstream je / Y)", () 
 			/>,
 		);
 		const disabled = rerun.disabled;
+		const rerunAnatomy = cdsButtonAnatomy(rerun);
 		view.rerender(
 			<ReportFindingsCard
 				{...props(
@@ -964,6 +954,7 @@ describe("ReportFindingsCard Apply fixes / Re-run review (upstream je / Y)", () 
 			{
 				once,
 				disabled,
+				rerunAnatomy,
 				sent: send.mock.calls,
 				apply: screen.queryByRole(
 					"button",
@@ -977,6 +968,12 @@ describe("ReportFindingsCard Apply fixes / Re-run review (upstream je / Y)", () 
 			{
 				once: 1,
 				disabled: true,
+				rerunAnatomy: restingCdsButton(
+					"ghost",
+					"Re-run review",
+					"xxs",
+					"text-muted-as-secondary hover:text-primary text-footnote",
+				),
 				sent: [["/code-review high"], ["/code-review high"]],
 				apply: null,
 				badges: ["Fixed", "Fixed", "Fixed", "Fixed"],
