@@ -5,6 +5,7 @@ import {assertNever} from "../lib/assert-never";
 import {useSessionArchive} from "../hooks/use-session-archive";
 import {useSessionDetach} from "../hooks/use-session-detach";
 import {useSessionFork} from "../hooks/use-session-fork";
+import {useTranscriptViewNudge} from "../hooks/use-transcript-view-nudge";
 import type {SessionMenuItemId} from "../lib/session-menu-items";
 import
 {
@@ -14,15 +15,7 @@ import
 	openPullRequest,
 	vscodeFolderUrl,
 } from "../lib/session-open-in";
-import {transcriptModeLabels} from "../lib/schema-choices";
-import
-{
-	loadTranscriptViewNudge,
-	recordTranscriptViewPick,
-	saveTranscriptViewNudge,
-	type TranscriptMode,
-	TranscriptModeSchema,
-} from "../lib/transcript-mode";
+import {TranscriptModeSchema} from "../lib/transcript-mode";
 import {assign} from "../lib/session-group-store";
 import {completedAckAt} from "../lib/failed-row";
 import {markCompleted} from "../lib/mark-completed";
@@ -234,53 +227,17 @@ export type SessionMenuRun = (id: SessionMenuItemId, value?: string) => void;
 /** Transcript view ▸ radios and Make default, with upstream's toasts and default-view nudge. */
 function useTranscriptViewRunner(sessionId: string, view: TranscriptViewActions | undefined)
 {
-	const toast = useToast();
-	const makeDefault = (mode: TranscriptMode) =>
-	{
-		view?.makeDefault(mode);
-		toast(
-			{
-				kind: "success",
-				message: `${transcriptModeLabels[mode]} is now the default view.`,
-			},
-		);
-	};
+	const {recordPick, makeDefaultWithToast} = useTranscriptViewNudge(sessionId);
 	const pick = (value: string | undefined) =>
 	{
 		const parsed = TranscriptModeSchema.safeParse(value);
 		if (view === undefined || !parsed.success || parsed.data === view.mode) return;
-		const mode = parsed.data;
-		view.setMode(mode);
-		const {state, due} = recordTranscriptViewPick(
-			loadTranscriptViewNudge(),
-			{
-				sessionId,
-				mode,
-				defaultMode: view.defaultMode,
-			},
-		);
-		saveTranscriptViewNudge(state);
-		if (!due) return;
-		const label = transcriptModeLabels[mode];
-		toast(
-			{
-				kind: "success",
-				message: `Make ${label} your default view?`,
-				description: `You’ve picked ${label} in more than one session. You can change the default anytime in Settings.`,
-				action:
-				{
-					label: "Make default",
-					onAction: () =>
-					{
-						makeDefault(mode);
-					},
-				},
-			},
-		);
+		view.setMode(parsed.data);
+		recordPick(parsed.data, view);
 	};
 	const makeCurrentDefault = () =>
 	{
-		if (view !== undefined) makeDefault(view.mode);
+		if (view !== undefined) makeDefaultWithToast(view.mode, view);
 	};
 	return {
 		pick,

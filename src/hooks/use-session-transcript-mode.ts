@@ -1,5 +1,6 @@
-import {useCallback, useMemo, useSyncExternalStore} from "react";
+import {useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore} from "react";
 import {useShortcut} from "./use-shortcut";
+import {useTranscriptViewNudge} from "./use-transcript-view-nudge";
 import {VERBOSITY_PRESETS, type Settings, useSettings} from "../components/settings-context";
 import type {ComposerFocusView} from "../lib/focus-command";
 import {announce} from "../lib/live-announcer";
@@ -16,6 +17,8 @@ import
 	transcriptModeFlags,
 } from "../lib/transcript-mode";
 
+/** Upstream's debounce: only a view ⌃O rests on this long counts as picked. */
+const SHORTCUT_PICK_REST_MS = 1500;
 const EMPTY: TranscriptModeOverrides = {};
 let overrides: TranscriptModeOverrides | undefined;
 const listeners = new Set<() => void>();
@@ -143,9 +146,40 @@ function useSessionTranscriptMode(
 		[mode, defaultMode, settings],
 	);
 
+	const [shortcutPick, setShortcutPick] = useState<
+	{
+		sessionId: string;
+		mode: TranscriptMode;
+	} | null>(null);
+	const {recordPick} = useTranscriptViewNudge(sessionId);
+	const recordRestedPick = useEffectEvent((pick: NonNullable<typeof shortcutPick>) =>
+	{
+		if (pick.sessionId !== sessionId || pick.mode !== mode) return;
+		recordPick(
+			pick.mode,
+			{
+				defaultMode,
+				makeDefault,
+			},
+		);
+	});
+	useEffect(() =>
+	{
+		if (shortcutPick === null) return undefined;
+		const timer = setTimeout(() =>
+		{
+			recordRestedPick(shortcutPick);
+		}, SHORTCUT_PICK_REST_MS);
+		return () =>
+		{
+			clearTimeout(timer);
+		};
+	}, [shortcutPick]);
+
 	const setMode = useCallback(
 		(next: TranscriptMode) =>
 		{
+			setShortcutPick(null);
 			if (next !== "focus") viewBeforeFocus.delete(sessionId);
 			else if (mode !== "focus") viewBeforeFocus.set(sessionId, mode);
 			update(setSessionMode(getSnapshot(), sessionId, next));
@@ -162,8 +196,14 @@ function useSessionTranscriptMode(
 			},
 		);
 		setMode(next);
+		setShortcutPick(
+			{
+				sessionId,
+				mode: next,
+			},
+		);
 		announce(`Transcript view: ${transcriptModeLabels[next]}`, "transcript-view");
-	}, [setMode, mode, hasThinking, defaultMode]);
+	}, [sessionId, setMode, mode, hasThinking, defaultMode]);
 	const {verbosity} = settings;
 	const focusView = useMemo(
 		(): ComposerFocusView => (

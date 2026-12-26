@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import type {ReactNode} from "react";
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer} from "../src/components/composer";
 import {preloadComposerSurfaces} from "../src/components/composer-surfaces-entry";
@@ -10,7 +11,7 @@ import {useTranscriptModeShortcut} from "../src/hooks/use-session-transcript-mod
 import {announce} from "../src/lib/live-announcer";
 import {bindingsFor} from "../src/lib/shortcuts/match";
 import {SHORTCUTS} from "../src/lib/shortcuts/registry";
-import {TRANSCRIPT_MODES, type TranscriptMode} from "../src/lib/transcript-mode";
+import {TRANSCRIPT_MODES, TRANSCRIPT_VIEW_NUDGE_STORAGE_KEY, type TranscriptMode} from "../src/lib/transcript-mode";
 
 vi.mock("../src/lib/live-announcer", () => (
 {
@@ -74,24 +75,50 @@ function Probe({sessionId, hasThinking}: {sessionId: string; hasThinking: boolea
 }
 
 /** A session page's view and composer, the two ends of `/focus`. */
-function FocusProbe({onSend, toast}: {onSend: (prompt: string) => void; toast: (options: ToastOptions) => void})
+function FocusProbe({onSend}: {onSend: (prompt: string) => void})
 {
 	const {mode, focusView} = useTranscriptModeShortcut("session-focus-command");
 	return (
-		<ToastContext.Provider value={toast}>
+		<>
 			<output aria-label="transcript mode">{mode}</output>
 			<Composer variant="session" draftKey="session-focus-command" onSend={onSend} focusView={focusView} />
-		</ToastContext.Provider>
+		</>
+	);
+}
+
+const toast = vi.fn<(options: ToastOptions) => void>();
+
+function Providers({children}: {children: ReactNode})
+{
+	return (
+		<SettingsProvider>
+			<ToastContext.Provider value={toast}>{children}</ToastContext.Provider>
+		</SettingsProvider>
 	);
 }
 
 function renderProbe(sessionId: string, hasThinking = true)
 {
 	return render(
-		<SettingsProvider>
-			<Probe sessionId={sessionId} hasThinking={hasThinking} />
-		</SettingsProvider>,
+		<Probe sessionId={sessionId} hasThinking={hasThinking} />,
+		{
+			wrapper: Providers,
+		},
 	);
+}
+
+function restFor(ms: number)
+{
+	act(() =>
+	{
+		vi.advanceTimersByTime(ms);
+	});
+}
+
+/** The titles of the toasts shown so far. */
+function toastMessages(): string[]
+{
+	return toast.mock.calls.map(([{message}]) => message);
 }
 
 function currentMode(): string | null
@@ -155,6 +182,8 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	vi.mocked(announce).mockClear();
+	vi.useRealTimers();
+	toast.mockClear();
 });
 
 describe("⌃O transcript mode shortcut", () =>
@@ -213,9 +242,19 @@ describe("⌃O transcript mode shortcut", () =>
 		);
 	});
 
-	it("starts in Focus and cycles back through it while Focus is the stored default, announcing each view", () =>
+	it("cycles back through a Focus default, announcing each view, and offers the view it rests on as the default", () =>
 	{
+		vi.useFakeTimers();
 		localStorage.setItem("ccp-default-view-is-focus", "true");
+		localStorage.setItem(
+			TRANSCRIPT_VIEW_NUDGE_STORAGE_KEY,
+			JSON.stringify(
+				{
+					focus: "session-other",
+					normal: "session-other",
+				},
+			),
+		);
 		renderProbe("session-focus-default");
 		const modes = [currentMode()];
 		for (let i = 0; i < 4; i++)
@@ -223,10 +262,21 @@ describe("⌃O transcript mode shortcut", () =>
 			pressCtrlO();
 			modes.push(currentMode());
 		}
+		const announcements = [...vi.mocked(announce).mock.calls];
+		restFor(1500);
+		const restingOnDefault = toastMessages();
+		pressCtrlO();
+		restFor(1500);
+		const nudge = toast.mock.calls[0]?.[0];
+		act(() => nudge?.action?.onAction());
 		expect(
 			{
 				modes,
-				announcements: vi.mocked(announce).mock.calls,
+				announcements,
+				restingOnDefault,
+				toasts: toast.mock.calls.map(([options]) => options),
+				defaultIsFocus: localStorage.getItem("ccp-default-view-is-focus"),
+				nudgeState: JSON.parse(localStorage.getItem(TRANSCRIPT_VIEW_NUDGE_STORAGE_KEY) ?? "null"),
 			},
 		).toStrictEqual(
 			{
@@ -237,6 +287,30 @@ describe("⌃O transcript mode shortcut", () =>
 					["Transcript view: Verbose", "transcript-view"],
 					["Transcript view: Focus", "transcript-view"],
 				],
+				restingOnDefault: [],
+				toasts: [
+					{
+						kind: "success",
+						message: "Make Normal your default view?",
+						description:
+							"You’ve picked Normal in more than one session. You can change the default anytime in Settings.",
+						action:
+						{
+							label: "Make default",
+							onAction: expect.any(Function),
+						},
+					},
+					{
+						kind: "success",
+						message: "Normal is now the default view.",
+					},
+				],
+				defaultIsFocus: "false",
+				nudgeState:
+				{
+					focus: "session-other",
+					normal: true,
+				},
 			},
 		);
 	});
@@ -267,36 +341,59 @@ describe("⌃O transcript mode shortcut", () =>
 		]);
 	});
 
-	it("changes only the current session, so a second session keeps its own mode", () =>
+	it("changes only the current session, and nudges after resting on a view picked in another one", () =>
 	{
-		const first = renderProbe("session-own-a");
-		pressCtrlO();
-		const firstAfter = currentMode();
-		first.unmount();
-
-		const second = renderProbe("session-own-b");
-		const secondInitial = currentMode();
-		pressCtrlO();
-		pressCtrlO();
-		const secondAfter = currentMode();
-		second.unmount();
-
-		renderProbe("session-own-a");
-		const firstRevisited = currentMode();
+		vi.useFakeTimers();
+		const probe = renderProbe("session-own-a");
+		const steps: unknown[] = [];
+		const show = (sessionId: string) =>
+		{
+			probe.rerender(<Probe sessionId={sessionId} hasThinking />);
+			steps.push([sessionId, currentMode()]);
+		};
+		const pressAndRest = (ms: number) =>
+		{
+			pressCtrlO();
+			restFor(ms);
+			steps.push([currentMode(), ms, toastMessages()]);
+		};
+		pressAndRest(1500);
+		show("session-own-b");
+		// Another pick within the rest cancels Thinking's nudge.
+		pressAndRest(1499);
+		pressAndRest(1500);
+		// So does leaving the session.
+		show("session-own-c");
+		pressAndRest(1499);
+		show("session-own-a");
+		restFor(1500);
+		pressAndRest(1499);
+		restFor(1);
 
 		expect(
 			{
-				firstAfter,
-				secondInitial,
-				secondAfter,
-				firstRevisited,
+				steps,
+				toasts: toastMessages(),
+				nudgeState: JSON.parse(localStorage.getItem(TRANSCRIPT_VIEW_NUDGE_STORAGE_KEY) ?? "null"),
 			},
 		).toStrictEqual(
 			{
-				firstAfter: "thinking",
-				secondInitial: "normal",
-				secondAfter: "verbose",
-				firstRevisited: "thinking",
+				steps: [
+					["thinking", 1500, []],
+					["session-own-b", "normal"],
+					["thinking", 1499, []],
+					["verbose", 1500, []],
+					["session-own-c", "normal"],
+					["thinking", 1499, []],
+					["session-own-a", "thinking"],
+					["verbose", 1499, []],
+				],
+				toasts: ["Make Verbose your default view?"],
+				nudgeState:
+				{
+					thinking: "session-own-a",
+					verbose: true,
+				},
 			},
 		);
 	});
@@ -372,10 +469,13 @@ describe("⌃O transcript mode shortcut", () =>
 	it("fires while focus is in the composer", () =>
 	{
 		render(
-			<SettingsProvider>
+			<>
 				<Probe sessionId="session-composer" hasThinking />
 				<textarea aria-label="composer" />
-			</SettingsProvider>,
+			</>,
+			{
+				wrapper: Providers,
+			},
 		);
 		const composer = screen.getByLabelText("composer");
 		composer.focus();
@@ -412,11 +512,11 @@ describe("/focus in a session", () =>
 	it("switches the view, returns to the one before it, and keeps a bad argument in the composer", () =>
 	{
 		const onSend = vi.fn<(prompt: string) => void>();
-		const toast = vi.fn<(options: ToastOptions) => void>();
 		render(
-			<SettingsProvider>
-				<FocusProbe onSend={onSend} toast={toast} />
-			</SettingsProvider>,
+			<FocusProbe onSend={onSend} />,
+			{
+				wrapper: Providers,
+			},
 		);
 		const textarea = screen.getByRole<HTMLTextAreaElement>(
 			"textbox",
