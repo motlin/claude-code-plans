@@ -481,7 +481,7 @@ export interface SheetContentProps extends MenuBodySlots
 {
 	children: ReactNode;
 	size?: SheetSize | undefined;
-	/** Upstream moves `popupClassName` onto the sheet body in sheet mode; the popup stays full width. */
+	/** Upstream moves `popupClassName` onto the sheet body in sheet mode; the popup and the body stay full width. */
 	className?: string | undefined;
 	finalFocus?: ComponentProps<typeof BaseMenu.Popup>["finalFocus"] | undefined;
 	/** Spread on the popup before the sheet's own attributes; an object `style` merges under the sheet's. */
@@ -496,9 +496,24 @@ function popupClass(levelClass: string, size: SheetSize): string
 	return `${levelClass} ${radius} ${text}`;
 }
 
-function contentClass(className: string | undefined): string
+/** Consumer widths size the anchored popup only: upstream merges `w-full min-w-0 max-w-none` over them on a sheet body. */
+const SHEET_CONTENT_STYLE: CSSProperties =
 {
-	return className ? `${SHEET_CONTENT_CLASS} ${className}` : SHEET_CONTENT_CLASS;
+	width: "100%",
+	minWidth: 0,
+	maxWidth: "none",
+};
+
+function contentProps(className: string | undefined):
+{
+	className: string;
+	style: CSSProperties;
+}
+{
+	return {
+		className: className ? `${SHEET_CONTENT_CLASS} ${className}` : SHEET_CONTENT_CLASS,
+		style: SHEET_CONTENT_STYLE,
+	};
 }
 
 function popupStyle(
@@ -615,7 +630,7 @@ export function RootSheetContent({
 											})}
 								>
 									<SheetHandle />
-									<div className={contentClass(className)}>
+									<div {...contentProps(className)}>
 										<SheetLevelContext.Provider value={level}>
 											<SheetBody header={header} footer={footer}>
 												{children}
@@ -702,7 +717,7 @@ export function NestedSheetContent({
 								})}
 					>
 						<SheetHandle nested />
-						<div className={contentClass(className)}>
+						<div {...contentProps(className)}>
 							<SheetLevelContext.Provider value={level}>
 								<SheetBody header={header} footer={footer}>
 									{children}

@@ -3030,7 +3030,7 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 		);
 	});
 
-	it("forwards popupProps to the sheet popup and moves the consumer className onto the content", async () =>
+	it("forwards popupProps to the sheet popup and moves the consumer className onto a full-width content", async () =>
 	{
 		stubCoarseAtWidth(639);
 		const onKeyDownCapture = vi.fn<() => void>();
@@ -3038,7 +3038,7 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 			<Menu>
 				<MenuTrigger aria-label="More options">...</MenuTrigger>
 				<MenuContent
-					className="w-[240px]"
+					className="w-[240px] break-words"
 					popupProps={
 					{
 						"aria-label": "Templates",
@@ -3047,6 +3047,12 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 					}}
 				>
 					<MenuItem>Copy link</MenuItem>
+					<MenuSub>
+						<MenuSubTrigger>Switch branch</MenuSubTrigger>
+						<MenuSubContent className="w-80 break-words">
+							<MenuItem>main</MenuItem>
+						</MenuSubContent>
+					</MenuSub>
 				</MenuContent>
 			</Menu>,
 		);
@@ -3057,7 +3063,34 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				key: "a",
 			},
 		);
-		const content = menu.querySelector("[data-cds-sheet-scroll]")?.parentElement;
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Switch branch",
+				},
+			),
+		);
+		await flush();
+		const child = Array.from(document.querySelectorAll<HTMLElement>("[role=menu]")).find((level) => level !== menu);
+		/* No stylesheet here: the inline size is what beats a consumer's `w-*`, `min-w-*` and `max-w-*`. */
+		const contentOf = (level: HTMLElement | undefined) =>
+		{
+			const content = level?.querySelector("[data-cds-sheet-scroll]")?.parentElement;
+			return {
+				breakWords: content?.classList.contains("break-words"),
+				width: content?.style.width,
+				minWidth: content?.style.minWidth,
+				maxWidth: content?.style.maxWidth,
+			};
+		};
+		const fullWidthContent =
+		{
+			breakWords: true,
+			width: "100%",
+			minWidth: "0px",
+			maxWidth: "none",
+		};
 		expect(
 			{
 				presentation: menu.getAttribute("data-presentation"),
@@ -3065,7 +3098,8 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				x: menu.hasAttribute("data-x"),
 				popupWidth: menu.classList.contains("w-[240px]"),
 				popupFull: menu.classList.contains("w-full"),
-				contentWidth: content?.classList.contains("w-[240px]"),
+				content: contentOf(menu),
+				childContent: contentOf(child),
 				keyDownCapture: onKeyDownCapture.mock.calls.length,
 			},
 		).toStrictEqual(
@@ -3075,7 +3109,8 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				x: true,
 				popupWidth: false,
 				popupFull: true,
-				contentWidth: true,
+				content: fullWidthContent,
+				childContent: fullWidthContent,
 				keyDownCapture: 1,
 			},
 		);
