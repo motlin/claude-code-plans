@@ -76,9 +76,9 @@ function button(container: HTMLElement, label: string): HTMLButtonElement
 	return container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 }
 
-function showActions(container: HTMLElement): HTMLButtonElement
+function showActions(container: HTMLElement): HTMLButtonElement | null
 {
-	return container.querySelector<HTMLButtonElement>('button[aria-label^="Show message actions for "]')!;
+	return container.querySelector<HTMLButtonElement>('button[aria-label^="Show message actions for "]');
 }
 
 function tooltipText(container: HTMLElement): string | null
@@ -186,7 +186,7 @@ describe("AssistantMessageActions", () =>
 		expect(
 			{
 				bar: bar(container).closest("[data-find-omitted]") !== null,
-				reveal: showActions(container).closest("[data-find-omitted]") !== null,
+				reveal: showActions(container)!.closest("[data-find-omitted]") !== null,
 				time: container.querySelector("time")?.closest("[data-find-omitted]") !== null,
 				status: container.querySelector('[role="status"]')?.outerHTML,
 			},
@@ -1087,7 +1087,7 @@ describe("UserMessageActions", () =>
 			<UserMessageActions message={MESSAGE} text="Hi" timestamp={TIMESTAMP} details={[]} readByClaude />,
 		);
 		const hidden = button(container, "Read by Claude").tabIndex;
-		fireEvent.click(showActions(container));
+		fireEvent.click(showActions(container)!);
 		const revealed = button(container, "Read by Claude").tabIndex;
 		const rootFocused = document.activeElement === bar(container);
 		const ring = bar(container).className.split(" ").includes("focus-visible:rounded");
@@ -1916,73 +1916,107 @@ describe("message action toolbar sizing and reveal", () =>
 		);
 	});
 
-	it("reveals the bar from Show message actions onto its ringed root, Copy keeping the stop, and ArrowRight moves to Copy", () =>
-	{
-		const {container} = render(
-			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
-		);
-		const show = showActions(container);
-		const showIsSrOnly = show.className.split(" ").includes("sr-only");
-		fireEvent.click(show);
-		const classes = bar(container).className.split(" ");
-		const revealed =
+	it.each([
 		{
-			showIsSrOnly,
-			barRevealed: bar(container).hasAttribute("data-revealed"),
-			rootFocused: document.activeElement === bar(container),
-			rootTabIndex: bar(container).tabIndex,
-			copyTabIndex: button(container, "Copy").tabIndex,
-			ring: [
-				"focus-visible:rounded",
-				"outline-none",
-				"focus-visible:outline-hidden",
-				"forced-colors:focus-visible:-outline-offset-2",
-				"focus-visible:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent,Highlight)]",
-			].filter((c) => !classes.includes(c)),
-		};
-		fireEvent.keyDown(
-			bar(container),
+			name: "an answer's bar",
+			actions: <AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
+		},
+		{
+			name: "a side chat answer's bar",
+			actions: (
+				<SideChatAnswerActions
+					text="Hello"
+					getHtml={() => undefined}
+					alwaysVisible={false}
+					branching={false}
+					onAddToPrompt={undefined}
+					onBranch={vi.fn<() => void>()}
+				/>
+			),
+		},
+	])(
+		"reveals $name from Show message actions onto its ringed root for good, Copy keeping the stop, and ArrowRight moves to Copy",
+		({actions}) =>
+		{
+			const {container} = render(actions);
+			const show = showActions(container)!;
+			const showIsSrOnly = show.className.split(" ").includes("sr-only");
+			fireEvent.click(show);
+			const classes = bar(container).className.split(" ");
+			const revealed =
 			{
-				key: "ArrowRight",
-			},
-		);
+				showIsSrOnly,
+				showRendered: showActions(container) !== null,
+				barRevealed: bar(container).hasAttribute("data-revealed"),
+				rootFocused: document.activeElement === bar(container),
+				rootTabIndex: bar(container).tabIndex,
+				copyTabIndex: button(container, "Copy").tabIndex,
+				ring: [
+					"focus-visible:rounded",
+					"outline-none",
+					"focus-visible:outline-hidden",
+					"forced-colors:focus-visible:-outline-offset-2",
+					"focus-visible:[box-shadow:inset_0_0_0_var(--cds-ring-focus-width,1px)_var(--cds-fill-accent,Highlight)]",
+				].filter((c) => !classes.includes(c)),
+			};
+			fireEvent.keyDown(
+				bar(container),
+				{
+					key: "ArrowRight",
+				},
+			);
+			const afterArrow = document.activeElement?.getAttribute("aria-label") ?? null;
+			act(() =>
+			{
+				button(container, "Copy").blur();
+			});
 
-		expect(
-			{
-				...revealed,
-				afterArrow: document.activeElement?.getAttribute("aria-label") ?? null,
-			},
-		).toStrictEqual(
-			{
-				showIsSrOnly: true,
-				barRevealed: true,
-				rootFocused: true,
-				rootTabIndex: -1,
-				copyTabIndex: 0,
-				ring: [],
-				afterArrow: "Copy",
-			},
-		);
-	});
+			expect(
+				{
+					...revealed,
+					afterArrow,
+					afterLeaving:
+					{
+						showRendered: showActions(container) !== null,
+						barRevealed: bar(container).hasAttribute("data-revealed"),
+					},
+				},
+			).toStrictEqual(
+				{
+					showIsSrOnly: true,
+					showRendered: false,
+					barRevealed: true,
+					rootFocused: true,
+					rootTabIndex: -1,
+					copyTabIndex: 0,
+					ring: [],
+					afterArrow: "Copy",
+					afterLeaving:
+					{
+						showRendered: false,
+						barRevealed: false,
+					},
+				},
+			);
+		},
+	);
 
 	it("reveals the bar as soon as Tab lands on the empty sr-only button, focusing its root", () =>
 	{
 		const {container, getByRole} = render(
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		);
-		const show = showActions(container);
+		const show = getByRole(
+			"button",
+			{
+				name: /^Show message actions for /,
+			},
+		);
 		fireEvent.focus(show);
 
 		expect(
 			{
 				text: show.textContent,
-				byRole:
-					getByRole(
-						"button",
-						{
-							name: /^Show message actions for /,
-						},
-					) === show,
 				barRevealed: bar(container).hasAttribute("data-revealed"),
 				rootFocused: document.activeElement === bar(container),
 				copyTabIndex: button(container, "Copy").tabIndex,
@@ -1990,7 +2024,6 @@ describe("message action toolbar sizing and reveal", () =>
 		).toStrictEqual(
 			{
 				text: "",
-				byRole: true,
 				barRevealed: true,
 				rootFocused: true,
 				copyTabIndex: 0,
@@ -1998,41 +2031,60 @@ describe("message action toolbar sizing and reveal", () =>
 		);
 	});
 
-	it("reveals onto the root, the last focused item keeping the toolbar's single tab stop", () =>
+	it("drops Show message actions when focus or the pointer reaches the bar another way, and a remounted row starts with it again", () =>
 	{
-		const {container} = render(
-			withActions(
-				{
-					pinChapter: vi.fn<NonNullable<TranscriptActions["pinChapter"]>>(),
-				},
-				<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
-			),
-		);
-		fireEvent.focus(showActions(container));
-		act(() =>
-		{
-			button(container, "Pin as chapter").focus();
-		});
-		fireEvent.blur(
-			button(container, "Pin as chapter"),
+		const actions = withActions(
 			{
-				relatedTarget: document.body,
+				pinChapter: vi.fn<NonNullable<TranscriptActions["pinChapter"]>>(),
 			},
+			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		);
-		act(() =>
+		const reach = (enter: (container: HTMLElement) => void) =>
 		{
-			showActions(container).focus();
-		});
+			const {container, unmount} = render(actions);
+			const before = showActions(container) !== null;
+			enter(container);
+			const state =
+			{
+				before,
+				after: showActions(container) !== null,
+				focused: document.activeElement?.getAttribute("aria-label") ?? null,
+				pinTabIndex: button(container, "Pin as chapter").tabIndex,
+			};
+			unmount();
+			return state;
+		};
 
 		expect(
 			{
-				rootFocused: document.activeElement === bar(container),
-				pinTabIndex: button(container, "Pin as chapter").tabIndex,
+				focus: reach((container) =>
+				{
+					act(() =>
+					{
+						button(container, "Pin as chapter").focus();
+					});
+				}),
+				pointer: reach((container) =>
+				{
+					fireEvent.pointerEnter(bar(container));
+				}),
 			},
 		).toStrictEqual(
 			{
-				rootFocused: true,
-				pinTabIndex: 0,
+				focus:
+				{
+					before: true,
+					after: false,
+					focused: "Pin as chapter",
+					pinTabIndex: 0,
+				},
+				pointer:
+				{
+					before: true,
+					after: false,
+					focused: null,
+					pinTabIndex: -1,
+				},
 			},
 		);
 	});
@@ -2060,7 +2112,7 @@ describe("message action toolbar sizing and reveal", () =>
 		const {container} = render(
 			<AssistantMessageActions message={MESSAGE} text="Hello" timestamp={TIMESTAMP} details={[]} />,
 		);
-		fireEvent.click(showActions(container));
+		fireEvent.click(showActions(container)!);
 		fireEvent.blur(
 			button(container, "Copy"),
 			{

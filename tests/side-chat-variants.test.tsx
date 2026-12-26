@@ -582,8 +582,9 @@ describe("SideChat variants", () =>
 			history: historyRows(popup.document.body),
 			openCalls: open.mock.calls.length,
 			marked: popup.document.body.querySelector('[data-side-session-pane=""]') !== null,
-			arrowRightFromCopy: arrowRightFrom(popup.document, "Copy"),
+			// First, because the hidden button is gone once focus has reached the bar.
 			barRevealedInside: barRevealedInside(popup.document),
+			arrowRightFromCopy: arrowRightFrom(popup.document, "Copy"),
 			keys: popoutKeys(popup.document),
 			tooltips: popoutTooltips(popup),
 		};
@@ -610,8 +611,8 @@ describe("SideChat variants", () =>
 					history: HISTORY,
 					openCalls: 1,
 					marked: true,
-					arrowRightFromCopy: "Branch to new chat",
 					barRevealedInside: true,
+					arrowRightFromCopy: "Branch to new chat",
 					keys:
 					{
 						// The key is left to the button, which Space presses.

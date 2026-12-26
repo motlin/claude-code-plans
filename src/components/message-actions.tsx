@@ -1,15 +1,5 @@
 import {Check, CheckCheck, Copy, Loader2, Pause, Pin, RotateCcw, Split, Volume2, X} from "lucide-react";
-import
-{
-	createContext,
-	type FocusEvent,
-	type MouseEvent,
-	type ReactNode,
-	useContext,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import {createContext, type FocusEvent, type MouseEvent, type ReactNode, useContext, useRef, useState} from "react";
 
 import {useSessionChapters} from "../lib/chapter-store";
 import {writeClipboardText} from "../lib/clipboard";
@@ -43,8 +33,9 @@ import {useTimedFlag} from "../hooks/use-timed-flag";
  * tab stop (Copy, then the last focused item) that stays in the tab order while
  * the bar is hidden, as upstream's opacity-only hiding does. A per-turn sr-only
  * "Show message actions" button (empty, labelled by aria-label) reveals the bar
- * as soon as it gets focus, as upstream's does, and moves focus to the bar's tab
- * stop; the bar hides again once focus leaves.
+ * as soon as it gets focus, as upstream's does, and moves focus to the bar's
+ * root; the bar hides again once focus leaves. The button is gone for good once
+ * focus or the pointer has reached the bar, so Shift+Tab can leave it.
  */
 
 export interface MessageActionsProps
@@ -449,7 +440,7 @@ function MessageTime({
 	);
 }
 
-/** The sr-only reveal button and the bar it reveals. */
+/** The bar and, until focus or the pointer first reaches it, the sr-only button that reveals it. */
 function ActionBar({
 	className,
 	children,
@@ -473,23 +464,18 @@ function ActionBar({
 	const [revealed, setRevealed] = useState(false);
 	const {ref: barRef, onFocus, onKeyDown} = useRovingToolbar();
 	const barElement = useRef<HTMLDivElement | null>(null);
-	const [revealRequest, setRevealRequest] = useState(0);
+	const [reached, setReached] = useState(false);
 
-	// Upstream focuses the toolbar root itself (its ring shows), leaving the roving stop where it was.
-	useEffect(() =>
+	// Upstream focuses the toolbar root itself (its ring shows), leaving the roving stop where it was. Focus moves
+	// before the button unmounts, so it never falls back to the body.
+	function reveal()
 	{
-		if (revealRequest === 0) return;
+		setRevealed(true);
 		barElement.current?.focus(
 			{
 				focusVisible: true,
 			},
 		);
-	}, [revealRequest]);
-
-	function reveal()
-	{
-		setRevealed(true);
-		setRevealRequest((count) => count + 1);
 	}
 
 	function hideWhenFocusLeaves(event: FocusEvent<HTMLDivElement>)
@@ -501,7 +487,9 @@ function ActionBar({
 
 	return (
 		<>
-			<button type="button" className="sr-only" aria-label={label} onFocus={reveal} onClick={reveal} />
+			{!reached && (
+				<button type="button" className="sr-only" aria-label={label} onFocus={reveal} onClick={reveal} />
+			)}
 			<div
 				ref={(element) =>
 				{
@@ -527,7 +515,15 @@ function ActionBar({
 					: {})}
 				className={className}
 				onBlur={hideWhenFocusLeaves}
-				onFocus={onFocus}
+				onFocus={(event) =>
+				{
+					setReached(true);
+					onFocus(event);
+				}}
+				onPointerEnter={() =>
+				{
+					setReached(true);
+				}}
 				onKeyDown={onKeyDown}
 			>
 				<RovingBarContext.Provider value>{children}</RovingBarContext.Provider>
