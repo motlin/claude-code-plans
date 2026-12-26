@@ -128,10 +128,13 @@ const SLOT_INK = "text-secondary";
 /** Upstream `a0`: sizes a solid or icon-only button nested in the end slot. */
 const NESTED_BUTTON_SIZING =
 	"[&_[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:h-[var(--fhn)] [&_[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)] [&_[data-cds=Button][data-cds-icon-only]]:w-[var(--fhn)]";
-/** Upstream's end-slot inset that pulls a solid nested button toward the edge (replacing the wrapper's `ZD`). */
+/**
+ * Upstream's end-slot inset that pulls a solid or icon-only slotEnd button over the wrapper's pe-md toward the edge
+ * (replacing the wrapper's `ZD`). Off beside Clear, whose wrapper already takes `NESTED_END_PAD`.
+ */
 const SOLID_END_BUTTON_INSET =
 	"has-[[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:me-[calc((var(--fh)-var(--fhn))/2-var(--cds-pad-md))]";
-const END_SLOT_CLASS = `flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] ${SLOT_INK} [--fh:var(--cds-h-control)] [--fr:var(--upstream-radius)] [--fhn:var(--cds-h-control-nested)] ${NESTED_BUTTON_SIZING} ${SOLID_END_BUTTON_INSET}`;
+const END_SLOT_CLASS = `flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] ${SLOT_INK} [--fh:var(--cds-h-control)] [--fr:var(--upstream-radius)] [--fhn:var(--cds-h-control-nested)] ${NESTED_BUTTON_SIZING}`;
 /** Upstream `ta`: a non-base size is marked with `data-size`. */
 function sizeAttr(size: TextInputSize | undefined)
 {
@@ -379,7 +382,10 @@ export function TextInput({
 				}
 			/>
 			{(clearButton !== null || slotEnd !== undefined) && (
-				<span data-cds-end-slot="" className={END_SLOT_CLASS}>
+				<span
+					data-cds-end-slot=""
+					className={clearButton === null ? `${END_SLOT_CLASS} ${SOLID_END_BUTTON_INSET}` : END_SLOT_CLASS}
+				>
 					{slotEnd}
 					{clearButton}
 				</span>

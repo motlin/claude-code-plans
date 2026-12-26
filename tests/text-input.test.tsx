@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {useState} from "react";
+import {type ComponentProps, useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
+import {CdsButton} from "../src/components/ui/button";
 import {Field, TextInput} from "../src/components/ui/text-input";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {compileAll} from "./helpers/tailwind-design-system";
@@ -49,6 +50,11 @@ function noop()
 const CLEAR_OVERRIDES = "!size-[var(--fhn)] !rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)]";
 
 const NESTED_PE = "pe-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]";
+const END_SLOT =
+	"flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] text-secondary [--fh:var(--cds-h-control)] [--fr:var(--upstream-radius)] [--fhn:var(--cds-h-control-nested)] [&_[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:h-[var(--fhn)] [&_[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)] [&_[data-cds=Button][data-cds-icon-only]]:w-[var(--fhn)]";
+/** Pulls a solid or icon-only slotEnd button out over the wrapper's pe-md; never beside Clear, whose wrapper is already inset. */
+const END_PULL =
+	"has-[[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:me-[calc((var(--fh)-var(--fhn))/2-var(--cds-pad-md))]";
 
 function Filter({
 	initial = "",
@@ -152,8 +158,7 @@ describe("TextInput", () =>
 		).toStrictEqual(
 			{
 				shell: [...SHELL, NESTED_PE, ...TAIL],
-				endSlot:
-					"flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] text-secondary [--fh:var(--cds-h-control)] [--fr:var(--upstream-radius)] [--fhn:var(--cds-h-control-nested)] [&_[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:h-[var(--fhn)] [&_[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)] [&_[data-cds=Button][data-cds-icon-only]]:w-[var(--fhn)] has-[[data-cds=Button]:not([data-cds-ghost]:not([data-cds-icon-only]))]:me-[calc((var(--fh)-var(--fhn))/2-var(--cds-pad-md))]",
+				endSlot: END_SLOT,
 				endSlotAttr: "",
 				clear:
 				{
@@ -163,6 +168,96 @@ describe("TextInput", () =>
 					size: "sm",
 					anatomy: restingCdsButton("ghost", "", "sm", CLEAR_OVERRIDES, true),
 				},
+			},
+		);
+	});
+
+	it("insets the end by the wrapper's pad beside Clear, and by the slot's pull without it, never both", async () =>
+	{
+		const classes = (props: Omit<ComponentProps<typeof TextInput>, "aria-label" | "onChange">) =>
+		{
+			const {unmount} = render(<TextInput aria-label="Search" onChange={noop} onClear={noop} {...props} />);
+			const shell = screen.getByRole("textbox").parentElement;
+			const read =
+			{
+				shell: shell?.className.split(" "),
+				endSlot: shell?.querySelector("[data-cds-end-slot]")?.className,
+			};
+			unmount();
+			return read;
+		};
+		const solid = <CdsButton variant="secondary">Go</CdsButton>;
+		expect(
+			{
+				clearable: classes(
+					{
+						value: "a",
+						clearable: true,
+					},
+				),
+				clearableEmpty: classes(
+					{
+						value: "",
+						clearable: true,
+					},
+				),
+				solidSlotEnd: classes(
+					{
+						value: "a",
+						slotEnd: solid,
+					},
+				),
+				ghostTextSlotEnd: classes(
+					{
+						value: "a",
+						slotEnd: <CdsButton variant="ghost">Go</CdsButton>,
+					},
+				),
+				slotEndAndClear: classes(
+					{
+						value: "a",
+						slotEnd: solid,
+						clearable: true,
+					},
+				),
+				declarations: Object.values(await compileAll([NESTED_PE, "pe-md", END_PULL])).map((css) =>
+					css?.slice(css.indexOf("{")),
+				),
+			},
+		).toStrictEqual(
+			{
+				clearable:
+				{
+					shell: [...SHELL, NESTED_PE, ...TAIL],
+					endSlot: END_SLOT,
+				},
+				clearableEmpty:
+				{
+					shell: [...SHELL, "pe-md", ...TAIL],
+					endSlot: undefined,
+				},
+				solidSlotEnd:
+				{
+					shell: [...SHELL, "pe-md", ...TAIL],
+					endSlot: `${END_SLOT} ${END_PULL}`,
+				},
+				// The pull's :has() leaves a ghost text button at pe-md.
+				ghostTextSlotEnd:
+				{
+					shell: [...SHELL, "pe-md", ...TAIL],
+					endSlot: `${END_SLOT} ${END_PULL}`,
+				},
+				slotEndAndClear:
+				{
+					shell: [...SHELL, NESTED_PE, ...TAIL],
+					endSlot: END_SLOT,
+				},
+				// Pad alone, or pad-md plus the pull: both leave (h-control - h-control-nested) / 2, 3px at comfortable.
+				declarations: [
+					"{ padding-inline-end: calc((var(--cds-h-control) - var(--cds-h-control-nested)) / 2); }",
+					"{ padding-inline-end: var(--cds-pad-md); }",
+					"{ margin-inline-end: calc((var(--fh) - var(--fhn)) / 2 - var(--cds-pad-md)); }",
+				],
 			},
 		);
 	});
