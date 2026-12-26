@@ -22,6 +22,7 @@ import
 	indexFileContentRoots,
 	isFileContentIndexable,
 	isPathInsideFileContentRoots,
+	isTranscriptPath,
 	resolveProjectsDirectory,
 	liveJsonlIndexCache,
 	liveSubagentIndexCache,
@@ -1184,13 +1185,14 @@ function handleSessionRegistryEvent(path: string): boolean
 }
 
 /**
- * Whether a `.jsonl` change is a Claude Code transcript: under the projects
- * directory, as configured or resolved. The watcher also sees the file-content
+ * Whether a `.jsonl` change is a session's or subagent's transcript under the
+ * projects directory, as configured or resolved. A workflow run's journal there
+ * is not one; `handleWorkflowFileEvent` covers it. The watcher also sees the file-content
  * roots, where an application's own `.jsonl` log can be gigabytes; reading one
  * of those as appended transcript lines -- from byte 0, as an unindexed file --
  * parsed it whole into the heap and ran the server out of memory.
  */
-function isTranscriptPath(path: string): boolean
+function isWatchedTranscript(path: string): boolean
 {
 	if (!projectsDir) return true;
 	const roots = [resolve(projectsDir)];
@@ -1202,8 +1204,7 @@ function isTranscriptPath(path: string): boolean
 	{
 		// A missing projects directory has no resolved form; the configured one still applies.
 	}
-	const normalized = resolve(path);
-	return roots.some((root) => normalized.startsWith(`${root}/`));
+	return roots.some((root) => isTranscriptPath(root, path));
 }
 
 async function handleFileChange(path: string): Promise<void>
@@ -1259,7 +1260,7 @@ async function handleFileChange(path: string): Promise<void>
 
 	if (ext === ".jsonl")
 	{
-		if (!isTranscriptPath(path)) return;
+		if (!isWatchedTranscript(path)) return;
 		// Throttle: fire immediately on the first change, then at most once
 		// per JSONL_THROTTLE_MS. A trailing timer ensures the final batch of
 		// changes is always processed even after writes stop.

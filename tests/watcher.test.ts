@@ -540,13 +540,14 @@ describe("handleFileChange outside the projects directory", () =>
 		);
 	});
 
-	it("reads appended lines only from transcripts, never from an application's own .jsonl log", async () =>
+	it("reads appended lines only from transcripts, never from a workflow's journal or an application's own .jsonl log", async () =>
 	{
 		const projectsDirectory = join(fixtureDirectory, "projects");
 		const sessionDirectory = join(projectsDirectory, "-home-alice-app");
 		const logDirectory = join(fixtureDirectory, "app", "logs");
+		const runDirectory = join(sessionDirectory, "alice-session", "subagents", "workflows", "wf_1");
 		mkdirSync(
-			sessionDirectory,
+			runDirectory,
 			{
 				recursive: true,
 			},
@@ -559,6 +560,25 @@ describe("handleFileChange outside the projects directory", () =>
 		);
 		const transcriptPath = join(sessionDirectory, "alice-session.jsonl");
 		const logPath = join(logDirectory, "logstash.jsonl");
+		const agentPath = join(runDirectory, "agent-a1.jsonl");
+		const journalPath = join(runDirectory, "journal.jsonl");
+		writeFileSync(
+			agentPath,
+			jsonl(
+				{
+					type: "user",
+					agentId: "a1",
+				},
+			),
+		);
+		writeFileSync(
+			journalPath,
+			jsonl(
+				{
+					type: "launched",
+				},
+			),
+		);
 		writeFileSync(
 			transcriptPath,
 			jsonl(
@@ -581,14 +601,20 @@ describe("handleFileChange outside the projects directory", () =>
 		const readNewJsonlLines = vi.spyOn(sessions, "readNewJsonlLines");
 
 		await __testing.handleFileChange(logPath);
+		await __testing.handleFileChange(journalPath);
+		await __testing.handleFileChange(agentPath);
 		await __testing.handleFileChange(transcriptPath);
 
 		await vi.waitFor(() =>
 		{
 			// An earlier test's trailing throttle timer can still read its own file.
 			expect(
-				readNewJsonlLines.mock.calls.map(([path]) => path).filter((path) => path.startsWith(fixtureDirectory)),
-			).toStrictEqual([transcriptPath]);
+				new Set(
+					readNewJsonlLines.mock.calls
+						.map(([path]) => path)
+						.filter((path) => path.startsWith(fixtureDirectory)),
+				),
+			).toStrictEqual(new Set([agentPath, transcriptPath]));
 		});
 	});
 });

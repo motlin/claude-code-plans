@@ -2562,16 +2562,30 @@ function loadIndexedFileMtimes(db: IndexDb): Map<string, number>
 	return new Map(rows.map((r) => [r.path, r.mtimeMs]));
 }
 
+const isAgentTranscript = (name: string) => name.startsWith("agent-") && name.endsWith(".jsonl");
+
+/**
+ * What a file's path below the projects directory makes it: a session's transcript sits directly in its project
+ * directory, a subagent's is an `agent-*.jsonl` under a session's `subagents` directory. Any other `.jsonl`, such as
+ * a workflow run's `journal.jsonl`, is no transcript.
+ */
+function transcriptKind(relativeParts: readonly string[]): "session" | "subagent" | null
+{
+	const name = relativeParts.at(-1);
+	if (name === undefined || relativeParts[0] === "..") return null;
+	if (relativeParts.length === 2) return name.endsWith(".jsonl") ? "session" : null;
+	return relativeParts.indexOf("subagents") >= 2 && isAgentTranscript(name) ? "subagent" : null;
+}
+
+/** Whether a path is a session's or a subagent's transcript under the projects directory. */
+export function isTranscriptPath(projectsDir: string, filePath: string): boolean
+{
+	return transcriptKind(relative(projectsDir, filePath).split(sep)) !== null;
+}
+
 function isPrimaryTranscriptPath(projectsDir: string, filePath: string): boolean
 {
-	const relativePath = relative(projectsDir, filePath);
-	const pathParts = relativePath.split(sep);
-	return (
-		pathParts.length === 2 &&
-		pathParts[0] !== ".." &&
-		pathParts[0] !== "." &&
-		pathParts[1]?.endsWith(".jsonl") === true
-	);
+	return transcriptKind(relative(projectsDir, filePath).split(sep)) === "session";
 }
 
 /** Delete every indexed row belonging to one session, including its subagents' file cache rows. */
@@ -2854,8 +2868,6 @@ async function indexTranscriptsWrittenSince(
 		}
 	}
 }
-
-const isAgentTranscript = (name: string) => name.startsWith("agent-") && name.endsWith(".jsonl");
 
 /**
  * The agent transcripts under a session's `subagents` dir: its own `agent-*.jsonl`
@@ -3289,41 +3301,37 @@ export async function indexFile(
 		};
 	}
 
-	if (filePath.endsWith(".jsonl"))
+	const kind = transcriptKind(normalizedProjectFile.relativeParts);
+	if (kind === "subagent")
 	{
-		// Check if this is a subagent file
-		if (filePath.includes("/subagents/") && basename(filePath).startsWith("agent-"))
-		{
-			const subagentsIdx = normalizedProjectFile.relativeParts.indexOf("subagents");
-			if (subagentsIdx >= 2)
-			{
-				const sessionId = defined(
-					normalizedProjectFile.relativeParts[subagentsIdx - 1],
-					"A subagents directory at index >= 2 has a session directory before it",
-				);
-				const {changed: commandChanged, subagentLinks} = await indexSubagentFileWithLinks(
-					db,
-					filePath,
-					sessionId,
-					normalizedProjectFile.project,
-					options.subagentCache,
-				);
-				// Link nested parent-child relationships from this subagent's JSONL
-				const agentFilename = basename(filePath, ".jsonl");
-				if (subagentLinks === undefined) await linkSubagentParents(db, filePath, agentFilename);
-				else applySubagentLinks(db, subagentLinks, agentFilename);
-				if (commandChanged)
-					return {
-						linkedPlans: [],
-						subagentsChangedFor: sessionId,
-					};
-			}
+		const subagentsIdx = normalizedProjectFile.relativeParts.indexOf("subagents");
+		const sessionId = defined(
+			normalizedProjectFile.relativeParts[subagentsIdx - 1],
+			"A subagent transcript's subagents directory has a session directory before it",
+		);
+		const {changed: commandChanged, subagentLinks} = await indexSubagentFileWithLinks(
+			db,
+			filePath,
+			sessionId,
+			normalizedProjectFile.project,
+			options.subagentCache,
+		);
+		// Link nested parent-child relationships from this subagent's JSONL
+		const agentFilename = basename(filePath, ".jsonl");
+		if (subagentLinks === undefined) await linkSubagentParents(db, filePath, agentFilename);
+		else applySubagentLinks(db, subagentLinks, agentFilename);
+		if (commandChanged)
 			return {
 				linkedPlans: [],
+				subagentsChangedFor: sessionId,
 			};
-		}
+		return {
+			linkedPlans: [],
+		};
+	}
 
-		// Regular session JSONL
+	if (kind === "session")
+	{
 		const {linkedPlans, subagentLinks} = await indexJsonlFileWithLinks(
 			db,
 			filePath,

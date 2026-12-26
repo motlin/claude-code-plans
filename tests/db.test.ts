@@ -2770,8 +2770,9 @@ describe("indexer", () =>
 				},
 			),
 		);
+		const journalPath = join(runDir, "journal.jsonl");
 		writeFileSync(
-			join(runDir, "journal.jsonl"),
+			journalPath,
 			jsonl(
 				{
 					type: "launched",
@@ -2789,6 +2790,13 @@ describe("indexer", () =>
 			)
 			.where(eq(schema.indexedFiles.path, agentPath))
 			.run();
+		const sessionRows = () => db.index.select().from(schema.sessions).all();
+		const sessionsBeforeJournal = sessionRows();
+		await indexFile(db.index, journalPath, testDir);
+		const sessionsAfterJournal = sessionRows();
+		// An index written before journals were told apart from transcripts holds one as a session.
+		await indexJsonlFile(db.index, journalPath, "-tmp-alice-project");
+		const staleSessionIds = sessionRows().map(({id}) => id);
 		await fullScan(db.index, db.summaries, testDir);
 
 		const subagents = db.index
@@ -2813,6 +2821,10 @@ describe("indexer", () =>
 			{
 				subagents,
 				agentFile,
+				sessionIds: sessionsBeforeJournal.map(({id}) => id),
+				sessionsAfterJournal,
+				staleSessionIds,
+				sessionsAfterScan: sessionRows(),
 			},
 		).toStrictEqual(
 			{
@@ -2827,6 +2839,10 @@ describe("indexer", () =>
 						indexedAt: 0,
 					},
 				],
+				sessionIds: ["sess-1"],
+				sessionsAfterJournal: sessionsBeforeJournal,
+				staleSessionIds: ["sess-1", "journal"],
+				sessionsAfterScan: sessionsBeforeJournal,
 			},
 		);
 	});
