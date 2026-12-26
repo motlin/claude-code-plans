@@ -81,8 +81,11 @@ async function typePrompt(
 /** Upstream `Sc`'s failure toast (intl j49tT4). */
 const COMPACT_FAILED_MESSAGE = "Couldn’t start compacting.";
 
-/** What a Compact session click needs: the throwing send, the queue, the toast and upstream's `xS` guard. */
-export interface CompactDeps
+/** Upstream `iv`'s failure toast (intl j4hc). */
+const RETRY_SEND_FAILED_MESSAGE = "Message couldn’t be sent. Try again.";
+
+/** What a send with a retry toast needs: the throwing send, the queue, the toast and upstream's `xS` guard. */
+export interface ToastedSendDeps
 {
 	/** The live pane send; a refused send throws (a held one resolves `"held"`, silent like `SendStoppedByPromptError`). */
 	send: (
@@ -101,29 +104,29 @@ export interface CompactDeps
 }
 
 /**
- * Upstream `Sc` (sendCompact): types `/compact` without touching the composer; a refused send
- * shows a sticky "Couldn’t start compacting." toast whose Try again sends it again.
+ * Types a prompt without touching the composer; a refused send shows a sticky error toast
+ * whose Try again sends it again.
  */
-export async function sendCompact(deps: CompactDeps): Promise<void>
+async function sendWithRetryToast(prompt: string, failureMessage: string, deps: ToastedSendDeps): Promise<void>
 {
 	const attempt = async (): Promise<void> =>
 	{
 		try
 		{
 			const result = await deps.send(
-				"/compact",
+				prompt,
 				{
 					rejection: "throw",
 				},
 			);
-			if (result === "not-ready") deps.enqueue("/compact");
+			if (result === "not-ready") deps.enqueue(prompt);
 		}
 		catch
 		{
 			deps.toast(
 				{
 					kind: "error",
-					message: COMPACT_FAILED_MESSAGE,
+					message: failureMessage,
 					action:
 					{
 						label: "Try again",
@@ -141,6 +144,12 @@ export async function sendCompact(deps: CompactDeps): Promise<void>
 		}
 	};
 	await attempt();
+}
+
+/** Upstream `Sc` (sendCompact): types `/compact`, toasting "Couldn’t start compacting." when it is refused. */
+export async function sendCompact(deps: ToastedSendDeps): Promise<void>
+{
+	await sendWithRetryToast("/compact", COMPACT_FAILED_MESSAGE, deps);
 }
 
 /** Upstream `kD`: the retry refusal toast's timeout. */
@@ -191,6 +200,7 @@ function refuseRetry(refusal: RetryRefusal | undefined): boolean
  * rewind picker (upstream `onOpenRewindPicker`) under the same gate. While the
  * park gate holds (limit still exceeded, or held messages), Try again toasts
  * upstream's refusal and sends nothing, returning false so the card stays unlatched.
+ * With `toasted`, a Try again the pane refuses toasts upstream's send failure (`iv`).
  */
 export function errorRecoveryHandlers(
 	availability: ErrorRecoveryAvailability,
@@ -198,20 +208,23 @@ export function errorRecoveryHandlers(
 	enqueue: (prompt: string) => void,
 	model?: ModelRetry,
 	openRewindPicker?: () => void,
-	/** Routes Compact session through `sendCompact`'s retry toast; without it, `/compact` is typed like Try again. */
-	compact?: CompactDeps,
+	/** Toasts a refused Try again or `/compact` with a resend action; without it, both are typed through `send`. */
+	toasted?: ToastedSendDeps,
 	refusal?: RetryRefusal,
 ): ApiErrorRecovery | undefined
 {
 	if (!availability.retryable && !availability.idle) return undefined;
-	const type = async (prompt: string) => typePrompt(prompt, send, enqueue);
+	const retry = async () =>
+		toasted === undefined
+			? typePrompt("Try again", send, enqueue)
+			: sendWithRetryToast("Try again", RETRY_SEND_FAILED_MESSAGE, toasted);
 	return {
 		...(availability.retryable &&
 		{
 			onRetry: () =>
 			{
 				if (refuseRetry(refusal)) return false;
-				void type("Try again");
+				void retry();
 				return true;
 			},
 		}),
@@ -219,7 +232,7 @@ export function errorRecoveryHandlers(
 		{
 			onCompact: () =>
 			{
-				void (compact === undefined ? type("/compact") : sendCompact(compact));
+				void (toasted === undefined ? typePrompt("/compact", send, enqueue) : sendCompact(toasted));
 			},
 		}),
 		...(availability.retryable &&
@@ -229,7 +242,7 @@ export function errorRecoveryHandlers(
 				{
 					if (!(await model.switchTo(next))) return false;
 					// Upstream `Hw`: the switch went through, so the card latches even when the retry is refused.
-					if (!refuseRetry(refusal)) await type("Try again");
+					if (!refuseRetry(refusal)) await retry();
 					return true;
 				},
 			}),

@@ -353,7 +353,7 @@ import
 	errorRecoveryHandlers,
 	lastEntryIsError,
 	sendCompact,
-	type CompactDeps,
+	type ToastedSendDeps,
 	switchModelForRetry,
 } from "../lib/session-error-recovery";
 import {COMPACT_DISABLED_REASON, compactActionState} from "../lib/compact-action";
@@ -2231,7 +2231,7 @@ function SessionView({
 		};
 	}, [sessionId]);
 	const compactToastSignal = compactToastScope?.signal;
-	const compactDeps = useMemo<CompactDeps>(
+	const toastedSendDeps = useMemo<ToastedSendDeps>(
 		() => (
 		{
 			send: sendCompactPrompt,
@@ -2250,8 +2250,8 @@ function SessionView({
 	{
 		// Upstream `Dx`: a send already in flight makes the click a no-op.
 		if (compactSendPendingRef.current) return;
-		void sendCompact(compactDeps);
-	}, [compactDeps]);
+		void sendCompact(toastedSendDeps);
+	}, [toastedSendDeps]);
 	const railContextPct = railContextPercent(
 		composerChin.usage,
 		contextBreakdown === null ? null : resolveStaleEngine(contextBreakdown, engineVersion).breakdown,
@@ -2512,7 +2512,7 @@ function SessionView({
 				},
 				// A click is an explicit open, like the composer's /rewind, so a draft doesn't block it.
 				rewindAvailableFromComposer,
-				compactDeps,
+				toastedSendDeps,
 				{
 					verdict: parkedDecision,
 					toast,
@@ -2528,7 +2528,7 @@ function SessionView({
 			sessionId,
 			toast,
 			rewindAvailableFromComposer,
-			compactDeps,
+			toastedSendDeps,
 			parkedDecision,
 		],
 	);

@@ -379,7 +379,7 @@ describe("errorRecoveryHandlers rewind", () =>
 	});
 });
 
-describe("sendCompact", () =>
+describe("sendCompact and the error card's toasted sends", () =>
 {
 	type CompactSend = (
 		text: string,
@@ -504,6 +504,98 @@ describe("sendCompact", () =>
 				"Couldn’t start compacting.",
 			]);
 		});
+	});
+
+	const recoveryWith = (compact: ReturnType<typeof deps>) =>
+		errorRecoveryHandlers(
+			{
+				retryable: true,
+				idle: true,
+			},
+			vi.fn<(text: string) => Promise<DeliveryResult>>(),
+			vi.fn<(text: string) => void>(),
+			{
+				current: "claude-opus-5-5",
+				switchTo: async () => Promise.resolve(true),
+			},
+			undefined,
+			compact,
+		);
+
+	it.each<[string, (recovery: ReturnType<typeof recoveryWith>) => unknown]>([
+		["Try again", (recovery) => recovery?.onRetry?.()],
+		["Switch model and retry", async (recovery) => recovery?.onRetryWithModel?.("claude-sonnet-4-5")],
+	])("toasts upstream's send failure for %s, and re-sends on its action only while idle", async (_name, click) =>
+	{
+		const signal = new AbortController().signal;
+		const reject = async (): Promise<DeliveryResult> => Promise.reject(new Error("boom"));
+		const idle = deps(reject, false, signal);
+		const busy = deps(reject, true, signal);
+		const latched = [await click(recoveryWith(idle)), await click(recoveryWith(busy))];
+		const failureToast = [
+			{
+				kind: "error",
+				message: "Message couldn’t be sent. Try again.",
+				action:
+				{
+					label: "Try again",
+					onAction: expect.any(Function),
+				},
+				signal,
+			},
+		];
+		await vi.waitFor(() =>
+		{
+			expect([idle.toast.mock.calls, busy.toast.mock.calls]).toStrictEqual([[failureToast], [failureToast]]);
+		});
+		idle.toast.mock.calls[0]?.[0].action?.onAction();
+		busy.toast.mock.calls[0]?.[0].action?.onAction();
+		await vi.waitFor(() =>
+		{
+			expect(idle.toast.mock.calls).toStrictEqual([failureToast, failureToast]);
+		});
+		expect(
+			{
+				latched,
+				idleSends: idle.send.mock.calls,
+				busySends: busy.send.mock.calls,
+				busyToasts: busy.toast.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				latched: [true, true],
+				idleSends: [
+					["Try again", THROW],
+					["Try again", THROW],
+				],
+				busySends: [["Try again", THROW]],
+				busyToasts: [failureToast],
+			},
+		);
+	});
+
+	it("queues a not-ready Try again and stays silent for a held one", async () =>
+	{
+		const notReady = deps(async () => Promise.resolve("not-ready"));
+		const held = deps(async () => Promise.resolve("held"));
+		await recoveryWith(notReady)?.onRetryWithModel?.("claude-sonnet-4-5");
+		await recoveryWith(held)?.onRetryWithModel?.("claude-sonnet-4-5");
+		expect(
+			{
+				sent: [...notReady.send.mock.calls, ...held.send.mock.calls],
+				enqueued: [notReady.enqueue.mock.calls, held.enqueue.mock.calls],
+				toasts: [...notReady.toast.mock.calls, ...held.toast.mock.calls],
+			},
+		).toStrictEqual(
+			{
+				sent: [
+					["Try again", THROW],
+					["Try again", THROW],
+				],
+				enqueued: [[["Try again"]], []],
+				toasts: [],
+			},
+		);
 	});
 });
 
