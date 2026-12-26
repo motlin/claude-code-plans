@@ -4,6 +4,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {DiagramLightbox} from "../src/components/diagram-lightbox";
 import {createDiagramLightboxStore, diagramSize, figureOf} from "../src/lib/diagram-lightbox";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -170,6 +171,7 @@ describe("DiagramLightbox (upstream c3fde7009 Zr + qr)", () =>
 		);
 		const {region, inner} = stage();
 		const shadow = inner.shadowRoot!;
+		const zoomButton = restingCdsButton("ghost", "", "default", undefined, true);
 		expect(
 			{
 				popup: dialog.className
@@ -187,8 +189,10 @@ describe("DiagramLightbox (upstream c3fde7009 Zr + qr)", () =>
 					(child as HTMLElement).dataset["cdsSegment"],
 					child.firstElementChild?.localName,
 				]),
-				zoom: [...group.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
-				zoomClass: group.querySelector("button")?.className,
+				zoom: [...group.querySelectorAll("button")].map((button) => [
+					button.getAttribute("aria-label"),
+					cdsButtonAnatomy(button),
+				]),
 				region:
 				{
 					tabIndex: region.tabIndex,
@@ -218,9 +222,11 @@ describe("DiagramLightbox (upstream c3fde7009 Zr + qr)", () =>
 					["div", "contents", "", "button"],
 					["div", "contents", "", "button"],
 				],
-				zoom: ["Zoom out", "Reset zoom", "Zoom in"],
-				zoomClass:
-					"flex shrink-0 items-center justify-center text-primary transition-colors hover:bg-fill-ghost-hover stacks:hover:bg-fill-button-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus aspect-square size-8 panels-fine:size-7 rounded-r6",
+				zoom: [
+					["Zoom out", zoomButton],
+					["Reset zoom", zoomButton],
+					["Zoom in", zoomButton],
+				],
 				region:
 				{
 					tabIndex: 0,

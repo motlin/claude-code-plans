@@ -11,6 +11,7 @@ import
 	DiagramLightboxContext,
 	type DiagramLightboxStore,
 } from "../src/lib/diagram-lightbox";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const {diagram} = vi.hoisted(() =>
 {
@@ -269,24 +270,19 @@ describe("MermaidFence (upstream EpitaxyMermaidFence)", () =>
 		});
 		expect(
 			{
-				type: button.getAttribute("type"),
-				cds: button.dataset["cds"],
+				anatomy: cdsButtonAnatomy(button),
 				ghost: button.getAttribute("data-cds-ghost"),
 				iconOnly: button.getAttribute("data-cds-icon-only"),
 				cssTooltip: button.getAttribute("data-tooltip"),
-				className: button.className,
 				icon: button.querySelector("svg")?.getAttribute("aria-hidden"),
 				tooltip: screen.getByRole("tooltip").textContent,
 			},
 		).toStrictEqual(
 			{
-				type: "button",
-				cds: "Button",
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				ghost: "",
 				iconOnly: "",
 				cssTooltip: null,
-				className:
-					"inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 border-0 bg-transparent p-0 text-primary hover:bg-fill-ghost-hover stacks:hover:bg-fill-button-ghost-hover",
 				icon: "true",
 				tooltip: "View source",
 			},
@@ -492,15 +488,25 @@ describe("MermaidFence (upstream EpitaxyMermaidFence)", () =>
 			{
 				vi.advanceTimersByTime(400);
 			});
-			expect(toolbarOf(container)).toStrictEqual(
+			const iconButton = restingCdsButton("ghost", "", "default", undefined, true);
+			expect(
 				{
-					placement: "row",
-					dir: "ltr",
-					className: "relative order-first flex justify-end gap-0.5",
-					buttons: [
-						["epitaxy-mermaid-fence-expand", "Expand diagram"],
-						["epitaxy-mermaid-fence-view", "View source"],
-					],
+					toolbar: toolbarOf(container),
+					anatomy: [...container.querySelectorAll("[data-placement] button")].map(cdsButtonAnatomy),
+				},
+			).toStrictEqual(
+				{
+					toolbar:
+					{
+						placement: "row",
+						dir: "ltr",
+						className: "relative order-first flex justify-end gap-0.5",
+						buttons: [
+							["epitaxy-mermaid-fence-expand", "Expand diagram"],
+							["epitaxy-mermaid-fence-view", "View source"],
+						],
+					},
+					anatomy: [iconButton, iconButton],
 				},
 			);
 		});

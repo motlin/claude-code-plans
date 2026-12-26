@@ -9,9 +9,10 @@ import
 	type DiagramLightboxStore,
 	useDiagramLightbox,
 } from "../lib/diagram-lightbox";
+import {CdsButton} from "./ui/button";
 import {ButtonGroup} from "./ui/button-group";
 import {Icon, type IconName} from "./ui/icon";
-import {GHOST_ICON_BUTTON, useDialogBandBodyClass} from "./ui/dialog-band";
+import {useDialogBandBodyClass} from "./ui/dialog-band";
 import {DIALOG_BODY_CLASS, DIALOG_SURFACE_CLASS} from "./ui/dialog-classes";
 import {DialogHeader} from "./ui/dialog-header";
 import {useDialogPad} from "./ui/dialog-pad";
@@ -31,9 +32,6 @@ const STAGE_SHEET =
 const ZOOM_STEP = 1.25;
 const ZOOM_FLOOR = 0.25;
 const ZOOM_CEILING = 8;
-
-/** Upstream's ghost iconOnly cds Button at the control height, as the dialog band's close draws it. */
-const ZOOM_BUTTON_CLASS = `${GHOST_ICON_BUTTON} aspect-square size-8 panels-fine:size-7 rounded-r6`;
 
 interface Zoom
 {
@@ -137,19 +135,7 @@ function DiagramStage({
 
 function ZoomButton({label, icon, onClick}: {label: string; icon: IconName; onClick: () => void})
 {
-	return (
-		<button
-			type="button"
-			data-cds="Button"
-			data-cds-icon-only=""
-			data-cds-ghost=""
-			aria-label={label}
-			className={ZOOM_BUTTON_CLASS}
-			onClick={onClick}
-		>
-			<Icon name={icon} />
-		</button>
-	);
+	return <CdsButton variant="ghost" iconOnly icon={<Icon name={icon} />} aria-label={label} onClick={onClick} />;
 }
 
 function stopPropagation(event: MouseEvent)

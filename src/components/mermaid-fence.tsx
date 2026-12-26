@@ -17,9 +17,9 @@ import {svgWithheld} from "../lib/mermaid-svg-audit";
 import {useReducedMotion} from "../lib/reduced-motion";
 import {useResolvedTheme} from "./theme-context";
 import {MermaidDiagram, type MermaidStatus} from "./mermaid-diagram";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {Tooltip} from "./ui/tooltip";
-import {CDS_GHOST_HOVER} from "./ui/cds-button";
 
 /*
  * Upstream's mermaid fence (c9e4d0c57 EpitaxyMermaidFence `we`, dumps/mermaid-fence-secret-fallback-c9e4d0c57.js.txt):
@@ -33,13 +33,6 @@ import {CDS_GHOST_HOVER} from "./ui/cds-button";
 
 /** Upstream's note above a failed diagram (`GVQKxz`), shown on every render error. */
 const MERMAID_RENDER_FAILED_NOTE = "This diagram couldn\u2019t be drawn. Showing its source.";
-
-/**
- * Upstream's toolbar button: cds `Button` ghost, iconOnly, size base, the same component as the code card's Copy,
- * so it takes the Copy button's look: 24px, 6px radius, text-primary ink (Button ghost), and the `auto` icon size, which
- * Button size base resolves to sm (16px) at default density and md (20px) only at comfortable: its Icons take size="auto".
- */
-const TOOLBAR_BUTTON_CLASS = `inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r5 border-0 bg-transparent p-0 text-primary ${CDS_GHOST_HOVER}`;
 
 /** Upstream `ve`. */
 const MOTION = "duration-base ease-out motion-reduce:transition-none";
@@ -598,40 +591,32 @@ export function MermaidFence({
 				>
 					{lightbox !== null && success && !viewSource && (
 						<Tooltip content="Expand diagram">
-							<button
-								type="button"
-								data-cds="Button"
-								data-cds-icon-only=""
-								data-cds-ghost=""
+							<CdsButton
+								variant="ghost"
+								iconOnly
+								icon={<Icon name="Expand" size="auto" />}
 								data-testid="epitaxy-mermaid-fence-expand"
 								aria-label="Expand diagram"
-								className={TOOLBAR_BUTTON_CLASS}
 								onClick={() =>
 								{
 									const drawing = findDrawing(layerRefs.current.diagram);
 									if (drawing) lightbox.getState().show(figureOf(drawing));
 								}}
-							>
-								<Icon name="Expand" size="auto" />
-							</button>
+							/>
 						</Tooltip>
 					)}
 					<Tooltip content={label}>
-						<button
-							type="button"
-							data-cds="Button"
-							data-cds-icon-only=""
-							data-cds-ghost=""
+						<CdsButton
+							variant="ghost"
+							iconOnly
+							icon={<Icon name={viewSource ? "Eye" : "Code"} size="auto" />}
 							data-testid="epitaxy-mermaid-fence-view"
 							aria-label={label}
-							className={TOOLBAR_BUTTON_CLASS}
 							onClick={() =>
 							{
 								setViewSource((value) => !value);
 							}}
-						>
-							<Icon name={viewSource ? "Eye" : "Code"} size="auto" />
-						</button>
+						/>
 					</Tooltip>
 				</div>
 			)}
