@@ -56,13 +56,13 @@ import {PaneLayoutStateSchema} from "../src/lib/pane-layout";
 import {PinDropOutcomeSchema} from "../src/lib/pinned-sessions";
 import {ContextAttachmentKindSchema} from "../src/lib/context-attach";
 import {PendingApprovalToolNameSchema} from "../src/lib/domain-event-payload-schemas";
+import {GhCheckRunStatusSchema, GhPrStateSchema} from "../src/lib/gh-pr-lookup";
 import {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "../src/lib/pr-details";
 import
 {
 	GhPrMergeableSchema,
 	GhPrMergeStateStatusSchema,
 	GhPrReviewDecisionSchema,
-	GhPrStateSchema,
 	GhPrStatusCacheStateSchema,
 	GhStatusSchema,
 } from "../src/lib/pr-status";
@@ -167,6 +167,7 @@ const ROOTS: ReadonlyArray<readonly [string, unknown]> = [
 	["GhPrStatusCacheStateSchema", GhPrStatusCacheStateSchema],
 	["GhPrReviewDecisionSchema", GhPrReviewDecisionSchema],
 	["GhStatusSchema", GhStatusSchema],
+	["GhCheckRunStatusSchema", GhCheckRunStatusSchema],
 	["GhCheckRunConclusionSchema", GhCheckRunConclusionSchema],
 	["GhStatusContextStateSchema", GhStatusContextStateSchema],
 	["SessionListPrefsSchema", SessionListPrefsSchema],

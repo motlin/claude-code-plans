@@ -109,13 +109,13 @@ import type
 	SessionStatusFilterSchema,
 } from "./session-groups";
 import type {SectionGroupBySchema, SidebarSectionKindSchema} from "./sidebar-sections";
+import type {GhCheckRunStatusSchema, GhPrStateSchema} from "./gh-pr-lookup";
 import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
 import type
 {
 	GhPrMergeableSchema,
 	GhPrMergeStateStatusSchema,
 	GhPrReviewDecisionSchema,
-	GhPrStateSchema,
 	GhPrStatusCacheStateSchema,
 	GhStatusSchema,
 } from "./pr-status";
@@ -795,7 +795,7 @@ const ghPrStatusCacheStateChoices =
 	CLOSED: true,
 } satisfies Record<z.infer<typeof GhPrStatusCacheStateSchema>, true>;
 
-/** `review` in ~/.claude/gh-pr-status-cache.json. */
+/** `review` in ~/.claude/gh-pr-status-cache.json, and `gh pr list|view --json reviewDecision`. */
 const ghPrReviewDecisionChoices =
 {
 	APPROVED: true,
@@ -811,7 +811,18 @@ const ghStatusChoices =
 	auth: true,
 } satisfies Record<z.infer<typeof GhStatusSchema>, true>;
 
-/** `conclusion` of a CheckRun in the `gh api graphql` PR details reply. */
+/** `status` of a CheckRun in `gh pr list|view --json statusCheckRollup`. */
+const ghCheckRunStatusChoices =
+{
+	COMPLETED: true,
+	IN_PROGRESS: true,
+	PENDING: true,
+	QUEUED: true,
+	REQUESTED: true,
+	WAITING: true,
+} satisfies Record<z.infer<typeof GhCheckRunStatusSchema>, true>;
+
+/** `conclusion` of a CheckRun in `gh pr list|view --json statusCheckRollup` and the `gh api graphql` PR details reply. */
 const ghCheckRunConclusionChoices =
 {
 	ACTION_REQUIRED: true,
@@ -825,7 +836,7 @@ const ghCheckRunConclusionChoices =
 	TIMED_OUT: true,
 } satisfies Record<z.infer<typeof GhCheckRunConclusionSchema>, true>;
 
-/** `state` of a StatusContext in the `gh api graphql` PR details reply. */
+/** `state` of a StatusContext in `gh pr list|view --json statusCheckRollup` and the `gh api graphql` PR details reply. */
 const ghStatusContextStateChoices =
 {
 	ERROR: true,
@@ -2079,6 +2090,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	GhPrStatusCacheStateSchema: ghPrStatusCacheStateChoices,
 	GhPrReviewDecisionSchema: ghPrReviewDecisionChoices,
 	GhStatusSchema: ghStatusChoices,
+	GhCheckRunStatusSchema: ghCheckRunStatusChoices,
 	GhCheckRunConclusionSchema: ghCheckRunConclusionChoices,
 	GhStatusContextStateSchema: ghStatusContextStateChoices,
 	"SessionListPrefsSchema.groupBy": sessionGroupByLabels,

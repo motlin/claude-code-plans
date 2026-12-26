@@ -1,17 +1,9 @@
 import {describe, expect, it, vi} from "vite-plus/test";
 
 import type {ActiveSessionEntry} from "../src/lib/active-session-store";
+import {ghPrLookup, parseGhPrList, parseGhPrView} from "../src/lib/gh-pr-lookup";
 import {ghPrDetailsLookup, parseGhPrDetails} from "../src/lib/pr-details";
-import
-{
-	ghPrLookup,
-	parseGhPrList,
-	parseGhPrStatusCache,
-	parseGhPrView,
-	prGlyph,
-	resolvePrStatus,
-	type PrStatus,
-} from "../src/lib/pr-status";
+import {parseGhPrStatusCache, prGlyph, resolvePrStatus, type PrStatus} from "../src/lib/pr-status";
 import {createPrStatusService, runGhCommand, type GhRunner} from "../src/lib/pr-status-service";
 import {sessionRowIconKind} from "../src/lib/session-state";
 import {toSessionSummaryPayload} from "../src/lib/session-summary";
@@ -28,16 +20,43 @@ const PR_LINK =
 	repository: "alice/widgets",
 };
 
+/** A CheckRun as `gh pr list|view --json statusCheckRollup` prints it: `conclusion` is empty until it finishes. */
+function checkRun(status: string, conclusion: string)
+{
+	return {
+		__typename: "CheckRun",
+		completedAt: "2000-01-01T00:01:00Z",
+		conclusion,
+		detailsUrl: "https://example.com/check",
+		name: "check",
+		startedAt: "2000-01-01T00:00:00Z",
+		status,
+		workflowName: "workflow",
+	};
+}
+
+/** A StatusContext as `gh pr list|view --json statusCheckRollup` prints it. */
+function statusContext(state: string)
+{
+	return {
+		__typename: "StatusContext",
+		context: "context",
+		startedAt: "2000-01-01T00:00:00Z",
+		state,
+		targetUrl: "https://example.com/status",
+	};
+}
+
 describe("parseGhPrList", () =>
 {
-	it("maps `gh pr list --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus` rows to a PR status", () =>
+	it("maps `gh pr list --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup` rows to a PR status", () =>
 	{
 		expect(
 			[
-				'[{"number":6,"state":"OPEN","isDraft":true,"additions":12345,"deletions":678,"headRefOid":"head-1","mergeable":"CONFLICTING","mergeStateStatus":"DIRTY"}]',
-				'[{"number":7,"state":"OPEN","isDraft":false,"additions":10,"deletions":2,"headRefOid":"head-1","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN"}]',
-				'[{"number":8,"state":"MERGED","isDraft":false,"additions":0,"deletions":0,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
-				'[{"number":9,"state":"CLOSED","isDraft":false,"additions":1,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
+				'[{"number":6,"state":"OPEN","isDraft":true,"additions":12345,"deletions":678,"headRefOid":"head-1","mergeable":"CONFLICTING","mergeStateStatus":"DIRTY","reviewDecision":"","statusCheckRollup":[]}]',
+				'[{"number":7,"state":"OPEN","isDraft":false,"additions":10,"deletions":2,"headRefOid":"head-1","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","reviewDecision":"","statusCheckRollup":[]}]',
+				'[{"number":8,"state":"MERGED","isDraft":false,"additions":0,"deletions":0,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[]}]',
+				'[{"number":9,"state":"CLOSED","isDraft":false,"additions":1,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[]}]',
 				"[]",
 			].map(parseGhPrList),
 		).toStrictEqual([
@@ -48,6 +67,7 @@ describe("parseGhPrList", () =>
 					state: "draft",
 					additions: 12345,
 					deletions: 678,
+					review: null,
 				},
 				verdict:
 				{
@@ -63,6 +83,7 @@ describe("parseGhPrList", () =>
 					state: "open",
 					additions: 10,
 					deletions: 2,
+					review: null,
 				},
 				verdict:
 				{
@@ -78,6 +99,7 @@ describe("parseGhPrList", () =>
 					state: "merged",
 					additions: 0,
 					deletions: 0,
+					review: null,
 				},
 				verdict:
 				{
@@ -93,6 +115,7 @@ describe("parseGhPrList", () =>
 					state: "closed",
 					additions: 1,
 					deletions: 1,
+					review: null,
 				},
 				verdict:
 				{
@@ -105,11 +128,84 @@ describe("parseGhPrList", () =>
 		]);
 	});
 
+	it("counts the check rollup in upstream's buckets, and leaves `checks` out when nothing counts", () =>
+	{
+		const statusOf = (reviewDecision: string, statusCheckRollup: unknown[]) =>
+			parseGhPrView(
+				JSON.stringify(
+					{
+						number: 42,
+						state: "OPEN",
+						isDraft: false,
+						additions: 5,
+						deletions: 1,
+						headRefOid: "head-1",
+						mergeable: "UNKNOWN",
+						mergeStateStatus: "UNKNOWN",
+						reviewDecision,
+						statusCheckRollup,
+					},
+				),
+			).status;
+		const status =
+		{
+			number: 42,
+			state: "open",
+			additions: 5,
+			deletions: 1,
+		};
+
+		expect([
+			statusOf("APPROVED", [
+				checkRun("COMPLETED", "SUCCESS"),
+				statusContext("SUCCESS"),
+				checkRun("COMPLETED", "FAILURE"),
+				checkRun("COMPLETED", "TIMED_OUT"),
+				checkRun("COMPLETED", "ACTION_REQUIRED"),
+				checkRun("COMPLETED", "STARTUP_FAILURE"),
+				statusContext("FAILURE"),
+				statusContext("ERROR"),
+				checkRun("COMPLETED", "STALE"),
+				checkRun("QUEUED", ""),
+				checkRun("IN_PROGRESS", ""),
+				checkRun("PENDING", ""),
+				checkRun("REQUESTED", ""),
+				checkRun("WAITING", ""),
+				statusContext("PENDING"),
+				statusContext("EXPECTED"),
+				checkRun("COMPLETED", "CANCELLED"),
+				checkRun("COMPLETED", "NEUTRAL"),
+				checkRun("COMPLETED", "SKIPPED"),
+			]),
+			statusOf("REVIEW_REQUIRED", [checkRun("COMPLETED", "SKIPPED"), checkRun("COMPLETED", "CANCELLED")]),
+			statusOf("", []),
+		]).toStrictEqual([
+			{
+				...status,
+				checks:
+				{
+					passed: 2,
+					failed: 6,
+					pending: 8,
+				},
+				review: "APPROVED",
+			},
+			{
+				...status,
+				review: "REVIEW_REQUIRED",
+			},
+			{
+				...status,
+				review: null,
+			},
+		]);
+	});
+
 	it("prefers an open PR over newer closed ones on the same branch", () =>
 	{
 		expect(
 			parseGhPrList(
-				'[{"number":12,"state":"CLOSED","isDraft":false,"additions":1,"deletions":0,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"},{"number":11,"state":"OPEN","isDraft":false,"additions":4,"deletions":5,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
+				'[{"number":12,"state":"CLOSED","isDraft":false,"additions":1,"deletions":0,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[]},{"number":11,"state":"OPEN","isDraft":false,"additions":4,"deletions":5,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[]}]',
 			),
 		).toStrictEqual(
 			{
@@ -119,6 +215,7 @@ describe("parseGhPrList", () =>
 					state: "open",
 					additions: 4,
 					deletions: 5,
+					review: null,
 				},
 				verdict:
 				{
@@ -140,7 +237,7 @@ describe("parseGhPrList", () =>
 		);
 		expect(() =>
 			parseGhPrList(
-				'[{"number":6,"state":"OPEN","isDraft":false,"additions":1,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","x":1}]',
+				'[{"number":6,"state":"OPEN","isDraft":false,"additions":1,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[],"x":1}]',
 			),
 		).toThrow(/Unrecognized key: \\"x\\"/);
 		expect(() => parseGhPrList("not json")).toThrow("is not valid JSON");
@@ -149,11 +246,11 @@ describe("parseGhPrList", () =>
 
 describe("parseGhPrView", () =>
 {
-	it("maps `gh pr view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus` to a PR status", () =>
+	it("maps `gh pr view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup` to a PR status", () =>
 	{
 		expect(
 			parseGhPrView(
-				'{"number":42,"state":"OPEN","isDraft":true,"additions":5,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}',
+				'{"number":42,"state":"OPEN","isDraft":true,"additions":5,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[]}',
 			),
 		).toStrictEqual(
 			{
@@ -163,6 +260,7 @@ describe("parseGhPrView", () =>
 					state: "draft",
 					additions: 5,
 					deletions: 1,
+					review: null,
 				},
 				verdict:
 				{
@@ -654,7 +752,7 @@ describe("ghPrLookup", () =>
 					"view",
 					PR_LINK.url,
 					"--json",
-					"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus",
+					"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup",
 				],
 				cwd: undefined,
 				kind: "view",
@@ -671,7 +769,7 @@ describe("ghPrLookup", () =>
 					"--limit",
 					"10",
 					"--json",
-					"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus",
+					"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup",
 				],
 				cwd: "/repo",
 				kind: "list",
@@ -720,7 +818,24 @@ describe("createPrStatusService", () =>
 	{
 		const runGh = vi.fn<GhRunner>(async () =>
 			Promise.resolve(
-				'[{"number":6,"state":"OPEN","isDraft":true,"additions":2,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
+				JSON.stringify([
+					{
+						number: 6,
+						state: "OPEN",
+						isDraft: false,
+						additions: 2,
+						deletions: 1,
+						headRefOid: "head-1",
+						mergeable: "UNKNOWN",
+						mergeStateStatus: "UNKNOWN",
+						reviewDecision: "CHANGES_REQUESTED",
+						statusCheckRollup: [
+							checkRun("COMPLETED", "SUCCESS"),
+							checkRun("COMPLETED", "FAILURE"),
+							checkRun("IN_PROGRESS", ""),
+						],
+					},
+				]),
 			),
 		);
 		const {service, onChange} = setup(runGh);
@@ -739,9 +854,16 @@ describe("createPrStatusService", () =>
 				status:
 				{
 					number: 6,
-					state: "draft",
+					state: "open",
 					additions: 2,
 					deletions: 1,
+					checks:
+					{
+						passed: 1,
+						failed: 1,
+						pending: 1,
+					},
+					review: "CHANGES_REQUESTED",
 				},
 				calls: [
 					[
@@ -755,7 +877,7 @@ describe("createPrStatusService", () =>
 							"--limit",
 							"10",
 							"--json",
-							"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus",
+							"number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup",
 						],
 						"/repo",
 						expect.any(AbortSignal),
@@ -791,6 +913,8 @@ describe("createPrStatusService", () =>
 					headRefOid,
 					mergeable: "UNKNOWN",
 					mergeStateStatus,
+					reviewDecision: "",
+					statusCheckRollup: [],
 				},
 			]);
 			advance(5 * MINUTE);
@@ -879,7 +1003,7 @@ describe("createPrStatusService", () =>
 		{
 			advance(4000);
 			return Promise.resolve(
-				'[{"number":6,"state":"MERGED","isDraft":false,"additions":2,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"}]',
+				'[{"number":6,"state":"MERGED","isDraft":false,"additions":2,"deletions":1,"headRefOid":"head-1","mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","reviewDecision":"","statusCheckRollup":[]}]',
 			);
 		});
 

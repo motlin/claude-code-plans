@@ -4,18 +4,15 @@ import {readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
 
+import {ghPrLookup, parseGhPrList, parseGhPrView, type GhPrAnswer} from "./gh-pr-lookup";
 import {ghPrDetailsLookup, parseGhPrDetails, type PrDetails} from "./pr-details";
 import
 {
-	ghPrLookup,
 	keepKnownConflict,
 	mergeConflicts,
-	parseGhPrList,
 	parseGhPrStatusCache,
-	parseGhPrView,
 	resolvePrStatus,
 	samePrStatus,
-	type GhPrAnswer,
 	type GhStatus,
 	type MergeVerdict,
 	type PrStatus,

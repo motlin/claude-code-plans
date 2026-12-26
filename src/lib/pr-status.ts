@@ -17,8 +17,8 @@ const PrChecksSchema = z
 	.strict();
 
 /**
- * A session's pull request: its number and a normalized state, plus the url, title, CI checks
- * and review decision when a pr-link record or the statusline PR cache knows them.
+ * A session's pull request: its number and a normalized state, plus the url and title when a pr-link record
+ * or the statusline PR cache knows them, and the CI checks and review decision from that cache or `gh`.
  */
 export const PrStatusSchema = z
 	.object(
@@ -128,71 +128,6 @@ export function keepKnownConflict(previous: MergeVerdict | null, next: MergeVerd
 		: next;
 }
 
-/** One row of `gh pr list|view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus`. */
-export const GhPrStateSchema = z.enum(["OPEN", "CLOSED", "MERGED"]);
-const GhPrItemSchema = z
-	.object(
-		{
-			number: z.number().int().positive(),
-			state: GhPrStateSchema,
-			isDraft: z.boolean(),
-			additions: z.number().int().nonnegative(),
-			deletions: z.number().int().nonnegative(),
-			headRefOid: z.string(),
-			mergeable: GhPrMergeableSchema,
-			mergeStateStatus: GhPrMergeStateStatusSchema,
-		},
-	)
-	.strict();
-type GhPrItem = z.infer<typeof GhPrItemSchema>;
-
-const GH_PR_FIELDS = "number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus";
-
-/** A PR from `gh pr list|view`, with the merge verdict its `conflicting` flag comes from. */
-export interface GhPrAnswer
-{
-	status: PrStatus;
-	verdict: MergeVerdict;
-}
-
-function fromGhItem(item: GhPrItem): GhPrAnswer
-{
-	const state: PullRequestState =
-		item.state === "OPEN" ? (item.isDraft ? "draft" : "open") : item.state === "MERGED" ? "merged" : "closed";
-	return {
-		status:
-		{
-			number: item.number,
-			state,
-			additions: item.additions,
-			deletions: item.deletions,
-		},
-		verdict:
-		{
-			headSha: item.headRefOid,
-			mergeable: item.mergeable,
-			mergeStateStatus: item.mergeStateStatus,
-		},
-	};
-}
-
-/** Parse `gh pr view --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus`; throws on anything off-schema. */
-export function parseGhPrView(stdout: string): GhPrAnswer
-{
-	return fromGhItem(GhPrItemSchema.parse(JSON.parse(stdout)));
-}
-
-/**
- * Parse `gh pr list --head <branch> --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus` (newest first). An
- * open PR wins over newer closed ones; otherwise the newest PR. Throws on anything off-schema.
- */
-export function parseGhPrList(stdout: string): GhPrAnswer | null
-{
-	const items = z.array(GhPrItemSchema).parse(JSON.parse(stdout));
-	const chosen = items.find((item) => item.state === "OPEN") ?? items[0];
-	return chosen === undefined ? null : fromGhItem(chosen);
-}
-
 /** `state` values in the statusline's `~/.claude/gh-pr-status-cache.json`. */
 export const GhPrStatusCacheStateSchema = z.enum(["OPEN", "DRAFT", "MERGED", "CLOSED"]);
 
@@ -292,46 +227,6 @@ export function resolvePrStatus({
 				};
 	}
 	return gh ?? null;
-}
-
-export interface GhPrLookup
-{
-	/** Dedupe key shared by every session asking the same question. */
-	key: string;
-	args: string[];
-	cwd: string | undefined;
-	kind: "view" | "list";
-}
-
-const DEFAULT_BRANCHES = new Set(["main", "master", "HEAD"]);
-
-/** The `gh` argv answering a session's PR question, or null when there is nothing to ask. */
-export function ghPrLookup({
-	prLink,
-	cwd,
-	branch,
-}: {
-	prLink: SessionPrLink | undefined;
-	cwd: string | undefined;
-	branch: string | undefined;
-}): GhPrLookup | null
-{
-	if (prLink !== undefined)
-	{
-		return {
-			key: `url:${prLink.url}`,
-			args: ["pr", "view", prLink.url, "--json", GH_PR_FIELDS],
-			cwd: undefined,
-			kind: "view",
-		};
-	}
-	if (cwd === undefined || branch === undefined || DEFAULT_BRANCHES.has(branch)) return null;
-	return {
-		key: `branch:${cwd}\u0000${branch}`,
-		args: ["pr", "list", "--head", branch, "--state", "all", "--limit", "10", "--json", GH_PR_FIELDS],
-		cwd,
-		kind: "list",
-	};
 }
 
 /** Upstream's PR states (shared-18 `Xs`), which every PR icon and card entry draws. */
