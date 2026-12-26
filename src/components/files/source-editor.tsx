@@ -1,4 +1,15 @@
-import {defaultKeymap, history, historyKeymap, isolateHistory, redo, selectAll} from "@codemirror/commands";
+import
+{
+	defaultKeymap,
+	history,
+	historyKeymap,
+	isolateHistory,
+	redo,
+	redoDepth,
+	selectAll,
+	undo,
+	undoDepth,
+} from "@codemirror/commands";
 import {bracketMatching, foldKeymap} from "@codemirror/language";
 import {Annotation, Compartment, EditorState, type Extension, Prec, Transaction} from "@codemirror/state";
 import
@@ -78,6 +89,13 @@ export interface LineSpan
 	text: string;
 }
 
+/** How many steps Undo and Redo can take. */
+export interface HistoryDepths
+{
+	undo: number;
+	redo: number;
+}
+
 export interface SourceEditorHandle
 {
 	/** Replace the document with `text` (the disk contents) and report it clean. Undo brings the old text back. */
@@ -93,6 +111,11 @@ export interface SourceEditorHandle
 	/** Move the caret to `line` (and 1-based `column`), centre it and focus the editor. */
 	goTo(line: number, column?: number): void;
 	selectAll(): void;
+	/** Undo the last edit and focus the editor. */
+	undo(): void;
+	/** Redo the last undone edit and focus the editor. */
+	redo(): void;
+	historyDepths(): HistoryDepths;
 	/** The main selection's text; empty when it is a caret. */
 	selectedText(): string;
 	/** The main selection when it stays within one line, or null for a caret. */
@@ -396,7 +419,7 @@ export function SourceEditor(props: SourceEditorProps)
 
 	/** `"undoable"` makes the replacement one undo step of its own; `"forgetHistory"` leaves nothing to undo. */
 	const replaceFromDisk = useCallback(
-		(view: EditorView, text: string, undo: "undoable" | "forgetHistory") =>
+		(view: EditorView, text: string, historyEffect: "undoable" | "forgetHistory") =>
 		{
 			const {body} = splitByteOrderMark(text);
 			const lineBreak = lineBreakOf(body);
@@ -419,11 +442,11 @@ export function SourceEditor(props: SourceEditorProps)
 					},
 					annotations: [
 						fromDisk.of(true),
-						undo === "undoable" ? isolateHistory.of("full") : Transaction.addToHistory.of(false),
+						historyEffect === "undoable" ? isolateHistory.of("full") : Transaction.addToHistory.of(false),
 					],
 				},
 			);
-			if (undo === "forgetHistory")
+			if (historyEffect === "forgetHistory")
 			{
 				// Two dispatches: going straight to a new history() keeps the old one's steps.
 				for (const extension of [[], history()])
@@ -676,6 +699,28 @@ export function SourceEditor(props: SourceEditorProps)
 			{
 				const view = viewRef.current;
 				if (view) selectAll(view);
+			},
+			undo: () =>
+			{
+				const view = viewRef.current;
+				if (!view) return;
+				undo(view);
+				view.focus();
+			},
+			redo: () =>
+			{
+				const view = viewRef.current;
+				if (!view) return;
+				redo(view);
+				view.focus();
+			},
+			historyDepths: () =>
+			{
+				const state = viewRef.current?.state;
+				return {
+					undo: state ? undoDepth(state) : 0,
+					redo: state ? redoDepth(state) : 0,
+				};
 			},
 			selectedText: () =>
 			{

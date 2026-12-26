@@ -1,6 +1,7 @@
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {ReactNode} from "react";
 
+import {useIsMac} from "../../hooks/use-is-mac";
 import {fileViewQueryOptions} from "../../lib/api/file";
 import type {AttachContextHandler, ContextAttachment} from "../../lib/context-attach";
 import {canMentionPath} from "../../lib/file-mentions";
@@ -11,6 +12,7 @@ import {lossyCopyWarning, useCopyToClipboard} from "./use-copy-to-clipboard";
 import {type LoadedText, useDownloadFile} from "./use-download-file";
 import {MenuItem, MenuSeparator} from "../ui/menu";
 import {mentionPath, relativeToCwd} from "./mention-path";
+import type {HistoryDepths} from "./source-editor";
 
 /*
  * The Files pane's right-click menus, copied from claude.ai/code: tree rows,
@@ -268,6 +270,15 @@ export interface SourceEditorMenuActions
 {
 	/** The selection when the menu opened; copying an empty one is a no-op, like upstream. */
 	selectedText: string;
+	/** Undo and Redo, with their depths when the menu opened; absent for a read-only file. */
+	history?:
+		|
+		  {
+				depths: HistoryDepths;
+				onUndo: () => void;
+				onRedo: () => void;
+		  }
+		| undefined;
 	onSelectAll: () => void;
 	onGoToLine: () => void;
 	/** "Add comment" on these lines; absent where the file takes no comments. */
@@ -280,13 +291,32 @@ export interface SourceEditorMenuActions
 		| undefined;
 }
 
-/** Upstream `Md`'s editor rows, each in its own group: Copy ⌘C · Select all ⌘A · Go to line ⌃G. */
-function SourceEditorItems({selectedText, onSelectAll, onGoToLine}: SourceEditorMenuActions)
+/**
+ * Upstream `Md`'s editor rows, in groups: Undo ⌘Z, Redo ⇧⌘Z (Ctrl+Y off the Mac) · Copy ⌘C · Select all ⌘A ·
+ * Go to line ⌃G.
+ */
+function SourceEditorItems({selectedText, history, onSelectAll, onGoToLine}: SourceEditorMenuActions)
 {
 	const copy = useCopyToClipboard();
+	const isMac = useIsMac();
 	return (
 		<>
 			<MenuSeparator />
+			{history !== undefined && (
+				<>
+					<MenuItem shortcut="cmd+z" disabled={history.depths.undo === 0} onSelect={history.onUndo}>
+						Undo
+					</MenuItem>
+					<MenuItem
+						shortcut={isMac ? "cmd+shift+z" : "ctrl+y"}
+						disabled={history.depths.redo === 0}
+						onSelect={history.onRedo}
+					>
+						Redo
+					</MenuItem>
+					<MenuSeparator />
+				</>
+			)}
 			<MenuItem
 				shortcut="cmd+c"
 				onSelect={() =>

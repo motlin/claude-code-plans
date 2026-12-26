@@ -49,7 +49,7 @@ import {useDownloadFile} from "./use-download-file";
 import {useCodeLinkOpener} from "./use-code-link-opener";
 import {useFileComments} from "./use-file-comments";
 import {useFindInFile} from "./use-find-in-file";
-import type {LineSpan, SourceEditorHandle} from "./source-editor";
+import type {HistoryDepths, LineSpan, SourceEditorHandle} from "./source-editor";
 import {useSourceFileSave} from "./use-source-file-save";
 import {CdsButton} from "../ui/button";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
@@ -401,6 +401,7 @@ export function FileView({
 	const [menuEditor, setMenuEditor] = useState<
 	{
 		selectedText: string;
+		historyDepths: HistoryDepths;
 		commentLines: LineSpan | null;
 	} | null>(null);
 	/**
@@ -512,6 +513,14 @@ export function FileView({
 			:
 				{
 					selectedText: menuEditor.selectedText,
+					history: editable
+						?
+							{
+								depths: menuEditor.historyDepths,
+								onUndo: () => editorRef.current?.undo(),
+								onRedo: () => editorRef.current?.redo(),
+							}
+						: undefined,
 					onSelectAll: () =>
 					{
 						editorRef.current?.selectAll();
@@ -849,6 +858,7 @@ export function FileView({
 									:
 										{
 											selectedText: editor.selectedText(),
+											historyDepths: editor.historyDepths(),
 											commentLines: editor.commentLines(),
 										},
 							);

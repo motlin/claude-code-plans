@@ -1128,13 +1128,17 @@ describe("viewer context menu editor items", () =>
 		return waitFor(() => menuRows());
 	}
 
+	/** The editor's rows in menu order: label, keys, disabled. */
 	function editorItems(): (string | null | boolean)[][]
 	{
-		return ["Meta+c", "Meta+a", "Control+g"].map((keys) =>
-		{
-			const item = document.querySelector(`[role=menuitem][aria-keyshortcuts="${keys}"]`);
-			return [item?.firstElementChild?.textContent ?? null, keys, item?.hasAttribute("data-disabled") ?? null];
-		});
+		const editorKeys = ["Meta+z", "Shift+Meta+z", "Control+z", "Control+y", "Meta+c", "Meta+a", "Control+g"];
+		return [...document.querySelectorAll("[role=menuitem][aria-keyshortcuts]")]
+			.map((item) => [
+				item.firstElementChild?.textContent ?? null,
+				item.getAttribute("aria-keyshortcuts"),
+				item.hasAttribute("data-disabled"),
+			])
+			.filter(([, keys]) => typeof keys === "string" && editorKeys.includes(keys));
 	}
 
 	it("offers Copy ⌘C (enabled even without a selection, like upstream), Select all ⌘A and Go to line ⌃G", async () =>
@@ -1190,6 +1194,104 @@ describe("viewer context menu editor items", () =>
 				copied: [[AGENT_SOURCE]],
 				status: "Line 4 of 4",
 				focused: true,
+			},
+		);
+	});
+
+	it("starts a writable file's editor rows with Undo ⌘Z and Redo ⇧⌘Z (Ctrl+Y off the Mac), disabled at depth 0", async () =>
+	{
+		agentFlags =
+		{
+			writable: true,
+		};
+		// Autosave off, so that no save runs while the menu is open.
+		localStorage.setItem("epitaxy-thimble", "false");
+		render(wrap(<FileView path={AGENT} cwd={CWD} />));
+		await waitFor(() =>
+		{
+			if (document.querySelectorAll(".cm-line").length < 3) throw new Error("not loaded");
+		});
+		const view = editorView();
+		/** A browser's right mouse press focuses the editor before the menu opens. */
+		async function rightClick(): Promise<string[]>
+		{
+			act(() =>
+			{
+				view.focus();
+			});
+			return openMenu();
+		}
+		/** Picks a row, then reads the editor once the menu has closed. */
+		async function pick(label: string): Promise<[string, boolean]>
+		{
+			clickItem(label);
+			await waitFor(() =>
+			{
+				expect(screen.queryAllByRole("menu")).toStrictEqual([]);
+			});
+			return [view.state.sliceDoc(), document.activeElement === view.contentDOM];
+		}
+
+		const rows = await rightClick();
+		const untouched = editorItems();
+		await pick("Select all");
+		act(() =>
+		{
+			view.dispatch(
+				{
+					changes:
+					{
+						from: 0,
+						insert: "!",
+					},
+					userEvent: "input.type",
+				},
+			);
+		});
+		await rightClick();
+		const typed = editorItems().slice(0, 2);
+		const undone = await pick("Undo");
+		await rightClick();
+		const afterUndo = editorItems().slice(0, 2);
+		const redone = await pick("Redo");
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36");
+		await rightClick();
+		const offMac = editorItems().slice(0, 2);
+
+		expect(
+			{
+				rows: rows.slice(rows.indexOf("Undo") - 1, rows.indexOf("Go to line") + 1),
+				untouched,
+				typed,
+				undone,
+				afterUndo,
+				redone,
+				offMac,
+			},
+		).toStrictEqual(
+			{
+				rows: ["─", "Undo", "Redo", "─", "Copy", "─", "Select all", "─", "Go to line"],
+				untouched: [
+					["Undo", "Meta+z", true],
+					["Redo", "Shift+Meta+z", true],
+					["Copy", "Meta+c", false],
+					["Select all", "Meta+a", false],
+					["Go to line", "Control+g", false],
+				],
+				typed: [
+					["Undo", "Meta+z", false],
+					["Redo", "Shift+Meta+z", true],
+				],
+				undone: [AGENT_SOURCE, true],
+				afterUndo: [
+					["Undo", "Meta+z", true],
+					["Redo", "Shift+Meta+z", false],
+				],
+				redone: [`!${AGENT_SOURCE}`, true],
+				offMac: [
+					["Undo", "Control+z", false],
+					["Redo", "Control+y", true],
+				],
 			},
 		);
 	});
