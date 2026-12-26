@@ -27,9 +27,10 @@ export const PANE_PLAIN_TITLE_CLASS =
 
 /**
  * Upstream `sP`: the title row of a button-led pane (`diff`, `artifact`), stepped in 4px unless a ghost button leads it.
+ * `--pane-title-step` tells a plain title in the row how much of that step to take back.
  */
 export const PANE_BUTTON_TITLE_ROW_CLASS =
-	"relative z-[1] flex min-w-0 items-center gap-1 ps-[4px] has-[>[data-cds-ghost]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:ps-0";
+	"relative z-[1] flex min-w-0 items-center gap-1 ps-[4px] has-[>[data-cds-ghost]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:ps-0 has-[>[data-cds-ghost]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:[--pane-title-step:0px]";
 
 /**
  * Upstream's name step (`titleTakesNameStep`: `file`, `terminal`, `session`): the cds Toolbar.Title in primary ink,

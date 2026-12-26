@@ -230,13 +230,15 @@ function commitMatches(commit: SessionDiffCommit, sha: string): boolean
 	return commit.sha.startsWith(sha) || sha.startsWith(commit.sha);
 }
 
+/** The diff scope to name, or null when it isn't known yet or there is no repository to choose a scope in. */
 function scopeLabelOf(
 	scope: string,
 	diff: SessionDiffResponse | undefined,
 	scopes: SessionDiffScopesResponse | undefined,
 ): ScopeLabel | null
 {
-	if (diff?.source === "session-edits" || scopes?.kind === "no-git" || scope === "session")
+	if (scopes?.kind === "no-git") return null;
+	if (scope === "session" || (diff?.source === "session-edits" && scopes?.kind === "git"))
 	{
 		return {
 			kind: "text",
@@ -1573,6 +1575,9 @@ export function ChangesPaneView({
 	useDiffOccurrenceHighlight(bodyRef, JSON.stringify([sessionId ?? null, scope]));
 	const selectionMatch = useCodeThemeSelectionMatch();
 	const scopeLabel = scopeLabelOf(scope, diff, scopes);
+	// Upstream `Vm`: with no scope to name, a plain title says what the pane is, except while it is still loading.
+	const titled =
+		scopeLabel === null && (scopes?.kind === "no-git" || failure !== undefined || diff?.source === "session-edits");
 	const selectedCommitSha = commitShaOf(scope);
 	const unavailableCount = files.filter(isUnavailable).length;
 	const baseMarkScope = useMarkScope(sessionId, diff, scopes);
@@ -2412,6 +2417,13 @@ export function ChangesPaneView({
 									onSelectScope={onSelectScope}
 									afterBadge={hasListNotes}
 								/>
+							)}
+							{titled && (
+								<div className="-ms-[var(--pane-title-step,4px)] min-w-0">
+									<span className="block min-w-0 truncate px-1 text-body font-control text-primary select-none">
+										Changes
+									</span>
+								</div>
 							)}
 							{hasListNotes && <ListNoteBadges partial={partial} large={largeNote} />}
 							{sessionId !== undefined && (

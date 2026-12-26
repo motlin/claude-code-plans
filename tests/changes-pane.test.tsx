@@ -376,6 +376,34 @@ function largeDiffHeader()
 	};
 }
 
+/** The plain title's outline: the wrapper's classes, then the span's tag, classes and text. */
+const PLAIN_TITLE =
+{
+	wrapper: "-ms-[var(--pane-title-step,4px)] min-w-0",
+	tag: "SPAN",
+	className: "block min-w-0 truncate px-1 text-body font-control text-primary select-none",
+	text: "Changes",
+};
+
+/** The header's title row in order: a button by its name, the plain title by its outline, and a badge group by its text. */
+function titleRow()
+{
+	const row = document.querySelector(String.raw`[data-pane-corner-row] .ps-\[4px\]`);
+	if (row === null) throw new Error("No title row");
+	return [...row.children].map((child) =>
+	{
+		if (child.tagName === "BUTTON") return child.getAttribute("aria-label");
+		const inner = child.firstElementChild;
+		if (child.tagName !== "DIV" || inner === null) return child.textContent;
+		return {
+			wrapper: child.className,
+			tag: inner.tagName,
+			className: inner.className,
+			text: inner.textContent,
+		};
+	});
+}
+
 async function openSettings()
 {
 	fireEvent.click(
@@ -536,6 +564,7 @@ describe("ChangesPaneView", () =>
 					"gap-1",
 					"ps-[4px]",
 					"has-[>[data-cds-ghost]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:ps-0",
+					"has-[>[data-cds-ghost]:nth-child(1_of_:not([data-base-ui-focus-guard]))]:[--pane-title-step:0px]",
 				],
 				showFiles: null,
 				goToFile: null,
@@ -564,7 +593,7 @@ describe("ChangesPaneView", () =>
 
 	it("shows upstream's large Loading changes spinner, not text, while the diff loads", () =>
 	{
-		renderState({});
+		const view = renderState({});
 		const status = screen.getByRole(
 			"status",
 			{
@@ -575,26 +604,36 @@ describe("ChangesPaneView", () =>
 			{
 				spinner: status.querySelector("svg")?.getAttribute("class")?.split(" ").includes("animate-spin"),
 				text: status.textContent,
+				titleRow: titleRow(),
 			},
 		).toStrictEqual(
 			{
 				spinner: true,
 				text: "",
+				titleRow: ["Diff scope: main → working tree"],
 			},
 		);
+		view.unmount();
+		renderState(
+			{
+				scopes: undefined,
+			},
+		);
+		expect(titleRow()).toStrictEqual([]);
 	});
 
 	it("says it will try again on its own while the load is retrying", () =>
 	{
-		renderState(
+		const failure =
+		{
+			retrying: true,
+			onRetry: () =>
 			{
-				failure:
-				{
-					retrying: true,
-					onRetry: () =>
-					{
-					},
-				},
+			},
+		};
+		const view = renderState(
+			{
+				failure,
 			},
 		);
 		const alert = screen.getByRole("alert");
@@ -608,26 +647,37 @@ describe("ChangesPaneView", () =>
 					},
 				),
 				icon: alert.querySelector("svg") !== null,
+				titleRow: titleRow(),
 			},
 		).toStrictEqual(
 			{
 				text: "Couldn’t load the changesIt will try again on its own.",
 				retry: null,
 				icon: true,
+				titleRow: ["Diff scope: main → working tree"],
 			},
 		);
+		view.unmount();
+		renderState(
+			{
+				failure,
+				scopes: undefined,
+			},
+		);
+		expect(titleRow()).toStrictEqual([PLAIN_TITLE]);
 	});
 
 	it("offers Try again once retrying stops", () =>
 	{
 		const onRetry = vi.fn<() => void>();
-		renderState(
+		const failure =
+		{
+			retrying: false,
+			onRetry,
+		};
+		const view = renderState(
 			{
-				failure:
-				{
-					retrying: false,
-					onRetry,
-				},
+				failure,
 			},
 		);
 		fireEvent.click(
@@ -639,6 +689,25 @@ describe("ChangesPaneView", () =>
 			),
 		);
 		expect(onRetry).toHaveBeenCalledTimes(1);
+		const withScopes = titleRow();
+		view.unmount();
+		renderState(
+			{
+				failure,
+				scopes: undefined,
+			},
+		);
+		expect(
+			{
+				withScopes,
+				withoutScopes: titleRow(),
+			},
+		).toStrictEqual(
+			{
+				withScopes: ["Diff scope: main → working tree"],
+				withoutScopes: [PLAIN_TITLE],
+			},
+		);
 	});
 
 	it("explains a missing repository when no git checkout and no session edits are found", () =>
@@ -658,8 +727,57 @@ describe("ChangesPaneView", () =>
 				},
 			},
 		);
-		expect(screen.getByText("Changes need a Git repository").nextElementSibling?.textContent).toBe(
-			"None was found for this session, or its folder couldn’t be reached.",
+		expect(
+			{
+				detail: screen.getByText("Changes need a Git repository").nextElementSibling?.textContent,
+				titleRow: titleRow(),
+			},
+		).toStrictEqual(
+			{
+				detail: "None was found for this session, or its folder couldn’t be reached.",
+				titleRow: [PLAIN_TITLE],
+			},
+		);
+	});
+
+	it("titles session edits Changes when there is no diff scope to choose, and keeps the scope button in a git repository", () =>
+	{
+		const titleRowOf = (scope: string, scopes: SessionDiffScopesResponse | undefined) =>
+		{
+			const view = renderState(
+				{
+					diff:
+					{
+						...diffOf([GREET_FILE]),
+						scope,
+						source: "session-edits",
+					},
+					scope,
+					scopes,
+				},
+			);
+			const row = titleRow();
+			view.unmount();
+			return row;
+		};
+		expect(
+			{
+				noGit: titleRowOf(
+					"session",
+					{
+						kind: "no-git",
+						repos: [],
+					},
+				),
+				unknownScopes: titleRowOf("branch", undefined),
+				git: titleRowOf("session", SCOPES),
+			},
+		).toStrictEqual(
+			{
+				noGit: ["Show files", PLAIN_TITLE, "Claude’s edits only"],
+				unknownScopes: ["Show files", PLAIN_TITLE, "Claude’s edits only"],
+				git: ["Show files", "Diff scope: Session edits", "Claude’s edits only"],
+			},
 		);
 	});
 

@@ -49,7 +49,7 @@ vi.mock("../src/components/changes/changes-pane", async (importOriginal) =>
 
 const LOADED_STATE =
 {
-	buttons: ["Diff scope: Session edits", "Changes settings", "Expand", "Close", "Move Changes"],
+	buttons: ["Changes settings", "Expand", "Close", "Move Changes"],
 	error: null,
 	loading: null,
 	chunkError: null,
