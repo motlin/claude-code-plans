@@ -49,7 +49,7 @@ describe("diff view tokens", () =>
 		);
 	});
 
-	it("paints diff rows with upstream's git tokens and code typography", () =>
+	it("paints diff rows with upstream's git tokens, code typography and the code theme's line-number ink", () =>
 	{
 		expect(
 			{
@@ -58,6 +58,7 @@ describe("diff view tokens", () =>
 				leading: OVERRIDES["--diffs-line-height"],
 				addition: OVERRIDES["--diffs-addition-color-override"],
 				deletion: OVERRIDES["--diffs-deletion-color-override"],
+				lineNumber: OVERRIDES["--diffs-fg-number-override"],
 			},
 		).toStrictEqual(
 			{
@@ -66,6 +67,8 @@ describe("diff view tokens", () =>
 				leading: "var(--upstream-leading-code)",
 				addition: "var(--upstream-git-added)",
 				deletion: "var(--upstream-git-removed)",
+				lineNumber:
+					"light-dark(var(--code-theme-light-line-number-fg, var(--upstream-text-muted)), var(--code-theme-dark-line-number-fg, var(--upstream-text-muted)))",
 			},
 		);
 	});

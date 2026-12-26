@@ -43,7 +43,9 @@ export const DIFFS_STYLE_OVERRIDES =
 	"--diffs-bg-hover-override": "var(--upstream-fill-ghost-hover)",
 	"--diffs-bg-context-override": "transparent",
 	"--diffs-bg-separator-override": "transparent",
-	"--diffs-fg-number-override": "var(--upstream-text-muted)",
+	// Upstream .epitaxy-diff: the code theme line-number ink where the host sits under codeThemeVars, else muted.
+	"--diffs-fg-number-override":
+		"light-dark(var(--code-theme-light-line-number-fg, var(--upstream-text-muted)), var(--code-theme-dark-line-number-fg, var(--upstream-text-muted)))",
 	"--diffs-fg-number-addition-override": "var(--cds-text-secondary)",
 	"--diffs-fg-number-deletion-override": "var(--cds-text-secondary)",
 	"--diffs-addition-color-override": "var(--upstream-git-added)",
