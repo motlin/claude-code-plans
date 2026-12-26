@@ -879,10 +879,7 @@ describe("⌘K palette live search", () =>
 			),
 		]);
 
-		await waitFor(() =>
-		{
-			expect(optionLabels(dialog)).toContain("Echo");
-		});
+		fireEvent.click(await waitFor(() => option(dialog, "Show archived")));
 		const row = (label: string) =>
 		{
 			const element = option(dialog, label);
@@ -1242,6 +1239,142 @@ describe("⌘K palette live search", () =>
 					live: "7 results available",
 				},
 			);
+		});
+	});
+
+	it("holds archived hits behind a Show archived row that reveals them in place until the query empties", async () =>
+	{
+		const {dialog} = await openPalette([]);
+		const active = serverSession("s-active", "Zqxv active");
+		const archived = serverSession(
+			"s-archived",
+			"Zqxv old",
+			{
+				archived: true,
+			},
+		);
+		const view = () => (
+		{
+			options: optionLabels(dialog),
+			archived: [...dialog.querySelectorAll("[data-archived] [data-palette-label]")].map(
+				(label) => label.textContent,
+			),
+			bold: boldRuns(resultsGroup(dialog)),
+			live: dialog.querySelector("[aria-live=polite]")?.textContent,
+			empty: within(dialog).queryByText(/^No results/u) !== null,
+			inputFocused: document.activeElement === within(dialog).getByRole("combobox"),
+		});
+		const search = async (query: string, items: UnifiedSearchItem[]) =>
+		{
+			pending = [];
+			type(dialog, query);
+			const request = await awaitRequest();
+			const waiting = optionLabels(dialog);
+			request.resolve(items);
+			await waitFor(() =>
+			{
+				expect(optionLabels(dialog)).toContain(`See all results for “${query}”`);
+			});
+			return {
+				waiting,
+				...view(),
+			};
+		};
+
+		const offered = await search("zqxv", [archived, active]);
+		const row = option(dialog, "Show archived");
+		const icon = row.querySelector("svg")?.classList.contains("lucide-archive");
+		row.focus();
+		fireEvent.click(row);
+		const revealed =
+		{
+			...view(),
+			selected: dialog.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute("data-value"),
+		};
+		const edited = await search("zqxv o", [active, archived]);
+		type(dialog, "");
+		const alone = await search("zqxv ol", [archived]);
+
+		expect(
+			{
+				offered,
+				icon,
+				revealed,
+				edited,
+				alone,
+			},
+		).toStrictEqual(
+			{
+				offered:
+				{
+					waiting: [],
+					options: ["Zqxv active", "Show archived", "See all results for “zqxv”"],
+					archived: [],
+					bold: ["Zqxv"],
+					live: "2 results available",
+					empty: false,
+					inputFocused: true,
+				},
+				icon: true,
+				revealed:
+				{
+					options: ["Zqxv active", "Zqxv old", "See all results for “zqxv”"],
+					archived: ["Zqxv old"],
+					bold: ["Zqxv", "Zqxv"],
+					live: "2 results available",
+					empty: false,
+					inputFocused: true,
+					selected: "session:s-archived",
+				},
+				edited:
+				{
+					waiting: [],
+					options: ["Zqxv active", "Zqxv old", "See all results for “zqxv o”"],
+					archived: ["Zqxv old"],
+					bold: ["Zqxv o"],
+					live: "2 results available",
+					empty: false,
+					inputFocused: true,
+				},
+				alone:
+				{
+					waiting: [],
+					options: ["Show archived", "See all results for “zqxv ol”"],
+					archived: [],
+					bold: [],
+					live: "1 result available",
+					empty: false,
+					inputFocused: true,
+				},
+			},
+		);
+	});
+
+	it("lists archived hits directly while the Archived chip is on", async () =>
+	{
+		const {dialog} = await openPalette([]);
+
+		type(dialog, "archived: ");
+		type(dialog, "zqxv");
+		const search = await waitFor(() =>
+		{
+			const request = pending.find(({url}) => url.startsWith("/api/search?"));
+			if (request === undefined) throw new Error("no search request");
+			return request;
+		});
+		search.resolve([
+			serverSession(
+				"s-archived",
+				"Zqxv old",
+				{
+					archived: true,
+				},
+			),
+		]);
+
+		await waitFor(() =>
+		{
+			expect(optionLabels(dialog)).toStrictEqual(["Zqxv old", "See all results for “zqxv”"]);
 		});
 	});
 

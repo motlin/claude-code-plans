@@ -378,7 +378,7 @@ interface SearchRow
 	mtime: string;
 	/** Upstream's row mark; server hits outside the session list only know awaiting. */
 	mark?: PaletteMark;
-	/** Known from the session list; other server hits leave it unset. */
+	/** Known from the session list, or from an archived server hit itself. */
 	archived?: boolean;
 	/** The session's open PR, shown as upstream's "PR #N" secondary; known from the session list only. */
 	prNumber?: number;
@@ -1724,6 +1724,8 @@ function PalettePopup({
 	>(null);
 	// Controlled so the picker can preselect its first project; cmdk selects the first row otherwise.
 	const [selectedValue, setSelectedValue] = useState("");
+	/** Upstream's `se`: whether the typed results offer the "Show archived" row, or it was chosen. */
+	const [archivedReveal, setArchivedReveal] = useState<"placed" | "shown" | null>(null);
 	// Upstream's onDwell: a settings command reached by the keyboard warms its section like a hover does.
 	useEffect(() =>
 	{
@@ -3289,41 +3291,73 @@ function PalettePopup({
 			};
 		})
 		.toSorted(comparePaletteRows);
+	// Upstream's `o` and `tt`: without the Archived filter, typed results hold every archived match back.
+	const holdsArchived = tokens.text !== "" && tokens.archived !== true;
+	const isHeld = (row: SearchRow) => holdsArchived && row.archived === true;
+	const heldRows = [...orderedInstant.map(({row}) => row), ...serverRows].filter(isHeld);
+	const listedServerRows = serverRows.filter((row) => !isHeld(row));
+	const archivedShown = archivedReveal === "shown";
+	// Upstream's `i`: one "Show archived" row once the fetch settles (a placed row stays through a refetch), then the rows.
+	const offersArchived = heldRows.length > 0 && !archivedShown && (!fetching || archivedReveal === "placed");
+	const revealedRows = archivedShown ? heldRows.slice(0, PALETTE_FILTERED_MAX_ITEMS) : [];
+	const nextArchivedReveal = trimmedQuery === "" ? null : archivedShown ? "shown" : offersArchived ? "placed" : null;
+	if (archivedReveal !== nextArchivedReveal) setArchivedReveal(nextArchivedReveal);
+
+	function showArchived()
+	{
+		setArchivedReveal("shown");
+		const [first] = heldRows;
+		if (first !== undefined) setSelectedValue(rowKey(first));
+		inputRef.current?.focus(
+			{
+				preventScroll: true,
+			},
+		);
+	}
+
 	const typedOrder = interleaveByRank<TypedPaletteItem, TypedPaletteItem>(
 		matchedTyped.map(({label, typed}) => (
 		{
 			...typed,
 			rank: rankOf(label),
 		})),
-		orderedInstant.map(({row, rank}) => (
-		{
-			kind: "row" as const,
-			row,
-			rank,
-		})),
+		orderedInstant
+			.filter(({row}) => !isHeld(row))
+			.map(({row, rank}) => (
+			{
+				kind: "row" as const,
+				row,
+				rank,
+			})),
 	);
 	// Upstream's `Zn = K==="search" ? 25 : 7` organic cap and `Ne = xe.slice(0, max(0, m − Ae − Te))`: fetched rows
 	// fill only what typed actions and title rows leave. Local-only: fuzzy-only rows fill what fetched rows leave, since
 	// upstream's content hits sit outside the cap and local ones do not. A filter predicate uses `$d=25` for local and fetched alike.
-	// Query-only actions pass as uncounted here yet still count in resultCount.
+	// Query-only actions pass as uncounted here, and "Show archived" or its rows follow the capped lists; both still
+	// count in resultCount.
 	const capFiltered = filtered || chips.length > 0 || actionsOnly || bangQuery;
 	const capped =
 		tokens.text === ""
 			?
 				{
 					kept: typedOrder,
-					fetched: serverRows,
+					fetched: listedServerRows,
 				}
 			: capFiltered
 				?
 					{
 						kept: typedOrder.slice(0, PALETTE_FILTERED_MAX_ITEMS),
-						fetched: serverRows.slice(0, PALETTE_FILTERED_MAX_ITEMS),
+						fetched: listedServerRows.slice(0, PALETTE_FILTERED_MAX_ITEMS),
 					}
-				: capOrganic(typedOrder, serverRows, PALETTE_MAX_ORGANIC_ITEMS, isQueryOnlyAction, isFuzzyRow);
+				: capOrganic(typedOrder, listedServerRows, PALETTE_MAX_ORGANIC_ITEMS, isQueryOnlyAction, isFuzzyRow);
 	const {kept: typedItems, fetched: fetchedRows} = capped;
 	const resultCount =
-		(listing?.length ?? 0) + typedItems.length + fetchedRows.length + inlineHints.length + inlineSuggestions.length;
+		(listing?.length ?? 0) +
+		typedItems.length +
+		fetchedRows.length +
+		(offersArchived ? 1 : revealedRows.length) +
+		inlineHints.length +
+		inlineSuggestions.length;
 	const emptyKind = paletteEmptyKind(
 		{
 			query: tokens.text,
@@ -3951,7 +3985,7 @@ function PalettePopup({
 													return assertNever(item);
 											}
 										})}
-										{fetchedRows.map((row) => (
+										{[...fetchedRows, ...revealedRows].map((row) => (
 											<SearchResultItem
 												key={rowKey(row)}
 												row={row}
@@ -3969,6 +4003,15 @@ function PalettePopup({
 												}}
 											/>
 										))}
+										{offersArchived && (
+											<CommandItem
+												value="show-archived"
+												icon={<Archive />}
+												onSelect={showArchived}
+											>
+												Show archived
+											</CommandItem>
+										)}
 										{inlineSuggestions.map((suggestion) => (
 											<CommandItem
 												key={`${suggestion.filter}:${suggestion.value}`}
