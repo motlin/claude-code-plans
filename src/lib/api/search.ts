@@ -115,7 +115,7 @@ const UnifiedSearchItemSchema = z
 			projectName: z.string(),
 			mtime: z.string(),
 			state: SessionSummaryStateSchema.optional(),
-			/** Set on the sessions a `palette=true` search leads with. */
+			/** Whether the session is archived; set on every session hit. */
 			archived: z.boolean().optional(),
 			prNumber: z.number().optional(),
 		},

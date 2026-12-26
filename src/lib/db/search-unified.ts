@@ -43,6 +43,7 @@ interface TitleHitRow
 	session_id: string;
 	project_id: string;
 	mtime_ms: number;
+	archived: 0 | 1;
 	title_highlight: string;
 	prompt_snippet: string;
 	summary_snippet: string;
@@ -53,6 +54,7 @@ interface MessageHitRow
 	session_id: string;
 	project_id: string;
 	mtime_ms: number;
+	archived: 0 | 1;
 	title: string;
 	message_snippet: string;
 }
@@ -171,6 +173,7 @@ function searchSessions(
 
 	const titleRows = db.all<TitleHitRow>(
 		sql`SELECT s.id AS session_id, s.project_id, s.mtime_ms,
+				s.id IN (SELECT session_id FROM archived_sessions) AS archived,
 				highlight(sessions_fts, 1, ${open}, ${close}) AS title_highlight,
 				snippet(sessions_fts, 2, ${open}, ${close}, '...', ${SNIPPET_TOKENS}) AS prompt_snippet,
 				snippet(sessions_fts, 3, ${open}, ${close}, '...', ${SNIPPET_TOKENS}) AS summary_snippet
@@ -200,6 +203,7 @@ function searchSessions(
 		session_id: hit.session_id,
 		project_id: hit.project_id ?? "",
 		mtime_ms: hit.mtime_ms ?? 0,
+		archived: hit.archived,
 		title: hit.title ?? hit.session_id,
 		message_snippet: hit.snippet,
 	}));
@@ -213,13 +217,14 @@ function searchSessions(
 
 	const items: UnifiedSearchItem[] = [];
 	const seen = new Set<string>();
-	const baseItem = (sessionId: string, projectId: string, mtimeMs: number) => (
+	const baseItem = (row: TitleHitRow | MessageHitRow) => (
 	{
 		kind: "session" as const,
-		id: sessionId,
-		projectId,
-		projectName: projectNames.get(projectId) ?? projectId,
-		mtime: new Date(mtimeMs).toISOString(),
+		id: row.session_id,
+		projectId: row.project_id,
+		projectName: projectNames.get(row.project_id) ?? row.project_id,
+		mtime: new Date(row.mtime_ms).toISOString(),
+		archived: row.archived === 1,
 	});
 
 	for (const row of titleRows)
@@ -234,7 +239,7 @@ function searchSessions(
 			null;
 		const item: UnifiedSearchItem =
 		{
-			...baseItem(row.session_id, row.project_id, row.mtime_ms),
+			...baseItem(row),
 			title: title.text,
 			titleMatches: title.matches,
 		};
@@ -249,7 +254,7 @@ function searchSessions(
 		const snippet = messageSnippets.get(row.session_id);
 		const item: UnifiedSearchItem =
 		{
-			...baseItem(row.session_id, row.project_id, row.mtime_ms),
+			...baseItem(row),
 			title: row.title,
 			titleMatches: [],
 		};

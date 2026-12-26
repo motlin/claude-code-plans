@@ -1031,6 +1031,7 @@ export interface MessageContentSessionHit
 	project_id: string | null;
 	mtime_ms: number | null;
 	title: string | null;
+	archived: 0 | 1;
 }
 
 export interface MessageContentSearchOptions
@@ -1089,6 +1090,7 @@ export function searchMessageContentSessions(
 				LIMIT ${limit}
 			)
 			SELECT best.session_id, best.rank, best.project_id, best.mtime_ms, best.title,
+				best.session_id IN (SELECT session_id FROM archived_sessions) AS archived,
 				snippet(message_content_fts, 1, ${snippet.open}, ${snippet.close}, '...', ${snippet.tokens}) AS snippet
 			FROM best
 			JOIN message_content_fts ON message_content_fts.rowid = best.best_row

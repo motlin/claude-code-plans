@@ -181,6 +181,7 @@ describe("unified search API", () =>
 				projectId: "proj-a",
 				projectName: "Alpha",
 				mtime: new Date(NOW - HOUR).toISOString(),
+				archived: false,
 			},
 		);
 		const both = items.find((item) => item.id === "s-both");
@@ -208,6 +209,7 @@ describe("unified search API", () =>
 				projectId: "proj-a",
 				projectName: "Alpha",
 				mtime: new Date(NOW - HOUR).toISOString(),
+				archived: false,
 			},
 		);
 	});
@@ -256,6 +258,7 @@ describe("unified search API", () =>
 				projectId: "proj-a",
 				projectName: "Alpha",
 				mtime: new Date(NOW - HOUR).toISOString(),
+				archived: false,
 			},
 		);
 		expect(title.slice(titleStart, titleStart + 5)).toBe("login");
@@ -414,7 +417,7 @@ describe("unified search API", () =>
 		expect(items.map((item) => item.id)).toStrictEqual(["s-b", "/projects/beta/login.md"]);
 	});
 
-	it("returns only archived session hits for archived=true, like upstream's Archived chip", async () =>
+	it("marks archived session hits, and returns only those for archived=true, like upstream's Archived chip", async () =>
 	{
 		seedSession(
 			"s-active",
@@ -428,17 +431,37 @@ describe("unified search API", () =>
 				title: "login archived",
 			},
 		);
+		seedSession(
+			"s-content-active",
+			{
+				title: "Active mention",
+				content: "the invoice screen",
+			},
+		);
+		seedSession(
+			"s-content-archived",
+			{
+				title: "Archived mention",
+				content: "the invoice screen",
+			},
+		);
 		seedFile("/projects/alpha/login.md", "login notes");
 		db.index
 			.insert(schema.archivedSessions)
-			.values(
+			.values([
 				{
 					sessionId: "s-archived",
 					archivedAt: 1,
 				},
-			)
+				{
+					sessionId: "s-content-archived",
+					archivedAt: 1,
+				},
+			])
 			.run();
 
+		const archivedById = (items: UnifiedSearchItem[]) =>
+			Object.fromEntries(items.map((item) => [item.id, item.archived]));
 		expect(
 			{
 				archived: (
@@ -449,20 +472,36 @@ describe("unified search API", () =>
 						},
 					)
 				).map((item) => item.id),
-				unfiltered: (
+				unfiltered: archivedById(
 					await search(
 						{
 							query: "login",
 						},
-					)
-				)
-					.map((item) => item.id)
-					.toSorted(),
+					),
+				),
+				paletteContent: archivedById(
+					await search(
+						{
+							query: "invoice",
+							palette: "true",
+						},
+					),
+				),
 			},
 		).toStrictEqual(
 			{
 				archived: ["s-archived"],
-				unfiltered: ["/projects/alpha/login.md", "s-active", "s-archived"],
+				unfiltered:
+				{
+					"/projects/alpha/login.md": undefined,
+					"s-active": false,
+					"s-archived": true,
+				},
+				paletteContent:
+				{
+					"s-content-active": false,
+					"s-content-archived": true,
+				},
 			},
 		);
 	});
