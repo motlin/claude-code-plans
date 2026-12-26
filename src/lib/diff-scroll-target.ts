@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from "react";
+import {relativeToCwd} from "../components/files/mention-path";
 import type {DiffSide} from "./diff-comments";
 import type {DiffTileId} from "./pane-layout";
 
@@ -113,4 +114,23 @@ export function resolveFuzzyDiffPath(target: string, paths: readonly string[]): 
 	if (paths.includes(target)) return target;
 	const matches = paths.filter((path) => pathMatches(target, path));
 	return matches.length === 1 ? (matches[0] ?? null) : null;
+}
+
+/** Upstream `Oq`: the Changes file a tool call's absolute path opens, or null when the diff doesn't have it. */
+export function changesFileFor(
+	absolutePath: string,
+	root: string,
+	diffPaths: readonly string[],
+	{
+		exact,
+	}:
+	{
+		exact: boolean;
+	},
+): string | null
+{
+	const path = relativeToCwd(absolutePath, root);
+	if (path === null) return null;
+	if (exact) return diffPaths.includes(path) ? path : null;
+	return resolveFuzzyDiffPath(path, diffPaths);
 }

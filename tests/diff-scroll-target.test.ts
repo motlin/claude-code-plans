@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import
 {
+	changesFileFor,
 	clearDiffScrollTarget,
 	diffScrollTarget,
 	resolveFuzzyDiffPath,
@@ -96,5 +97,27 @@ describe("resolveFuzzyDiffPath (upstream yi + cd14a8022 P)", () =>
 			resolveFuzzyDiffPath("a.ts", ["ba.ts"]),
 			resolveFuzzyDiffPath("c.ts", ["a.ts"]),
 		]).toStrictEqual(["pkg/src/a.ts", null, "src/a.ts", null, "pkg\\src\\a.ts", null, null]);
+	});
+});
+
+describe("changesFileFor (upstream Oq)", () =>
+{
+	it("needs the root-relative path itself when exact, else takes the one fuzzy match", () =>
+	{
+		const exact =
+		{
+			exact: true,
+		};
+		const fuzzy =
+		{
+			exact: false,
+		};
+		expect([
+			changesFileFor("/repo/src/a.ts", "/repo", ["src/a.ts", "b.ts"], exact),
+			changesFileFor("/repo/src/a.ts", "/repo", ["lib/src/a.ts"], exact),
+			changesFileFor("/repo/src/a.ts", "/repo", ["lib/src/a.ts"], fuzzy),
+			changesFileFor("/repository/src/a.ts", "/repo", ["src/a.ts"], fuzzy),
+			changesFileFor("/repo/src/a.ts", "/repo", [], fuzzy),
+		]).toStrictEqual(["src/a.ts", null, "lib/src/a.ts", null, null]);
 	});
 });
