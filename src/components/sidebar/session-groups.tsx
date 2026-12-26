@@ -70,7 +70,13 @@ import
 	visibleSelection,
 } from "../../lib/sidebar-selection";
 import {clearFamilyHeads, publishFamilyHeads} from "../../lib/sidebar-family-heads-store";
-import {recordRecentsRowCount, rememberedRecentsRows, useSidebarState} from "../../lib/sidebar-store";
+import
+{
+	recordRecentsRowCount,
+	recordSectionRowCount,
+	rememberedRecentsRows,
+	useSidebarState,
+} from "../../lib/sidebar-store";
 import
 {
 	displayedNested,
@@ -92,7 +98,7 @@ import
 	type SectionFetchMore,
 	StaticGroupLabel,
 } from "./session-group-section";
-import {dropHiddenSections, useHiddenSectionLanding} from "./hidden-sections";
+import {dropHiddenSections, everyRow, useHiddenSectionLanding} from "./hidden-sections";
 import {unpinToSection} from "./move-to-section";
 import {requestRevealRow} from "./reveal-row-store";
 import {useLoadMoreFocus} from "./use-load-more-focus";
@@ -437,6 +443,27 @@ export function SessionGroups({
 	{
 		if (recentsRowCount !== undefined) recordRecentsRowCount(recentsRowCount);
 	}, [recentsRowCount]);
+	// Upstream `recordSidebarRowCounts(…, "custom:")`: a settled list also remembers each manual section's rows.
+	const sectionRowCounts =
+		built === undefined || isPlaceholderData
+			? []
+			: built.manual.map((section) => sectionRowCount(section, collapsedSet));
+	const latestSectionRowCounts = useRef(sectionRowCounts);
+	latestSectionRowCounts.current = sectionRowCounts;
+	const sectionRowCountsKey = JSON.stringify(sectionRowCounts);
+	useEffect(() =>
+	{
+		for (const {id, rows, showMore} of latestSectionRowCounts.current)
+		{
+			recordSectionRowCount(
+				id,
+				rows,
+				{
+					showMore,
+				},
+			);
+		}
+	}, [sectionRowCountsKey]);
 	const displayOrder =
 		split === undefined || built === undefined
 			? []
@@ -878,6 +905,27 @@ export function SessionGroups({
 			</FoldOpenKeysContext.Provider>
 		</SidebarSelectionContext.Provider>
 	);
+}
+
+/**
+ * What a cold load needs to hold a manual section's place: how many rows it holds, nested and hidden ones included,
+ * and whether Show more is its 21st row (upstream `onShowMoreOnly`), which takes an open flat first page of heads only.
+ */
+function sectionRowCount(
+	{id, group, subgroups}: ManualSectionGroups<SidebarSessionRow>,
+	collapsed: ReadonlySet<string>,
+)
+{
+	return {
+		id,
+		rows: everyRow(group).length,
+		showMore:
+			subgroups === null &&
+			!collapsed.has(group.key) &&
+			group.hiddenCount > 0 &&
+			group.rows.length === group.pageSize &&
+			group.nested.size === 0,
+	};
 }
 
 /** Upstream `Uu`: the rows a cold load holds when no Recents count is remembered. */

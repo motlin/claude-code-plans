@@ -22,7 +22,7 @@ import {takePendingHomeLaunchFolder} from "../src/lib/home-composer-focus";
 import {FizzyLakeContext, FIZZY_LAKE_PARTS, type FizzyLakePart} from "../src/lib/fizzy-lake";
 import {DEFAULT_SESSION_LIST_PREFS, type SessionListPrefs} from "../src/lib/session-groups";
 import type {SessionBucket} from "../src/lib/session-state";
-import {readSidebarState} from "../src/lib/sidebar-store";
+import {readSidebarState, toggleSidebarGroup} from "../src/lib/sidebar-store";
 import {clearJumpHints, setJumpHintsForTest} from "../src/lib/sidebar-jump-hints";
 import {holdAnswered, noteAnsweredSummary, releaseAnswered} from "../src/lib/answered-sessions";
 import {__unreadStoreTesting, syncUnseenFromSummaries} from "../src/lib/unread-store";
@@ -6227,7 +6227,7 @@ describe("sidebar Recents placeholder rows", () =>
 		);
 	});
 
-	it("remembers how many Recents rows the settled list shows", async () =>
+	it("remembers how many Recents rows the settled list shows, and each manual section's rows and Show more", async () =>
 	{
 		vi.useFakeTimers(
 			{
@@ -6236,12 +6236,59 @@ describe("sidebar Recents placeholder rows", () =>
 		);
 		try
 		{
-			await renderGroups(FIXTURE);
+			const members = (name: string, count: number) =>
+			{
+				const {id} = createGroup(name);
+				const rows = Array.from(
+					{
+						length: count,
+					},
+					(_, index) => session(`${name}-${index}`, `${name} ${index}`, "done", 10 + index),
+				);
+				for (const row of rows) assign(row.id, id);
+				return {
+					id,
+					rows,
+				};
+			};
+			const long = members("long", 23);
+			const short = members("short", 2);
+			const folded = members("folded", 23);
+			toggleSidebarGroup(`custom-${folded.id}`);
+			await renderGroups([...FIXTURE, ...long.rows, ...short.rows, ...folded.rows]);
 			act(() =>
 			{
 				vi.advanceTimersByTime(2000);
 			});
-			expect(readSidebarState().recentsRowCount).toBe(FIXTURE.length);
+			const {recentsRowCount, sectionRowCounts} = readSidebarState();
+			expect(
+				{
+					recentsRowCount,
+					sectionRowCounts,
+				},
+			).toStrictEqual(
+				{
+					recentsRowCount: FIXTURE.length,
+					sectionRowCounts:
+					{
+						[long.id]:
+						{
+							rows: 23,
+							showMore: true,
+						},
+						[short.id]:
+						{
+							rows: 2,
+							showMore: false,
+						},
+						[folded.id]:
+						{
+							rows: 23,
+							showMore: false,
+						},
+					},
+				},
+			);
 		}
 		finally
 		{

@@ -8,7 +8,7 @@ import {clearRevealRow, useRevealRow} from "./reveal-row-store";
 import type {SidebarSessionRow} from "./sidebar-session-row";
 
 /** Every row of a section, past its Show more too, with its nested sessions. */
-function everyRow(group: SessionGroup<SidebarSessionRow>): SidebarSessionRow[]
+export function everyRow(group: SessionGroup<SidebarSessionRow>): SidebarSessionRow[]
 {
 	return [...group.sorted, ...[...group.allNested.values()].flat()];
 }

@@ -19,6 +19,18 @@ const SidebarStateSchema = z.strictObject(
 		collapsedFamilies: z.array(z.string()).default([]),
 		/** How many Recents rows the list last showed (upstream `sidebarRowCountsByScope[…]["code.recents"]`). */
 		recentsRowCount: z.number().int().optional(),
+		/** Manual section id → its last row count (upstream `custom:<id>`) and Show more mark (`~show-more:<id>`). */
+		sectionRowCounts: z
+			.record(
+				z.string(),
+				z.strictObject(
+					{
+						rows: z.number().int(),
+						showMore: z.boolean(),
+					},
+				),
+			)
+			.optional(),
 	},
 );
 
@@ -278,17 +290,26 @@ export function showAllNestedSessions(): void
 
 /** Upstream `m4.recents` with a section view: the code list's placeholder holds at most 21 rows. */
 const RECENTS_ROW_CAP = 21;
+/** Upstream `mz` with `truncateAt + 2`: one past the 21 rows a section's placeholder draws, so more rows still show. */
+const SECTION_ROW_CAP = 22;
 /** Upstream `Fg`: a remembered count settles for 2s before it is written. */
 const ROW_COUNT_WRITE_MS = 2000;
 /** Upstream `PA`: a count that shrinks is written after 250ms, so a reload never reserves rows that are gone. */
 const ROW_COUNT_SHRINK_WRITE_MS = 250;
 
 let pendingRowCount: ReturnType<typeof setTimeout> | undefined;
+const pendingSectionRowCounts = new Map<string, ReturnType<typeof setTimeout>>();
+
+function rowCountDelay(count: number, stored: number | undefined): number
+{
+	return stored !== undefined && count < stored ? ROW_COUNT_SHRINK_WRITE_MS : ROW_COUNT_WRITE_MS;
+}
 
 /** Upstream `recordSidebarRowCount(scope, "code.recents", n)`: remember how many Recents rows the list shows. */
 export function recordRecentsRowCount(count: number): void
 {
-	cancelPendingRecentsRowCount();
+	clearTimeout(pendingRowCount);
+	pendingRowCount = undefined;
 	const stored = readSidebarState().recentsRowCount;
 	if (stored === count) return;
 	pendingRowCount = setTimeout(
@@ -302,21 +323,66 @@ export function recordRecentsRowCount(count: number): void
 				},
 			);
 		},
-		stored !== undefined && count < stored ? ROW_COUNT_SHRINK_WRITE_MS : ROW_COUNT_WRITE_MS,
+		rowCountDelay(count, stored),
 	);
 }
 
-/** Drop a Recents count still waiting to be written, as leaving the page would. */
+/** Remember how many rows a manual section holds and whether Show more follows its first page. */
+export function recordSectionRowCount(
+	sectionId: string,
+	rows: number,
+	{
+		showMore,
+	}:
+	{
+		showMore: boolean;
+	},
+): void
+{
+	clearTimeout(pendingSectionRowCounts.get(sectionId));
+	pendingSectionRowCounts.delete(sectionId);
+	const stored = readSidebarState().sectionRowCounts?.[sectionId];
+	if (stored?.rows === rows && stored.showMore === showMore) return;
+	pendingSectionRowCounts.set(
+		sectionId,
+		setTimeout(
+			() =>
+			{
+				pendingSectionRowCounts.delete(sectionId);
+				const state = readSidebarState();
+				writeSidebarState(
+					{
+						...state,
+						sectionRowCounts:
+						{
+							...state.sectionRowCounts,
+							[sectionId]:
+							{
+								rows,
+								showMore,
+							},
+						},
+					},
+				);
+			},
+			rowCountDelay(rows, stored?.rows),
+		),
+	);
+}
+
+/** Drop the Recents and section counts still waiting to be written, as leaving the page would. */
 export function cancelPendingRecentsRowCount(): void
 {
 	clearTimeout(pendingRowCount);
 	pendingRowCount = undefined;
+	for (const pending of pendingSectionRowCounts.values()) clearTimeout(pending);
+	pendingSectionRowCounts.clear();
 }
 
-/** Whether a Recents count is still waiting to be written; the client perf lab fails on one left on the real clock. */
+/** Whether a Recents or section count still waits to be written; the client perf lab fails on one on the real clock. */
 export function hasPendingRecentsRowCount(): boolean
 {
-	return pendingRowCount !== undefined;
+	return pendingRowCount !== undefined || pendingSectionRowCounts.size > 0;
 }
 
 /** Upstream `Xw`: the remembered Recents row count clamped to 0…21, or undefined when none is stored. */
@@ -324,6 +390,25 @@ export function rememberedRecentsRows(): number | undefined
 {
 	const stored = readSidebarState().recentsRowCount;
 	return stored === undefined ? undefined : Math.min(Math.max(0, stored), RECENTS_ROW_CAP);
+}
+
+/** Upstream `mz`: a manual section's remembered rows clamped to 0…22, or undefined when none are stored. */
+export function rememberedSectionRows(sectionId: string):
+	|
+	  {
+			rows: number;
+			showMore: boolean;
+	  }
+	| undefined
+{
+	const stored = readSidebarState().sectionRowCounts?.[sectionId];
+	return stored === undefined
+		? undefined
+		:
+			{
+				rows: Math.min(Math.max(0, stored.rows), SECTION_ROW_CAP),
+				showMore: stored.showMore,
+			};
 }
 
 function subscribe(listener: () => void): () => void

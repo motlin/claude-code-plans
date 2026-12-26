@@ -5,9 +5,12 @@ import
 {
 	cancelPendingRecentsRowCount,
 	DEFAULT_SIDEBAR_STATE,
+	hasPendingRecentsRowCount,
 	readSidebarState,
 	recordRecentsRowCount,
+	recordSectionRowCount,
 	rememberedRecentsRows,
+	rememberedSectionRows,
 	setFamiliesCollapsed,
 	showAllNestedSessions,
 	SIDEBAR_STORAGE_KEY,
@@ -265,7 +268,7 @@ describe("sidebar-store", () =>
 		]);
 	});
 
-	it("writes a larger Recents count after upstream's 2000ms debounce and a smaller one after 250ms, unless cancelled", () =>
+	it("writes a larger Recents or section count after upstream's 2000ms debounce and a smaller one after 250ms, unless cancelled", () =>
 	{
 		vi.useFakeTimers();
 		try
@@ -286,12 +289,65 @@ describe("sidebar-store", () =>
 				vi.advanceTimersByTime(2000);
 				return readSidebarState().recentsRowCount;
 			};
+			const sectionAfter = (rows: number, showMore: boolean, ms: number) =>
+			{
+				recordSectionRowCount(
+					"g1",
+					rows,
+					{
+						showMore,
+					},
+				);
+				vi.advanceTimersByTime(ms - 1);
+				const early = rememberedSectionRows("g1");
+				vi.advanceTimersByTime(1);
+				return [early, rememberedSectionRows("g1")];
+			};
+			const sectionsTogether = () =>
+			{
+				recordSectionRowCount(
+					"g1",
+					25,
+					{
+						showMore: true,
+					},
+				);
+				recordSectionRowCount(
+					"g2",
+					3,
+					{
+						showMore: false,
+					},
+				);
+				vi.advanceTimersByTime(2000);
+				return ["g1", "g2", "unknown"].map(rememberedSectionRows);
+			};
+			const sectionCancelled = () =>
+			{
+				recordSectionRowCount(
+					"g2",
+					9,
+					{
+						showMore: false,
+					},
+				);
+				const pending = hasPendingRecentsRowCount();
+				cancelPendingRecentsRowCount();
+				const pendingAfterCancel = hasPendingRecentsRowCount();
+				vi.advanceTimersByTime(2000);
+				return [pending, pendingAfterCancel, rememberedSectionRows("g2")];
+			};
 			expect(
 				{
 					grow: after(9, 2000),
 					shrink: after(4, 250),
 					same: after(4, 2000),
 					cancelled: cancelled(),
+					sectionsTogether: sectionsTogether(),
+					sectionShrink: sectionAfter(5, false, 250),
+					sectionGrow: sectionAfter(8, false, 2000),
+					sectionShowMoreOnly: sectionAfter(8, true, 2000),
+					sectionCancelled: sectionCancelled(),
 				},
 			).toStrictEqual(
 				{
@@ -299,6 +355,55 @@ describe("sidebar-store", () =>
 					shrink: [9, 9, 4],
 					same: [4, 4, 4],
 					cancelled: 4,
+					sectionsTogether: [
+						{
+							rows: 22,
+							showMore: true,
+						},
+						{
+							rows: 3,
+							showMore: false,
+						},
+						undefined,
+					],
+					sectionShrink: [
+						{
+							rows: 22,
+							showMore: true,
+						},
+						{
+							rows: 5,
+							showMore: false,
+						},
+					],
+					sectionGrow: [
+						{
+							rows: 5,
+							showMore: false,
+						},
+						{
+							rows: 8,
+							showMore: false,
+						},
+					],
+					sectionShowMoreOnly: [
+						{
+							rows: 8,
+							showMore: false,
+						},
+						{
+							rows: 8,
+							showMore: true,
+						},
+					],
+					sectionCancelled: [
+						true,
+						false,
+						{
+							rows: 3,
+							showMore: false,
+						},
+					],
 				},
 			);
 		}
