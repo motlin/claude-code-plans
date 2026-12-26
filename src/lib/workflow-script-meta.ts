@@ -73,3 +73,12 @@ export function scriptPhaseTitles(source: string): string[]
 	if (phases?.type !== "ArrayExpression") return [];
 	return phases.elements.map(phaseTitle).filter((title) => title !== null);
 }
+
+/**
+ * Each phase title's 1-based number while its run has no run JSON, as the CLI numbers them: the script's declared
+ * phases, then the others in first-seen order.
+ */
+export function numberPhases(declaredTitles: readonly string[], seenTitles: readonly string[]): Map<string, number>
+{
+	return new Map([...new Set([...declaredTitles, ...seenTitles])].map((title, index) => [title, index + 1]));
+}

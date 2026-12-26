@@ -350,7 +350,7 @@ export const subagents = sqliteTable(
 		workflowRunId: text("workflow_run_id"),
 		/** The workflow phase title: meta `workflowPhase`, else the journal `started.phase`, else the run JSON `phaseTitle`. */
 		workflowPhase: text("workflow_phase"),
-		/** The 1-based workflow phase index: the run JSON `phaseIndex`, else the phase's first-seen order in the journal. */
+		/** The 1-based workflow phase index: the run JSON `phaseIndex`, else its number from `numberPhases`. */
 		workflowPhaseIndex: integer("workflow_phase_index"),
 		/** The script's `agent({isolation})` option, e.g. "worktree": the run JSON `isolation`. */
 		workflowIsolation: text("workflow_isolation"),

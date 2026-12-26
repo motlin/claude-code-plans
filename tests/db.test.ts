@@ -2999,56 +2999,109 @@ describe("indexer", () =>
 			]);
 		});
 
-		it("falls back to the journal started event without meta phase or run JSON", async () =>
+		it("falls back to the journal started event, numbering phases in the script's declared order once it can be read", async () =>
 		{
-			writeWorkflowAgent(
-				"aw3",
+			const journal = jsonl(
 				{
-					agentType: "workflow-subagent",
-					spawnDepth: 1,
+					type: "launched",
 				},
-				jsonl(
+				{
+					type: "started",
+					key: "v2:a",
+					agentId: "aw3",
+					label: "seed",
+					phase: "Seed",
+				},
+				{
+					type: "started",
+					key: "v2:b",
+					agentId: "aw4",
+					label: "survey",
+					phase: "Survey",
+				},
+				{
+					type: "result",
+					key: "v2:a",
+					agentId: "aw3",
+					result:
 					{
-						type: "launched",
+						ok: true,
 					},
-					{
-						type: "started",
-						key: "v2:a",
-						agentId: "aw0",
-						label: "survey",
-						phase: "Survey",
-					},
-					{
-						type: "started",
-						key: "v2:b",
-						agentId: "aw3",
-						label: "seed",
-						phase: "Seed",
-					},
-					{
-						type: "result",
-						key: "v2:b",
-						agentId: "aw3",
-						result:
-						{
-							ok: true,
-						},
-					},
-				),
+				},
 			);
-
-			await fullScan(db.index, db.summaries, testDir);
-
-			expect(db.index.select(workflowColumns).from(schema.subagents).all()).toStrictEqual([
+			const meta =
+			{
+				agentType: "workflow-subagent",
+				spawnDepth: 1,
+			};
+			writeWorkflowAgent("aw3", meta, journal);
+			writeWorkflowAgent("aw4", meta, journal);
+			const scriptPath = join(testDir, "seed-workflow.js");
+			const launch = (toolUseId: string, launchedScriptPath: string) => (
+			{
+				type: "user",
+				message:
+				{
+					content: [
+						{
+							type: "tool_result",
+							tool_use_id: toolUseId,
+							content: "Launched",
+						},
+					],
+				},
+				toolUseResult:
+				{
+					status: "async_launched",
+					taskId: `task-${toolUseId}`,
+					taskType: "local_workflow",
+					runId: "wf_x-1",
+					scriptPath: launchedScriptPath,
+				},
+			});
+			writeFileSync(
+				join(testDir, project, "sess-1.jsonl"),
+				// A resumed run is launched again; its latest launch names the script it runs.
+				jsonl(launch("toolu_1", join(testDir, "earlier-workflow.js")), launch("toolu_2", scriptPath)),
+			);
+			const workflowAgents = (seedIndex: number, surveyIndex: number) => [
 				{
 					id: "agent-aw3",
 					workflowRunId: "wf_x-1",
 					workflowPhase: "Seed",
-					workflowPhaseIndex: 2,
+					workflowPhaseIndex: seedIndex,
 					workflowIsolation: null,
 					description: "seed",
 				},
-			]);
+				{
+					id: "agent-aw4",
+					workflowRunId: "wf_x-1",
+					workflowPhase: "Survey",
+					workflowPhaseIndex: surveyIndex,
+					workflowIsolation: null,
+					description: "survey",
+				},
+			];
+			const indexedAgents = () =>
+				db.index.select(workflowColumns).from(schema.subagents).orderBy(schema.subagents.id).all();
+
+			await fullScan(db.index, db.summaries, testDir);
+			expect(indexedAgents()).toStrictEqual(workflowAgents(1, 2));
+
+			writeFileSync(
+				scriptPath,
+				"export const meta = {name: 'seed', phases: [{title: 'Plan'}, {title: 'Seed'}]}\nawait agent('p')",
+			);
+			for (const agentId of ["aw3", "aw4"])
+			{
+				utimesSync(
+					join(testDir, project, "sess-1", "subagents", "workflows", "wf_x-1", `agent-${agentId}.jsonl`),
+					1,
+					1,
+				);
+			}
+			await fullScan(db.index, db.summaries, testDir);
+			expect(indexedAgents()).toStrictEqual(workflowAgents(2, 3));
 		});
 
 		it("leaves workflow fields null for a non-workflow agent", async () =>

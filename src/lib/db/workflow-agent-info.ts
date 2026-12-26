@@ -2,6 +2,8 @@ import {readFile, stat} from "node:fs/promises";
 import {basename, dirname, join} from "node:path";
 import {asRecord, isRecord} from "../narrow";
 import {RuntimeWorkflowProgressEntrySchema} from "../workflow-progress";
+import {launchedScriptPaths} from "../workflow-runs";
+import {numberPhases, scriptPhaseTitles} from "../workflow-script-meta";
 
 /** What the index stores about the workflow run a subagent belongs to. */
 export interface WorkflowAgentInfo
@@ -23,7 +25,7 @@ interface JournalStart
 interface ParsedJournal
 {
 	starts: Map<string, JournalStart>;
-	/** Phase titles in first-seen order; a title's 1-based position is its fallback phase index. */
+	/** Phase titles in first-seen order. */
 	phaseOrder: string[];
 }
 
@@ -158,6 +160,15 @@ function parseRunProgress(text: string): Map<string, ProgressAgent>
 
 const readJournal = memoizedByStat(parseJournal);
 const readRunProgress = memoizedByStat(parseRunProgress);
+const readLaunchedScriptPaths = memoizedByStat(launchedScriptPaths);
+const readScriptPhaseTitles = memoizedByStat(scriptPhaseTitles);
+
+/** The phases declared by the script the run's latest launch named; none when no launch or script can be read. */
+async function declaredPhaseTitles(sessionDir: string, runId: string): Promise<string[]>
+{
+	const scriptPath = (await readLaunchedScriptPaths(`${sessionDir}.jsonl`))?.get(runId);
+	return scriptPath === undefined ? [] : ((await readScriptPhaseTitles(scriptPath)) ?? []);
+}
 
 /**
  * The run, phase and label of a workflow agent transcript at `<session>/subagents/workflows/<runId>/agent-<id>.jsonl`,
@@ -184,11 +195,17 @@ export async function readWorkflowAgentInfo(
 	const start = journal?.starts.get(agentId);
 	const progressAgent = progress?.get(agentId);
 	const phase = meta.phase ?? start?.phase ?? progressAgent?.phaseTitle ?? null;
-	const journalPosition = phase === null ? -1 : (journal?.phaseOrder.indexOf(phase) ?? -1);
+	let phaseIndex = progressAgent?.phaseIndex ?? null;
+	// Only a run without its run JSON needs the session transcript and script, which are larger than its journal.
+	if (phaseIndex === null && phase !== null)
+	{
+		const phases = numberPhases(await declaredPhaseTitles(sessionDir, runId), journal?.phaseOrder ?? []);
+		phaseIndex = phases.get(phase) ?? null;
+	}
 	return {
 		runId,
 		phase,
-		phaseIndex: progressAgent?.phaseIndex ?? (journalPosition === -1 ? null : journalPosition + 1),
+		phaseIndex,
 		label: meta.description ?? start?.label ?? progressAgent?.label ?? null,
 		isolation: progressAgent?.isolation ?? null,
 	};

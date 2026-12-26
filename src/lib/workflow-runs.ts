@@ -23,7 +23,7 @@ import
 	type WorkflowProgressEntry,
 	type WorkflowRunStatus,
 } from "./workflow-progress";
-import {scriptPhaseTitles} from "./workflow-script-meta";
+import {numberPhases, scriptPhaseTitles} from "./workflow-script-meta";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
 
@@ -285,6 +285,35 @@ function mightMatter(line: string): boolean
 	return line.includes("local_workflow") || line.includes("<task-notification>");
 }
 
+function parseRecord(line: string): Record<string, unknown> | undefined
+{
+	try
+	{
+		return asRecord(JSON.parse(line));
+	}
+	catch
+	{
+		return undefined;
+	}
+}
+
+/** The script each run's latest launch in a session transcript named, by run id. */
+export function launchedScriptPaths(transcript: string): Map<string, string>
+{
+	const scriptPaths = new Map<string, string>();
+	for (const line of transcript.split("\n"))
+	{
+		if (!line.includes("local_workflow")) continue;
+		const record = parseRecord(line);
+		const launch = record === undefined ? null : launchOf(record);
+		if (launch === null) continue;
+		const {scriptPath} = launch.result;
+		if (scriptPath === undefined) scriptPaths.delete(launch.runId);
+		else scriptPaths.set(launch.runId, scriptPath);
+	}
+	return scriptPaths;
+}
+
 function readJson(path: string): unknown
 {
 	try
@@ -437,15 +466,7 @@ function readAgentTail(transcriptPath: string): AgentTail | undefined
 	{
 		const line = lines[i];
 		if (line === undefined || !line.includes('"usage"')) continue;
-		let record: Record<string, unknown> | undefined;
-		try
-		{
-			record = asRecord(JSON.parse(line));
-		}
-		catch
-		{
-			continue;
-		}
+		const record = parseRecord(line);
 		if (record?.["type"] !== "assistant") continue;
 		const message = asRecord(record["message"]);
 		const usage = asRecord(message?.["usage"]);
@@ -541,7 +562,6 @@ function journalProgress(transcriptDir: string, scriptPath: string | undefined):
 		}
 	}
 
-	const phases = new Map([...new Set(declaredPhaseTitles(scriptPath))].map((title, index) => [title, index + 1]));
 	const entries: WorkflowAgentEntry[] = [];
 	for (const agent of agents)
 	{
@@ -571,13 +591,7 @@ function journalProgress(transcriptDir: string, scriptPath: string | undefined):
 			agentId,
 			state: agent.state,
 		};
-		if (phaseTitle !== undefined)
-		{
-			const phaseIndex = phases.get(phaseTitle) ?? phases.size + 1;
-			phases.set(phaseTitle, phaseIndex);
-			entry.phaseIndex = phaseIndex;
-			entry.phaseTitle = phaseTitle;
-		}
+		if (phaseTitle !== undefined) entry.phaseTitle = phaseTitle;
 		const tools = toolsUsed.get(agentId);
 		if (tools !== undefined) entry.toolsUsed = tools;
 		const startedAt = mtimeMs(metaPath);
@@ -589,6 +603,15 @@ function journalProgress(transcriptDir: string, scriptPath: string | undefined):
 		if (agentTail !== undefined) entry.tokens = agentTail.tokens;
 		if (agent.state === "error" && agentTail?.apiError !== undefined) entry.error = agentTail.apiError;
 		entries.push(entry);
+	}
+	const phases = numberPhases(
+		declaredPhaseTitles(scriptPath),
+		entries.flatMap(({phaseTitle}) => (phaseTitle === undefined ? [] : [phaseTitle])),
+	);
+	for (const entry of entries)
+	{
+		const phaseIndex = entry.phaseTitle === undefined ? undefined : phases.get(entry.phaseTitle);
+		if (phaseIndex !== undefined) entry.phaseIndex = phaseIndex;
 	}
 	const phaseEntries = [...phases].map(([title, index]): WorkflowProgressEntry => (
 	{
@@ -624,15 +647,7 @@ export function readWorkflowRuns(transcriptPath: string): WorkflowRun[]
 	for (const line of text.split("\n"))
 	{
 		if (!mightMatter(line)) continue;
-		let record: Record<string, unknown> | undefined;
-		try
-		{
-			record = asRecord(JSON.parse(line));
-		}
-		catch
-		{
-			continue;
-		}
+		const record = parseRecord(line);
 		if (record === undefined) continue;
 		const launch = launchOf(record);
 		if (launch !== null)
