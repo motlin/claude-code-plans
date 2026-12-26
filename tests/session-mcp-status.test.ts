@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {SessionMcpStatusResponse} from "../src/lib/api/sessions";
+import {lastTurnMcpFacts} from "../src/lib/last-turn-mcp-facts";
 import {isFailedMcpSnapshot, readSessionMcpStatus} from "../src/lib/session-mcp-status";
 
 function delta(fields: Record<string, unknown>): Record<string, unknown>
@@ -51,6 +52,47 @@ const USER =
 	},
 };
 
+function message(type: "user" | "assistant", content: unknown, fields: Record<string, unknown> = {}): unknown
+{
+	return {
+		type,
+		message:
+		{
+			role: type,
+			content,
+		},
+		...fields,
+	};
+}
+
+function toolUse(id: string, name: string): unknown
+{
+	return {
+		type: "tool_use",
+		id,
+		name,
+		input: {},
+	};
+}
+
+function toolResult(id: string, isError: boolean): unknown
+{
+	return {
+		type: "tool_result",
+		tool_use_id: id,
+		content: "result",
+		is_error: isError,
+	};
+}
+
+function textBlock(text: string): unknown
+{
+	return {
+		type: "text",
+		text,
+	};
+}
+
 describe("readSessionMcpStatus", () =>
 {
 	it("reads the last delta that carries failedMcpServers, skipping later partial deltas", () =>
@@ -90,6 +132,81 @@ describe("readSessionMcpStatus", () =>
 			},
 			{
 				failed: [],
+			},
+		]);
+	});
+
+	it("reads the last turn's prompt, reply tail and failed MCP tools", () =>
+	{
+		const failingTurn = [
+			message("user", "an earlier prompt"),
+			message("assistant", [toolUse("t-0", "mcp__earlier__run")]),
+			message("user", [toolResult("t-0", true)]),
+			message("user", "is imcp ok?"),
+			message("assistant", [textBlock("Checking."), toolUse("t-1", "mcp__imcp__messages_fetch")]),
+			message("user", [toolResult("t-1", true)]),
+			message("assistant", [
+				toolUse("t-2", "mcp__imcp__contacts_me"),
+				toolUse("t-3", "Bash"),
+				toolUse("t-4", "mcp__imcp__messages_fetch"),
+			]),
+			message("user", [toolResult("t-2", false), toolResult("t-3", true), toolResult("t-4", true)]),
+			message("assistant", [textBlock("imcp needs you"), textBlock("to reconnect.")]),
+		];
+		const failingFacts =
+		{
+			prompt: "is imcp ok?",
+			replyTail: "imcp needs you\nto reconnect.",
+			failedMcpTools: ["mcp__imcp__messages_fetch"],
+		};
+
+		expect(
+			[
+				failingTurn,
+				// Records the user didn't type, and a subagent's, leave the turn as it is.
+				[
+					...failingTurn,
+					message(
+						"user",
+						"injected",
+						{
+							isMeta: true,
+						},
+					),
+					message(
+						"user",
+						"summary",
+						{
+							isCompactSummary: true,
+						},
+					),
+					message("user", "[Request interrupted by user]"),
+					message("user", "<local-command-stdout>out</local-command-stdout>"),
+					message("user", "<bash-stdout>out</bash-stdout><bash-stderr></bash-stderr>"),
+					message(
+						"assistant",
+						"subagent reply",
+						{
+							isSidechain: true,
+						},
+					),
+					PARTIAL,
+				],
+				[...failingTurn, message("user", [textBlock("thanks")]), message("assistant", "x".repeat(601))],
+				[],
+			].map(lastTurnMcpFacts),
+		).toStrictEqual([
+			failingFacts,
+			failingFacts,
+			{
+				prompt: "thanks",
+				replyTail: "x".repeat(600),
+				failedMcpTools: [],
+			},
+			{
+				prompt: "",
+				replyTail: "",
+				failedMcpTools: [],
 			},
 		]);
 	});

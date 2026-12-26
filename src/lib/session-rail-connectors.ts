@@ -1,6 +1,8 @@
-import type {McpServerSummary} from "./api/customize";
+import type {McpScope, McpServerSummary} from "./api/customize";
 import type {SessionMcpStatus} from "./api/sessions";
 import {configNameForSession} from "./customize/session-mcp-rows";
+import type {LastTurnMcpFacts} from "./last-turn-mcp-facts";
+import {escapeRegExp} from "./search-text";
 
 /**
  * Upstream's per-row connector states (`ab` in c8b5c2821). Locally, "failed" comes
@@ -14,6 +16,7 @@ export interface ConnectorRow
 	/** The server's name, which the letter tile takes its first character from. */
 	name: string;
 	label: string;
+	scope: McpScope;
 	state: ConnectorState | undefined;
 }
 
@@ -104,6 +107,7 @@ export function connectorRows(
 				id: server.id,
 				name: server.name,
 				label: connectorLabel(server.name),
+				scope: server.scope,
 				state,
 			},
 		);
@@ -126,4 +130,66 @@ export function connectorsSummary({count, needReconnect, unavailable}: Connector
 {
 	if (needReconnect > 0) return `${needReconnect} to reconnect`;
 	return `${Math.max(0, count - needReconnect - unavailable)} connected`;
+}
+
+/** Upstream's `ng` (c73f45bc3): a shorter name is too common to match in prose. */
+const MIN_MATCHED_NAME = 3;
+
+/** Upstream's `rg` (c73f45bc3): the words that make a reply about connecting, not just about the server. */
+const CONNECT_WORDS =
+	/\b(?:mcp|connectors?|o?auth|(?:re-?|un)?authori[sz]\w*|(?:re-?|un)?authenticat\w*|sign(?:ed|ing)?[ -]?in(?:to)?|log(?:ged|ging)?[ -]?in(?:to)?|(?:re-?|dis)?connect\w*)\b/i;
+
+/** Upstream's `ag`: the characters that would continue a word that `edge` starts or ends. */
+function wordCharacters(edge: string): string
+{
+	return /\p{Script=Latin}/u.test(edge) ? String.raw`\p{Script=Latin}\p{N}_` : String.raw`\p{L}\p{N}_`;
+}
+
+/** Upstream's `og`: matches a server name as whole words, but not inside a path, a domain or a file name. */
+function namePattern(name: string): RegExp | null
+{
+	const words = name.trim().split(/\s+/).filter(Boolean);
+	const joined = words.join(" ");
+	if (joined.length < MIN_MATCHED_NAME) return null;
+	const before = wordCharacters(joined.charAt(0));
+	const after = wordCharacters(joined.charAt(joined.length - 1));
+	const pattern = words.map(escapeRegExp).join(String.raw`\s+`);
+	return new RegExp(String.raw`(?:^|[^${before}/\\.])${pattern}(?![${after}]|\.[\p{L}\p{N}])`, "iu");
+}
+
+/** The prefix of a server's tool names: upstream's `Ho`. */
+function toolPrefix(name: string): string
+{
+	return `mcp__${name.replace(/[^a-zA-Z0-9_-]/g, "_")}__`;
+}
+
+/**
+ * The user's own servers to offer a reconnect for: broken ones the last turn failed to call, or that its prompt or
+ * a reply about connecting names (upstream's `sg` and `cg`). Project and plugin servers aren't the user's own (`fr`).
+ */
+export function touchedReconnectCandidates(
+	rows: readonly ConnectorRow[],
+	{prompt, replyTail, failedMcpTools}: LastTurnMcpFacts,
+): Array<Pick<ConnectorRow, "id" | "label">>
+{
+	const texts = CONNECT_WORDS.test(replyTail) ? [prompt, replyTail] : [prompt];
+	return rows
+		.filter((row) => needsAttention(row) && (row.scope === "user" || row.scope === "local"))
+		.filter(({name, label}) =>
+		{
+			const prefix = toolPrefix(name);
+			return (
+				failedMcpTools.some((tool) => tool.startsWith(prefix)) ||
+				[name, label].some((shown) =>
+				{
+					const pattern = namePattern(shown);
+					return pattern !== null && texts.some((text) => pattern.test(text));
+				})
+			);
+		})
+		.map(({id, label}) => (
+		{
+			id,
+			label,
+		}));
 }

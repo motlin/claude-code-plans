@@ -1,6 +1,14 @@
 import {describe, expect, it} from "vite-plus/test";
 import type {McpServerSummary} from "../src/lib/api/customize";
-import {connectorCounts, connectorLabel, connectorRows, connectorsSummary} from "../src/lib/session-rail-connectors";
+import type {LastTurnMcpFacts} from "../src/lib/last-turn-mcp-facts";
+import
+{
+	connectorCounts,
+	connectorLabel,
+	connectorRows,
+	connectorsSummary,
+	touchedReconnectCandidates,
+} from "../src/lib/session-rail-connectors";
 
 const CWD = "/p/klass";
 
@@ -122,36 +130,42 @@ describe("connectorRows", () =>
 				id: "user:b",
 				name: "b",
 				label: "B",
+				scope: "user",
 				state: "needs-auth",
 			},
 			{
 				id: "user:e",
 				name: "e",
 				label: "E",
+				scope: "user",
 				state: "needs-auth",
 			},
 			{
 				id: "user:a",
 				name: "a",
 				label: "A",
+				scope: "user",
 				state: undefined,
 			},
 			{
 				id: "user:c",
 				name: "c",
 				label: "C",
+				scope: "user",
 				state: "off",
 			},
 			{
 				id: "user:d",
 				name: "d",
 				label: "D",
+				scope: "user",
 				state: undefined,
 			},
 			{
 				id: `local:${CWD}:z`,
 				name: "z",
 				label: "Z",
+				scope: "local",
 				state: "off",
 			},
 		]);
@@ -334,5 +348,142 @@ describe("connectorRows with the session's failed servers", () =>
 				],
 			).map((row) => row.state),
 		).toStrictEqual(["failed"]);
+	});
+
+	it("offers to reconnect only the user's own broken servers the last turn named or failed to call", () =>
+	{
+		const rows = connectorRows(
+			[
+				server(
+					{
+						id: "user:imcp",
+						name: "imcp",
+					},
+				),
+				server(
+					{
+						id: "local:gmail-cmotlin-imap",
+						name: "gmail-cmotlin-imap",
+						scope: "local",
+						projectPath: CWD,
+						needsAuth: true,
+					},
+				),
+				server(
+					{
+						id: "project:proj",
+						name: "proj",
+						scope: "project",
+						projectPath: CWD,
+					},
+				),
+				server(
+					{
+						id: "plugin:1password@1password:1password",
+						name: "1password",
+						scope: "plugin",
+					},
+				),
+				server(
+					{
+						id: "user:switched",
+						name: "switched",
+						offIn: [CWD],
+					},
+				),
+				server(
+					{
+						id: "user:ab",
+						name: "ab",
+					},
+				),
+				server(
+					{
+						id: "user:healthy",
+						name: "healthy",
+					},
+				),
+			],
+			CWD,
+			["imcp", "proj", "plugin:1password:1password", "switched", "ab"].map((name) => (
+			{
+				name,
+			})),
+		);
+		const touched = (facts: Partial<LastTurnMcpFacts>): ReturnType<typeof touchedReconnectCandidates> =>
+			touchedReconnectCandidates(
+				rows,
+				{
+					prompt: "",
+					replyTail: "",
+					failedMcpTools: [],
+					...facts,
+				},
+			);
+		const imcp =
+		{
+			id: "user:imcp",
+			label: "Imcp",
+		};
+		const gmail =
+		{
+			id: "local:gmail-cmotlin-imap",
+			label: "Gmail cmotlin imap",
+		};
+
+		expect(
+			{
+				failedTool: touched(
+					{
+						failedMcpTools: ["mcp__imcp__messages_fetch"],
+					},
+				),
+				shortNameFailedTool: touched(
+					{
+						failedMcpTools: ["mcp__ab__run"],
+					},
+				),
+				otherFailedTools: touched(
+					{
+						failedMcpTools: ["mcp__imcp2__run", "mcp__proj__run", "mcp__healthy__run"],
+					},
+				),
+				prompts: [
+					"Gmail cmotlin imap keeps asking me to sign in",
+					"is gmail-cmotlin-imap or IMCP. broken?",
+					"ab",
+					"/tmp/imcp",
+					"imcp.json",
+					"imcps",
+					"proj, 1password, switched and healthy",
+				].map((prompt) =>
+					touched(
+						{
+							prompt,
+						},
+					),
+				),
+				replies: ["imcp is down", "imcp needs you to reconnect", "Please sign in to imcp"].map((replyTail) =>
+					touched(
+						{
+							replyTail,
+						},
+					),
+				),
+			},
+		).toStrictEqual(
+			{
+				failedTool: [imcp],
+				shortNameFailedTool: [
+					{
+						id: "user:ab",
+						label: "Ab",
+					},
+				],
+				otherFailedTools: [],
+				prompts: [[gmail], [gmail, imcp], [], [], [], [], []],
+				replies: [[], [imcp], [imcp]],
+			},
+		);
 	});
 });
