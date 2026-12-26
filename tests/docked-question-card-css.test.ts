@@ -32,7 +32,7 @@ describe("docked question card actions CSS, as upstream's c2707596b", () =>
 					'\t.epitaxy-question-solo [data-cds="Shortcut"]',
 					ruleStart(styles, "@container (width <= 263px)"),
 				),
-				pagerEnd: declarations(".epitaxy-card-pager-end"),
+				pagerEnd: declarations('.epitaxy-card-pager-end [data-cds-part="paint"]'),
 			},
 		).toStrictEqual(
 			{

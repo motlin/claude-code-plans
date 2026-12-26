@@ -1,13 +1,4 @@
-import
-{
-	type KeyboardEvent as ReactKeyboardEvent,
-	type MouseEvent,
-	type ReactNode,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-} from "react";
+import {type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, useEffect, useId, useRef, useState} from "react";
 import {flushSync} from "react-dom";
 
 import {DISMISSED_ANSWER, type QuestionLike} from "../lib/ask-user-question";
@@ -36,8 +27,7 @@ import
 import {QuestionAnswerMark} from "./question-answer-mark";
 import {QuestionReceipt} from "./question-receipt";
 import {ReadOnlyAnswerHint} from "./terminal-writes-tip";
-import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import * as Collapsible from "./ui/collapsible";
 import {Icon} from "./ui/icon";
 import {UserInlineText} from "./user-plain-text";
@@ -70,9 +60,6 @@ function rowFill(selected: boolean, highlighted: boolean): string
 }
 
 const ROW_CLASS = "flex items-center gap-sm rounded-r4 px-md py-md text-start";
-
-/** Upstream's ghost icon-only cds Button (header toggle, dismiss, pager arrows). */
-const ICON_BUTTON_CLASS = `${cdsButtonClass("ghost")} aspect-square !px-0 ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`;
 
 /** Upstream's multi-select row checkbox (`<span data-size="sm"><Checkbox/></span>`). */
 function RowCheckbox({checked}: {checked: boolean})
@@ -198,9 +185,11 @@ function DockedPager({
 	next: PagerStep;
 })
 {
-	const arrow = (step: PagerStep, glyph: ReactNode) => (
-		<button
-			type="button"
+	const arrow = (step: PagerStep, glyph: "CaretLeft" | "CaretRight") => (
+		<CdsButton
+			variant="ghost"
+			iconOnly
+			icon={<Icon name={glyph} className={step.inert ? "size-icon opacity-disabled" : "size-icon"} />}
 			{...(step.inert
 				?
 					{
@@ -213,23 +202,19 @@ function DockedPager({
 			{
 				if (!step.inert) step.onPress(event);
 			}}
-			className={`${ICON_BUTTON_CLASS}${step.inert ? " epitaxy-card-pager-end" : ""}`}
-		>
-			<span aria-hidden="true" className={step.inert ? "opacity-disabled" : undefined}>
-				{glyph}
-			</span>
-		</button>
+			className={step.inert ? "epitaxy-card-pager-end" : undefined}
+		/>
 	);
 	return (
 		<span className="flex shrink-0 items-center me-auto gap-xs text-muted-as-secondary -ms-[8px] @max-[328px]:gap-0">
-			{arrow(previous, <Icon name="CaretLeft" className="size-icon" />)}
+			{arrow(previous, "CaretLeft")}
 			<span className="text-caption @max-[328px]:sr-only">
 				{position} of {count}
 			</span>
 			<span aria-hidden="true" className="hidden text-caption tabular-nums @max-[328px]:inline">
 				{`${position}/${count}`}
 			</span>
-			{arrow(next, <Icon name="CaretRight" className="size-icon" />)}
+			{arrow(next, "CaretRight")}
 		</span>
 	);
 }
@@ -501,31 +486,31 @@ export function DockedQuestionCard({
 					}
 					trailing={
 						<span className="flex items-center gap-0.5">
-							<button
+							<CdsButton
 								ref={toggleRef}
-								type="button"
+								variant="ghost"
+								iconOnly
+								icon={
+									<Icon
+										name="CaretRight"
+										rotate={collapsed ? 0 : 90}
+										className="transition-transform duration-fast motion-reduce:transition-none"
+									/>
+								}
 								aria-expanded={!collapsed}
 								aria-label="View question options"
 								onMouseDown={keepFocus}
 								onClick={toggleCollapsed}
-								className={ICON_BUTTON_CLASS}
-							>
-								<Icon
-									name="CaretRight"
-									rotate={collapsed ? 0 : 90}
-									className="transition-transform duration-fast motion-reduce:transition-none"
-								/>
-							</button>
+							/>
 							{editable && (
-								<button
-									type="button"
+								<CdsButton
+									variant="ghost"
+									iconOnly
+									icon={<Icon name="X" />}
 									aria-label="Dismiss question"
 									onMouseDown={keepFocus}
 									onClick={dismiss}
-									className={ICON_BUTTON_CLASS}
-								>
-									<Icon name="X" />
-								</button>
+								/>
 							)}
 						</span>
 					}

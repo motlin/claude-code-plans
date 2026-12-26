@@ -8,6 +8,7 @@ import {QuestionCard} from "../src/components/question-card";
 import {QuestionReceipt} from "../src/components/question-receipt";
 import type {QuestionLike} from "../src/lib/ask-user-question";
 import {clearLanding, landingSeams, recordLanding} from "../src/lib/approval-slot-landing";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {compileAll} from "./helpers/tailwind-design-system";
 
 afterEach(cleanup);
@@ -568,7 +569,7 @@ describe("QuestionCard Skip while read-only, as upstream's disabled cds Button",
 
 describe("QuestionCard pager arrows, as upstream's ghost icon-only cds Buttons", () =>
 {
-	it("gives both arrows the disabled look with the dimmer icon-only ink under fizzy colour, and no pointer events", () =>
+	it("draws both arrows as CdsButton, the first one disabled", () =>
 	{
 		render(
 			<QuestionCard
@@ -578,18 +579,30 @@ describe("QuestionCard pager arrows, as upstream's ghost icon-only cds Buttons",
 				}}
 			/>,
 		);
-		const classes = ["Show previous question", "Show next question"].map(
-			(name) =>
-				screen.getByRole(
-					"button",
-					{
-						name,
-					},
-				).className,
-		);
-		const arrow =
-			"flex h-control aspect-square cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] hover:bg-fill-ghost-hover [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none stacks:[&:disabled:not([aria-busy])]:opacity-100 stacks:[&:disabled:not([aria-busy])]:text-button-disabled stacks:[&:disabled:not([aria-busy])]:[--shortcut-cap-ink:currentColor] stacks:[&:disabled:not([aria-busy])]:not-in-data-[cds=SplitDropdownButton]:[--upstream-text-button-disabled:var(--upstream-icon-only-disabled)]";
-		expect(classes).toStrictEqual([arrow, arrow]);
+		const arrows = ["Show previous question", "Show next question"].map((name) =>
+		{
+			const button = screen.getByRole(
+				"button",
+				{
+					name,
+				},
+			);
+			return {
+				...cdsButtonAnatomy(button),
+				disabled: button.hasAttribute("disabled"),
+			};
+		});
+		const arrow = restingCdsButton("ghost", "", "default", undefined, true);
+		expect(arrows).toStrictEqual([
+			{
+				...arrow,
+				disabled: true,
+			},
+			{
+				...arrow,
+				disabled: false,
+			},
+		]);
 	});
 
 	it("compiles the icon-only ink swap only under fizzy colour, outside a SplitDropdownButton, and never while busy", async () =>

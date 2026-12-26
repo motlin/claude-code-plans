@@ -6,6 +6,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {QuestionCard} from "../src/components/question-card";
 import type {QuestionLike} from "../src/lib/ask-user-question";
 import type {QuestionAnswer} from "../src/lib/hook-events";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(cleanup);
 
@@ -603,14 +604,15 @@ describe("DockedQuestionCard header", () =>
 	{
 		const onSubmit = noSubmit();
 		renderDocked([SINGLE, SECOND], onSubmit);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Dismiss question",
-				},
-			),
+		const dismiss = screen.getByRole(
+			"button",
+			{
+				name: "Dismiss question",
+			},
 		);
+		const iconButton = restingCdsButton("ghost", "", "default", undefined, true);
+		expect([toggle(), dismiss].map(cdsButtonAnatomy)).toStrictEqual([iconButton, iconButton]);
+		fireEvent.click(dismiss);
 		const dismissed =
 		{
 			selected: [],
@@ -644,26 +646,35 @@ describe("DockedQuestionCard actions", () =>
 				name: "Next",
 			},
 		);
+		const pagerNext = screen.getByRole(
+			"button",
+			{
+				name: "Choose an option or skip this question",
+			},
+		);
 		expect(
 			{
 				actions: next.parentElement?.className,
 				keycap: next.querySelector("[data-cds=Shortcut]"),
 				disabled: next.hasAttribute("disabled"),
-				pagerNext: screen
-					.getByRole(
-						"button",
-						{
-							name: "Choose an option or skip this question",
-						},
-					)
-					.getAttribute("aria-disabled"),
+				pagerNext:
+				{
+					...cdsButtonAnatomy(pagerNext),
+					ariaDisabled: pagerNext.getAttribute("aria-disabled"),
+					glyphDimmed: pagerNext.querySelector("[data-cds=Icon]")?.classList.contains("opacity-disabled"),
+				},
 			},
 		).toStrictEqual(
 			{
 				actions: "flex items-center justify-end gap-[8px] @container epitaxy-question-paged",
 				keycap: null,
 				disabled: true,
-				pagerNext: "true",
+				pagerNext:
+				{
+					...restingCdsButton("ghost", "", "default", "epitaxy-card-pager-end", true),
+					ariaDisabled: "true",
+					glyphDimmed: true,
+				},
 			},
 		);
 	});

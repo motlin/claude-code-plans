@@ -925,7 +925,7 @@ describe("QuestionCard", () =>
 			);
 		});
 
-		it("wraps the options in a data-approval-allow contents span, rings focus with a shadow, keeps label and description bidi-plaintext, and draws control-height square pager buttons", () =>
+		it("wraps the options in a data-approval-allow contents span, rings focus with a shadow, keeps label and description bidi-plaintext, and sizes the pager carets to the icon box", () =>
 		{
 			render(
 				<QuestionCard
@@ -956,7 +956,6 @@ describe("QuestionCard", () =>
 					focus: option.className.split(" ").filter((name) => /focus|outline|ring/.test(name)),
 					label: label?.className,
 					description: description?.className,
-					pager: previous.className.split(" ").filter((name) => /^(size-|h-|aspect-|rounded-)/.test(name)),
 					caret: previous
 						.querySelector("svg")
 						?.getAttribute("class")
@@ -970,7 +969,6 @@ describe("QuestionCard", () =>
 					label: "text-body text-primary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
 					description:
 						"whitespace-pre-wrap text-body text-secondary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
-					pager: ["h-control", "aspect-square", "rounded-[var(--upstream-radius)]"],
 					caret: ["size-icon"],
 				},
 			);

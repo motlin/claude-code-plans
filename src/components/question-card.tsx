@@ -47,7 +47,7 @@ import
 import {QuestionAnswerMark} from "./question-answer-mark";
 import {QuestionReceipt} from "./question-receipt";
 import {ReadOnlyAnswerHint} from "./terminal-writes-tip";
-import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
 import {Shortcut} from "./ui/shortcut";
 import {DisabledReason} from "./ui/disabled-reason";
@@ -58,9 +58,6 @@ import {stripMemoryTags} from "../lib/task-checklist";
 
 /** Upstream's `@container (width <= 420px)` stack for the card's action row. */
 const STACK_ACTIONS = "@max-[420px]:flex-col @max-[420px]:items-stretch @max-[420px]:[&>*]:w-full";
-
-/** The pager's previous/next arrows: upstream's ghost icon-only `sm` cds Buttons (`h-control aspect-square`), with their disabled look. */
-const PAGER_ARROW_CLASS = `flex h-control aspect-square cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] hover:bg-fill-ghost-hover ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`;
 
 const OPTION_CLASS = "epitaxy-answer-option group flex w-full items-start gap-md px-lg py-lg text-start";
 
@@ -530,8 +527,10 @@ function InlineQuestionCard({
 				</div>
 				{questions.length > 1 && (
 					<span className="flex shrink-0 items-center -my-xs -me-sm gap-xs text-caption text-muted-as-secondary">
-						<button
-							type="button"
+						<CdsButton
+							variant="ghost"
+							iconOnly
+							icon={<Icon name="CaretLeft" className="size-icon" />}
 							aria-label="Show previous question"
 							disabled={index === 0}
 							onMouseDown={(event) =>
@@ -542,15 +541,14 @@ function InlineQuestionCard({
 							{
 								goTo(index - 1);
 							}}
-							className={PAGER_ARROW_CLASS}
-						>
-							<Icon name="CaretLeft" className="size-icon" />
-						</button>
+						/>
 						<span className="tabular-nums">
 							{index + 1} of {questions.length}
 						</span>
-						<button
-							type="button"
+						<CdsButton
+							variant="ghost"
+							iconOnly
+							icon={<Icon name="CaretRight" className="size-icon" />}
 							aria-label="Show next question"
 							disabled={isLast}
 							onMouseDown={(event) =>
@@ -561,10 +559,7 @@ function InlineQuestionCard({
 							{
 								goTo(index + 1);
 							}}
-							className={PAGER_ARROW_CLASS}
-						>
-							<Icon name="CaretRight" className="size-icon" />
-						</button>
+						/>
 					</span>
 				)}
 			</div>

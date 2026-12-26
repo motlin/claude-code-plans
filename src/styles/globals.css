@@ -2981,7 +2981,7 @@ input.cds-input::-webkit-search-cancel-button
 	}
 }
 
-.epitaxy-card-pager-end
+.epitaxy-card-pager-end [data-cds-part="paint"]
 {
 	background: none;
 }
