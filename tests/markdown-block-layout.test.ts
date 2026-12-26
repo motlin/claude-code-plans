@@ -1,5 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
+import {MARKDOWN_ROOT_CLASS} from "../src/components/markdown-article";
 import {renderMarkdownToHtml} from "../src/lib/client-markdown";
+import {compileAll} from "./helpers/tailwind-design-system";
 import {markdownCss, ruleDeclarations} from "./markdown-css";
 import {ruleStart} from "./css-rule";
 
@@ -237,13 +239,31 @@ describe("markdown block layout", () =>
 		);
 	});
 
-	it("scrolls wide tables inside their wrapper", () =>
+	it("scrolls wide tables inside their wrapper, fading the edges unless it is RTL or keyboard-focused", async () =>
 	{
-		expect(ruleDeclarations(markdownCss, ".markdown :global(.markdown-table-wrapper)")).toStrictEqual(
+		const fade = "[&_.markdown-table-wrapper:not([dir=rtl],:focus-visible)]:scroll-fade-x";
+		const rule = (await compileAll([fade]))[fade] ?? "";
+
+		expect(
 			{
-				"overflow-x": "auto",
-				border: "1px solid var(--color-border)",
-				"border-radius": "6px",
+				wrapper: ruleDeclarations(markdownCss, ".markdown :global(.markdown-table-wrapper)"),
+				rootFades: MARKDOWN_ROOT_CLASS.split(" ").includes(fade),
+				selector: rule.includes(" .markdown-table-wrapper:not([dir=rtl], :focus-visible) {"),
+				scrollPadding: rule.includes(
+					"scroll-padding-left: calc(var(--scroll-fade-size) * var(--scroll-fade-left-on));",
+				),
+			},
+		).toStrictEqual(
+			{
+				wrapper:
+				{
+					"overflow-x": "auto",
+					border: "1px solid var(--color-border)",
+					"border-radius": "6px",
+				},
+				rootFades: true,
+				selector: true,
+				scrollPadding: true,
 			},
 		);
 	});

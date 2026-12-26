@@ -33,6 +33,9 @@ import {parseSessionLinkHref, sessionChipModel, type SessionLinkTarget} from "..
 import {SessionChipIsland} from "./session-chip-island";
 import {takeOverSessionChipHosts} from "../lib/session-chip-hosts";
 
+/** The prose root's classes: a wide table fades at its scroll edges, except an RTL or keyboard-focused one, as upstream does. */
+export const MARKDOWN_ROOT_CLASS = `${styles["markdown"]} [&_.markdown-table-wrapper:not([dir=rtl],:focus-visible)]:scroll-fade-x`;
+
 interface FileRefProps
 {
 	/** Inline code rendered as clickable file refs, keyed by the code's text. */
@@ -270,7 +273,7 @@ function useSessionChipIslands(
 export function PlainTextArticle({text, reply = false}: {text: string; reply?: boolean})
 {
 	return (
-		<article className={styles["markdown"]} {...(reply ? REPLY_PROSE_ATTRIBUTES : {})}>
+		<article className={MARKDOWN_ROOT_CLASS} {...(reply ? REPLY_PROSE_ATTRIBUTES : {})}>
 			<div className="whitespace-pre-wrap">{text}</div>
 		</article>
 	);
@@ -391,7 +394,7 @@ export function MarkdownArticle(props: MarkdownArticleProps)
 			<article
 				ref={focusSlot.article}
 				className={
-					props.document === true ? `${styles["markdown"]} epitaxy-document-prose` : styles["markdown"]
+					props.document === true ? `${MARKDOWN_ROOT_CLASS} epitaxy-document-prose` : MARKDOWN_ROOT_CLASS
 				}
 				{...(props.document === true
 					?
