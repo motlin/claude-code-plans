@@ -2958,7 +2958,7 @@ export const ModelRefusalFallbackScopeSchema = z.enum(["session", "local"]);
 
 /**
  * How a UserPromptSubmit hook ended a prompt (CLI 2.1.319 `promptSubmitEnding`, forwarded to SDK streams as
- * `prompt_submit_outcome`); upstream web never reads it.
+ * `prompt_submit_outcome`). Validated only; the transcript reads the record's content instead.
  */
 export const PromptSubmitEndingSchema = z
 	.object(
@@ -2977,7 +2977,8 @@ export const PromptSubmitEndingSchema = z
 						{
 							kind: z.literal("blocked_by_hook"),
 							reason: z.string().optional(),
-							// Where the hook came from, e.g. "plugin:<name>" (CLI 2.1.358).
+							// Where the hook came from, e.g. "plugin:<name>" (CLI 2.1.358). Validated only: upstream
+							// names it in Cowork's notice, never in a Claude Code transcript.
 							hookSource: z.string().optional(),
 						},
 					)
@@ -2999,7 +3000,8 @@ export const PromptSubmitEndingSchema = z
 /**
  * How a blocked or stopped prompt's notice lays out the record's `content`, in UTF-16 code units (CLI 2.1.358).
  * `reasonEnd` and `promptAt` are absent when the notice doesn't quote the prompt; the offsets hold only while
- * `content` is `contentLength` long.
+ * `content` is `contentLength` long. `parseHookMessage` splits the content by them; like upstream, it never
+ * reads `reasonEnd`.
  */
 export const PromptHookNoticeSchema = z
 	.object(
@@ -3013,6 +3015,8 @@ export const PromptHookNoticeSchema = z
 		},
 	)
 	.strict();
+
+export type PromptHookNotice = z.infer<typeof PromptHookNoticeSchema>;
 
 export const SystemRecordSchema = z
 	.object(

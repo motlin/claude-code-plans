@@ -76,6 +76,110 @@ describe("parseHookMessage", () =>
 		);
 	});
 
+	it("splits by the record's offsets, whatever the notice's wording", () =>
+	{
+		const blocked =
+		{
+			kind: "blocked",
+			event: "UserPromptSubmit",
+			reasonAt: 7,
+		};
+		const quoting = "Label:\nno\n\nOriginal prompt: x\n\nOriginal prompt: hi ";
+
+		expect([
+			parseHookMessage(
+				quoting,
+				{
+					...blocked,
+					promptAt: 48,
+					contentLength: 51,
+				},
+			),
+			parseHookMessage(
+				"Label:\n no ",
+				{
+					...blocked,
+					contentLength: 11,
+				},
+			),
+			parseHookMessage(
+				"Label:\n no ",
+				{
+					...blocked,
+					kind: "stopped",
+					contentLength: 11,
+				},
+			),
+		]).toStrictEqual([
+			{
+				kind: "blocked",
+				label: "Label",
+				reason: "no\n\nOriginal prompt: x",
+				originalPrompt: "hi ",
+			},
+			{
+				kind: "blocked",
+				label: "Label",
+				reason: "no",
+			},
+			{
+				kind: "stopped",
+				label: "Label",
+				reason: "no",
+			},
+		]);
+	});
+
+	it("falls back to the wording when the offsets don't fit the text", () =>
+	{
+		const content = "UserPromptSubmit operation blocked by hook:\nno\n\nOriginal prompt: hi";
+		const fitting =
+		{
+			kind: "blocked",
+			event: "UserPromptSubmit",
+			reasonAt: 0,
+			contentLength: content.length,
+		};
+
+		expect(
+			[
+				{
+					...fitting,
+					contentLength: content.length + 1,
+				},
+				{
+					...fitting,
+					reasonAt: content.length + 1,
+				},
+				{
+					...fitting,
+					promptAt: content.length + 1,
+				},
+				{
+					...fitting,
+					promptAt: 5,
+				},
+				{
+					...fitting,
+					kind: "test-kind",
+				},
+			].map((notice) => parseHookMessage(content, notice)),
+		).toStrictEqual(
+			Array.from(
+				{
+					length: 5,
+				},
+				() => (
+				{
+					kind: "blocked",
+					label: "UserPromptSubmit operation blocked by hook",
+					reason: "no",
+					originalPrompt: "hi",
+				}),
+			),
+		);
+	});
+
 	it("gives null for any other text", () =>
 	{
 		expect(parseHookMessage("hello")).toBeNull();

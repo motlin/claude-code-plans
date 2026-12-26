@@ -1,10 +1,11 @@
 /**
- * Parser for the CLI's hook-block notices (upstream cee3384c5 export `s`).
+ * Parser for the CLI's hook-block notices (upstream cc20d4321 `Dc`).
  * A UserPromptSubmit/UserPromptExpansion hook that blocks a prompt leaves a
  * `system/informational` record whose content this splits into the hook's
  * reason and the prompt it stopped.
  */
 
+import type {PromptHookNotice} from "./schemas";
 import {maskAndCap} from "./secret-mask";
 
 export type HookMessage =
@@ -26,8 +27,38 @@ const BLOCKED_PATTERN = /^(?:UserPromptSubmit|UserPromptExpansion) operation blo
 const ORIGINAL_PROMPT_SEPARATOR = "\n\nOriginal prompt: ";
 const STOPPED_PREFIX = "Operation stopped by hook";
 
-export function parseHookMessage(text: string): HookMessage | null
+/** Splits `text` by the record's own offsets; null when they don't fit it, e.g. after ANSI codes were stripped. */
+function parseByOffsets(text: string, notice: PromptHookNotice): HookMessage | null
 {
+	const {kind, reasonAt, promptAt, contentLength} = notice;
+	if (contentLength !== text.length || reasonAt > text.length) return null;
+	const label = text.slice(0, reasonAt).trimEnd().replace(/:$/, "");
+	if (kind !== "stopped" && kind !== "blocked") return null;
+	if (kind === "stopped" || promptAt === undefined)
+	{
+		return {
+			kind,
+			label,
+			reason: text.slice(reasonAt).trim(),
+		};
+	}
+	// The blank line before the prompt's own label ends the reason.
+	const beforePrompt = text.slice(reasonAt, promptAt);
+	const reasonEnd = beforePrompt.lastIndexOf("\n\n");
+	if (reasonEnd === -1 || promptAt > text.length) return null;
+	return {
+		kind,
+		label,
+		reason: beforePrompt.slice(0, reasonEnd).trim(),
+		originalPrompt: text.slice(promptAt),
+	};
+}
+
+/** Reads the record's `promptHookNotice` offsets first, then the CLI's wording. */
+export function parseHookMessage(text: string, notice?: PromptHookNotice): HookMessage | null
+{
+	const byOffsets = notice === undefined ? null : parseByOffsets(text, notice);
+	if (byOffsets !== null) return byOffsets;
 	const match = BLOCKED_PATTERN.exec(text);
 	if (match)
 	{

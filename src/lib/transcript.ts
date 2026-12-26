@@ -43,7 +43,7 @@ import
 	type ToolResultInterruptionInput,
 } from "./tool-interruption";
 import {deniedReply} from "./tool-rejection";
-import {capDetails, parseHookMessage} from "./hook-prompt-block";
+import {capDetails, type HookMessage, parseHookMessage} from "./hook-prompt-block";
 import {ContextUsageTwinSchema, JsonlRecordSchema} from "./runtime-schemas";
 import {extractSessionTitle} from "./prompt-title";
 import
@@ -669,9 +669,12 @@ function renderedText(
  * c06cf64bb): a parsed hook block, or any preventContinuation text that isn't
  * a "stopped" notice (the caller routes those to the prompt_stopped notice).
  */
-function promptBlockedLine(content: string, lineIndex: number): z.infer<typeof PromptBlockedLineSchema>
+function promptBlockedLine(
+	content: string,
+	parsed: HookMessage | null,
+	lineIndex: number,
+): z.infer<typeof PromptBlockedLineSchema>
 {
-	const parsed = parseHookMessage(content);
 	if (parsed?.kind === "blocked")
 	{
 		return parsed.originalPrompt === undefined
@@ -2075,7 +2078,7 @@ function* processRecordBatchSteps(
 					sessionLines.push(launch);
 					continue;
 				}
-				const parsedHook = parseHookMessage(text);
+				const parsedHook = parseHookMessage(text, record.promptHookNotice);
 				if (preventContinuation && parsedHook?.kind === "stopped")
 				{
 					if (!repeatsUserText(sessionLines.findLast(isEntryLine), text.trim()))
@@ -2103,7 +2106,7 @@ function* processRecordBatchSteps(
 				}
 				if (preventContinuation || parsedHook?.kind === "blocked")
 				{
-					const blocked = promptBlockedLine(text, lineIndex);
+					const blocked = promptBlockedLine(text, parsedHook, lineIndex);
 					if (uuid !== undefined) blocked.uuid = uuid;
 					if (record.timestamp !== undefined) blocked.timestamp = record.timestamp;
 					sessionLines.push(blocked);

@@ -4704,6 +4704,21 @@ describe("system record lines", () =>
 				uuid: "blk-1",
 				timestamp: "2026-11-03T10:00:00.000Z",
 			},
+			{
+				type: "system",
+				subtype: "informational",
+				preventContinuation: true,
+				content: "Label:\nno\n\nQuoted: hi",
+				promptHookNotice:
+				{
+					kind: "blocked",
+					event: "UserPromptSubmit",
+					reasonAt: 7,
+					reasonEnd: 9,
+					promptAt: 19,
+					contentLength: 21,
+				},
+			},
 		];
 		expect(processTranscript(records).lines).toStrictEqual([
 			{
@@ -4713,6 +4728,12 @@ describe("system record lines", () =>
 				uuid: "blk-1",
 				timestamp: "2026-11-03T10:00:00.000Z",
 				lineIndex: 0,
+			},
+			{
+				type: "prompt-blocked",
+				reason: "no",
+				originalPrompt: "hi",
+				lineIndex: 1,
 			},
 		]);
 	});

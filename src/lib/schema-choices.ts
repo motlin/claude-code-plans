@@ -731,7 +731,7 @@ const contextUsageOverLimitKindChoices =
 	compaction_window: true,
 } satisfies Record<z.infer<typeof ContextUsageOverLimitKindSchema>, true>;
 
-/** Not consumed — upstream web ignores `promptSubmitEnding`; the transcript reads the record's content instead. */
+/** Not consumed — `promptSubmitEnding` is only validated; the transcript reads the record's content instead. */
 const promptSubmitEndingKindChoices =
 {
 	stopped_by_hook: true,
