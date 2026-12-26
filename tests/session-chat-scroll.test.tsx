@@ -793,6 +793,157 @@ describe("SessionChat initial scrolling", () =>
 		);
 	});
 
+	it("keeps following when Tab brings focus into the transcript, moving it to the last visible article, and stops for other focus off screen (upstream M6)", () =>
+	{
+		/** Focuses a button at the top, which the browser scrolls to before it reports the focus. */
+		const focusEarlyButton = (key: string, before: (button: HTMLElement) => void) =>
+		{
+			const view = render(
+				<div
+					data-testid="example-scroller"
+					style={
+					{
+						overflowY: "auto",
+					}}
+				>
+					<SessionChat
+						sessionId={`session-focus-${key}`}
+						initialScrollKey={`history-entry-focus-${key}`}
+						lines={messages(4)}
+						toolResultMap={new Map()}
+					/>
+					<div data-session-footer="">
+						<input data-testid="example-composer" />
+					</div>
+				</div>,
+			);
+			const scroller = view.getByTestId("example-scroller");
+			const end = 1_500;
+			const scrollerTo = vi.fn<(options: ScrollToOptions) => void>(() =>
+			{
+				scroller.scrollTop = end;
+			});
+			Object.defineProperties(
+				scroller,
+				{
+					scrollHeight:
+					{
+						configurable: true,
+						value: 2_000,
+					},
+					clientHeight:
+					{
+						configurable: true,
+						value: 500,
+					},
+					scrollTo:
+					{
+						configurable: true,
+						value: scrollerTo,
+					},
+				},
+			);
+			act(flushAnimationFrames);
+			fireEvent.scroll(scroller);
+
+			const place = (element: Element, top: number, height: number) =>
+			{
+				vi.spyOn(element, "getBoundingClientRect").mockImplementation(
+					() => new DOMRect(0, top - scroller.scrollTop, 100, height),
+				);
+			};
+			const articles = [...scroller.querySelectorAll("[role=article]")];
+			for (const [index, article] of articles.entries()) place(article, index * 1_000, 1_000);
+			vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 500));
+			const button = document.createElement("button");
+			articles[0]!.append(button);
+			place(button, 10, 20);
+			view.getByTestId("example-composer").focus();
+			scrollerTo.mockClear();
+
+			act(() =>
+			{
+				before(button);
+				scroller.scrollTop = 0;
+				button.focus();
+			});
+			const scrolledOnFocus = scrollerTo.mock.calls.length;
+			const focused = document.activeElement === button ? "button" : articles.indexOf(document.activeElement!);
+			// Rows the jump mounts can still settle a few pixels up, which is no Shift+Tab scroll.
+			if (scrolledOnFocus > 0) scroller.scrollTop = end - 10;
+			act(() =>
+			{
+				observerFor(scroller.firstElementChild!).resize();
+			});
+			fireEvent.scroll(scroller);
+			scrollerTo.mockClear();
+			act(flushAnimationFrames);
+			const result =
+			{
+				articles: articles.length,
+				focused,
+				scrolledOnFocus,
+				followsAppend: scrollerTo.mock.calls.length,
+			};
+			view.unmount();
+			return result;
+		};
+		const pressTab = (shiftKey: boolean) => () =>
+		{
+			fireEvent.keyDown(
+				document.activeElement!,
+				{
+					key: "Tab",
+					shiftKey,
+				},
+			);
+		};
+
+		expect(
+			{
+				withoutTab: focusEarlyButton("plain", () => undefined),
+				afterPress: focusEarlyButton("press", (button) =>
+				{
+					button.dataset["transcriptKeepsPin"] = "";
+					fireEvent.pointerDown(button);
+				}),
+				tab: focusEarlyButton("tab", pressTab(false)),
+				shiftTab: focusEarlyButton("shift-tab", pressTab(true)),
+			},
+		).toStrictEqual(
+			{
+				withoutTab:
+				{
+					articles: 2,
+					focused: "button",
+					scrolledOnFocus: 0,
+					followsAppend: 0,
+				},
+				afterPress:
+				{
+					articles: 2,
+					focused: "button",
+					scrolledOnFocus: 0,
+					followsAppend: 1,
+				},
+				tab:
+				{
+					articles: 2,
+					focused: 1,
+					scrolledOnFocus: 1,
+					followsAppend: 1,
+				},
+				shiftTab:
+				{
+					articles: 2,
+					focused: 1,
+					scrolledOnFocus: 1,
+					followsAppend: 1,
+				},
+			},
+		);
+	});
+
 	it("keeps a secondary transcript following on plain-text presses and releases on a control (upstream jwe)", () =>
 	{
 		const followsAfter = (key: string, html: string, selector: string) =>

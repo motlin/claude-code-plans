@@ -49,6 +49,9 @@ const ARTICLE_SELECTOR = '[role="article"]';
 
 const FOCUS_GUARD_SELECTOR = "[data-base-ui-focus-guard]";
 
+/** Local's composer dock sits inside the transcript's scroller; upstream's sits outside it. */
+const DOCK_SELECTOR = "[data-session-footer]";
+
 /** Upstream `FSe`. */
 const FOCUSABLE_SELECTOR =
 	'a[href], button, input, select, textarea, summary, iframe, object, embed, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
@@ -476,8 +479,8 @@ export function focusEntersPinnedTranscript(
 		setPinned,
 	}:
 	{
-		scroller: HTMLElement;
-		/** `performance.now()` at the last press in the scroller. */
+		scroller: Element;
+		/** `performance.now()` at the last press in the transcript. */
 		pointerDownAt: number;
 		tabPresses: Pick<TabFocusWatch, "isTabFocus"> | null;
 		isPinned: () => boolean;
@@ -488,8 +491,9 @@ export function focusEntersPinnedTranscript(
 {
 	const {target, relatedTarget: from} = event;
 	if (!isPinned() || !isFocusable(target) || !(from instanceof Element)) return false;
-	if (target === scroller || !scroller.contains(target)) return false;
-	if (from !== scroller && scroller.contains(from)) return false;
+	const inTranscript = (element: Element) =>
+		element !== scroller && scroller.contains(element) && !within(element, DOCK_SELECTOR);
+	if (!inTranscript(target) || inTranscript(from)) return false;
 	const byTab = tabPresses === null || tabPresses.isTabFocus(target);
 	if (!byTab && target.matches(FOCUS_GUARD_SELECTOR)) return false;
 	if (performance.now() - pointerDownAt < PRESS_FOCUS_MS) return false;
@@ -521,7 +525,8 @@ export function focusEntersPinnedTranscript(
 		return false;
 	}
 
-	const canHoldFocus = (element: FocusableElement) => acceptsFocus(element) && insideTailView(element);
+	const canHoldFocus = (element: FocusableElement) =>
+		inTranscript(element) && acceptsFocus(element) && insideTailView(element);
 	const holder = canHoldFocus(target)
 		? target
 		: (articles.findLast(overlapsTailView) ??

@@ -268,12 +268,14 @@ import {registerScrollSetter} from "../lib/scroll-setter";
 import
 {
 	armStillClickRepin,
+	focusEntersPinnedTranscript,
 	keyReleasesPin,
 	keyScrollsUp,
 	pressReleasesPin,
 	secondaryPressKeepsFollow,
 	FOCUS_FOLLOWS_END_ATTR,
 	followRunningRowPresses,
+	watchTabFocus,
 } from "../lib/transcript-follow-pin";
 import {JUMP_NEAR_END_ATTR, TRANSCRIPT_FOLLOWING_ATTR} from "../lib/transcript-end-observer";
 import
@@ -1410,8 +1412,10 @@ export const SessionChat = React.memo(function SessionChat({
 		let abortRepin: (() => void) | undefined;
 		const feedTarget = (target: EventTarget | null) =>
 			target instanceof Element && target.closest(TRANSCRIPT_FEED_SELECTOR) !== null;
+		let pointerDownAt = Number.NEGATIVE_INFINITY;
 		const onFeedPointerDown = (event: Event) =>
 		{
+			pointerDownAt = performance.now();
 			if (!(event instanceof MouseEvent) || !feedTarget(event.target)) return;
 			if (followPress === "secondary")
 			{
@@ -1434,6 +1438,30 @@ export const SessionChat = React.memo(function SessionChat({
 		{
 			if (event instanceof KeyboardEvent && feedTarget(event.target) && keyReleasesPin(event)) holdLayoutFollow();
 		};
+		const tabPresses = watchTabFocus(container.ownerDocument);
+		const onFocusIn = (event: FocusEvent) =>
+		{
+			focusEntersPinnedTranscript(
+				event,
+				{
+					scroller,
+					pointerDownAt,
+					tabPresses,
+					isPinned: () => followsEnd,
+					scrollToTail: () =>
+					{
+						// This undoes the scroll that Shift+Tab caused, so a later one is not the key's.
+						lastShiftTabAt = Number.NEGATIVE_INFINITY;
+						scrollToEnd();
+					},
+					setPinned: (pinned) =>
+					{
+						if (!pinned) cancelLayoutFollow();
+					},
+				},
+			);
+		};
+		container.addEventListener("focusin", onFocusIn, true);
 		container.addEventListener("pointerdown", onFeedPointerDown, true);
 		container.addEventListener("keydown", onFeedKeyDown, true);
 		const resizeObserver = new ResizeObserver(queueLayoutFollow);
@@ -1488,6 +1516,8 @@ export const SessionChat = React.memo(function SessionChat({
 			followPinRef.current = undefined;
 			container.removeAttribute(JUMP_NEAR_END_ATTR);
 			abortRepin?.();
+			tabPresses.stop();
+			container.removeEventListener("focusin", onFocusIn, true);
 			container.removeEventListener("pointerdown", onFeedPointerDown, true);
 			container.removeEventListener("keydown", onFeedKeyDown, true);
 			resizeObserver.disconnect();

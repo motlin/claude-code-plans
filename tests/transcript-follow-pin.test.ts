@@ -725,6 +725,22 @@ describe("focusEntersPinnedTranscript (upstream M6)", () =>
 						from: "late",
 					},
 				),
+				fromDock: focus(
+					"early",
+					{
+						html:
+							ARTICLES +
+							'<div data-session-footer><button id="send" data-top="880" data-height="20">x</button></div>',
+						from: "send",
+					},
+				),
+				tabNothingVisibleButDock: focus(
+					"early",
+					{
+						html: '<button id="early" data-top="10" data-height="20">x</button><div data-session-footer><button id="send" data-top="880" data-height="20">x</button></div>',
+						from: "send",
+					},
+				),
 				fromScroller: focus(
 					"first",
 					{
@@ -790,6 +806,13 @@ describe("focusEntersPinnedTranscript (upstream M6)", () =>
 				pressed400msAgo: untouched("first"),
 				pressed500msAgo: released("first"),
 				fromInside: untouched("first"),
+				fromDock:
+				{
+					returned: true,
+					calls: ["scrollToTail"],
+					focused: "last",
+				},
+				tabNothingVisibleButDock: released("early"),
 				fromScroller: released("first"),
 				fromNowhere: untouched("first"),
 				notPinned: untouched("first"),
