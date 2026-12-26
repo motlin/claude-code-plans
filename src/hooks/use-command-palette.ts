@@ -41,7 +41,7 @@ export function useCommandPalette()
 	const rememberedMode = usePaletteMode();
 	// A searching source forces Search for this open only, without touching the remembered tab.
 	const [forcedSearch, setForcedSearch] = useState(false);
-	// An unremembered switch (Backspace on an empty Compose) holds until the palette closes.
+	// An unremembered switch (Backspace on an empty Compose, or any in a searching open) holds until the palette closes.
 	const [openOverride, setOpenOverride] = useState<PaletteMode | null>(null);
 	// Upstream `[phone]=useState(Wg)`: a phone opens Search and Compose stays unavailable until the next open.
 	const [phoneLatched, setPhoneLatched] = useState(false);
@@ -50,9 +50,12 @@ export function useCommandPalette()
 	const sendHeldRef = useRef(false);
 	const openRef = useRef(open);
 	openRef.current = open;
+	// Upstream `[Le]=useState(() => defaultEntry && !searchEntry && !Kw())`: only a ⌘K open remembers its switches.
+	const remembersRef = useRef(true);
 
 	const openPalette = useCallback((next: PaletteEntrypoint, options?: PaletteOpenOptions) =>
 	{
+		if (!openRef.current) remembersRef.current = next === "default" && options?.source === undefined;
 		setEntrypoint(next);
 		setForcedSearch(options?.source !== undefined);
 		setOpenOverride(null);
@@ -67,7 +70,11 @@ export function useCommandPalette()
 		setEntrypoint("default");
 		setForcedSearch(false);
 		setOpenOverride(null);
-		if (!openRef.current) setPhoneLatched(isPhoneViewport());
+		if (!openRef.current)
+		{
+			remembersRef.current = true;
+			setPhoneLatched(isPhoneViewport());
+		}
 		setOpen((prev) => !prev);
 	}, []);
 
@@ -112,7 +119,7 @@ export function useCommandPalette()
 	{
 		setEntrypoint("default");
 		setForcedSearch(false);
-		if (options?.remember === false)
+		if (options?.remember === false || !remembersRef.current)
 		{
 			setOpenOverride(mode);
 			return;

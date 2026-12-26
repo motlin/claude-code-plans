@@ -3175,18 +3175,86 @@ describe("CommandPalette shell", () =>
 				name: "Search",
 			},
 		);
+		const afterSearch = localStorage.getItem("cmdk-mode");
+
+		// The ⌘K open still remembers, so switches after the inner ⇧⌘K are stored.
+		fireEvent.keyDown(
+			within(dialog).getByRole("combobox"),
+			{
+				key: "Tab",
+				code: "Tab",
+			},
+		);
+		await within(dialog).findByRole(
+			"combobox",
+			{
+				name: "Write a message…",
+			},
+		);
+		const afterSearchTab = localStorage.getItem("cmdk-mode");
+		fireEvent.keyDown(
+			within(dialog).getByRole("combobox"),
+			{
+				key: "Tab",
+				code: "Tab",
+			},
+		);
+		await within(dialog).findByRole(
+			"combobox",
+			{
+				name: "Search",
+			},
+		);
 
 		expect(
 			{
 				afterTab,
-				afterSearch: localStorage.getItem("cmdk-mode"),
+				afterSearch,
+				afterSearchTab,
+				afterSecondSearchTab: localStorage.getItem("cmdk-mode"),
 			},
 		).toStrictEqual(
 			{
 				afterTab: "compose",
 				afterSearch: "compose",
+				afterSearchTab: "compose",
+				afterSecondSearchTab: "search",
 			},
 		);
+	});
+
+	it("does not remember a tab switch when ⇧⌘K opened the palette from closed", async () =>
+	{
+		const outside = await renderPalette();
+		pressK(
+			outside,
+			{
+				metaKey: true,
+				shiftKey: true,
+				key: "K",
+			},
+		);
+		const dialog = await screen.findByRole(
+			"dialog",
+			{
+				name: "Search",
+			},
+		);
+		fireEvent.keyDown(
+			within(dialog).getByRole("combobox"),
+			{
+				key: "Tab",
+				code: "Tab",
+			},
+		);
+		await within(dialog).findByRole(
+			"combobox",
+			{
+				name: "Write a message…",
+			},
+		);
+
+		expect(localStorage.getItem("cmdk-mode")).toBeNull();
 	});
 
 	it("opens in the stored Compose tab on a fresh load", async () =>

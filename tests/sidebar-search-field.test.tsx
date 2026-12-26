@@ -384,6 +384,35 @@ describe("sidebar Search row", () =>
 				stored: "compose",
 			},
 		);
+
+		// Upstream never remembers a switch made in a palette the sidebar field opened.
+		fireEvent.keyDown(
+			within(dialog).getByRole("combobox"),
+			{
+				key: "Tab",
+				code: "Tab",
+			},
+		);
+		await within(dialog).findByRole(
+			"combobox",
+			{
+				name: "Write a message…",
+			},
+		);
+		fireEvent.keyDown(
+			within(dialog).getByRole("combobox"),
+			{
+				key: "Tab",
+				code: "Tab",
+			},
+		);
+		await within(dialog).findByRole(
+			"combobox",
+			{
+				name: "Search",
+			},
+		);
+		expect(localStorage.getItem("cmdk-mode")).toBe("compose");
 	});
 });
 
