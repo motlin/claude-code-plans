@@ -1,8 +1,8 @@
 import {type AutoDefaultOffer, AutoDefaultOfferBodySchema, type AutoDefaultOfferBody} from "./api/auto-default-offer";
 import {defaultCliConfigDir, readCliConfig, setCliConfigFlag} from "./cli-global-config";
 import {isRecord} from "./narrow";
-import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {rejectCrossSite} from "./same-origin-guard";
+import {readSettingsByKeyWith} from "./settings-by-key";
 import
 {
 	editSettingsText,
@@ -43,20 +43,6 @@ const OFF: AutoDefaultOffer =
 	nudgeMode: null,
 };
 
-async function readPolicyDefaultMode(dependencies: AutoDefaultOfferDependencies): Promise<string | undefined>
-{
-	try
-	{
-		const parsed = ClaudeSettingsSchema.safeParse(await dependencies.readManagedSettings());
-		return parsed.success ? parsed.data.permissions?.defaultMode : undefined;
-	}
-	catch
-	{
-		// No managed settings: no policy.
-		return undefined;
-	}
-}
-
 /** The user's `permissions.defaultMode`, `undefined` when unset, or null when settings.json can't be read. */
 async function readUserDefaultMode(claudeDir: string): Promise<string | undefined | null>
 {
@@ -75,12 +61,14 @@ function maplePierOn(config: Record<string, unknown>): boolean
 /** Fails closed: a file that can't be read never nags. */
 async function readAutoDefaultOffer(dependencies: AutoDefaultOfferDependencies): Promise<AutoDefaultOffer>
 {
-	const [config, userMode, policyMode] = await Promise.all([
+	const [config, userMode, policy] = await Promise.all([
 		readCliConfig(dependencies.configDir),
 		readUserDefaultMode(dependencies.claudeDir),
-		readPolicyDefaultMode(dependencies),
+		readSettingsByKeyWith(dependencies.readManagedSettings),
 	]);
 	if (config === null || userMode === null || config["hasCompletedOnboarding"] !== true) return OFF;
+	const policyMode = policy.permissions.defaultMode;
+	// An unusable policy mode (null) is still a policy.
 	if (policyMode !== undefined && policyMode !== "") return OFF;
 	const userModeSet = userMode !== undefined && userMode !== "";
 	return {

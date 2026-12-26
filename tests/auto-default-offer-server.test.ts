@@ -226,6 +226,43 @@ describe("GET /api/auto-default-offer", () =>
 		const policy = await getState();
 		writeSettings({});
 		const policyNoUser = await getState();
+		const policyOf = async (managed: unknown) =>
+		{
+			dependencies =
+			{
+				...dependencies,
+				readManagedSettings: async () => Promise.resolve(managed),
+			};
+			return getState();
+		};
+		const policyBesideOddValues = await policyOf(
+			{
+				model: 5,
+				permissions:
+				{
+					allow: "example",
+					defaultMode: "default",
+				},
+			},
+		);
+		const unusablePolicy = await policyOf(
+			{
+				permissions:
+				{
+					defaultMode: 5,
+				},
+			},
+		);
+		const unusablePermissions = await policyOf(
+			{
+				permissions: "example",
+			},
+		);
+		const noPolicyBesideOddValues = await policyOf(
+			{
+				model: 5,
+			},
+		);
 		dependencies =
 		{
 			...dependencies,
@@ -248,6 +285,10 @@ describe("GET /api/auto-default-offer", () =>
 			{
 				policy,
 				policyNoUser,
+				policyBesideOddValues,
+				unusablePolicy,
+				unusablePermissions,
+				noPolicyBesideOddValues,
 				notOnboarded,
 				badConfig,
 				badSettings,
@@ -257,6 +298,14 @@ describe("GET /api/auto-default-offer", () =>
 			{
 				policy: OFF,
 				policyNoUser: OFF,
+				policyBesideOddValues: OFF,
+				unusablePolicy: OFF,
+				unusablePermissions: OFF,
+				noPolicyBesideOddValues:
+				{
+					noticeEligible: true,
+					nudgeMode: null,
+				},
 				notOnboarded: OFF,
 				badConfig: OFF,
 				badSettings: OFF,

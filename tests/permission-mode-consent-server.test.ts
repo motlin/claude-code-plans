@@ -107,17 +107,26 @@ describe("GET /api/permission-mode-consent", () =>
 		);
 		const autoDefault = await getState();
 		writeSettings({});
-		dependencies =
+		const policyOf = async (managed: unknown) =>
 		{
-			...dependencies,
-			readManagedSettings: async () =>
-				Promise.resolve(
-					{
-						skipAutoPermissionPrompt: true,
-					},
-				),
+			dependencies =
+			{
+				...dependencies,
+				readManagedSettings: async () => Promise.resolve(managed),
+			};
+			return getState();
 		};
-		const policy = await getState();
+		const policy = await policyOf(
+			{
+				skipAutoPermissionPrompt: true,
+				model: 5,
+			},
+		);
+		const unusablePolicy = await policyOf(
+			{
+				skipAutoPermissionPrompt: "example",
+			},
+		);
 
 		expect(
 			{
@@ -126,6 +135,7 @@ describe("GET /api/permission-mode-consent", () =>
 				acceptEdits,
 				autoDefault,
 				policy,
+				unusablePolicy,
 			},
 		).toStrictEqual(
 			{
@@ -156,6 +166,12 @@ describe("GET /api/permission-mode-consent", () =>
 				policy:
 				{
 					autoModeIsDefault: true,
+					autoConsented: true,
+					acks: [],
+				},
+				unusablePolicy:
+				{
+					autoModeIsDefault: false,
 					autoConsented: true,
 					acks: [],
 				},

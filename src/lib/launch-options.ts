@@ -289,13 +289,11 @@ export type BypassUnavailable = "settings" | "organization";
 
 interface BypassSettings
 {
-	permissions?:
-		|
-		  {
-				defaultMode?: string | undefined;
-				disableBypassPermissionsMode?: string | undefined;
-		  }
-		| undefined;
+	permissions:
+	{
+		defaultMode?: string | null | undefined;
+		disableBypassPermissionsMode?: string | undefined;
+	};
 	skipDangerousModePermissionPrompt?: boolean | undefined;
 }
 
@@ -303,17 +301,14 @@ interface BypassSettings
  * Null when a launch may use Bypass permissions. It launches without the CLI's own warning prompt only when the user's
  * settings already opt into it, and `disableBypassPermissionsMode` in either settings file beats that.
  */
-export function bypassUnavailable(
-	user: BypassSettings | null,
-	managed: BypassSettings | null,
-): BypassUnavailable | null
+export function bypassUnavailable(user: BypassSettings, managed: BypassSettings): BypassUnavailable | null
 {
-	if ([user, managed].some((settings) => settings?.permissions?.disableBypassPermissionsMode === "disable"))
+	if ([user, managed].some((settings) => settings.permissions.disableBypassPermissionsMode === "disable"))
 	{
 		return "organization";
 	}
 	const turnedOn =
-		user?.permissions?.defaultMode === "bypassPermissions" || user?.skipDangerousModePermissionPrompt === true;
+		user.permissions.defaultMode === "bypassPermissions" || user.skipDangerousModePermissionPrompt === true;
 	return turnedOn ? null : "settings";
 }
 

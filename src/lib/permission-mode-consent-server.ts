@@ -9,8 +9,8 @@ import {defaultCliConfigDir, readCliConfigFlag, setCliConfigFlag} from "./cli-gl
 import type * as schema from "./db/schema";
 import {addPermissionModeAck, getPermissionModeAcks} from "./db/permission-mode-acks";
 import {recordAck} from "./permission-mode-consent";
-import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {rejectCrossSite} from "./same-origin-guard";
+import {readSettingsByKeyWith} from "./settings-by-key";
 import
 {
 	editSettingsText,
@@ -45,20 +45,6 @@ const NO_STORE =
 };
 const AUTO_CONSENT_KEY = "hasSeenAutoModeEntryWarning";
 
-async function readManaged(dependencies: Pick<ConsentStoreDependencies, "readManagedSettings">)
-{
-	try
-	{
-		const parsed = ClaudeSettingsSchema.safeParse(await dependencies.readManagedSettings());
-		return parsed.success ? parsed.data : null;
-	}
-	catch
-	{
-		// No managed settings: no policy.
-		return null;
-	}
-}
-
 /** Upstream's `autoIsDefault`, mapped to the CLI's own opt-in: user `defaultMode` "auto", or the entry prompt skipped. */
 export async function readAutoModeIsDefault(
 	dependencies: Pick<ConsentStoreDependencies, "claudeDir" | "readManagedSettings">,
@@ -66,11 +52,11 @@ export async function readAutoModeIsDefault(
 {
 	const loaded = await loadSettings(settingsPathIn(dependencies.claudeDir)).catch(() => null);
 	const user = loaded?.kind === "loaded" ? loaded.settings : null;
-	const policy = await readManaged(dependencies);
+	const policy = await readSettingsByKeyWith(dependencies.readManagedSettings);
 	return (
 		user?.permissions?.defaultMode === "auto" ||
 		user?.skipAutoPermissionPrompt === true ||
-		policy?.skipAutoPermissionPrompt === true
+		policy.skipAutoPermissionPrompt === true
 	);
 }
 

@@ -5,8 +5,8 @@ import type {CliFallbackMode, ComposerDefaults, ComposerServerState} from "./com
 import type {AvailableModels} from "./model-restrictions";
 import {bypassUnavailable} from "./launch-options";
 import {isRecord} from "./narrow";
-import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {envTruthy, type FastModeBlocked, fastModeBlockedReason, sessionFastMode} from "./session-fast-mode";
+import {parseSettingsByKey, readSettingsByKeyWith, type SettingsByKey} from "./settings-by-key";
 
 // The server side of the composer chin, reading settings.json and the statusline snapshot. Kept apart from
 // `composer-state.ts` so the client, which only resolves the chin, doesn't download the settings schema.
@@ -36,16 +36,14 @@ export interface ComposerStateDependencies extends FastModeBlockDependencies
 /** The user settings file every composer read uses, tildified as upstream shows it. */
 const USER_SETTINGS_PATH = "~/.claude/settings.json";
 
-type ClaudeSettings = NonNullable<Awaited<ReturnType<typeof readSettingsData>>>;
-
 /** `fastModeBlockedReason` over settings.json `env` merged over the server env, and the managed policy. */
 function fastModeBlocked(
-	settingsEnv: Readonly<Record<string, string>> | undefined,
-	managed: ClaudeSettings | null,
+	settingsEnv: Readonly<Record<string, string>>,
+	managed: SettingsByKey,
 	dependencies: FastModeBlockDependencies,
 ): FastModeBlocked | null
 {
-	const policyFastMode = managed?.fastMode;
+	const policyFastMode = managed.fastMode;
 	return fastModeBlockedReason(
 		{
 			env:
@@ -66,25 +64,13 @@ function fastModeBlocked(
 	);
 }
 
-async function readSettingsData(readSettings: () => Promise<unknown>)
-{
-	try
-	{
-		const parsed = ClaudeSettingsSchema.safeParse(await readSettings());
-		return parsed.success ? parsed.data : null;
-	}
-	catch
-	{
-		// Missing or unreadable settings.json leaves the defaults unset.
-		return null;
-	}
-}
-
-/** Managed settings, or null when there are none. */
-async function readManagedSettingsData(dependencies: FastModeBlockDependencies): Promise<ClaudeSettings | null>
+/** Managed settings; without a managed file, nothing is set. */
+async function readManagedSettingsData(dependencies: FastModeBlockDependencies): Promise<SettingsByKey>
 {
 	const {readManagedSettings} = dependencies;
-	return readManagedSettings === undefined ? null : readSettingsData(readManagedSettings);
+	return readManagedSettings === undefined
+		? parseSettingsByKey(undefined)
+		: readSettingsByKeyWith(readManagedSettings);
 }
 
 /**
@@ -92,8 +78,8 @@ async function readManagedSettingsData(dependencies: FastModeBlockDependencies):
  * source and path for upstream's "Not in availableModels set by …" tooltip.
  */
 function modelSettings(
-	user: ClaudeSettings | null,
-	managed: ClaudeSettings | null,
+	user: SettingsByKey,
+	managed: SettingsByKey,
 	dependencies: FastModeBlockDependencies,
 ):
 {
@@ -102,9 +88,9 @@ function modelSettings(
 	availableModels: AvailableModels | null;
 }
 {
-	const managedModel = managed?.model;
+	const managedModel = managed.model;
 	let availableModels: AvailableModels | null = null;
-	if (managed?.availableModels !== undefined)
+	if (managed.availableModels !== undefined)
 	{
 		availableModels =
 		{
@@ -113,7 +99,7 @@ function modelSettings(
 			path: dependencies.managedSettingsPath ?? managedSettingsPath(process.platform),
 		};
 	}
-	else if (user?.availableModels !== undefined)
+	else if (user.availableModels !== undefined)
 	{
 		availableModels =
 		{
@@ -123,7 +109,7 @@ function modelSettings(
 		};
 	}
 	return {
-		model: managedModel ?? user?.model ?? null,
+		model: managedModel ?? user.model ?? null,
 		modelManaged: managedModel !== undefined,
 		availableModels,
 	};
@@ -131,18 +117,18 @@ function modelSettings(
 
 /** `permissions.defaultMode` as the CLI resolves it: managed settings beat the user's. */
 function settingsDefaultMode(
-	user: ClaudeSettings | null,
-	managed: ClaudeSettings | null,
+	user: SettingsByKey,
+	managed: SettingsByKey,
 ):
 {
 	mode: string | null;
 	managed: boolean;
 }
 {
-	const managedMode = managed?.permissions?.defaultMode;
+	const managedMode = managed.permissions.defaultMode;
 	return {
-		mode: managedMode ?? user?.permissions?.defaultMode ?? null,
-		managed: managedMode !== undefined,
+		mode: managedMode ?? user.permissions.defaultMode ?? null,
+		managed: typeof managedMode === "string",
 	};
 }
 
@@ -166,7 +152,7 @@ async function readSettingsDefaults(
 >
 {
 	const [settings, managed] = await Promise.all([
-		readSettingsData(async () => dependencies.readSettings()),
+		readSettingsByKeyWith(async () => dependencies.readSettings()),
 		readManagedSettingsData(dependencies),
 	]);
 	const {model, modelManaged, availableModels} = modelSettings(settings, managed, dependencies);
@@ -176,7 +162,7 @@ async function readSettingsDefaults(
 		settingsModelManaged: modelManaged,
 		settingsAvailableModels: availableModels,
 	};
-	const blocked = fastModeBlocked(settings?.env, managed, dependencies);
+	const blocked = fastModeBlocked(settings.env, managed, dependencies);
 	const defaultMode = settingsDefaultMode(settings, managed);
 	const unavailable = bypassUnavailable(settings, managed);
 	const bypass =
@@ -184,19 +170,6 @@ async function readSettingsDefaults(
 		settingsBypassPermissionsAllowed: unavailable === null,
 		settingsBypassUnavailable: unavailable,
 	};
-	if (settings === null)
-	{
-		return {
-			settingsDefaultMode: defaultMode.mode,
-			settingsDefaultModeManaged: defaultMode.managed,
-			...models,
-			settingsEffortLevel: null,
-			...bypass,
-			settingsFastMode: false,
-			settingsAdvisorModel: null,
-			fastModeBlocked: blocked,
-		};
-	}
 	return {
 		settingsDefaultMode: defaultMode.mode,
 		settingsDefaultModeManaged: defaultMode.managed,
@@ -258,14 +231,12 @@ export async function getComposerState(
 export type ReadProjectSettings = (file: "settings.local.json" | "settings.json") => Promise<unknown>;
 
 /** The project folder's two settings layers, local first; empty when no folder was asked about. */
-async function readProjectLayers(
-	readProjectSettings: ReadProjectSettings | undefined,
-): Promise<(ClaudeSettings | null)[]>
+async function readProjectLayers(readProjectSettings: ReadProjectSettings | undefined): Promise<SettingsByKey[]>
 {
 	if (readProjectSettings === undefined) return [];
 	return Promise.all([
-		readSettingsData(async () => readProjectSettings("settings.local.json")),
-		readSettingsData(async () => readProjectSettings("settings.json")),
+		readSettingsByKeyWith(async () => readProjectSettings("settings.local.json")),
+		readSettingsByKeyWith(async () => readProjectSettings("settings.json")),
 	]);
 }
 
@@ -273,15 +244,15 @@ async function readProjectLayers(
  * The folder's `permissions.defaultMode` as the CLI merges it: `settings.local.json` beats `settings.json`. Upstream
  * (ca8b34310 `xo`) ranks this repo default below the folder's remembered mode.
  */
-function repoDefaultModeOf([local, shared]: readonly (ClaudeSettings | null | undefined)[]): string | null
+function repoDefaultModeOf([local, shared]: readonly (SettingsByKey | undefined)[]): string | null
 {
-	return local?.permissions?.defaultMode ?? shared?.permissions?.defaultMode ?? null;
+	return local?.permissions.defaultMode ?? shared?.permissions.defaultMode ?? null;
 }
 
 /** CLI 2.1.327 `Y`: a settings layer turns Auto off with `"disable"`, under `permissions` or at the top level. */
-function disablesAutoMode(settings: ClaudeSettings | null): boolean
+function disablesAutoMode(settings: SettingsByKey): boolean
 {
-	return settings?.permissions?.disableAutoMode === "disable" || settings?.disableAutoMode === "disable";
+	return settings.permissions.disableAutoMode === "disable" || settings.disableAutoMode === "disable";
 }
 
 /** CLI 2.1.327 `NQr`'s `tengu_harbor_willow` rollout gate, from the cached feature values with the CLI's default of true. */
@@ -298,7 +269,7 @@ function harborWillowOn(config: Record<string, unknown> | null): boolean
  * can't be seen from here, so they're taken as off.
  */
 function cliFallbackMode(
-	layers: readonly (ClaudeSettings | null)[],
+	layers: readonly SettingsByKey[],
 	config: Record<string, unknown> | null,
 	env: Readonly<Record<string, string | undefined>>,
 ): CliFallbackMode
@@ -314,7 +285,7 @@ export async function getComposerDefaults(
 ): Promise<ComposerDefaults>
 {
 	const [settings, managed, projectLayers, config] = await Promise.all([
-		readSettingsData(readSettings),
+		readSettingsByKeyWith(readSettings),
 		readManagedSettingsData(blockDependencies),
 		readProjectLayers(readProjectSettings),
 		blockDependencies.readCliConfig?.() ?? Promise.resolve(null),
@@ -322,7 +293,7 @@ export async function getComposerDefaults(
 	const repoDefaultMode = repoDefaultModeOf(projectLayers);
 	const fallback = cliFallbackMode([settings, managed, ...projectLayers], config, blockDependencies.env ?? {});
 	const models = modelSettings(settings, managed, blockDependencies);
-	const blocked = fastModeBlocked(settings?.env, managed, blockDependencies);
+	const blocked = fastModeBlocked(settings.env, managed, blockDependencies);
 	const defaultMode = settingsDefaultMode(settings, managed);
 	const unavailable = bypassUnavailable(settings, managed);
 	const bypass =
@@ -330,20 +301,6 @@ export async function getComposerDefaults(
 		bypassPermissionsAllowed: unavailable === null,
 		bypassUnavailable: unavailable,
 	};
-	if (settings === null)
-	{
-		return {
-			...models,
-			effortLevel: null,
-			defaultMode: defaultMode.mode,
-			defaultModeManaged: defaultMode.managed,
-			repoDefaultMode,
-			...bypass,
-			fastMode: false,
-			fastModeBlocked: blocked,
-			cliFallbackMode: fallback,
-		};
-	}
 	return {
 		...models,
 		effortLevel: settings.effortLevel ?? null,

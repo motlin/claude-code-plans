@@ -141,14 +141,19 @@ describe("readSessionStatusInfo", () =>
 			{
 				permissions:
 				{
-					additionalDirectories: ["/shared/a", "/shared/b"],
+					additionalDirectories: ["/shared/a", 5, "/shared/b"],
 				},
+				model: 5,
 			},
 		);
 		writeJson(
 			join(project, ".claude", "settings.json"),
 			{
 				additionalDirectories: ["/shared/b", "/project/c"],
+				permissions:
+				{
+					additionalDirectories: "example",
+				},
 			},
 		);
 		writeJson(

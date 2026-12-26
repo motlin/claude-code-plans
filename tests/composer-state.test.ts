@@ -1421,8 +1421,10 @@ describe("getComposerState", () =>
 					model: "fable",
 					effortLevel: "xhigh",
 					advisorModel: "opus",
+					cleanupPeriodDays: "example",
 					permissions:
 					{
+						allow: "example",
 						defaultMode: "auto",
 					},
 				},
@@ -1553,6 +1555,17 @@ describe("getComposerState", () =>
 						availableModels: ["sonnet"],
 					},
 				),
+				managedOddValues: await read(
+					{
+						model: "opus",
+						availableModels: ["opus"],
+					},
+					{
+						model: 5,
+						availableModels: ["sonnet", 5],
+						hooks: "example",
+					},
+				),
 				absent: await read({}),
 				notArray: await read(
 					{
@@ -1578,6 +1591,17 @@ describe("getComposerState", () =>
 				{
 					model: "sonnet",
 					managed: true,
+					availableModels:
+					{
+						value: ["sonnet"],
+						source: "managed",
+						path: "/Library/Application Support/ClaudeCode/managed-settings.json",
+					},
+				},
+				managedOddValues:
+				{
+					model: "opus",
+					managed: false,
 					availableModels:
 					{
 						value: ["sonnet"],
@@ -1652,6 +1676,15 @@ describe("getComposerState", () =>
 						model: "sonnet",
 					},
 				),
+				managedUnusableMode: await read(
+					userAuto,
+					{
+						permissions:
+						{
+							defaultMode: 5,
+						},
+					},
+				),
 				noUserFile: await read(
 					undefined,
 					{
@@ -1671,6 +1704,11 @@ describe("getComposerState", () =>
 					home: ["acceptEdits", true],
 				},
 				managedWithoutMode:
+				{
+					session: ["auto", false],
+					home: ["auto", false],
+				},
+				managedUnusableMode:
 				{
 					session: ["auto", false],
 					home: ["auto", false],
@@ -1833,6 +1871,28 @@ describe("getComposerState", () =>
 					),
 				),
 				managedDisabled: await bypass(async () => Promise.resolve(skip), disabled),
+				managedDisabledBesideOddValues: await bypass(
+					async () => Promise.resolve(skip),
+					{
+						...disabled,
+						model: 5,
+					},
+				),
+				managedUnusable: await bypass(
+					async () => Promise.resolve(skip),
+					{
+						permissions:
+						{
+							disableBypassPermissionsMode: true,
+						},
+					},
+				),
+				managedUnusablePermissions: await bypass(
+					async () => Promise.resolve(skip),
+					{
+						permissions: "example",
+					},
+				),
 				unreadable: await bypass(unreadable),
 				unreadableManagedDisabled: await bypass(unreadable, disabled),
 			},
@@ -1859,6 +1919,21 @@ describe("getComposerState", () =>
 					home: [false, "organization"],
 				},
 				managedDisabled:
+				{
+					session: [false, "organization"],
+					home: [false, "organization"],
+				},
+				managedDisabledBesideOddValues:
+				{
+					session: [false, "organization"],
+					home: [false, "organization"],
+				},
+				managedUnusable:
+				{
+					session: [false, "organization"],
+					home: [false, "organization"],
+				},
+				managedUnusablePermissions:
 				{
 					session: [false, "organization"],
 					home: [false, "organization"],
@@ -1938,6 +2013,7 @@ describe("getComposerState", () =>
 									env:
 									{
 										CLAUDE_CODE_DISABLE_FAST_MODE: "1",
+										EXAMPLE: 5,
 									},
 								},
 							),
@@ -1978,6 +2054,16 @@ describe("getComposerState", () =>
 							),
 					},
 				),
+				unusablePolicy: await blocked(
+					{
+						readManagedSettings: async () =>
+							Promise.resolve(
+								{
+									fastMode: "example",
+								},
+							),
+					},
+				),
 				missingPolicy: await blocked(
 					{
 						readManagedSettings: async () => Promise.reject(new Error("ENOENT")),
@@ -2000,6 +2086,11 @@ describe("getComposerState", () =>
 				},
 				settingsOverride: null,
 				policy:
+				{
+					code: "preference",
+					line: "Not available",
+				},
+				unusablePolicy:
 				{
 					code: "preference",
 					line: "Not available",
@@ -2522,6 +2613,42 @@ describe("composer defaults for a project folder", () =>
 						managed: disabled,
 					},
 				),
+				managedDisabledBesideOddValues: await fallback(
+					{
+						managed:
+						{
+							...disabled,
+							model: 5,
+						},
+					},
+				),
+				managedUnusable: await fallback(
+					{
+						managed:
+						{
+							permissions:
+							{
+								disableAutoMode: true,
+							},
+						},
+					},
+				),
+				managedTopLevelUnusable: await fallback(
+					{
+						managed:
+						{
+							disableAutoMode: true,
+						},
+					},
+				),
+				managedUnusablePermissions: await fallback(
+					{
+						managed:
+						{
+							permissions: "example",
+						},
+					},
+				),
 				projectLocalDisabled: await fallback(
 					{
 						project:
@@ -2555,6 +2682,10 @@ describe("composer defaults for a project folder", () =>
 				userDisabled: "default",
 				userTopLevelDisabled: "default",
 				managedDisabled: "default",
+				managedDisabledBesideOddValues: "default",
+				managedUnusable: "default",
+				managedTopLevelUnusable: "default",
+				managedUnusablePermissions: "default",
 				projectLocalDisabled: "default",
 				remote: "default",
 				remoteFalse: "auto",

@@ -1,10 +1,8 @@
-import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {z} from "zod";
-import {parseJsonText} from "./json-text";
 import type {SessionStatusInfo} from "./api/sessions";
-import {ClaudeSettingsSchema} from "./runtime-schemas";
 import {type McpServerStatus, type McpStatusDelta, sessionMcpStatuses} from "./session-mcp-statuses";
+import {readSettingsByKey} from "./settings-by-key";
 import {forEachTranscriptLine} from "./transcript-stream";
 
 type RecordLike = Readonly<Record<string, unknown>>;
@@ -152,20 +150,8 @@ async function readTranscriptFacts(transcriptPath: string): Promise<TranscriptFa
 
 async function readAdditionalDirectories(path: string): Promise<string[]>
 {
-	try
-	{
-		const parsed = ClaudeSettingsSchema.safeParse(parseJsonText(await readFile(path, "utf-8")));
-		if (!parsed.success) return [];
-		return [
-			...(parsed.data.permissions?.additionalDirectories ?? []),
-			...(parsed.data.additionalDirectories ?? []),
-		];
-	}
-	catch
-	{
-		// A missing or unreadable settings file adds no folders.
-		return [];
-	}
+	const {permissions, additionalDirectories} = await readSettingsByKey(path);
+	return [...permissions.additionalDirectories, ...additionalDirectories];
 }
 
 /**
