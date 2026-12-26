@@ -6860,8 +6860,9 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	--sb-rail-shift: 2px;
 }
 
-/* Upstream .dframe-sidebar .df-on-rail: a leading slot that follows the hub rail's shift. */
-.df-on-rail
+/* Upstream .dframe-sidebar .df-leading-slot, .dframe-sidebar .df-on-rail: every sidebar leading slot follows the hub
+   rail's shift. Popup menus render outside the sidebar roots, so their slots stay unshifted. */
+[data-code-list] :is(.df-leading-slot, .df-on-rail)
 {
 	margin-inline-start: var(--sb-rail-shift, 0px);
 }

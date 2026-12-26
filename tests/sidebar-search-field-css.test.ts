@@ -95,13 +95,13 @@ describe("sidebar search field CSS", () =>
 		]);
 	});
 
-	it("copies upstream's .df-fade-truncate label mask, its RTL flip, and .df-on-rail for the Search row", () =>
+	it("copies upstream's .df-fade-truncate label mask, its RTL flip, and the rail shift of every sidebar leading slot", () =>
 	{
 		expect(
 			missing([
 				".df-fade-truncate { min-width: 0; margin: -4px 0; padding: 4px 12px 4px 0; overflow: hidden; mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }",
 				'.df-fade-truncate:where(:root[dir="rtl"] :dir(rtl)) { padding: 4px 0 4px 12px; mask-image: linear-gradient(270deg, #000 calc(100% - 12px), transparent); }',
-				".df-on-rail { margin-inline-start: var(--sb-rail-shift, 0px); }",
+				"[data-code-list] :is(.df-leading-slot, .df-on-rail) { margin-inline-start: var(--sb-rail-shift, 0px); }",
 			]),
 		).toStrictEqual([]);
 	});
