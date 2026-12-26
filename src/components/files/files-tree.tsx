@@ -16,12 +16,14 @@ import {useDebouncedValue} from "../../hooks/use-debounced-value";
 import {useFileColumnResize} from "../../hooks/use-file-column-resize";
 import {type SessionFilesResponse, sessionFilesQueryOptions} from "../../lib/api/session-files";
 import type {AttachContextHandler} from "../../lib/context-attach";
+import {startFileContextDrag} from "../../lib/file-context-drag";
 import {CONTENT_SEARCH_MESSAGES, parseContentSearchQuery} from "../../lib/files-content-search";
 import {FileTypeIcon} from "../file-type-icon";
 import {useFileColumnOnRight} from "./file-column-side";
 import type {FileTreeRegistration} from "../../lib/files-collapse-folders";
 import {useSettings} from "../settings-context";
 import {clampFilesTreeWidth, FILES_TREE_NARROW_HIDDEN_CLASS, goUpTarget, parseTreeQuery} from "./files-tree-layout";
+import {pathAttachment} from "./mention-path";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
 import {FILE_COLUMN_HANDLE_Z, FileColumnEdgeHandle} from "../ui/file-column-edge-handle";
 import {FileColumnResizeShield} from "../ui/file-column-resize-shield";
@@ -563,6 +565,16 @@ export function FilesTree({
 								{
 									const index = firstRow + offset;
 									const dirSuffix = isSearch ? parentDir(entry.relPath) : "";
+									const absolutePath =
+										cwd === undefined ? undefined : `${cwd.replace(/\/+$/, "")}/${entry.relPath}`;
+									const attachment =
+										absolutePath === undefined
+											? null
+											: pathAttachment(absolutePath, cwd, entry.isDirectory);
+									const dragsToChat =
+										absolutePath !== undefined &&
+										attachment !== null &&
+										onAttachContext !== undefined;
 									return (
 										<ContextMenu key={entry.relPath} disabled={cwd === undefined}>
 											<ContextMenuTrigger
@@ -574,6 +586,23 @@ export function FilesTree({
 												aria-current={entry.relPath === activeRelPath ? "true" : undefined}
 												tabIndex={-1}
 												title={symlinkLabel(entry)}
+												draggable={dragsToChat}
+												onDragStart={
+													dragsToChat
+														? (event) =>
+															{
+																startFileContextDrag(
+																	event,
+																	sessionId,
+																	[absolutePath],
+																	() =>
+																	{
+																		onAttachContext(attachment);
+																	},
+																);
+															}
+														: undefined
+												}
 												onFocus={() =>
 												{
 													setActiveIndex(index);
@@ -641,10 +670,10 @@ export function FilesTree({
 													</button>
 												</Tooltip>
 											</ContextMenuTrigger>
-											{cwd !== undefined && (
+											{cwd !== undefined && absolutePath !== undefined && (
 												<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
 													<TreeRowMenuItems
-														path={`${cwd.replace(/\/+$/, "")}/${entry.relPath}`}
+														path={absolutePath}
 														cwd={cwd}
 														isDirectory={entry.isDirectory}
 														onAttachContext={onAttachContext}

@@ -18,6 +18,8 @@ import {TileRowEndContext} from "../src/components/panes/tile-row-end-context";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {RESIZE_GRIP_PILL, RESIZE_LINE_PILL, resizePillClass} from "../src/components/ui/resize-pill";
 import type {SessionFilesResponse} from "../src/lib/api/session-files";
+import type {AttachContextHandler} from "../src/lib/context-attach";
+import {dropFileContext} from "../src/lib/file-context-drag";
 import {installLocalStorage} from "./fake-storage";
 import {stubColumnLayout} from "./helpers/column-layout";
 import {PanelsOff} from "./fizzy-lake-off";
@@ -101,6 +103,7 @@ function renderTree(
 	{
 		children: ReactNode;
 	}>,
+	treeProps: Pick<ComponentProps<typeof FilesTree>, "cwd" | "onAttachContext"> = {},
 )
 {
 	const queryClient = new QueryClient(
@@ -119,7 +122,7 @@ function renderTree(
 			<SettingsProvider>
 				<FileTypeIconSetContext value="pierre">
 					<FilesTreeColumn>
-						<FilesTree sessionId={SESSION_ID} onOpenFile={onOpenFile} />
+						<FilesTree sessionId={SESSION_ID} onOpenFile={onOpenFile} {...treeProps} />
 					</FilesTreeColumn>
 				</FileTypeIconSetContext>
 			</SettingsProvider>
@@ -780,6 +783,77 @@ describe("FilesTree keyboard and pointer", () =>
 				},
 			],
 		]);
+	});
+
+	it("drags a row as file context, attaching what its Attach as context item does", async () =>
+	{
+		responses.set(
+			key("", ""),
+			{
+				kind: "listing",
+				dir: "",
+				entries: [folder("src"), file("b.ts"), file("odd (agent)")],
+				partial: false,
+			},
+		);
+		const onAttachContext = vi.fn<AttachContextHandler>();
+		renderTree(
+			undefined,
+			undefined,
+			{
+				cwd: "/workspace",
+				onAttachContext,
+			},
+		);
+		await screen.findByText("b.ts");
+		const rows = screen.getAllByRole("treeitem");
+		vi.stubGlobal("matchMedia", () => (
+		{
+			matches: false,
+		}));
+		const setData = vi.fn<DataTransfer["setData"]>();
+		for (const row of rows.slice(0, 2))
+		{
+			fireEvent.dragStart(
+				row,
+				{
+					dataTransfer:
+					{
+						setData,
+					},
+				},
+			);
+			dropFileContext();
+		}
+		expect(
+			{
+				draggable: rows.map((row) => row.getAttribute("draggable")),
+				data: setData.mock.calls,
+				attached: onAttachContext.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				draggable: ["true", "true", "false"],
+				data: [
+					["application/x-claude-file-context", "1"],
+					["application/x-claude-file-context", "1"],
+				],
+				attached: [
+					[
+						{
+							kind: "file",
+							path: "src/",
+						},
+					],
+					[
+						{
+							kind: "file",
+							path: "b.ts",
+						},
+					],
+				],
+			},
+		);
 	});
 });
 

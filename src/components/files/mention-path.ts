@@ -1,3 +1,6 @@
+import type {ContextAttachment} from "../../lib/context-attach";
+import {canMentionPath} from "../../lib/file-mentions";
+
 /** A file's path relative to the working directory, or null outside it. */
 export function relativeToCwd(path: string, cwd: string | undefined): string | null
 {
@@ -32,4 +35,15 @@ export function absoluteMentionPath(path: string, cwd: string | undefined): stri
 	if (trimmed.startsWith("/")) return trimmed;
 	if (cwd === undefined) return null;
 	return `${cwd.replace(/\/+$/, "")}/${trimmed}`;
+}
+
+/** What "Attach as context" attaches for a whole file or folder, or null when its path can't be mentioned. */
+export function pathAttachment(path: string, cwd: string | undefined, isDirectory: boolean): ContextAttachment | null
+{
+	const mention = `${mentionPath(path, cwd)}${isDirectory ? "/" : ""}`;
+	if (!canMentionPath(mention)) return null;
+	return {
+		kind: "file",
+		path: mention,
+	};
 }
