@@ -1714,10 +1714,12 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		{
 			canMark = true,
 			onOpenFile,
+			onViewImage,
 		}:
 		{
 			canMark?: boolean;
 			onOpenFile?: () => void;
+			onViewImage?: () => void;
 		} = {},
 	)
 	{
@@ -1733,6 +1735,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					{
 					}}
 					onOpenFile={onOpenFile}
+					onViewImage={onViewImage}
 					mark={
 					{
 						status,
@@ -1937,14 +1940,16 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		);
 	});
 
-	it("orders the cluster Viewed, Open file, More with a spacer for each", () =>
+	it("orders the cluster View image, Viewed, Open file, More with a spacer for each", () =>
 	{
+		const onViewImage = vi.fn<() => void>();
 		const {view} = renderMarked(
 			"none",
 			{
 				onOpenFile: () =>
 				{
 				},
+				onViewImage,
 			},
 		);
 		const cluster = view.container.querySelector("[data-diff-file-header] > span");
@@ -1952,6 +1957,14 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 			...view.container.querySelectorAll("[data-diff-file-header] > button > span[aria-hidden][data-size]"),
 		];
 		const openFile = cluster?.querySelector("button[aria-label='Open file']");
+		const viewImage = screen.getByRole(
+			"button",
+			{
+				name: "View image",
+			},
+		);
+		const viewImageTip = hoverTip(viewImage);
+		fireEvent.click(viewImage);
 		expect(
 			{
 				cluster: cluster?.className,
@@ -1959,17 +1972,28 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					button.getAttribute("aria-label"),
 				),
 				spacers: spacers.map((spacer) => spacer.className),
+				viewImage: [viewImage.getAttribute("data-size"), viewImage.hasAttribute("data-cds-ghost")],
+				viewImageTip,
+				viewImageCalls: onViewImage.mock.calls,
 				openFile: [...(openFile?.attributes ?? [])].map((attribute) => [attribute.name, attribute.value]),
 			},
 		).toStrictEqual(
 			{
 				cluster: "pointer-events-none absolute inset-0 flex items-center justify-end gap-[4px] px-3",
-				actions: ["Viewed", "Open file", "More actions"],
+				actions: ["View image", "Viewed", "Open file", "More actions"],
 				spacers: [
+					"w-control shrink-0",
 					"w-control shrink-0 @max-[15rem]/diff-file:hidden",
 					"w-control shrink-0",
 					"w-control shrink-0",
 				],
+				viewImage: ["xs", true],
+				viewImageTip:
+				{
+					text: "View image",
+					side: "bottom",
+				},
+				viewImageCalls: [[]],
 				openFile: [
 					["type", "button"],
 					["aria-label", "Open file"],
@@ -1982,6 +2006,65 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 						"flex size-6 cursor-pointer items-center justify-center rounded-r5 text-secondary hover:bg-fill-ghost-hover hover:text-primary focus-visible:text-primary aria-expanded:text-primary",
 					],
 				],
+			},
+		);
+	});
+
+	it("puts a stale View image outside the cluster in its own end wrapper, clear of Open file", () =>
+	{
+		const noop = () =>
+		{
+		};
+		const {container} = render(
+			<DiffFileHeader
+				path="img/a.png"
+				additions={0}
+				deletions={0}
+				collapsed
+				onToggle={noop}
+				onOpenFile={noop}
+				onViewImage={noop}
+				imageStale
+			/>,
+		);
+		const button = screen.getByRole<HTMLButtonElement>(
+			"button",
+			{
+				name: "View image",
+			},
+		);
+		const reasonWrapper = button.closest<HTMLElement>("[data-cds-disabled-reason-wrapper]");
+		if (reasonWrapper === null) throw new Error("no disabled reason wrapper");
+		expect(
+			{
+				wrappers: [...container.querySelectorAll("[data-diff-file-header] > span")].map((wrapper) => [
+					wrapper.className,
+					[...wrapper.querySelectorAll("button")].map((action) => action.getAttribute("aria-label")),
+					wrapper.lastElementChild?.className === "w-control shrink-0",
+				]),
+				reserved: [
+					...container.querySelectorAll("[data-diff-file-header] > button > span[aria-hidden][data-size]"),
+				].map((spacer) => spacer.className),
+				disabled: button.disabled,
+				tip: hoverTip(reasonWrapper),
+			},
+		).toStrictEqual(
+			{
+				wrappers: [
+					[
+						"pointer-events-none absolute inset-y-0 end-0 flex items-center gap-[4px] pe-3",
+						["View image"],
+						true,
+					],
+					["pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3", ["Open file"], false],
+				],
+				reserved: ["w-control shrink-0", "w-control shrink-0"],
+				disabled: true,
+				tip:
+				{
+					text: "Loading the new changes",
+					side: "bottom",
+				},
 			},
 		);
 	});

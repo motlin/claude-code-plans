@@ -33,6 +33,7 @@ import {requestOccurrenceRepaint} from "./diff-occurrence-highlight";
 import {railsPostRender, tokenClampHostStyle} from "./diff-rails";
 import {type FileSides, loadOrGiveUp, toLoadedFiles} from "./diff-file-lines";
 import {SHOW_MORE_LINES, expandSeparatorFromClick, relabelTrailingSeparator} from "./diff-separators";
+import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {DisabledReason} from "../ui/disabled-reason";
 import {CDS_BUTTON_DISABLED, CDS_GHOST_PAINT_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disabled";
@@ -220,6 +221,10 @@ export interface DiffFileHeaderProps extends DiffFileFacts
 	onToggle: () => void;
 	/** Shows the hover-revealed "Open file" action when set. */
 	onOpenFile?: (() => void) | undefined;
+	/** Shows the "View image" action when set (upstream's gate: a bodyless image file). */
+	onViewImage?: (() => void) | undefined;
+	/** The diff is refetching, so its images may be out of date: "View image" is disabled with a reason. */
+	imageStale?: boolean | undefined;
 	/** The file menu (`DiffFileMenuItems`): upstream wraps the whole header in a ContextMenu holding it. */
 	menu?: ReactNode;
 	/**
@@ -400,6 +405,31 @@ function ViewedButton({mark}: {mark: DiffFileMark})
 	);
 }
 
+/** Upstream `pl`'s button: ghost xs, disabled behind a reason while the diff refetches. */
+function ViewImageButton({onViewImage, stale}: {onViewImage: () => void; stale: boolean})
+{
+	return (
+		<span className="pointer-events-auto flex">
+			<DisabledReason reason={stale ? "Loading the new changes" : undefined} side="bottom">
+				<Tooltip content="View image" side="bottom" openWhen={() => !stale}>
+					<CdsButton
+						size="xs"
+						variant="ghost"
+						iconOnly
+						icon={<Icon name="Image" size="sm" />}
+						aria-label="View image"
+						disabled={stale}
+						onClick={() =>
+						{
+							onViewImage();
+						}}
+					/>
+				</Tooltip>
+			</DisabledReason>
+		</span>
+	);
+}
+
 function OpenFileButton({onOpenFile}: {onOpenFile: () => void})
 {
 	return (
@@ -480,6 +510,8 @@ function DiffFileHeaderRow({
 	collapsed,
 	onToggle,
 	onOpenFile,
+	onViewImage,
+	imageStale = false,
 	menu,
 	showMenuButton = false,
 	mark,
@@ -493,6 +525,7 @@ function DiffFileHeaderRow({
 	const stale = mark?.status === "stale";
 	const stats = <DiffStats additions={additions} deletions={deletions} />;
 	const hasStats = additions > 0 || deletions > 0;
+	const viewImage = onViewImage && <ViewImageButton onViewImage={onViewImage} stale={imageStale} />;
 	const Chevron = collapsed || disabled ? ChevronRight : ChevronDown;
 	const content = (
 		<>
@@ -563,6 +596,7 @@ function DiffFileHeaderRow({
 				)}
 				{/* Upstream `go`: one w-control spacer per overlaid action, so the stats never slide under them.
 				    `w-control` at data-size="xs" is 24px in the comfortable shell local runs under (20px at default density). */}
+				{onViewImage && <span aria-hidden="true" data-size="xs" className="w-control shrink-0" />}
 				{onOpenFile && (
 					<span
 						aria-hidden="true"
@@ -576,6 +610,7 @@ function DiffFileHeaderRow({
 			{cluster ? (
 				// Upstream `jo`: `pointer-events-none absolute inset-0 flex items-center justify-end gap-[4px] px-md`.
 				<span className="pointer-events-none absolute inset-0 flex items-center justify-end gap-[4px] px-3">
+					{viewImage}
 					{mark && <ViewedButton mark={mark} />}
 					{onOpenFile && (
 						<span
@@ -587,14 +622,23 @@ function DiffFileHeaderRow({
 					{menuButton && <MoreActionsButton menu={menu} />}
 				</span>
 			) : (
-				onOpenFile && (
-					// Upstream `$s` outside the cluster: its own absolute wrapper at the inline end.
-					<span className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3">
-						<span className={`pointer-events-auto flex ${HOVER_REVEAL_CLASS}`}>
-							<OpenFileButton onOpenFile={onOpenFile} />
+				// Upstream `pl` and `$s` outside the cluster: each in its own absolute wrapper at the inline end, with a
+				// trailing spacer keeping View image clear of Open file.
+				<>
+					{viewImage && (
+						<span className="pointer-events-none absolute inset-y-0 end-0 flex items-center gap-[4px] pe-3">
+							{viewImage}
+							{onOpenFile && <span aria-hidden="true" data-size="xs" className="w-control shrink-0" />}
 						</span>
-					</span>
-				)
+					)}
+					{onOpenFile && (
+						<span className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3">
+							<span className={`pointer-events-auto flex ${HOVER_REVEAL_CLASS}`}>
+								<OpenFileButton onOpenFile={onOpenFile} />
+							</span>
+						</span>
+					)}
+				</>
 			)}
 		</>
 	);
