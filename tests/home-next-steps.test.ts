@@ -179,6 +179,8 @@ describe("folder PR next steps", () =>
 		headBranch: "feat",
 		defaultBranch: "main",
 		uncommittedFiles: 0,
+		hasRemote: true,
+		pushed: true,
 	};
 	const PR: NonNullable<FolderPr["pr"]> =
 	{
@@ -518,6 +520,8 @@ describe("folder next steps", () =>
 		headBranch: "feat/x",
 		defaultBranch: "main",
 		uncommittedFiles: 3,
+		hasRemote: true,
+		pushed: true,
 	};
 	const PROMPT =
 		"Continue the work in progress on feat/x: look at the uncommitted changes, tell me what state they\u2019re in, and finish what\u2019s started.";
@@ -572,6 +576,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 0,
+						hasRemote: true,
+						pushed: true,
 					},
 					runningHere: true,
 				},
@@ -584,6 +590,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 0,
+						hasRemote: true,
+						pushed: true,
 					},
 				},
 			),
@@ -598,6 +606,8 @@ describe("folder next steps", () =>
 						headBranch: null,
 						defaultBranch: null,
 						uncommittedFiles: 0,
+						hasRemote: true,
+						pushed: true,
 					},
 					runningHere: true,
 				},
@@ -630,6 +640,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 0,
+						hasRemote: true,
+						pushed: true,
 					},
 					runningHere: true,
 					worktreeOn: true,
@@ -649,6 +661,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 0,
+						hasRemote: true,
+						pushed: true,
 					},
 					runningHere: true,
 					worktreeOn: true,
@@ -667,6 +681,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 1,
+						hasRemote: true,
+						pushed: true,
 					},
 				},
 			),
@@ -685,6 +701,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 2,
+						hasRemote: true,
+						pushed: true,
 					},
 				},
 			).map((c) => [c.detail, c.tooltipText]),
@@ -710,6 +728,8 @@ describe("folder next steps", () =>
 						{
 							...DIRTY,
 							uncommittedFiles: 0,
+							hasRemote: true,
+							pushed: true,
 						},
 					},
 				),
@@ -760,6 +780,8 @@ describe("folder next steps", () =>
 						{
 							...DIRTY,
 							uncommittedFiles: 4,
+							hasRemote: true,
+							pushed: true,
 						},
 					},
 				),
@@ -776,6 +798,8 @@ describe("folder next steps", () =>
 				{
 					...DIRTY,
 					uncommittedFiles: 0,
+					hasRemote: true,
+					pushed: true,
 				},
 				runningHere: true,
 			},
@@ -815,6 +839,8 @@ describe("folder next steps", () =>
 					{
 						...DIRTY,
 						uncommittedFiles: 0,
+						hasRemote: true,
+						pushed: true,
 					},
 					failed,
 				},
@@ -869,6 +895,8 @@ describe("folder next steps", () =>
 				{
 					...DIRTY,
 					uncommittedFiles: 0,
+					hasRemote: true,
+					pushed: true,
 				},
 				failed:
 				{

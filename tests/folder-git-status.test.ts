@@ -15,6 +15,8 @@ const NOT_A_REPO =
 	headBranch: null,
 	defaultBranch: null,
 	uncommittedFiles: 0,
+	hasRemote: false,
+	pushed: false,
 };
 
 describe("parseFolderGitStatus", () =>
@@ -27,6 +29,8 @@ describe("parseFolderGitStatus", () =>
 					head: "feat/x\n",
 					originHead: "origin/main\n",
 					porcelain: " M a.ts\n?? b.ts\nA  c.ts\n",
+					remotes: "origin\n",
+					remoteBranch: "refs/remotes/origin/feat/x\n",
 				},
 			),
 		).toStrictEqual(
@@ -36,6 +40,8 @@ describe("parseFolderGitStatus", () =>
 				headBranch: "feat/x",
 				defaultBranch: "main",
 				uncommittedFiles: 3,
+				hasRemote: true,
+				pushed: true,
 			},
 		);
 	});
@@ -48,6 +54,8 @@ describe("parseFolderGitStatus", () =>
 					head: "HEAD\n",
 					originHead: "origin/main\n",
 					porcelain: "",
+					remotes: "origin\n",
+					remoteBranch: null,
 				},
 			),
 		).toStrictEqual(
@@ -57,6 +65,8 @@ describe("parseFolderGitStatus", () =>
 				headBranch: null,
 				defaultBranch: "main",
 				uncommittedFiles: 0,
+				hasRemote: true,
+				pushed: false,
 			},
 		);
 	});
@@ -69,6 +79,8 @@ describe("parseFolderGitStatus", () =>
 					head: "main\n",
 					originHead: null,
 					porcelain: "",
+					remotes: "",
+					remoteBranch: "",
 				},
 			),
 		).toStrictEqual(
@@ -78,6 +90,8 @@ describe("parseFolderGitStatus", () =>
 				headBranch: "main",
 				defaultBranch: null,
 				uncommittedFiles: 0,
+				hasRemote: false,
+				pushed: false,
 			},
 		);
 	});
@@ -90,6 +104,8 @@ describe("parseFolderGitStatus", () =>
 					head: null,
 					originHead: null,
 					porcelain: null,
+					remotes: null,
+					remoteBranch: null,
 				},
 			),
 		).toStrictEqual(NOT_A_REPO);
@@ -141,6 +157,8 @@ describe("folderStatusResponse", () =>
 			);
 			if (args.includes("rev-parse")) return "feat/x\n";
 			if (args.includes("symbolic-ref")) return "origin/main\n";
+			if (args.includes("remote")) return "origin\n";
+			if (args.includes("for-each-ref")) return "refs/remotes/origin/feat/x\n";
 			return " M a.ts\n";
 		});
 		expect(response.status).toBe(200);
@@ -151,13 +169,17 @@ describe("folderStatusResponse", () =>
 				headBranch: "feat/x",
 				defaultBranch: "main",
 				uncommittedFiles: 1,
+				hasRemote: true,
+				pushed: true,
 			},
 		);
-		expect(calls.map((c) => c.cwd)).toStrictEqual([tempDir, tempDir, tempDir]);
+		expect(calls.map((c) => c.cwd)).toStrictEqual([tempDir, tempDir, tempDir, tempDir, tempDir]);
 		expect(calls.map((c) => c.args.filter((a) => !a.startsWith("core.")).slice(1))).toStrictEqual([
 			["rev-parse", "--abbrev-ref", "HEAD"],
 			["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
 			["status", "--porcelain=v1", "--untracked-files=normal"],
+			["remote"],
+			["for-each-ref", "--count=1", "refs/remotes/*/feat/x"],
 		]);
 	});
 
@@ -217,6 +239,8 @@ describe("folderStatusResponse", () =>
 					headBranch: null,
 					defaultBranch: null,
 					uncommittedFiles: 0,
+					hasRemote: false,
+					pushed: false,
 				},
 				ran: false,
 			},
@@ -272,6 +296,8 @@ describe("folderStatusResponse", () =>
 				headBranch: "feat/x",
 				defaultBranch: "main",
 				uncommittedFiles: 3,
+				hasRemote: true,
+				pushed: false,
 			},
 		);
 		expect(await (await sessionBranchesResponse(work)).json()).toStrictEqual(
@@ -280,6 +306,8 @@ describe("folderStatusResponse", () =>
 				current: "feat/x",
 			},
 		);
+		git(work, "push", "-q", "origin", "feat/x");
+		expect((await readFolderGitStatus(work)).pushed).toBe(true);
 		git(work, "switch", "-q", "--detach");
 		expect(await (await sessionBranchesResponse(work)).json()).toStrictEqual(
 			{

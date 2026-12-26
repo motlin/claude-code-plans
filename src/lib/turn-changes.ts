@@ -128,7 +128,7 @@ function callStats(call: ToolCallLike):
 }
 
 /** Upstream `tye`: the file a completed edit call counts toward, or null when it doesn't count. */
-function countedEditPath(call: TurnEditCall): string | null
+export function countedEditPath(call: TurnEditCall): string | null
 {
 	if (call.isError === true || call.hasResult === false) return null;
 	const path = editedFile(call);
@@ -168,7 +168,7 @@ export function aggregateTurnEdits(calls: readonly TurnEditCall[]): TurnChangesS
 }
 
 /** A user line the person typed, which starts a turn (mirrors the diff handler's rule). */
-function isTurnStartLine(line: SessionLine): boolean
+export function isTurnStartLine(line: SessionLine): boolean
 {
 	if (line.type !== "user" || line.isMeta === true || line.isCompactSummary === true) return false;
 	const content = line.message?.content;

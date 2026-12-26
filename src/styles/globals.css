@@ -139,6 +139,8 @@
 	--animate-placeholder-reveal: fade-in 150ms ease-out var(--placeholder-reveal-delay, 0.5s) backwards;
 	/* Upstream's animate-fade-in: the turn plan box fades in. */
 	--animate-fade-in: fade-in 0.3s cubic-bezier(0.25, 0.1, 0.35, 1);
+	/* Upstream's animate-step-in: the suggested next actions rise into the turn box. */
+	--animate-step-in: step-in 0.3s ease-out both;
 	/* System monospace fallback stack. The features below keep a custom
 	   Settings ▸ Code font from merging "==" or "->" into ligatures. */
 	--font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -3844,6 +3846,15 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 	to
 	{
 		opacity: 1;
+	}
+}
+
+@keyframes step-in
+{
+	from
+	{
+		opacity: 0;
+		transform: translateY(4px);
 	}
 }
 

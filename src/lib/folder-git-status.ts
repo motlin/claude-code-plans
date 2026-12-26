@@ -32,15 +32,24 @@ export function folderGitOptions(folder: string): Parameters<FolderGitExec>[2]
 	};
 }
 
-/** Raw stdouts of the three git commands; null when that command failed. */
+/** Raw stdouts of the git commands; null when that command failed. */
 export interface FolderGitOutputs
 {
 	head: string | null;
 	originHead: string | null;
 	porcelain: string | null;
+	remotes: string | null;
+	/** The remote-tracking ref of `head`'s name, empty when no remote has one. */
+	remoteBranch: string | null;
 }
 
-export function parseFolderGitStatus({head, originHead, porcelain}: FolderGitOutputs): FolderGitStatus
+export function parseFolderGitStatus({
+	head,
+	originHead,
+	porcelain,
+	remotes,
+	remoteBranch,
+}: FolderGitOutputs): FolderGitStatus
 {
 	if (head === null)
 		return {
@@ -49,6 +58,8 @@ export function parseFolderGitStatus({head, originHead, porcelain}: FolderGitOut
 			headBranch: null,
 			defaultBranch: null,
 			uncommittedFiles: 0,
+			hasRemote: false,
+			pushed: false,
 		};
 	const branch = head.trim();
 	const defaultBranch = originHead?.trim().replace(/^origin\//, "") ?? "";
@@ -58,6 +69,8 @@ export function parseFolderGitStatus({head, originHead, porcelain}: FolderGitOut
 		headBranch: branch === "HEAD" || branch === "" ? null : branch,
 		defaultBranch: defaultBranch === "" ? null : defaultBranch,
 		uncommittedFiles: (porcelain ?? "").split("\n").filter((line) => line.trim() !== "").length,
+		hasRemote: (remotes ?? "").trim() !== "",
+		pushed: (remoteBranch ?? "").trim() !== "",
 	};
 }
 
@@ -77,17 +90,25 @@ export async function readFolderGitStatus(
 				head,
 				originHead: null,
 				porcelain: null,
+				remotes: null,
+				remoteBranch: null,
 			},
 		);
-	const [originHead, porcelain] = await Promise.all([
+	const branch = head.trim();
+	const [originHead, porcelain, remotes, remoteBranch] = await Promise.all([
 		run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]),
 		run(["status", "--porcelain=v1", "--untracked-files=normal"]),
+		run(["remote"]),
+		// A detached HEAD's name is "HEAD", which every clone's refs/remotes/origin/HEAD would match.
+		branch === "HEAD" ? null : run(["for-each-ref", "--count=1", `refs/remotes/*/${branch}`]),
 	]);
 	return parseFolderGitStatus(
 		{
 			head,
 			originHead,
 			porcelain,
+			remotes,
+			remoteBranch,
 		},
 	);
 }
@@ -112,6 +133,8 @@ const GONE: FolderGitStatus =
 	headBranch: null,
 	defaultBranch: null,
 	uncommittedFiles: 0,
+	hasRemote: false,
+	pushed: false,
 };
 
 /**

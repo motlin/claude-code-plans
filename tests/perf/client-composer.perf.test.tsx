@@ -333,6 +333,8 @@ const STATIC_FIXTURES: Record<string, unknown> =
 		headBranch: "main",
 		defaultBranch: "main",
 		uncommittedFiles: 0,
+		hasRemote: true,
+		pushed: true,
 	},
 };
 

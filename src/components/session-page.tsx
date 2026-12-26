@@ -357,6 +357,7 @@ import
 import {COMPACT_DISABLED_REASON, compactActionState} from "../lib/compact-action";
 import {TerminalWritesTipProvider} from "./terminal-writes-tip";
 import {TurnMarkOutlet, TurnMarkOutletProvider} from "./turn-mark-outlet";
+import {SessionNextActions} from "./session-next-actions";
 import {TurnPlanBoxCard} from "./turn-plan-box";
 import {TranscriptAfterRows} from "./transcript-after-rows";
 import {TailActionsOutletContext} from "./tail-actions-context";
@@ -4113,7 +4114,8 @@ function SessionView({
 													</ApprovalClusterHost>
 												}
 												turnBox={
-													shownPlan.todos === null ? undefined : (
+													shownPlan.todos === null &&
+													!promptBehavior.usesHerdr ? undefined : (
 														<TurnPlanBoxCard
 															sessionId={sessionId}
 															todos={shownPlan.todos}
@@ -4122,7 +4124,17 @@ function SessionView({
 															working={planBox?.working ?? false}
 															parked={compactInFlight}
 															agentsRunning={planState.agentsRunning}
-															isResponding={turnResponding}
+															isResponding={turnResponding || promptSending}
+															nextStep={
+																<SessionNextActions
+																	sessionId={sessionId}
+																	session={data}
+																	lines={processed.lines}
+																	toolResultMap={processed.toolResultMap}
+																	isResponding={turnResponding || promptSending}
+																	onSend={turnUndoSend}
+																/>
+															}
 														/>
 													)
 												}

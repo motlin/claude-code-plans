@@ -1,17 +1,26 @@
 // @vitest-environment jsdom
 
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, renderHook} from "@testing-library/react";
+import {type ComponentProps} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {NextActionChips} from "../src/components/next-action-chips";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
+import {SessionNextActions} from "../src/components/session-next-actions";
 import {TurnPlanBoxCard} from "../src/components/turn-plan-box";
+import {sessionFolderStatusQueryOptions} from "../src/lib/api/home-folder-status";
+import {clearStreakMemory, type FlintChip} from "../src/lib/flint-rules";
 import {PLAN_EXIT_HOLD_MS, usePlanExitHold} from "../src/lib/plan-exit-hold";
 import type {PlanTodo} from "../src/lib/session-plan-model";
+import {processTranscript} from "../src/lib/transcript";
 
 afterEach(() =>
 {
 	cleanup();
 	vi.useRealTimers();
+	vi.restoreAllMocks();
+	clearStreakMemory();
 	document.documentElement.removeAttribute("data-reduce-motion");
 });
 
@@ -197,6 +206,316 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 			wrapper?.hasAttribute("inert"),
 			wrapper?.className.startsWith("epitaxy-plan-exit grid grid-rows-[1fr] overflow-clip "),
 		]).toStrictEqual([true, false, true, true]);
+	});
+});
+
+const FOLDER = "/fabricated/repo";
+
+/** One settled turn: a prompt, an edit, and `command` when the turn ran one. */
+function turnRecords(command?: string)
+{
+	const tools = [
+		{
+			id: "edit-1",
+			name: "Edit",
+			input:
+			{
+				file_path: `${FOLDER}/a.ts`,
+				old_string: "old",
+				new_string: "new",
+			},
+		},
+		...(command === undefined
+			? []
+			: [
+					{
+						id: "bash-1",
+						name: "Bash",
+						input:
+						{
+							command,
+						},
+					},
+				]),
+	];
+	return [
+		{
+			type: "user",
+			uuid: "prompt-1",
+			message:
+			{
+				role: "user",
+				content: "Fabricated request",
+			},
+		},
+		...tools.flatMap((tool) => [
+			{
+				type: "assistant",
+				uuid: `call-${tool.id}`,
+				message:
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "tool_use",
+							...tool,
+						},
+					],
+				},
+			},
+			{
+				type: "user",
+				uuid: `result-${tool.id}`,
+				message:
+				{
+					role: "user",
+					content: [
+						{
+							type: "tool_result",
+							tool_use_id: tool.id,
+							content: "ok",
+						},
+					],
+				},
+			},
+		]),
+	];
+}
+
+type NextActionsProps = ComponentProps<typeof SessionNextActions>;
+
+const FAILING_PR: NextActionsProps["session"] =
+{
+	projectName: "fabricated",
+	projectPath: FOLDER,
+	cwd: FOLDER,
+	gitBranch: "feat/fabricated",
+	prStatus:
+	{
+		number: 7,
+		state: "open",
+		url: "https://github.com/fabricated/repo/pull/7",
+		checks:
+		{
+			passed: 1,
+			failed: 1,
+			pending: 0,
+		},
+	},
+};
+
+const NO_PR: NextActionsProps["session"] =
+{
+	projectName: "fabricated",
+	projectPath: FOLDER,
+	cwd: FOLDER,
+	gitBranch: "feat/fabricated",
+	ghStatus: "ok",
+};
+
+function renderNextActions({
+	command,
+	uncommittedFiles = 1,
+	...props
+}: Partial<Omit<NextActionsProps, "lines" | "toolResultMap">> &
+{
+	command?: string;
+	uncommittedFiles?: number;
+})
+{
+	const {lines, toolResultMap} = processTranscript(turnRecords(command), 0);
+	const client = new QueryClient();
+	client.setQueryData(
+		sessionFolderStatusQueryOptions(FOLDER, lines.at(-1)?.lineIndex).queryKey,
+		{
+			exists: true,
+			isGitRepo: true,
+			headBranch: "feat/fabricated",
+			defaultBranch: "main",
+			uncommittedFiles,
+			hasRemote: true,
+			pushed: true,
+		},
+	);
+	const isResponding = props.isResponding ?? false;
+	return render(
+		<QueryClientProvider client={client}>
+			<TurnPlanBoxCard
+				{...BASE}
+				todos={null}
+				isResponding={isResponding}
+				nextStep={
+					<SessionNextActions
+						sessionId="s1"
+						session={FAILING_PR}
+						lines={lines}
+						toolResultMap={toolResultMap}
+						onSend={vi.fn<(text: string) => void>()}
+						{...props}
+						isResponding={isResponding}
+					/>
+				}
+			/>
+		</QueryClientProvider>,
+	);
+}
+
+const GROUP = "[role=group][aria-label='Suggested next actions']";
+
+function drawnButtons(container: HTMLElement): HTMLButtonElement[]
+{
+	return [...container.querySelectorAll<HTMLButtonElement>(`${GROUP} > div:first-child button`)];
+}
+
+function drawnLabels(container: HTMLElement): (string | null | undefined)[]
+{
+	return drawnButtons(container).map((button) => button.querySelector(".truncate")?.textContent);
+}
+
+describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next])", () =>
+{
+	it("draws the fired rules in rule order under the closing message, the first primary with the \u2318\u21a9 hint", () =>
+	{
+		const onSend = vi.fn<(text: string) => void>();
+		const {container} = renderNextActions(
+			{
+				onSend,
+			},
+		);
+		const next = container.querySelector("[data-turn-next]");
+		const group = container.querySelector(GROUP);
+		const buttons = drawnButtons(container);
+		const commit = buttons.at(1);
+		if (commit !== undefined) fireEvent.click(commit);
+		expect(
+			{
+				planItems: container.querySelectorAll("li").length,
+				next: [next?.className, next?.hasAttribute("hidden")],
+				group: group?.className,
+				row: group?.firstElementChild?.className,
+				copy: [
+					group?.lastElementChild?.className,
+					group?.lastElementChild?.getAttribute("aria-hidden"),
+					group?.lastElementChild?.hasAttribute("inert"),
+				],
+				chips: buttons.map((button) => [
+					button.querySelector(".truncate")?.textContent,
+					button.getAttribute("aria-keyshortcuts"),
+					button.querySelector("[data-cds-part=paint]")?.classList.contains("bg-fill-primary"),
+				]),
+				sent: onSend.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				planItems: 0,
+				next: [
+					"p-4 [&:not(:has(button:not([hidden]_button):not([data-turn-dismiss]_button),p:not([hidden]_p)))]:hidden motion-safe:animate-step-in",
+					false,
+				],
+				group: "flex min-w-0 relative w-full",
+				row: "-mx-1.5 flex min-w-0 flex-1 items-center overflow-x-clip px-1.5 flex-nowrap gap-sm",
+				copy: ["pointer-events-none invisible absolute inset-0 overflow-clip", "true", true],
+				chips: [
+					["Fix CI", "Control+Enter", true],
+					["Commit changes", null, false],
+				],
+				sent: [["Commit the working tree changes with a sensible message."]],
+			},
+		);
+	});
+	it("offers Create PR and Verify by what the last turn did", () =>
+	{
+		const labels = (command: string | undefined, uncommittedFiles: number) =>
+		{
+			const {container, unmount} = renderNextActions(
+				{
+					session: NO_PR,
+					uncommittedFiles,
+					...(command === undefined
+						? {}
+						:
+							{
+								command,
+							}),
+				},
+			);
+			const drawn = drawnLabels(container);
+			unmount();
+			clearStreakMemory();
+			return drawn;
+		};
+		expect(
+			{
+				edited: labels(undefined, 1),
+				verified: labels("cd app && CI=1 pnpm exec vitest run", 1),
+				committed: labels("git -C . commit -m 'Fabricated'", 0),
+				looked: labels("grep 'git commit' notes.md", 1),
+			},
+		).toStrictEqual(
+			{
+				edited: ["Create PR", "Commit changes", "Verify the changes"],
+				verified: ["Create PR", "Commit changes"],
+				committed: ["Create PR", "Verify the changes"],
+				looked: ["Create PR", "Commit changes", "Verify the changes"],
+			},
+		);
+	});
+	it("draws no group while responding or without a live pane", () =>
+	{
+		const responding = renderNextActions(
+			{
+				isResponding: true,
+			},
+		).container;
+		const readOnly = renderNextActions(
+			{
+				onSend: null,
+			},
+		).container;
+		expect([responding, readOnly].map((container) => container.querySelector(GROUP))).toStrictEqual([null, null]);
+	});
+	it("folds the chips that don't fit into a +N menu above the row", () =>
+	{
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement)
+		{
+			return new DOMRect(0, 0, this.getAttribute("role") === "group" ? 400 : 100, 20);
+		});
+		const chips: FlintChip[] = (
+			["resolve_conflicts", "fix_ci", "address_comments", "commit", "verify"] as const
+		).map((ruleId) => (
+		{
+			key: `rule:${ruleId}`,
+			ruleId,
+			kind: "send",
+		}));
+		const onShown = vi.fn<(shown: readonly FlintChip[]) => void>();
+		const onPress = vi.fn<(chip: FlintChip) => void>();
+		const {container} = render(<NextActionChips chips={chips} onShown={onShown} onPress={onPress} />);
+		const more = drawnButtons(container).at(-1);
+		if (more !== undefined) fireEvent.click(more);
+		const items = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
+		const side = document.querySelector("[role=menu]")?.getAttribute("data-side");
+		const verify = items.at(1);
+		if (verify !== undefined) fireEvent.click(verify);
+		expect(
+			{
+				drawn: drawnLabels(container),
+				more: [more?.textContent, more?.getAttribute("aria-label")],
+				side,
+				items: items.map((item) => item.textContent),
+				shown: onShown.mock.lastCall,
+				pressed: onPress.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				drawn: ["Fix merge conflicts", "Fix CI", "Address comments", undefined],
+				more: ["+2", "Show 2 more"],
+				side: "top",
+				items: ["Commit changes", "Verify the changes"],
+				shown: [chips.slice(0, 3)],
+				pressed: [[chips[4]]],
+			},
+		);
 	});
 });
 

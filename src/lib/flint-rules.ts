@@ -191,7 +191,7 @@ const RULES: Record<FlintRuleId, FlintRule> =
 	},
 };
 
-const isRetiring = (ruleId: FlintRuleId): ruleId is RetiringRuleId => ruleId in RETIRE_AFTER;
+export const isRetiring = (ruleId: FlintRuleId): ruleId is RetiringRuleId => ruleId in RETIRE_AFTER;
 
 const isRetired = (ruleId: FlintRuleId, ignored: IgnoredTurns): boolean =>
 	isRetiring(ruleId) && ignored[ruleId] >= RETIRE_AFTER[ruleId];

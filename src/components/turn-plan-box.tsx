@@ -1,7 +1,8 @@
 /*
  * Upstream's live todo plan box (`EpitaxyTurnBox` `UF`, shell `zF`, plan body `KF`, exit hold `WF`; c9bd7af9c):
- * a ringed card in the transcript tail holding the session's checklist while a turn works on it. Local sessions
- * take upstream's task-list path, so the wrap-up next step (`[data-turn-next]`) and side-session chips are absent.
+ * a ringed card in the transcript tail holding the session's checklist while a turn works on it, and the suggested
+ * next actions (`[data-turn-next]`) once it settles. Local sessions take upstream's task-list path, so the wrap-up's
+ * recap and question above those chips and the side-session chips are absent.
  */
 import {type ReactNode, useEffect, useMemo, useRef} from "react";
 
@@ -161,7 +162,10 @@ function PlanBody({
 	);
 }
 
-/** Upstream `UF` for a local session: the shell around the plan wrapper (`inert` and exiting while closing). */
+/**
+ * Upstream `UF` for a local session: the shell around the plan wrapper (`inert` and exiting while closing) and the next
+ * step, which takes the plan's place while it has a button.
+ */
 export function TurnPlanBoxCard({
 	sessionId,
 	todos,
@@ -171,9 +175,11 @@ export function TurnPlanBoxCard({
 	parked,
 	agentsRunning,
 	isResponding = working,
+	nextStep,
 }: {
 	sessionId: string;
-	todos: readonly PlanTodo[];
+	/** Null draws the next step alone. */
+	todos: readonly PlanTodo[] | null;
 	closing: boolean;
 	stale: false | "prompt";
 	working: boolean;
@@ -182,24 +188,36 @@ export function TurnPlanBoxCard({
 	/** Background calls launched this turn; shown only once the turn stops working. */
 	agentsRunning: number;
 	isResponding?: boolean;
+	nextStep?: ReactNode;
 })
 {
 	return (
 		<TurnBoxShell sessionId={sessionId} isResponding={isResponding} closing={closing}>
-			<div
-				inert={closing}
-				className={`${closing ? "epitaxy-plan-exit grid grid-rows-[1fr] overflow-clip" : ""} [&:has(+[data-turn-next]_button:not([hidden]_button):not([data-turn-dismiss]_button))]:hidden [&:has(+[data-turn-next]_p:not([hidden]_p))]:hidden`}
-			>
-				<div className="min-h-0 min-w-0">
-					<PlanBody
-						todos={todos}
-						stale={stale}
-						working={working}
-						parked={parked}
-						agentsRunning={working ? 0 : agentsRunning}
-					/>
+			{todos !== null && (
+				<div
+					inert={closing}
+					className={`${closing ? "epitaxy-plan-exit grid grid-rows-[1fr] overflow-clip" : ""} [&:has(+[data-turn-next]_button:not([hidden]_button):not([data-turn-dismiss]_button))]:hidden [&:has(+[data-turn-next]_p:not([hidden]_p))]:hidden`}
+				>
+					<div className="min-h-0 min-w-0">
+						<PlanBody
+							todos={todos}
+							stale={stale}
+							working={working}
+							parked={parked}
+							agentsRunning={working ? 0 : agentsRunning}
+						/>
+					</div>
 				</div>
-			</div>
+			)}
+			{nextStep !== undefined && (
+				<div
+					data-turn-next=""
+					hidden={isResponding}
+					className="p-4 [&:not(:has(button:not([hidden]_button):not([data-turn-dismiss]_button),p:not([hidden]_p)))]:hidden motion-safe:animate-step-in"
+				>
+					{nextStep}
+				</div>
+			)}
 		</TurnBoxShell>
 	);
 }
