@@ -15,6 +15,11 @@ export interface JsonlFold<S>
 	create(): S;
 	/** Called once per non-blank line, oldest first. */
 	add(state: S, line: string): void;
+	/**
+	 * Leaves a trailing line without its newline unread until a later write completes it, so catching a live
+	 * transcript mid-write keeps the cached state instead of costing the next read the whole file.
+	 */
+	terminatedLinesOnly?: true;
 }
 
 /** One file's parse state and what tells whether the file still starts with the bytes it was parsed from. */
@@ -91,13 +96,15 @@ export async function currentJsonlState<S>(cache: IncrementalJsonlCache<S>, path
 /**
  * Folds every line of `path` into a state. With a cache, a file that only grew since the cached parse is read from
  * the cached offset on; anything else (a new file, a truncation, a rewrite, a different inode) is parsed in full.
- * A trailing line without its newline is folded in but leaves the file uncached, since a later write may complete it.
+ * A trailing line without its newline is folded in but leaves the file uncached, since a later write may complete it,
+ * unless the fold takes `terminatedLinesOnly`.
  * Yields to the event loop after every chunk, so a full parse of a huge transcript never blocks it for long.
  * Callers that pass a cache run this, and whatever they do with the state, inside `cache.exclusive(path, ...)`.
  */
 export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: IncrementalJsonlCache<S>): Promise<S>
 {
 	const fileStat = await stat(path);
+	const foldTail = fold.terminatedLinesOnly !== true;
 	const entry = cache?.get(path);
 	let read: ReadResult | null = null;
 	let state: S | undefined;
@@ -105,7 +112,7 @@ export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: Inc
 	{
 		try
 		{
-			read = await readLines(path, entry.offset, entry.signature, (line) =>
+			read = await readLines(path, entry.offset, entry.signature, foldTail, (line) =>
 			{
 				fold.add(entry.state, line);
 			});
@@ -122,7 +129,7 @@ export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: Inc
 	{
 		const fresh = fold.create();
 		read = defined(
-			await readLines(path, 0, EMPTY, (line) =>
+			await readLines(path, 0, EMPTY, foldTail, (line) =>
 			{
 				fold.add(fresh, line);
 			}),
@@ -131,7 +138,7 @@ export async function foldJsonl<S>(path: string, fold: JsonlFold<S>, cache?: Inc
 		state = fresh;
 	}
 
-	if (read.unterminatedTail) cache?.delete(path);
+	if (read.foldedTail) cache?.delete(path);
 	else
 		cache?.set(
 			path,
@@ -149,17 +156,20 @@ interface ReadResult
 {
 	offset: number;
 	signature: Buffer;
-	unterminatedTail: boolean;
+	/** Whether a trailing line without its newline, past `offset`, was passed to `onLine`. */
+	foldedTail: boolean;
 }
 
 /**
  * Streams the lines after `offset`, first checking that the `signature.length` bytes before it equal `signature`.
- * Returns null, before calling `onLine` at all, when they differ.
+ * Returns null, before calling `onLine` at all, when they differ. A trailing line without its newline is passed to
+ * `onLine` only with `foldTail`.
  */
 async function readLines(
 	path: string,
 	offset: number,
 	signature: Buffer,
+	foldTail: boolean,
 	onLine: (line: string) => void,
 ): Promise<ReadResult | null>
 {
@@ -212,12 +222,12 @@ async function readLines(
 		await destroyStream(stream);
 	}
 	if (unverified > 0) return null;
-	const unterminatedTail = carry.toString("utf-8").trim() !== "";
-	if (unterminatedTail) emit(carry, onLine);
+	const foldedTail = foldTail && carry.toString("utf-8").trim() !== "";
+	if (foldedTail) emit(carry, onLine);
 	return {
 		offset: consumed,
 		signature: Buffer.from(lastBytes),
-		unterminatedTail,
+		foldedTail,
 	};
 }
 

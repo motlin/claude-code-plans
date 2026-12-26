@@ -1,4 +1,15 @@
-import {mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync} from "node:fs";
+import
+{
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import {open} from "node:fs/promises";
 import {homedir, tmpdir} from "node:os";
 import {join} from "node:path";
@@ -11,10 +22,13 @@ import
 	WorkflowJournalEventSchema,
 	WorkflowLaunchResultSchema,
 	WorkflowRunFileSchema,
+	readLaunchedScriptPath,
 	readWorkflowRuns,
 	workflowSessionIdForPath,
 	type WorkflowRun,
 } from "../src/lib/workflow-runs";
+import {SIGNATURE_BYTES} from "../src/lib/incremental-jsonl";
+import {currentPerfCounters, withPerfScope} from "../src/lib/perf/server-scope";
 import {agentState} from "../src/lib/workflow-progress";
 import {runSizeCounts} from "../src/lib/workflow-size-warning";
 
@@ -224,7 +238,7 @@ const launchFields = () => (
 
 describe("readWorkflowRuns", () =>
 {
-	it("reads a completed run's progress, duration and tokens from workflows/<runId>.json", () =>
+	it("reads a completed run's progress, duration and tokens from workflows/<runId>.json", async () =>
 	{
 		writeTranscript([
 			launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z"),
@@ -288,7 +302,7 @@ describe("readWorkflowRuns", () =>
 			},
 		);
 
-		expect(readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
+		expect(await readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
 			{
 				...launchFields(),
 				taskId: "wxkmbdj52",
@@ -324,7 +338,7 @@ describe("readWorkflowRuns", () =>
 		]);
 	});
 
-	it("synthesizes a running run's progress from its journal and agent files", () =>
+	it("synthesizes a running run's progress from its journal and agent files", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -432,7 +446,7 @@ describe("readWorkflowRuns", () =>
 			],
 		);
 
-		expect(readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
+		expect(await readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
 			{
 				...launchFields(),
 				taskId: "wxkmbdj52",
@@ -550,13 +564,13 @@ describe("readWorkflowRuns", () =>
 			]);
 		});
 
-		it("start with the script's declared phases, then the undeclared ones as they appear", () =>
+		it("start with the script's declared phases, then the undeclared ones as they appear", async () =>
 		{
 			writeScript(`export const meta = { name: 'x', description: 'y', phases: [ { title: 'Plan' }, { title: 'Inventory', detail: 'd' }, { title: 'Land' } ] }
 agent('p')
 `);
 
-			expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+			expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 				phaseEntry(1, "Plan"),
 				phaseEntry(2, "Inventory"),
 				phaseEntry(3, "Land"),
@@ -569,11 +583,11 @@ agent('p')
 		it.each([
 			["is missing", null],
 			["has no literal phases", "export const meta = make()\n"],
-		])("come from the journal alone when the script %s", (_, script) =>
+		])("come from the journal alone when the script %s", async (_, script) =>
 		{
 			if (script !== null) writeScript(script);
 
-			expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+			expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 				phaseEntry(1, "Inventory"),
 				phaseEntry(2, "Extra"),
 				agentEntry(1, "a1", 1, "Inventory"),
@@ -582,7 +596,7 @@ agent('p')
 		});
 	});
 
-	it("carries a journal result's toolsUsed onto a running run's agent entry", () =>
+	it("carries a journal result's toolsUsed onto a running run's agent entry", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -605,7 +619,7 @@ agent('p')
 			},
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+		expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 			{
 				type: "workflow_phase",
 				index: 1,
@@ -624,7 +638,7 @@ agent('p')
 		]);
 	});
 
-	it("carries a journal result's toolsUsed onto a completed run's agent entry by agent id", () =>
+	it("carries a journal result's toolsUsed onto a completed run's agent entry by agent id", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeRunFile(
@@ -693,7 +707,7 @@ agent('p')
 			},
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+		expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 			{
 				type: "workflow_agent",
 				index: 1,
@@ -712,7 +726,7 @@ agent('p')
 		]);
 	});
 
-	it("marks failed journal agents as errors", () =>
+	it("marks failed journal agents as errors", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -733,7 +747,7 @@ agent('p')
 			},
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+		expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 			{
 				type: "workflow_phase",
 				index: 1,
@@ -751,7 +765,7 @@ agent('p')
 		]);
 	});
 
-	it("keeps each agent-less journal failure as its own error entry", () =>
+	it("keeps each agent-less journal failure as its own error entry", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -777,7 +791,7 @@ agent('p')
 			},
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+		expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 			{
 				type: "workflow_phase",
 				index: 1,
@@ -809,7 +823,7 @@ agent('p')
 		]);
 	});
 
-	it("upgrades an agent-less failure to the agent a later start with its key names", () =>
+	it("upgrades an agent-less failure to the agent a later start with its key names", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -829,7 +843,7 @@ agent('p')
 			},
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+		expect((await readWorkflowRuns(transcriptPath))[0]?.progress).toStrictEqual([
 			{
 				type: "workflow_agent",
 				index: 1,
@@ -840,7 +854,7 @@ agent('p')
 		]);
 	});
 
-	it("counts only started agents on a live run: queued agents are never journaled", () =>
+	it("counts only started agents on a live run: queued agents are never journaled", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -856,7 +870,7 @@ agent('p')
 			})),
 		]);
 
-		const agents = (readWorkflowRuns(transcriptPath)[0]?.progress ?? []).filter(
+		const agents = ((await readWorkflowRuns(transcriptPath))[0]?.progress ?? []).filter(
 			(entry) => entry.type === "workflow_agent",
 		);
 		expect(agents.map((entry) => [entry.agentId, entry.queuedAt, agentState(entry)])).toStrictEqual([
@@ -866,7 +880,7 @@ agent('p')
 		]);
 	});
 
-	it("reads a running agent's tokens from the last usage in its transcript tail", () =>
+	it("reads a running agent's tokens from the last usage in its transcript tail", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -922,7 +936,7 @@ agent('p')
 		);
 		utimesSync(join(transcriptDir(), "agent-a1.jsonl"), 1_790_000_060, 1_790_000_060);
 
-		const [run] = readWorkflowRuns(transcriptPath);
+		const [run] = await readWorkflowRuns(transcriptPath);
 		expect(run?.progress).toStrictEqual([
 			{
 				type: "workflow_agent",
@@ -950,7 +964,7 @@ agent('p')
 		);
 	});
 
-	it("reads a stopped run's status and summary from its task-notification", () =>
+	it("reads a stopped run's status and summary from its task-notification", async () =>
 	{
 		writeTranscript([
 			launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z"),
@@ -962,7 +976,7 @@ agent('p')
 			),
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
+		expect(await readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
 			{
 				...launchFields(),
 				taskId: "wxkmbdj52",
@@ -978,7 +992,7 @@ agent('p')
 		]);
 	});
 
-	it("reads a failed run's status and error from workflows/<runId>.json when no task-notification arrived", () =>
+	it("reads a failed run's status and error from workflows/<runId>.json when no task-notification arrived", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeRunFile(
@@ -1016,7 +1030,7 @@ agent('p')
 			},
 		);
 
-		expect(readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
+		expect(await readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
 			{
 				...launchFields(),
 				taskId: "wxkmbdj52",
@@ -1038,7 +1052,7 @@ agent('p')
 		]);
 	});
 
-	it("keeps one run per runId and lets the latest launch of a resumed run win", () =>
+	it("keeps one run per runId and lets the latest launch of a resumed run win", async () =>
 	{
 		writeTranscript([
 			launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z"),
@@ -1088,7 +1102,7 @@ agent('p')
 			},
 		]);
 
-		expect(readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
+		expect(await readWorkflowRuns(transcriptPath)).toStrictEqual<WorkflowRun[]>([
 			{
 				...launchFields(),
 				taskId: "wmyxatopy",
@@ -1121,7 +1135,7 @@ agent('p')
 			name: "no is_error flag",
 			isError: false,
 		},
-	])("builds no run from a compile-failed launch with $name", ({isError}) =>
+	])("builds no run from a compile-failed launch with $name", async ({isError}) =>
 	{
 		const failed = launch("toolu_A", "w5", "2026-10-01T12:00:00.000Z");
 		const message = failed["message"] as
@@ -1137,10 +1151,10 @@ agent('p')
 		};
 		writeTranscript([failed]);
 
-		expect(readWorkflowRuns(transcriptPath)).toStrictEqual([]);
+		expect(await readWorkflowRuns(transcriptPath)).toStrictEqual([]);
 	});
 
-	it("returns runs the API response schema accepts unchanged", () =>
+	it("returns runs the API response schema accepts unchanged", async () =>
 	{
 		writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
 		writeJournal([
@@ -1155,14 +1169,199 @@ agent('p')
 				phase: "Inventory",
 			},
 		]);
-		const runs = readWorkflowRuns(transcriptPath);
+		const runs = await readWorkflowRuns(transcriptPath);
 
 		expect(SessionWorkflowRunsResponse.parse(runs)).toStrictEqual(runs);
 	});
 
-	it("returns no runs for a missing transcript", () =>
+	it("returns no runs for a missing transcript", async () =>
 	{
-		expect(readWorkflowRuns(join(projectDir, "missing.jsonl"))).toStrictEqual([]);
+		expect(await readWorkflowRuns(join(projectDir, "missing.jsonl"))).toStrictEqual([]);
+	});
+
+	describe("re-reading a transcript", () =>
+	{
+		const line = (record: unknown): string => `${JSON.stringify(record)}\n`;
+		const firstLaunch = (): string => line(launch("toolu_A", "w1", "2026-10-01T12:00:00.000Z"));
+		const resumedLaunch = (): string => line(launch("toolu_B", "w2", "2026-10-01T13:00:00.000Z"));
+		const chatter = line(
+			{
+				type: "user",
+				message:
+				{
+					role: "user",
+					content: "keep going ".repeat(100),
+				},
+			},
+		);
+		const run = (toolUseIds: string[], taskId: string, startedAt: string): WorkflowRun => (
+		{
+			...launchFields(),
+			taskId,
+			toolUseId: toolUseIds.at(-1)!,
+			toolUseIds,
+			status: "running",
+			summary: null,
+			startedAt: Date.parse(startedAt),
+			durationMs: null,
+			totalTokens: null,
+			progress: [],
+		});
+		const launchedOnce = (): WorkflowRun => run(["toolu_A"], "w1", "2026-10-01T12:00:00.000Z");
+		const resumedOnly = (): WorkflowRun => run(["toolu_B"], "w2", "2026-10-01T13:00:00.000Z");
+		const launchedTwice = (): WorkflowRun => run(["toolu_A", "toolu_B"], "w2", "2026-10-01T13:00:00.000Z");
+
+		/** What `read` returns and the transcript bytes it read from disk. */
+		async function reading<T>(read: () => Promise<T>): Promise<
+		{
+			value: T;
+			bytesRead: number;
+		}>
+		{
+			return withPerfScope("workflow-runs", async () =>
+			{
+				const value = await read();
+				return {
+					value,
+					bytesRead: currentPerfCounters()!.jsonl.bytesRead,
+				};
+			});
+		}
+		const readRuns = async () => reading(async () => readWorkflowRuns(transcriptPath));
+
+		it("reads only the appended bytes, sharing them with the launched script path", async () =>
+		{
+			const before = chatter + firstLaunch();
+			writeFileSync(transcriptPath, before);
+			const first = await readRuns();
+			const appended =
+				chatter +
+				resumedLaunch() +
+				line(userNotification(notificationText("w2", "toolu_B", "completed", "Finished")));
+			appendFileSync(transcriptPath, appended);
+			const grown = await readRuns();
+			const scriptPath = await reading(async () => readLaunchedScriptPath(transcriptPath, RUN));
+			// The same bytes under a path nothing has read yet, so it is read in full.
+			const copyPath = join(projectDir, "copy.jsonl");
+			writeFileSync(copyPath, before + appended);
+			const full = await readWorkflowRuns(copyPath);
+
+			const finished: WorkflowRun =
+			{
+				...launchedTwice(),
+				status: "completed",
+				summary: "Finished",
+				durationMs: 4210,
+			};
+			expect(
+				{
+					first,
+					grown,
+					scriptPath,
+					full,
+				},
+			).toStrictEqual(
+				{
+					first:
+					{
+						value: [launchedOnce()],
+						bytesRead: Buffer.byteLength(before),
+					},
+					grown:
+					{
+						value: [finished],
+						bytesRead: SIGNATURE_BYTES + Buffer.byteLength(appended),
+					},
+					scriptPath:
+					{
+						value: launchFields().scriptPath,
+						bytesRead: SIGNATURE_BYTES,
+					},
+					full: [finished],
+				},
+			);
+		});
+
+		it("picks up a launch line once its newline is written, without reading the earlier lines again", async () =>
+		{
+			const launchLine = resumedLaunch();
+			const head = launchLine.slice(0, 100);
+			const rest = launchLine.slice(100, -1);
+			writeFileSync(transcriptPath, firstLaunch());
+			await readRuns();
+			appendFileSync(transcriptPath, head);
+			const split = await readRuns();
+			appendFileSync(transcriptPath, rest);
+			const withoutNewline = await readRuns();
+			appendFileSync(transcriptPath, "\n");
+			const complete = await readRuns();
+			const settled = await readRuns();
+
+			expect(
+				{
+					split,
+					withoutNewline,
+					complete,
+					settled,
+				},
+			).toStrictEqual(
+				{
+					split:
+					{
+						value: [launchedOnce()],
+						bytesRead: SIGNATURE_BYTES + head.length,
+					},
+					withoutNewline:
+					{
+						value: [launchedOnce()],
+						bytesRead: SIGNATURE_BYTES + head.length + rest.length,
+					},
+					complete:
+					{
+						value: [launchedTwice()],
+						bytesRead: SIGNATURE_BYTES + launchLine.length,
+					},
+					settled:
+					{
+						value: [launchedTwice()],
+						bytesRead: SIGNATURE_BYTES,
+					},
+				},
+			);
+		});
+
+		it("reads a truncated or replaced transcript again from the start", async () =>
+		{
+			writeFileSync(transcriptPath, chatter + firstLaunch());
+			await readRuns();
+			writeFileSync(transcriptPath, resumedLaunch());
+			const truncated = await readRuns();
+			const replacement = chatter + chatter + firstLaunch();
+			const replacementPath = join(projectDir, "replacement.jsonl");
+			writeFileSync(replacementPath, replacement);
+			renameSync(replacementPath, transcriptPath);
+			const replaced = await readRuns();
+
+			expect(
+				{
+					truncated,
+					replaced,
+				},
+			).toStrictEqual(
+				{
+					truncated:
+					{
+						value: [resumedOnly()],
+						bytesRead: resumedLaunch().length,
+					},
+					replaced:
+					{
+						value: [launchedOnce()],
+						bytesRead: replacement.length,
+					},
+				},
+			);
+		});
 	});
 });
 

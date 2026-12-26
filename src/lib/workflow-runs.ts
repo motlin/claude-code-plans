@@ -11,7 +11,8 @@ import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {z} from "zod";
 import {notificationStatus} from "./background-tasks";
 import {toLenient} from "./lenient-schema";
-import {asRecord} from "./narrow";
+import {foldJsonl, IncrementalJsonlCache, type JsonlFold} from "./incremental-jsonl";
+import {asRecord, errnoCode} from "./narrow";
 import {trackedReadFileSync} from "./perf/tracked-fs";
 import type * as schema from "./db/schema";
 import {JsonValueSchema} from "./json-value-schema";
@@ -297,21 +298,80 @@ function parseRecord(line: string): Record<string, unknown> | undefined
 	}
 }
 
-/** The script each run's latest launch in a session transcript named, by run id. */
-export function launchedScriptPaths(transcript: string): Map<string, string>
+/** What a session transcript says about its workflow runs. */
+interface WorkflowTranscriptState
 {
-	const scriptPaths = new Map<string, string>();
-	for (const line of transcript.split("\n"))
+	/** Each run's launches in transcript order, the runs ordered by their latest launch. */
+	launches: Map<string, Launch[]>;
+	notifications: Notification[];
+}
+
+const WORKFLOW_FOLD: JsonlFold<WorkflowTranscriptState> =
+{
+	create: () => (
 	{
-		if (!line.includes("local_workflow")) continue;
+		launches: new Map(),
+		notifications: [],
+	}),
+	terminatedLinesOnly: true,
+	add({launches, notifications}, line)
+	{
+		if (!mightMatter(line)) return;
 		const record = parseRecord(line);
-		const launch = record === undefined ? null : launchOf(record);
-		if (launch === null) continue;
-		const {scriptPath} = launch.result;
-		if (scriptPath === undefined) scriptPaths.delete(launch.runId);
-		else scriptPaths.set(launch.runId, scriptPath);
-	}
-	return scriptPaths;
+		if (record === undefined) return;
+		const launch = launchOf(record);
+		if (launch !== null)
+		{
+			const {runId} = launch;
+			// Re-insert so the map orders runs by their latest launch.
+			const previous = launches.get(runId) ?? [];
+			launches.delete(runId);
+			launches.set(runId, [...previous, launch]);
+			return;
+		}
+		for (const content of notificationTexts(record))
+		{
+			const notification = parseNotification(content);
+			if (notification !== null) notifications.push(notification);
+		}
+	},
+};
+
+/** Each entry holds only a session's launches and notifications, not its transcript. */
+const WORKFLOW_TRANSCRIPT_CACHE_ENTRIES = 64;
+
+const workflowTranscriptCache = new IncrementalJsonlCache<WorkflowTranscriptState>(WORKFLOW_TRANSCRIPT_CACHE_ENTRIES);
+
+/**
+ * `read` applied to what the transcript at `path` says about its workflow runs, or null when there is no transcript.
+ * The first call streams the whole file; later ones read only what was appended since. `read` is synchronous because
+ * the next call folds new lines into the same state.
+ */
+async function withWorkflowTranscript<T>(path: string, read: (state: WorkflowTranscriptState) => T): Promise<T | null>
+{
+	return workflowTranscriptCache.exclusive(path, async () =>
+	{
+		let state: WorkflowTranscriptState;
+		try
+		{
+			state = await foldJsonl(path, WORKFLOW_FOLD, workflowTranscriptCache);
+		}
+		catch (error)
+		{
+			if (errnoCode(error) === "ENOENT") return null;
+			throw error;
+		}
+		return read(state);
+	});
+}
+
+/** The script the latest launch of `runId` named in a session transcript; null when there is no such launch or script. */
+export async function readLaunchedScriptPath(transcriptPath: string, runId: string): Promise<string | null>
+{
+	return withWorkflowTranscript(
+		transcriptPath,
+		({launches}) => launches.get(runId)?.at(-1)?.result.scriptPath ?? null,
+	);
 }
 
 function readJson(path: string): unknown
@@ -630,42 +690,14 @@ function epochMs(timestamp: string | null): number | null
 }
 
 /** The workflow runs of the session whose transcript is `transcriptPath`, in launch order of each run's latest launch. */
-export function readWorkflowRuns(transcriptPath: string): WorkflowRun[]
+export async function readWorkflowRuns(transcriptPath: string): Promise<WorkflowRun[]>
 {
-	let text: string;
-	try
-	{
-		text = trackedReadFileSync(transcriptPath);
-	}
-	catch
-	{
-		return [];
-	}
 	const sessionDir = transcriptPath.replace(/\.jsonl$/, "");
-	const launches = new Map<string, Launch[]>();
-	const notifications: Notification[] = [];
-	for (const line of text.split("\n"))
-	{
-		if (!mightMatter(line)) continue;
-		const record = parseRecord(line);
-		if (record === undefined) continue;
-		const launch = launchOf(record);
-		if (launch !== null)
-		{
-			const {runId} = launch;
-			// Re-insert so the map orders runs by their latest launch.
-			const previous = launches.get(runId) ?? [];
-			launches.delete(runId);
-			launches.set(runId, [...previous, launch]);
-			continue;
-		}
-		for (const content of notificationTexts(record))
-		{
-			const notification = parseNotification(content);
-			if (notification !== null) notifications.push(notification);
-		}
-	}
+	return (await withWorkflowTranscript(transcriptPath, (state) => workflowRuns(state, sessionDir))) ?? [];
+}
 
+function workflowRuns({launches, notifications}: WorkflowTranscriptState, sessionDir: string): WorkflowRun[]
+{
 	return [...launches].flatMap(([runId, runLaunches]): WorkflowRun[] =>
 	{
 		const latest = runLaunches.at(-1);
@@ -732,7 +764,7 @@ export function workflowSessionIdForPath(path: string, projectsDir: string): str
 }
 
 /** The workflow runs of session `id`, or none when the index has no transcript for it. */
-export function readSessionWorkflowRuns(db: IndexDb, id: string): WorkflowRun[]
+export async function readSessionWorkflowRuns(db: IndexDb, id: string): Promise<WorkflowRun[]>
 {
 	const filePath = transcriptFilePath(db, id);
 	return filePath ? readWorkflowRuns(filePath) : [];

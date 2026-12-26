@@ -2,7 +2,7 @@ import {readFile, stat} from "node:fs/promises";
 import {basename, dirname, join} from "node:path";
 import {asRecord, isRecord} from "../narrow";
 import {RuntimeWorkflowProgressEntrySchema} from "../workflow-progress";
-import {launchedScriptPaths} from "../workflow-runs";
+import {readLaunchedScriptPath} from "../workflow-runs";
 import {numberPhases, scriptPhaseTitles} from "../workflow-script-meta";
 
 /** What the index stores about the workflow run a subagent belongs to. */
@@ -160,14 +160,13 @@ function parseRunProgress(text: string): Map<string, ProgressAgent>
 
 const readJournal = memoizedByStat(parseJournal);
 const readRunProgress = memoizedByStat(parseRunProgress);
-const readLaunchedScriptPaths = memoizedByStat(launchedScriptPaths);
 const readScriptPhaseTitles = memoizedByStat(scriptPhaseTitles);
 
 /** The phases declared by the script the run's latest launch named; none when no launch or script can be read. */
 async function declaredPhaseTitles(sessionDir: string, runId: string): Promise<string[]>
 {
-	const scriptPath = (await readLaunchedScriptPaths(`${sessionDir}.jsonl`))?.get(runId);
-	return scriptPath === undefined ? [] : ((await readScriptPhaseTitles(scriptPath)) ?? []);
+	const scriptPath = await readLaunchedScriptPath(`${sessionDir}.jsonl`, runId);
+	return scriptPath === null ? [] : ((await readScriptPhaseTitles(scriptPath)) ?? []);
 }
 
 /**

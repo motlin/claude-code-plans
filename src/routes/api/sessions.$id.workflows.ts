@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/sessions/$id/workflows")(
 						const {readSessionWorkflowRuns} = await import("../../lib/workflow-runs");
 						const {index} = getDb();
 						return Response.json(
-							SessionWorkflowRunsResponse.parse(readSessionWorkflowRuns(index, params.id)),
+							SessionWorkflowRunsResponse.parse(await readSessionWorkflowRuns(index, params.id)),
 							{
 								headers:
 								{
