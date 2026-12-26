@@ -51,13 +51,22 @@ function CardGroup({hold, label, children}: {hold: SkeletonHold; label?: string;
  * loads. The first card takes the remembered `--session-rail-first-card-h` (default 8+28+4·32+6 =
  * 170px, comfortable 176) and hides its two rows through `--session-rail-first-card-rows` when that
  * height is too short for them; the second is 2·8+24 = 40px (comfortable 48) under a hairline.
+ * `decorative` drops the first card's status, as upstream's route frame draws it.
  */
-export function SessionRailSkeleton({hold}: {hold: SkeletonHold})
+export function SessionRailSkeleton({hold, decorative = false}: {hold: SkeletonHold; decorative?: boolean})
 {
 	return (
 		<div className="flex w-[var(--session-rail-w,17.5rem)] flex-col gap-2.5 p-px [[data-session-rail-flat]_&]:gap-0 [[data-session-rail-flat]_&]:p-0">
 			<div className={`h-[var(--session-rail-first-card-h,170px)] overflow-hidden ${RAIL_CARD_RING_CLASS}`}>
-				<CardGroup hold={hold} label="Loading session details">
+				<CardGroup
+					hold={hold}
+					{...(decorative
+						? {}
+						:
+							{
+								label: "Loading session details",
+							})}
+				>
 					<Bar className="h-[1em] w-20" index={0} height={14} />
 					<div className="[display:var(--session-rail-first-card-rows,contents)]">
 						<Bar className="h-5 w-full" index={1} />

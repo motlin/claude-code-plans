@@ -2,7 +2,15 @@
 
 import {lazy, type ReactNode} from "react";
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
-import {createBrowserHistory} from "@tanstack/react-router";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import
+{
+	createBrowserHistory,
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterProvider,
+} from "@tanstack/react-router";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -19,7 +27,9 @@ import
 	useSessionRailFitState,
 } from "../src/components/session-rail/use-session-rail-docked";
 import {SettingsProvider} from "../src/components/settings-provider";
+import {SessionPage} from "../src/components/session-page";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
+import {ToastProvider} from "../src/components/toast";
 import type {PaneKind} from "../src/lib/pane-layout";
 import {trackHardLoadLocation} from "../src/lib/hard-load-location";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
@@ -35,6 +45,12 @@ import
 	setSessionRailShown,
 } from "../src/lib/session-rail-store";
 import {installLocalStorage} from "./fake-storage";
+
+// session-chat pulls in HMR-persisted module state that jsdom cannot evaluate; a pending session never renders it.
+vi.mock("../src/components/session-chat", () => (
+{
+	SessionChat: () => null,
+}));
 
 class FakeObserver
 {
@@ -54,6 +70,10 @@ class FakeObserver
 }
 
 const unregisters: Array<() => void> = [];
+
+/** Upstream's `uw`: the docked column, shared by the loaded rail and the loading frame. */
+const DOCKED_COLUMN_CLASS =
+	"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full";
 
 /** Upstream's `uo` card, with local's explicit border color. */
 const OVERLAY_CARD_CLASS =
@@ -582,7 +602,7 @@ describe("session rail fit by chat-panel width", () =>
 				);
 			return DOMRect.fromRect(
 				{
-					width: this.hasAttribute("data-tile") ? tileWidth : 1200,
+					width: this.matches("[data-tile], [data-session-tile]") ? tileWidth : 1200,
 					height: 800,
 				},
 			);
@@ -815,10 +835,100 @@ describe("session rail fit by chat-panel width", () =>
 				{
 					style: "--session-rail-first-card-h: 80px; --session-rail-first-card-rows: none;",
 					flat: true,
-					className:
-						"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full",
+					className: DOCKED_COLUMN_CLASS,
 				},
 				raised: "bottom: 112px;",
+			},
+		);
+	});
+
+	it("reserves the docked rail column while the session loads, with a silent skeleton shown at once, as upstream's route frame", async () =>
+	{
+		recordRailFirstCardHeight("rail-session", railFirstCardKey(readRailSectionsState(), "rail-session"), 120);
+		setSessionRailShown(true);
+		// A fetch that never resolves keeps the transcript, and every other session query, pending.
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Promise<Response>(() => {})),
+		);
+		const pendingFrame = async (width: number) =>
+		{
+			tileWidth = width;
+			const rootRoute = createRootRoute(
+				{
+					component: () => (
+						<QueryClientProvider client={new QueryClient()}>
+							<ToastProvider>
+								<SessionPage sessionId="rail-session" />
+							</ToastProvider>
+						</QueryClientProvider>
+					),
+				},
+			);
+			const router = createRouter(
+				{
+					routeTree: rootRoute,
+					history: createMemoryHistory(
+						{
+							initialEntries: ["/session/rail-session"],
+						},
+					),
+				},
+			);
+			await router.load();
+			const {unmount} = render(<RouterProvider router={router} />);
+			await settle();
+			const column = document.querySelector<HTMLElement>("[data-epitaxy-rail-column]");
+			const frame =
+			{
+				skeleton: screen.queryAllByTestId("session-skeleton").length,
+				tileDocked: document.querySelector("[data-session-tile]")?.hasAttribute("data-session-rail-docked"),
+				column:
+					column === null
+						? null
+						:
+							{
+								style: column.style.cssText,
+								className: column.className,
+								statuses: within(column).queryAllByRole("status").length,
+								groups: [...column.querySelectorAll("[data-skeleton-group]")].map((group) => [
+									group.getAttribute("data-hold"),
+									group.getAttribute("data-hold-reason"),
+								]),
+							},
+			};
+			unmount();
+			return frame;
+		};
+
+		expect(
+			{
+				wide: await pendingFrame(1200),
+				narrow: await pendingFrame(600),
+			},
+		).toStrictEqual(
+			{
+				wide:
+				{
+					skeleton: 1,
+					tileDocked: true,
+					column:
+					{
+						style: "--session-rail-first-card-h: 120px;",
+						className: DOCKED_COLUMN_CLASS,
+						statuses: 0,
+						groups: [
+							["none", "route"],
+							["none", "route"],
+						],
+					},
+				},
+				narrow:
+				{
+					skeleton: 1,
+					tileDocked: false,
+					column: null,
+				},
 			},
 		);
 	});

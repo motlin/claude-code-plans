@@ -13,12 +13,13 @@ import
 
 import {forwardWheel} from "../../lib/forward-wheel";
 import {onHardLoadLocation} from "../../lib/hard-load-location";
-import {useRailFirstCardStyle, useRailRaiseRequest} from "../../lib/session-rail-store";
+import {useRailRaiseRequest} from "../../lib/session-rail-store";
 import {usePhoneSheet} from "../../lib/use-phone-sheet";
 import {TITLEBAR_ICON_BUTTON_CLASS} from "../titlebar-classes";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
 import {RailAsideClassContext} from "./rail-aside-class";
+import {RailColumn} from "./rail-column";
 import {SessionRailSkeleton} from "./session-rail-skeleton";
 import
 {
@@ -118,8 +119,6 @@ export function SessionRailSlot({sessionId, render}: {sessionId?: string; render
 		if ((visible || raise !== null) && fit?.commandRaised === true) fit.setCommandRaised(false);
 	}, [raise, fit, visible]);
 	useCommandRaise(sessionId, fit, raise, visible);
-	// Upstream's docked host (`qK`) sizes the skeleton from memory; its overlay (`cq`) keeps the default.
-	const firstCardStyle = useRailFirstCardStyle(sessionId);
 	if (raise !== null)
 		return raise.raised ? (
 			<RaisedRailOverlay
@@ -144,18 +143,11 @@ export function SessionRailSlot({sessionId, render}: {sessionId?: string; render
 		);
 	}
 	if (phone) return <PhoneRailOverlay render={render} />;
+	// Only the docked host (`qK`) sizes the skeleton from memory; the overlay (`cq`) keeps the default.
 	return (
-		// Upstream `uw` (shared-20): the docked column is the flat pane band, bleeding through the tile's padding to
-		// its bottom edge, with a seam border and the pane ground (`cds-pane-ground` is bg-surface-2, which the
-		// session tile collapses to surface-1).
-		<div
-			data-epitaxy-rail-column=""
-			data-session-rail-flat=""
-			style={firstCardStyle}
-			className="absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full"
-		>
+		<RailColumn sessionId={sessionId}>
 			<Suspense fallback={<RailFallback />}>{render()}</Suspense>
-		</div>
+		</RailColumn>
 	);
 }
 

@@ -858,7 +858,7 @@ describe("AppShellFallback dock frame", () =>
 				dock: SESSION_DOCK_COLUMN_CLASS,
 				gap: "flex min-h-0 flex-col pt-2",
 				footer: SESSION_FOOTER_CLASS,
-				tile: SESSION_TILE_CLASS,
+				tile: `${SESSION_TILE_CLASS} relative`,
 				shell: "session",
 				skeletonInTile: true,
 				oldColumn: null,

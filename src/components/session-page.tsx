@@ -29,6 +29,8 @@ import {customizeMcpServersQueryOptions, sessionConnectors} from "../lib/api/cus
 import {usageQueryOptions} from "../lib/api/usage";
 import {focusComposer, getComposerText, refillComposer, refillRejectedSend, takeBackSend} from "../lib/context-attach";
 import {rewindStepsBack, rewindTurns} from "../lib/rewind-picker";
+import {RailColumn} from "./session-rail/rail-column";
+import {SessionRailSkeleton} from "./session-rail/session-rail-skeleton";
 import {SessionRailSlot} from "./session-rail/session-rail-slot";
 import {useSlashRemoteControl} from "../hooks/use-remote-control-toggle";
 import
@@ -512,6 +514,55 @@ function RailTileFrameBody({
 	);
 }
 
+interface PendingSessionFrameProps
+{
+	sessionId: string;
+	title: string | undefined;
+}
+
+/** The loading session's tile, measured like RailTileFrame so a shown rail that fits keeps its column from the start. */
+function PendingSessionFrame(props: PendingSessionFrameProps)
+{
+	const fit = useSessionRailFitState();
+	return (
+		<SessionRailFitContext.Provider value={fit}>
+			<PendingSessionFrameBody {...props} measureRef={fit.measureRef} />
+		</SessionRailFitContext.Provider>
+	);
+}
+
+/** Upstream's route frame rail (shared-20 `fn routeFrame`): its skeleton shows at once and announces nothing. */
+function PendingSessionFrameBody({
+	sessionId,
+	title,
+	measureRef,
+}: PendingSessionFrameProps &
+{
+	measureRef: (node: HTMLElement | null) => void;
+})
+{
+	const railDocked = useSessionRailDocked();
+	return (
+		<SessionSkeleton
+			title={title}
+			tileRef={measureRef}
+			rail={
+				railDocked ? (
+					<RailColumn sessionId={sessionId}>
+						<SessionRailSkeleton
+							hold={
+							{
+								none: "route",
+							}}
+							decorative
+						/>
+					</RailColumn>
+				) : null
+			}
+		/>
+	);
+}
+
 // The notify tip shows nothing until the user comes back from 30s away, so it loads with the first permission card.
 const ToolApprovalNotifyTip = lazy(async () =>
 	import("./tool-approval-notify-tip").then((module) => (
@@ -625,7 +676,9 @@ export function SessionPage({
 	const subagents = subagentsQuery.data;
 	const herdr = herdrQuery.data;
 	if (!data || !transcript || transcript.unindexed || !subagents || !herdr)
-		return <SessionSkeleton title={cachedSessionSummary(queryClient, sessionId)?.title} />;
+		return (
+			<PendingSessionFrame sessionId={sessionId} title={cachedSessionSummary(queryClient, sessionId)?.title} />
+		);
 
 	return (
 		<SessionView

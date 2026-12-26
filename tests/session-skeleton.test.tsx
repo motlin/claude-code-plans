@@ -32,7 +32,7 @@ describe("SessionSkeleton", () =>
 			{
 				viewport: [true, "h-full"],
 				slot: ["chat", "@container/tile-slot h-full sm:bg-page sm:pb-2"],
-				tile: [true, SESSION_TILE_CLASS],
+				tile: [true, `${SESSION_TILE_CLASS} relative`],
 				skeletonBox: true,
 				footer: "Fabricated composer",
 			},

@@ -1,4 +1,5 @@
-import type {ReactNode} from "react";
+import type {ReactNode, Ref} from "react";
+import {WIDE_TITLE_ROW} from "../lib/wide-title-row";
 import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
 import {SESSION_TILE_CLASS} from "./dock-tokens";
 import {ORIGIN_SLOT_CLASS, sessionLiftedHeaderClass, TITLE_PREVIEW_CLASS} from "./titlebar-classes";
@@ -30,14 +31,37 @@ const PARAGRAPH_WIDTHS = [
  * by the same scrollbar gutters and 1rem list inset as the transcript that
  * replaces it. A title the session list already knows takes the bar's place, and
  * the device glyph the dot's, where the loaded titlebar draws both.
+ * `rail` docks over the transcript's end below the title row, where the loaded rail does, and the bars re-centre beside it.
  * The skeleton, not the footer, is hidden from assistive tech, as upstream's frame is.
  */
-export function SessionSkeleton({title, footer}: {title?: string | undefined; footer?: ReactNode})
+export function SessionSkeleton({
+	title,
+	footer,
+	rail = null,
+	tileRef,
+}: {
+	title?: string | undefined;
+	footer?: ReactNode;
+	/** The docked session rail's column, or null while it doesn't dock. */
+	rail?: ReactNode;
+	/** The tile root, which the session rail measures to decide whether it fits. */
+	tileRef?: Ref<HTMLDivElement>;
+})
 {
 	return (
 		<div data-tiles-viewport="" className="h-full">
 			<div data-tile-slot="chat" className="@container/tile-slot h-full sm:bg-page sm:pb-2">
-				<div data-session-tile="" className={SESSION_TILE_CLASS}>
+				<div
+					ref={tileRef}
+					data-session-tile=""
+					className={`${SESSION_TILE_CLASS} relative`}
+					{...(rail === null
+						? {}
+						:
+							{
+								"data-session-rail-docked": "",
+							})}
+				>
 					<div className="min-h-0 flex-1 overflow-hidden">
 						{/* Upstream's whole loading frame (`Lp`) is aria-hidden, its ghost header a role-less Toolbar under it. */}
 						<div data-testid="session-skeleton" aria-hidden="true">
@@ -77,6 +101,15 @@ export function SessionSkeleton({title, footer}: {title?: string | undefined; fo
 						</div>
 					</div>
 					{footer}
+					{rail !== null && (
+						// The loaded transcript region's box: below the wide title row, over the chat slot's 8px foot.
+						<div
+							data-under-wide-title-row={WIDE_TITLE_ROW}
+							className="absolute inset-x-0 top-[var(--wide-title-row-h,0px)] bottom-0 sm:[--tiles-padding:8px]"
+						>
+							{rail}
+						</div>
+					)}
 				</div>
 			</div>
 		</div>
