@@ -1189,6 +1189,27 @@ describe("viewer Add comment", () =>
 		});
 		const savedBlocks = blocks();
 
+		// jsdom has no isContentEditable, so the editor is only tabbable, and a focus return target, with a tabindex.
+		editorView().contentDOM.tabIndex = 0;
+		await openMenu();
+		await waitFor(() =>
+		{
+			expect(document.activeElement).toBe(screen.getByRole("menu"));
+		});
+		clickItem("Add comment");
+		// The clicked row takes focus a frame later, and the closed menu then returns it in a microtask.
+		await act(
+			async () =>
+				new Promise<number>((resolve) =>
+				{
+					requestAnimationFrame(() =>
+					{
+						requestAnimationFrame(resolve);
+					});
+				}),
+		);
+		const reopenedFocus = document.activeElement?.getAttribute("aria-label");
+
 		selectLines(1, 3);
 		await openMenu();
 		const rangeRow = addCommentRow();
@@ -1206,6 +1227,7 @@ describe("viewer Add comment", () =>
 				caretRow,
 				caretBlocks,
 				savedBlocks,
+				reopenedFocus,
 				rangeRow,
 				painted,
 				selectionEmpty,
@@ -1219,6 +1241,7 @@ describe("viewer Add comment", () =>
 				caretRow: "Add comment on line 2",
 				caretBlocks: ["const alice = 1;", "const bob = 2;", "card: Line 2", "const carol = 3;", ""],
 				savedBlocks: ["const alice = 1;", "const bob = 2;", "card: Line 2Rename bob", "const carol = 3;", ""],
+				reopenedFocus: "Comment on line 2",
 				rangeRow: "Add comment on lines 1–3",
 				painted: [true, true, true, false],
 				selectionEmpty: true,

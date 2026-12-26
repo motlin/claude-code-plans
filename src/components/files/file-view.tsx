@@ -404,6 +404,11 @@ export function FileView({
 		selectedText: string;
 		commentLines: LineSpan | null;
 	} | null>(null);
+	/**
+	 * "Add comment" was picked. A row that was not highlighted takes focus a frame after its click, so the comment
+	 * opens (and takes focus) once the menu has closed, and the closing menu must not hand focus back.
+	 */
+	const [commentAfterClose, setCommentAfterClose] = useState(false);
 	const [goToLine, setGoToLine] = useState<
 	{
 		focusRequest: number;
@@ -511,7 +516,7 @@ export function FileView({
 									label: addCommentLabel(menuEditor.commentLines),
 									onAdd: () =>
 									{
-										editorRef.current?.addComment();
+										setCommentAfterClose(true);
 									},
 								},
 				};
@@ -811,7 +816,16 @@ export function FileView({
 				)}
 				{/* Outside the scroller, which find also searches. */}
 				{!sourceMode && find.bar}
-				<ContextMenu>
+				<ContextMenu
+					onOpenChange={(open) =>
+					{
+						if (open) setCommentAfterClose(false);
+					}}
+					onOpenChangeComplete={(open) =>
+					{
+						if (!open && commentAfterClose) editorRef.current?.addComment();
+					}}
+				>
 					<ContextMenuTrigger
 						render={<div ref={viewerRef} />}
 						tabIndex={-1}
@@ -858,7 +872,10 @@ export function FileView({
 						)}
 						{body()}
 					</ContextMenuTrigger>
-					<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
+					<MenuContent
+						popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}
+						finalFocus={commentAfterClose ? false : undefined}
+					>
 						<ViewerMenuItems
 							path={path}
 							cwd={cwd}
