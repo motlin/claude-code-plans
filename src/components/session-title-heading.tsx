@@ -27,7 +27,15 @@ export function SessionTitleButton({
 	const hasSummary = summary !== null && summary !== "";
 	if (rename.editing)
 	{
-		return <InlineRenameInput value={rename.initialValue} onCommit={rename.commit} onCancel={rename.cancel} />;
+		// The heading shrinks to its content, where an input is about 20 characters wide unless it sizes to its text.
+		return (
+			<InlineRenameInput
+				value={rename.initialValue}
+				onCommit={rename.commit}
+				onCancel={rename.cancel}
+				className="[field-sizing:content]"
+			/>
+		);
 	}
 	const button = (
 		<button

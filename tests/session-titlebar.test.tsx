@@ -1286,31 +1286,59 @@ describe("SessionTitlebar title and chevron", () =>
 	it("drops the h2 for a span while the title is being renamed, as upstream's k = D ? span : h2", async () =>
 	{
 		await renderTitlebar(baseDetail);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: `${TITLE}, rename session`,
-				},
-			),
+		const button = screen.getByRole(
+			"button",
+			{
+				name: `${TITLE}, rename session`,
+			},
 		);
+		const atRest =
+		{
+			wrapper: button.parentElement?.tagName,
+			wrapperClass: button.parentElement?.className,
+			titleClass: button.className,
+		};
+		fireEvent.click(button);
 		await flush();
+		const input = screen.getByRole("combobox");
 
 		expect(
 			{
+				atRest,
+				editing:
+				{
+					wrapper: input.parentElement?.tagName,
+					wrapperClass: input.parentElement?.className,
+					inputClass: input.className,
+				},
 				heading: screen.queryByRole(
 					"heading",
 					{
 						level: 2,
 					},
 				),
-				input: screen.getByRole("combobox").closest(".cc-lined-title-group") !== null,
+				inGroup: input.closest(".cc-lined-title-group") !== null,
 				menuTrigger: document.querySelector("[data-title-menu-trigger]"),
 			},
 		).toStrictEqual(
 			{
+				atRest:
+				{
+					wrapper: "H2",
+					wrapperClass: "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]",
+					titleClass:
+						"-mx-[5px] h-[var(--cds-h-control)] min-w-0 cursor-text truncate rounded-r6 border-0 bg-transparent px-[5px] text-left text-body font-control-regular text-primary select-none hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus",
+				},
+				// The wrapper shrinks to its content, so the input sizes itself to the title.
+				editing:
+				{
+					wrapper: "SPAN",
+					wrapperClass: "flex min-w-[32px] items-center group-data-[pills-compact]/lead:min-w-[8px]",
+					inputClass:
+						"hide-focus-ring min-w-0 w-full flex-1 border-none bg-transparent p-0 text-primary outline-none [font:inherit] [field-sizing:content]",
+				},
 				heading: null,
-				input: true,
+				inGroup: true,
 				menuTrigger: null,
 			},
 		);
