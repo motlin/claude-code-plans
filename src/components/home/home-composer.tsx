@@ -256,7 +256,7 @@ export function HomeComposer({
 	const [selectedAgent, setSelectedAgent] = useState<string | undefined>(undefined);
 	const agentProvider = useAgentMentionProvider(setSelectedAgent);
 	const mentionProviders = useMemo(() => [agentProvider], [agentProvider]);
-	const agentTile = useMemo(
+	const pickedAgent = useMemo(
 		() =>
 			selectedAgent === undefined
 				? undefined
@@ -622,7 +622,7 @@ export function HomeComposer({
 				mentionFolder={project?.projectPath}
 				mentionCwd={project?.projectPath}
 				mentionProviders={mentionProviders}
-				agentTile={agentTile}
+				pickedAgent={pickedAgent}
 				onPermissionModePick={folderModes.remember}
 				launchOptions={launchDraft.options}
 				onLaunchOptionsChange={launchDraft.set}

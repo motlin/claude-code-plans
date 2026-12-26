@@ -1195,7 +1195,7 @@ describe("HomeComposer", () =>
 		);
 	});
 
-	it("picks an @ agent as a strip tile, removing its token, and launches with --agent", async () =>
+	it("picks an @ agent as a composer pill, removing its token, and launches with --agent", async () =>
 	{
 		await renderApp("/", "claude-opus-4-8[1m]", (queryClient) =>
 		{
@@ -1225,10 +1225,36 @@ describe("HomeComposer", () =>
 				key: "Enter",
 			},
 		);
+		const trigger = document.querySelector("[data-value='agent']");
+		const body = trigger?.querySelector(".epitaxy-pill-body");
+		const label = body?.lastElementChild;
+		const remove = trigger?.querySelector<HTMLButtonElement>(".epitaxy-pill-remove");
 		const afterPick =
 		{
 			text: textarea.value,
-			tile: document.querySelector("[data-value='agent']")?.textContent,
+			trigger:
+			{
+				cds: trigger?.getAttribute("data-cds-attachment"),
+				value: trigger?.getAttribute("data-value"),
+			},
+			body:
+			{
+				tag: body?.tagName,
+				ariaLabel: body?.getAttribute("aria-label"),
+				pressed: body?.getAttribute("aria-pressed"),
+				haspopup: body?.getAttribute("aria-haspopup"),
+				className: body?.className,
+			},
+			label:
+			{
+				className: label?.className,
+				text: label?.textContent,
+			},
+			remove:
+			{
+				ariaLabel: remove?.getAttribute("aria-label"),
+				tabIndex: remove?.tabIndex,
+			},
 		};
 		await typePrompt("hello");
 		fireEvent.click(
@@ -1254,7 +1280,30 @@ describe("HomeComposer", () =>
 				afterPick:
 				{
 					text: "",
-					tile: "code-reviewer",
+					trigger:
+					{
+						cds: "",
+						value: "agent",
+					},
+					body:
+					{
+						tag: "BUTTON",
+						ariaLabel: "code-reviewer",
+						pressed: "false",
+						haspopup: null,
+						className:
+							"epitaxy-pill-body overflow-hidden focus-visible:outline-hidden focus-visible:shadow-focus hide-focus-ring rounded-sm border-0 inline-flex items-center gap-1.25 h-10 px-3 text-secondary-control text-body bg-fill-secondary",
+					},
+					label:
+					{
+						className: "truncate max-w-[160px]",
+						text: "code-reviewer",
+					},
+					remove:
+					{
+						ariaLabel: "Remove code-reviewer",
+						tabIndex: -1,
+					},
 				},
 				body:
 				{
@@ -1266,7 +1315,7 @@ describe("HomeComposer", () =>
 		);
 	});
 
-	it("drops --agent once the agent tile is removed", async () =>
+	it("drops --agent once the agent pill is removed by its ×, its menu or Delete", async () =>
 	{
 		await renderApp("/", "claude-opus-4-8[1m]", (queryClient) =>
 		{
@@ -1281,20 +1330,31 @@ describe("HomeComposer", () =>
 				},
 			);
 		});
-		const textarea = (await typePrompt("@rev")) as HTMLTextAreaElement;
-		await screen.findByRole(
-			"option",
-			{
-				name: /code-reviewer/,
-			},
-		);
-		fireEvent.keyDown(
-			textarea,
-			{
-				key: "Enter",
-			},
-		);
+		const pick = async () =>
+		{
+			const textarea = await typePrompt("@rev");
+			await screen.findByRole(
+				"option",
+				{
+					name: /code-reviewer/,
+				},
+			);
+			fireEvent.keyDown(
+				textarea,
+				{
+					key: "Enter",
+				},
+			);
+			return screen.getByRole(
+				"button",
+				{
+					name: "code-reviewer",
+				},
+			);
+		};
+		const pills = () => document.querySelectorAll("[data-value='agent']").length;
 
+		await pick();
 		fireEvent.click(
 			screen.getByRole(
 				"button",
@@ -1303,6 +1363,44 @@ describe("HomeComposer", () =>
 				},
 			),
 		);
+		const afterRemoveButton = pills();
+
+		fireEvent.contextMenu(await pick());
+		const rows = within(await screen.findByRole("menu")).getAllByRole("menuitem");
+		const menu = rows.map((row) => row.textContent);
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Remove",
+				},
+			),
+		);
+		const afterMenu = pills();
+		await waitFor(() =>
+		{
+			expect(document.activeElement?.tagName).toBe("TEXTAREA");
+		});
+
+		const body = await pick();
+		body.focus();
+		fireEvent.keyDown(
+			body,
+			{
+				key: "Delete",
+			},
+		);
+		fireEvent.keyUp(
+			document.body,
+			{
+				key: "Delete",
+			},
+		);
+		const afterDelete =
+		{
+			pills: pills(),
+			focused: document.activeElement?.tagName,
+		};
 		await typePrompt("hello");
 		fireEvent.click(
 			screen.getByRole(
@@ -1319,12 +1417,22 @@ describe("HomeComposer", () =>
 		});
 		expect(
 			{
-				tile: document.querySelector("[data-value='agent']"),
+				afterRemoveButton,
+				menu,
+				afterMenu,
+				afterDelete,
 				body: launchBody(launchCalls[0]),
 			},
 		).toStrictEqual(
 			{
-				tile: null,
+				afterRemoveButton: 0,
+				menu: ["Remove"],
+				afterMenu: 0,
+				afterDelete:
+				{
+					pills: 0,
+					focused: "TEXTAREA",
+				},
 				body:
 				{
 					cwd: "/users/dev/it's",

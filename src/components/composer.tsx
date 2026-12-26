@@ -21,12 +21,12 @@ import type {ThemedToken} from "@shikijs/core";
 import {useBandEnter} from "../hooks/use-band-enter";
 import {useComposerDraft} from "../hooks/use-composer-draft";
 import {type FileMentionSource, useFileMentionSuggestions} from "../hooks/use-file-mention-suggestions";
+import type {PickedAgent} from "./attached-context-chips";
 import {typedEmoticon} from "../lib/emoji-emoticons";
 import {type EmojiItem, searchEmoji, warmEmoji} from "../lib/emoji-search";
 import {emojiTrigger} from "../lib/emoji-trigger";
 import {useMentionProviders} from "../hooks/use-mention-providers";
 import type {MentionOutputFile} from "../lib/session-outputs";
-import type {AgentTileProps} from "./agent-tile";
 import
 {
 	fileMentionOption,
@@ -466,8 +466,8 @@ interface ComposerProps
 	mentionCwd?: string | undefined;
 	/** The "@" sources ahead of Files, in upstream's order (Agents, then Sessions). */
 	mentionProviders?: readonly MentionProvider[] | undefined;
-	/** The home draft's picked `@` agent, shown as a strip tile with a remove button. */
-	agentTile?: AgentTileProps | undefined;
+	/** The home draft's picked `@` agent, shown as a removable pill. */
+	pickedAgent?: PickedAgent | undefined;
 	/** Files the session produced, ranked into "@" file searches (upstream's outputs). */
 	mentionOutputs?: readonly MentionOutputFile[] | undefined;
 	/** Prompts queued while the live session works, shown as chips above the card. */
@@ -1248,7 +1248,7 @@ export function Composer({
 	mentionCwd,
 	mentionProviders = NO_MENTION_PROVIDERS,
 	mentionOutputs,
-	agentTile,
+	pickedAgent,
 	queue,
 	onQueueForLater,
 	onFork,
@@ -4024,14 +4024,14 @@ export function Composer({
 				}}
 			>
 				{dropState !== "idle" && !disabled && <ComposerDropScrim />}
-				{(contextChips.length > 0 || queuedComments.length > 0 || agentTile !== undefined) && (
+				{(contextChips.length > 0 || queuedComments.length > 0 || pickedAgent !== undefined) && (
 					<AttachedContextChips
 						sessionId={draftKey}
 						context={contextChips}
 						comments={queuedComments}
 						cwd={mentionCwd}
 						restoredIds={restoredChipIds}
-						agent={agentTile}
+						agent={pickedAgent}
 					/>
 				)}
 				<div
