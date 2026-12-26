@@ -1027,24 +1027,28 @@ describe("SideChat", () =>
 				},
 			},
 		);
-		fireEvent.keyDown(
-			input,
+		const sendButton = screen.getByRole(
+			"button",
 			{
-				key: "Enter",
+				name: "Send",
 			},
 		);
+		sendButton.focus();
+		fireEvent.click(sendButton);
 
 		expect(
 			{
 				fetches: fetchMock.mock.calls.length,
 				entries: getSideChat(SESSION_ID).entries,
 				draft: (input as HTMLTextAreaElement).value,
+				focused: document.activeElement === input,
 			},
 		).toStrictEqual(
 			{
 				fetches: 1,
 				entries: [],
 				draft: "",
+				focused: true,
 			},
 		);
 	});
@@ -1174,14 +1178,15 @@ describe("SideChat", () =>
 			),
 		).toBeTruthy();
 
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Clear side chat",
-				},
-			),
+		const clear = screen.getByRole(
+			"button",
+			{
+				name: "Clear side chat",
+			},
 		);
+		clear.focus();
+		fireEvent.click(clear);
+		expect(document.activeElement?.getAttribute("aria-label")).toBe("Side chat prompt");
 		expect(screen.queryByText("It parses the config.")).toBeNull();
 		expect(input.getAttribute("placeholder")).toBe("Ask a quick question…");
 	});

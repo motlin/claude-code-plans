@@ -36,7 +36,8 @@ function lastQuestionTop(scroller: HTMLElement): number
 	return offset + scroller.scrollTop - QUESTION_GAP_PX;
 }
 
-function holdsSelection(scroller: HTMLElement): boolean
+/** Whether the user has text selected in the thread. */
+export function holdsSelection(scroller: HTMLElement): boolean
 {
 	const selection = scroller.ownerDocument.getSelection();
 	return (

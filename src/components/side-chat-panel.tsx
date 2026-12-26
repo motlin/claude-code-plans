@@ -15,7 +15,7 @@ import
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
 import {useSideChatHistory} from "../hooks/use-side-chat-history";
-import {useSideChatScroll} from "../hooks/use-side-chat-scroll";
+import {holdsSelection, useSideChatScroll} from "../hooks/use-side-chat-scroll";
 import {insertAtCaret} from "../hooks/use-type-to-focus";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
 import {isButtonish, isEditableTarget, isInModalLayer} from "../lib/shortcuts/match";
@@ -193,6 +193,62 @@ function useOpenerFocus(
 	};
 }
 
+/**
+ * Upstream `Xp`: focus that nothing holds goes to the pane as an answer starts, so that Escape and typing still reach
+ * the side chat, and from there or from nowhere to the input as the answer ends, unless thread text is selected.
+ * Focus on any other control stays there.
+ */
+function useAnswerFocus({
+	sessionId,
+	pendingId,
+	shown,
+	rootRef,
+	scrollerRef,
+	inputRef,
+}: {
+	sessionId: string;
+	/** The question being answered. */
+	pendingId: number | undefined;
+	shown: boolean;
+	rootRef: RefObject<HTMLElement | null>;
+	scrollerRef: RefObject<HTMLElement | null>;
+	inputRef: RefObject<HTMLElement | null>;
+}): void
+{
+	const seen = useRef(
+		{
+			sessionId,
+			pendingId,
+		},
+	);
+	useEffect(() =>
+	{
+		const last = seen.current;
+		seen.current =
+		{
+			sessionId,
+			pendingId,
+		};
+		const root = rootRef.current;
+		if (last.sessionId !== sessionId || last.pendingId === pendingId || !shown || root === null) return;
+		const {activeElement, body} = root.ownerDocument;
+		// A Stop that is fading out is inert, and the browser is about to take focus from it.
+		const nowhere = activeElement === null || activeElement === body || activeElement.closest("[inert]") !== null;
+		if (pendingId !== undefined)
+		{
+			if (nowhere)
+				root.focus(
+					{
+						preventScroll: true,
+					},
+				);
+			return;
+		}
+		if (scrollerRef.current !== null && holdsSelection(scrollerRef.current)) return;
+		if (nowhere || activeElement === root) inputRef.current?.focus();
+	}, [sessionId, pendingId, shown, rootRef, scrollerRef, inputRef]);
+}
+
 /** The docked side chat as upstream's one session page (`chat:side-chat:<id>`) of the side panel's strip. */
 function sideChatPages(
 	sessionId: string,
@@ -322,6 +378,16 @@ export function SideChatPanel({
 			shown,
 		},
 	);
+	useAnswerFocus(
+		{
+			sessionId,
+			pendingId: pendingEntry?.id,
+			shown: shown && !movedOut,
+			rootRef,
+			scrollerRef,
+			inputRef,
+		},
+	);
 
 	/**
 	 * Upstream `$M`'s key capture: Escape ends a walk through earlier questions,
@@ -424,8 +490,9 @@ export function SideChatPanel({
 	return (
 		<div
 			ref={rootRef}
+			tabIndex={-1}
 			data-side-session-pane=""
-			className="flex min-h-0 flex-1 flex-col"
+			className="flex min-h-0 flex-1 flex-col outline-none"
 			onKeyDownCapture={onKeyDownCapture}
 		>
 			<header className="relative flex items-center gap-1 border-b-[0.5px] border-strong px-3 py-2">
@@ -437,6 +504,8 @@ export function SideChatPanel({
 						onClick={() =>
 						{
 							clearSideChat(sessionId);
+							// The pressed button goes with the thread; focus stays in the side chat.
+							inputRef.current?.focus();
 						}}
 					>
 						<Trash2 className="size-3.5" aria-hidden="true" />

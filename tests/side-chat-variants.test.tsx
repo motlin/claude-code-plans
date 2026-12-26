@@ -17,6 +17,7 @@ import {lastInputSeams} from "../src/lib/last-input";
 import
 {
 	askSideChat,
+	clearSideChat,
 	closeSideChat,
 	getSideChat,
 	openSideChat,
@@ -651,6 +652,79 @@ describe("SideChat variants", () =>
 			},
 		);
 	});
+
+	it.each<SideChatMode>(["docked", "floating"])(
+		"keeps focus in the %s side chat as an answer starts and ends, unless it is elsewhere or thread text is selected",
+		async (mode) =>
+		{
+			renderInHost(<button type="button">Elsewhere</button>);
+			act(() =>
+			{
+				openSideChat(SESSION_ID);
+				setSideChatMode(SESSION_ID, mode);
+			});
+			const surface = () => floatingCard() ?? dockedPane();
+			const blur = () =>
+			{
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+			};
+			/** What has focus once an answer starts after `beforeStart`, then once it ends after `beforeEnd`, and the text selected by then. */
+			const focusAround = async (beforeStart: () => void, beforeEnd: () => void) =>
+			{
+				act(beforeStart);
+				const {answer} = askPendingQuestion();
+				const root = surface()?.querySelector("[data-side-session-pane]");
+				const started = document.activeElement === root ? "root" : focused();
+				act(beforeEnd);
+				await answer();
+				const result = [started, focused(), document.getSelection()?.toString()];
+				act(() =>
+				{
+					clearSideChat(SESSION_ID);
+				});
+				return result;
+			};
+			const stay = () => undefined;
+			const focusElsewhere = () =>
+			{
+				button("Elsewhere").focus();
+			};
+
+			const results =
+			{
+				blurred: await focusAround(blur, blur),
+				onRoot: await focusAround(blur, stay),
+				inInput: await focusAround(() =>
+				{
+					surface()?.querySelector("textarea")?.focus();
+				}, stay),
+				// Stop fades out for a moment after the answer ends, still holding focus.
+				onStop: await focusAround(blur, () =>
+				{
+					surface()?.querySelector<HTMLElement>('button[aria-label="Stop"]')?.focus();
+				}),
+				elsewhere: await focusAround(focusElsewhere, stay),
+				selected: await focusAround(blur, () =>
+				{
+					blur();
+					const question = surface()?.querySelector('[data-cds="UserMessage"]');
+					if (question === null || question === undefined) throw new Error("No question");
+					document.getSelection()?.selectAllChildren(question);
+				}),
+			};
+
+			expect(results).toStrictEqual(
+				{
+					blurred: ["root", "Side chat prompt", ""],
+					onRoot: ["root", "Side chat prompt", ""],
+					inInput: ["Side chat prompt", "Side chat prompt", ""],
+					onStop: ["root", "Side chat prompt", ""],
+					elsewhere: ["Elsewhere", "Elsewhere", ""],
+					selected: ["root", "BODY", "Still thinking?"],
+				},
+			);
+		},
+	);
 
 	it("pops out into a new window and returns docked when that window closes", async () =>
 	{

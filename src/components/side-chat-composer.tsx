@@ -94,16 +94,11 @@ export function SideChatComposer({
 	{
 		const question = draft.trim();
 		history.end();
-		if (RESET_COMMAND.test(question))
-		{
-			setSideChatDraft(sessionId, "");
-			clearSideChat(sessionId);
-			return;
-		}
 		if (question === "") return;
 		setSideChatDraft(sessionId, "");
-		sendSideChat(sessionId, question);
-		// Stop takes the pressed Send's place; focus stays in the side chat.
+		if (RESET_COMMAND.test(question)) clearSideChat(sessionId);
+		else sendSideChat(sessionId, question);
+		// The pressed Send gives way to Stop or turns disabled; focus stays in the side chat.
 		inputRef.current?.focus();
 	}
 
