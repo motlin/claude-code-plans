@@ -114,7 +114,7 @@ export async function handleImageRequest(
 		);
 	}
 
-	const body = request.method === "HEAD" ? null : fileBodyStream(resolvedPath);
+	const body = request.method === "HEAD" ? null : fileBodyStream(resolvedPath, imageStat.size);
 	return new Response(
 		body,
 		{

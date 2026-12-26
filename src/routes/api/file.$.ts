@@ -45,7 +45,7 @@ async function streamFile(
 	const {fileBodyStream} = await import("../../lib/file-stream");
 	const name = path.slice(path.lastIndexOf("/") + 1);
 	return new Response(
-		fileBodyStream(path),
+		fileBodyStream(path, sizeBytes),
 		{
 			headers:
 			{

@@ -1,6 +1,6 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {withMethodNotAllowed} from "../../lib/api/method-not-allowed";
-import {readFileSync} from "node:fs";
+import {stat} from "node:fs/promises";
 import {getDb} from "../../lib/db";
 import {getSubagentById} from "../../lib/db/queries";
 import {sessions} from "../../lib/db/schema";
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/raw")(
 		{
 			handlers: withMethodNotAllowed(
 				{
-					GET: ({request}: {request: Request}) =>
+					GET: async ({request}: {request: Request}) =>
 					{
 						const url = new URL(request.url);
 						const sessionId = url.searchParams.get("sessionId");
@@ -49,21 +49,8 @@ export const Route = createFileRoute("/api/raw")(
 							);
 						}
 
-						try
-						{
-							const content = readFileSync(filePath, "utf-8");
-							return new Response(
-								content,
-								{
-									headers:
-									{
-										"Content-Type": "application/jsonl",
-										"Content-Disposition": `attachment; filename="${sessionId}.jsonl"`,
-									},
-								},
-							);
-						}
-						catch
+						const fileStat = await stat(filePath).catch(() => null);
+						if (!fileStat?.isFile())
 						{
 							return new Response(
 								"File not found",
@@ -72,6 +59,19 @@ export const Route = createFileRoute("/api/raw")(
 								},
 							);
 						}
+
+						const {fileBodyStream} = await import("../../lib/file-stream");
+						return new Response(
+							request.method === "HEAD" ? null : fileBodyStream(filePath, fileStat.size),
+							{
+								headers:
+								{
+									"Content-Type": "application/jsonl",
+									"Content-Disposition": `attachment; filename="${sessionId}.jsonl"`,
+									"Content-Length": String(fileStat.size),
+								},
+							},
+						);
 					},
 				},
 			),
