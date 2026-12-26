@@ -1,4 +1,5 @@
-import {useState} from "react";
+import {useRef, useState} from "react";
+import {type OverflowRule, useOverflows} from "../hooks/use-overflows";
 import {maskSecrets} from "../lib/secret-mask";
 import {stripMemoryTags} from "../lib/task-checklist";
 import {revealSpoofing} from "../lib/visible-text";
@@ -39,6 +40,30 @@ function receiptText(text: string, separator: string): string
 	);
 }
 
+const ANSWER_OVERFLOW: OverflowRule =
+{
+	tolerance: 1,
+	subtree: true,
+};
+
+/** Upstream's `Wc` (cb6930dae): the answer, a labelled tab stop only while it overflows so the keyboard can scroll it. */
+function ReceiptAnswer({text}: {text: string})
+{
+	const ref = useRef<HTMLDivElement>(null);
+	const overflows = useOverflows(ref, text, ANSWER_OVERFLOW);
+	return (
+		<div
+			ref={ref}
+			className="max-h-[250px] overflow-y-auto whitespace-pre-wrap text-body text-secondary [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
+			tabIndex={overflows ? 0 : undefined}
+			role={overflows ? "group" : undefined}
+			aria-label={overflows ? "Your answer" : undefined}
+		>
+			{text}
+		</div>
+	);
+}
+
 /**
  * One row of upstream's question receipt: the question in primary at the control weight (435 under fizzy type), its code
  * spans drawn as the question chip and its URLs left plain, over the
@@ -53,11 +78,7 @@ function AnsweredQuestion({question, answer, notes}: QuestionReceiptRow)
 			<div className="text-body font-control text-primary break-words [unicode-bidi:plaintext]">
 				<UserInlineText text={receiptText(question, " ")} codeLook="chip" links={false} />
 			</div>
-			{shown !== "" && (
-				<div className="max-h-[250px] overflow-y-auto whitespace-pre-wrap text-body text-secondary [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
-					{shown}
-				</div>
-			)}
+			{shown !== "" && <ReceiptAnswer text={shown} />}
 			{notesAddInformation(notes, answer) && (
 				<div className="text-footnote text-secondary italic whitespace-pre-wrap">
 					<span className="text-primary">Notes: </span>

@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 
 import {cleanup, render} from "@testing-library/react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {AskUserQuestionRenderer} from "../src/components/tool-renderers/ask-user-question-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import {markQuestionCardSeen, markQuestionCardSent} from "../src/lib/question-card-store";
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 const REJECTION_RESULT =
 	"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
@@ -544,6 +548,56 @@ describe("AskUserQuestionRenderer", () =>
 				],
 				text: "Open docs/a.md or see https://example.com/a?",
 				anchors: 0,
+			},
+		);
+
+		const answerFocus = (scrollHeight: number, clientHeight: number) =>
+		{
+			cleanup();
+			vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(scrollHeight);
+			vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(clientHeight);
+			const view = render(
+				<AskUserQuestionRenderer
+					toolCall={makeCall(
+						{
+							result: ANSWERED_RESULT,
+						},
+					)}
+				/>,
+			);
+			const answer = view.container.querySelector<HTMLElement>("[data-answered-question] > div:nth-child(2)")!;
+			return {
+				tabIndex: answer.tabIndex,
+				role: answer.getAttribute("role"),
+				label: answer.getAttribute("aria-label"),
+			};
+		};
+		expect(
+			{
+				overflowing: answerFocus(300, 250),
+				fits: answerFocus(250, 250),
+				withinTolerance: answerFocus(251, 250),
+			},
+		).toStrictEqual(
+			{
+				overflowing:
+				{
+					tabIndex: 0,
+					role: "group",
+					label: "Your answer",
+				},
+				fits:
+				{
+					tabIndex: -1,
+					role: null,
+					label: null,
+				},
+				withinTolerance:
+				{
+					tabIndex: -1,
+					role: null,
+					label: null,
+				},
 			},
 		);
 	});
