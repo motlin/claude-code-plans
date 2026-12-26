@@ -26,7 +26,7 @@ import
 	subscribePreviewSanitizer,
 } from "../lib/question-option-preview";
 import {chooseOther, pickOption, type QuestionCardDraft, typeOther} from "../lib/question-card-draft";
-import {APPROVAL_ACTION_SHORTCUT_CLASS, ApprovalActionButton} from "./approval-action-button";
+import {ApprovalActionButton} from "./approval-action-button";
 import {DockedQuestionCard} from "./docked-question-card";
 import
 {
@@ -49,7 +49,6 @@ import {QuestionReceipt} from "./question-receipt";
 import {ReadOnlyAnswerHint} from "./terminal-writes-tip";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
-import {Shortcut} from "./ui/shortcut";
 import {DisabledReason} from "./ui/disabled-reason";
 import {UserInlineText} from "./user-plain-text";
 import {maskSecrets} from "../lib/secret-mask";
@@ -483,12 +482,12 @@ function InlineQuestionCard({
 	const primary = (
 		<ApprovalActionButton
 			variant="primary"
+			shortcut="cmd+enter"
 			disabled={!editable || !canAdvance}
 			onMouseDown={keepFocus}
 			onClick={advance}
 		>
 			{isLast ? submitLabel : "Next"}
-			<Shortcut keys="cmd+enter" className={APPROVAL_ACTION_SHORTCUT_CLASS} />
 		</ApprovalActionButton>
 	);
 	// Upstream's `xt` raw text: the question with its memory tags dropped (`ra`).

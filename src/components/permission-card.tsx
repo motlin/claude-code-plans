@@ -85,7 +85,7 @@ import
 } from "../lib/permission-suggestions";
 import {escapeBidiSeparators, lineDirectionRuns, RTL_SCRIPT_RE, visibleSingleLine} from "../lib/visible-text";
 import {useBackgroundTasksOpener} from "./background-tasks-opener-context";
-import {APPROVAL_ACTION_SHORTCUT_CLASS, ApprovalActionButton} from "./approval-action-button";
+import {ApprovalActionButton} from "./approval-action-button";
 import {APPROVAL_SENDING_LABEL, ApprovalCardShell} from "./approval-card";
 import {ApprovalCardHeader} from "./approval-card-header";
 import {ApprovalScrollRegion} from "./approval-scroll-region";
@@ -96,7 +96,6 @@ import {PermissionRowsList, PERMISSION_ROWS_LABEL} from "./permission-rows";
 import {ReadOnlyAnswerHint} from "./terminal-writes-tip";
 import * as Collapsible from "./ui/collapsible";
 import {DisabledReason} from "./ui/disabled-reason";
-import {Shortcut} from "./ui/shortcut";
 import {type SplitItem, SplitDropdownButton} from "./ui/split-dropdown-button";
 
 /** Upstream's "Allow and switch to Auto" (cc32965c2 `ei`/`$i`): whether it is offered, and the press. */
@@ -844,7 +843,7 @@ export function PermissionCard({
 								<ApprovalActionButton
 									variant="primary"
 									data-approval-primary=""
-									aria-keyshortcuts={toAriaKeyShortcuts("cmd+enter", isMac)}
+									shortcut="cmd+enter"
 									busy={sent === "allow"}
 									busyLabel={APPROVAL_SENDING_LABEL}
 									disabled={(!enabled && sent !== "allow") || readHeld}
@@ -853,7 +852,6 @@ export function PermissionCard({
 									<span className="min-w-0 [unicode-bidi:plaintext] truncate" data-approval-digit="2">
 										Allow once
 									</span>
-									<Shortcut keys="cmd+enter" className={APPROVAL_ACTION_SHORTCUT_CLASS} />
 								</ApprovalActionButton>,
 							)
 						) : (

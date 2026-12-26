@@ -10,8 +10,7 @@ import {ApprovalDockBackdrop} from "./approval-dock-parts";
 import {ApprovalScrollRegion} from "./approval-scroll-region";
 import {ApprovalStackGhosts} from "./approval-stack";
 import {ExternalTextLink} from "./external-text-link";
-import {cdsButtonClass} from "./ui/cds-button";
-import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 import {DisabledReason} from "./ui/disabled-reason";
 import {Icon} from "./ui/icon";
 
@@ -538,16 +537,14 @@ export function RefusalFallbackPromptCard({
 						}}
 						trailing={
 							<DisabledReason reason={sent === null ? null : REFUSAL_SENDING_REASON}>
-								<button
-									type="button"
+								<CdsButton
+									variant="ghost"
+									iconOnly
+									icon={<Icon name="X" />}
 									aria-label="Dismiss"
 									disabled={sent !== null}
-									data-cds="Button"
-									className={`${cdsButtonClass("ghost")} aspect-square shrink-0 !px-0 ${CDS_BUTTON_DISABLED} ${CDS_ICON_ONLY_DISABLED}`}
 									onClick={() => void choose("cancelled")}
-								>
-									<Icon name="X" />
-								</button>
+								/>
 							</DisabledReason>
 						}
 					>

@@ -299,7 +299,7 @@ describe("MessageBlockedCard", () =>
 			{
 				busy: button?.getAttribute("aria-busy"),
 				disabled: button?.getAttribute("aria-disabled"),
-				label: button?.children[0]?.className,
+				label: button?.children[1]?.className,
 				calls: onEditRetry.mock.calls.length,
 			},
 		).toStrictEqual(

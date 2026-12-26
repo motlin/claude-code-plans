@@ -608,6 +608,13 @@ describe("CdsButton (upstream tw)", () =>
 			"text-[12px]/[17px]",
 			"text-footnote",
 		]);
+		// So do the h-full and w-full of the chunk error control that fills its placeholder, at each of its sizes.
+		expect(await ruleOrder(["h-full", "w-full", "h-control", "h-5"])).toStrictEqual([
+			"h-5",
+			"h-control",
+			"h-full",
+			"w-full",
+		]);
 		expect(await compileAll(["me-outset"])).toStrictEqual(
 			{
 				"me-outset": ".me-outset { margin-inline-end: calc(var(--cds-outset-x, 0px) * -1); }",
@@ -685,17 +692,39 @@ describe("CdsButton (upstream tw)", () =>
 		]);
 	});
 
-	it("swallows clicks while busy and a held Enter or Space, like upstream's tw", () =>
+	it.each([
+		["CdsButton", CdsButton],
+		["ApprovalActionButton", ApprovalActionButton],
+	] as const)("%s prevents and stops a click while busy, like upstream's tw", (_name, Button) =>
 	{
 		const onClick = vi.fn<() => void>();
-		const busy = renderButton(
-			<CdsButton busy onClick={onClick}>
-				Go
-			</CdsButton>,
+		const onRowClick = vi.fn<() => void>();
+		const {container} = render(
+			// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- stands in for a clickable row behind the button
+			<div onClick={onRowClick}>
+				<Button variant="secondary" busy onClick={onClick}>
+					Go
+				</Button>
+			</div>,
 		);
-		fireEvent.click(busy);
-		expect(onClick).not.toHaveBeenCalled();
-		cleanup();
+		const notPrevented = fireEvent.click(container.querySelector("button")!);
+		expect(
+			{
+				notPrevented,
+				clicks: onClick.mock.calls,
+				rowClicks: onRowClick.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				notPrevented: false,
+				clicks: [],
+				rowClicks: [],
+			},
+		);
+	});
+
+	it("swallows a held Enter or Space, like upstream's tw", () =>
+	{
 		const onKeyDown = vi.fn<(event: React.KeyboardEvent) => void>();
 		const button = renderButton(<CdsButton onKeyDown={onKeyDown}>Go</CdsButton>);
 		fireEvent.keyDown(

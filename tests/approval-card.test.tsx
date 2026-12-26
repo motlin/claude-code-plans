@@ -10,6 +10,7 @@ import {ElicitationFormCard} from "../src/components/elicitation-form-card";
 import {InlinePlanApproval} from "../src/components/inline-plan-approval";
 import {PermissionCard} from "../src/components/permission-card";
 import {QuestionCard} from "../src/components/question-card";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {compileAll, loadDesignSystem} from "./helpers/tailwind-design-system";
 
 afterEach(cleanup);
@@ -35,7 +36,7 @@ function permissionChrome()
 		root: container.querySelector("[data-approval-card-root]"),
 		card: classOf(container.querySelector("[data-approval-card-root]")),
 		actions: classOf(container.querySelector("[data-approval-card-actions]")),
-		secondary: classOf(
+		secondary: cdsButtonAnatomy(
 			screen.getByRole(
 				"button",
 				{
@@ -43,7 +44,7 @@ function permissionChrome()
 				},
 			),
 		),
-		primary: classOf(
+		primary: cdsButtonAnatomy(
 			screen.getByRole(
 				"button",
 				{
@@ -266,11 +267,9 @@ describe("approval card chrome", () =>
 		);
 	});
 
-	it("uses upstream's control-token secondary and primary cds Buttons: h-control, text-body, the button pad, --cds-radius, the control weight, no ring or drop shadow under fizzy colour", () =>
+	it("draws Deny and Allow once as secondary and primary cds Buttons, with upstream's shortcut caps inside the label", () =>
 	{
 		const chrome = permissionChrome();
-		const base =
-			"relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--upstream-radius)] whitespace-nowrap select-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none stacks:[&:disabled:not([aria-busy])]:opacity-100 stacks:[&:disabled:not([aria-busy])]:text-button-disabled stacks:[&:disabled:not([aria-busy])]:[--shortcut-cap-ink:currentColor] h-control px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] text-body";
 		expect(
 			{
 				card: [
@@ -290,8 +289,8 @@ describe("approval card chrome", () =>
 		).toStrictEqual(
 			{
 				card: [],
-				secondary: `${base} bg-fill-secondary font-control-regular [:root:not([data-cds-fizzy-lake~=color])_&]:shadow-field-drop after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] [:root:not([data-cds-fizzy-lake~=color])_&]:after:shadow-[inset_0_0_0_1px_var(--color-fill-secondary-ring)] text-primary aria-pressed:text-upstream-accent hover:bg-fill-secondary-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary-hover stacks:hover:bg-fill-secondary stacks:[&[aria-haspopup][aria-expanded=true]]:bg-fill-secondary stacks:hover:layers-1-fill-button-layer stacks:[&[aria-haspopup][aria-expanded=true]]:layers-2-fill-button-layer stacks:hover:[&[aria-haspopup][aria-expanded=true]]:layers-3-fill-button-layer stacks:active:not-aria-pressed:layers-2-fill-button-layer aria-pressed:bg-upstream-accent-pressed hover:aria-pressed:bg-upstream-accent-pressed stacks:hover:aria-pressed:layers-1-upstream-accent-layer stacks:[&:disabled:not([aria-busy])]:bg-fill-disabled stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-fill-disabled stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-none`,
-				primary: `${base} bg-fill-primary font-control text-on-primary [--shortcut-cap-ink:currentColor] hover:bg-fill-primary-hover [&[aria-haspopup][aria-expanded=true]]:bg-fill-primary-hover stacks:active:bg-fill-primary-hover stacks:active:layers-1-fill-primary-layer stacks:[&[aria-haspopup][aria-expanded=true]]:bg-none stacks:[&:disabled:not([aria-busy])]:bg-fill-disabled stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-fill-disabled stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-none`,
+				secondary: restingCdsButton("secondary", "Deny"),
+				primary: restingCdsButton("primary", "Allow onceCtrl\u00a0⏎Enter"),
 				shortcut:
 					"inline-flex shrink-0 items-center gap-[2px] text-caption [&:where(:root[dir=rtl]_:dir(rtl))]:flex-row-reverse pointer-coarse:hidden ms-1 me-[calc((var(--cds-h-control)-1em-6px)/2-min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md))))]",
 			},

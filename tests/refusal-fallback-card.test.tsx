@@ -77,7 +77,7 @@ const actions = () =>
 		.map((button) => button.textContent);
 const actionWrapper = (label: string) =>
 {
-	const wrapper = screen.getByText(label).parentElement;
+	const wrapper = screen.getByText(label).closest("button")?.parentElement;
 	return {
 		tag: wrapper?.tagName,
 		part: wrapper?.getAttribute("data-cds-part"),

@@ -33,9 +33,10 @@ import
 import {type ChunkErrorState, chunkErrorCopy, reloadsPage} from "../lib/chunk-error-state";
 import {announce, clearAnnouncement} from "../lib/live-announcer";
 import {browserStaleChunkDeps} from "../lib/stale-chunk-reload";
-import {ApprovalActionButton, type ApprovalActionSize} from "./approval-action-button";
+import {ApprovalActionButton} from "./approval-action-button";
 import {ChunkErrorEntryContext} from "./chunk-error-entry-context";
 import {NoticeBanner} from "./notice-banner";
+import type {CdsButtonSize} from "./ui/cds-button";
 import {Icon} from "./ui/icon";
 
 /** Upstream ErrorView's size-based form: `$H` for a sized placeholder, `compact` without one. */
@@ -358,7 +359,7 @@ function useChunkErrorNotice(
 }
 
 /** Upstream ErrorView's control size: a Banner sizes its own, otherwise it scales with the box height. */
-function controlSize(compact: boolean, height: number): ApprovalActionSize
+function controlSize(compact: boolean, height: number): CdsButtonSize
 {
 	if (compact || height >= 32) return "sm";
 	return height >= 24 ? "xs" : "xxs";
@@ -641,7 +642,7 @@ export function ChunkErrorView({
 	}, [menu, rootRef]);
 
 	const iconOnly = form === "control" && width < 56;
-	const controlClass = form === "control" ? `h-full w-full min-w-0${iconOnly ? " px-0" : ""}` : "shrink-0";
+	const controlClass = form === "control" ? "h-full w-full min-w-0" : "shrink-0";
 	const button =
 		form === undefined ? null : (
 			<ApprovalActionButton
@@ -654,6 +655,7 @@ export function ChunkErrorView({
 				{...(iconOnly
 					?
 						{
+							iconOnly,
 							"aria-label": label,
 						}
 					: {})}

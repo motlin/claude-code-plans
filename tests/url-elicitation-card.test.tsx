@@ -11,6 +11,7 @@ import
 } from "../src/components/approval-card";
 import {parseElicitationDialog} from "../src/lib/herdr/elicitation-keys";
 import type {ElicitationDecision} from "../src/lib/herdr/elicitation-keys";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {bodyBusyLabelRegions} from "./helpers/busy-label-regions";
 import {URL_ACCEPT_FOCUSED, URL_DECLINE_FOCUSED} from "./fixtures/elicitation-screens";
 
@@ -104,14 +105,7 @@ describe("UrlElicitationCard", () =>
 				caution: [caution?.tagName, caution?.getAttribute("class"), caution?.textContent],
 				cautionAfterBody: caution?.previousElementSibling === body,
 				buttons: buttonStates(),
-				primary: screen
-					.getByRole(
-						"button",
-						{
-							name: "Open link",
-						},
-					)
-					.getAttribute("data-approval-variant"),
+				anatomy: screen.getAllByRole("button").map(cdsButtonAnatomy),
 				reasons: disabledReasons(),
 			},
 		).toStrictEqual(
@@ -159,7 +153,7 @@ describe("UrlElicitationCard", () =>
 						disabled: false,
 					},
 				],
-				primary: "primary",
+				anatomy: [restingCdsButton("secondary", "Decline"), restingCdsButton("primary", "Open link")],
 				reasons: [""],
 			},
 		);

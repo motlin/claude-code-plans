@@ -64,12 +64,12 @@ export function NewTerminalControl()
 			<ApprovalActionButton
 				variant="secondary"
 				size="sm"
+				icon={<SquareTerminal aria-hidden="true" className="size-3.5" />}
 				onClick={() =>
 				{
 					setExpanded(true);
 				}}
 			>
-				<SquareTerminal aria-hidden="true" className="size-3.5" />
 				New terminal
 			</ApprovalActionButton>
 		);
@@ -147,12 +147,12 @@ export function OpenTerminalHereButton({cwd}: {cwd: string})
 			<ApprovalActionButton
 				variant="secondary"
 				size="sm"
+				icon={<SquareTerminal aria-hidden="true" className="size-3.5" />}
 				busy={pending}
 				busyLabel="Opening terminal"
 				title={`Open a shell in ${cwd}`}
 				onClick={() => void open(cwd)}
 			>
-				<SquareTerminal aria-hidden="true" className="size-3.5" />
 				Open terminal here
 			</ApprovalActionButton>
 		</div>

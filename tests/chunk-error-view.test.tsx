@@ -14,7 +14,7 @@ import {usePaneHost} from "../src/components/panes/pane-host-context";
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
-import {cdsButtonClass, type CdsButtonSize} from "../src/components/ui/cds-button";
+import {cdsButtonRootClass, type CdsButtonSize} from "../src/components/ui/cds-button";
 import {resetChunkErrorNotices} from "../src/lib/chunk-error-notices";
 import {CHUNK_ERROR_COPY, chunkErrorState, type ChunkErrorState} from "../src/lib/chunk-error-state";
 import {browserStaleChunkDeps, STALE_CHUNK_RELOAD_KEY} from "../src/lib/stale-chunk-reload";
@@ -520,8 +520,13 @@ describe("ChunkErrorView row and control forms", () =>
 		{
 			if (element.tagName === "BUTTON")
 			{
-				const size = element.getAttribute("data-size");
-				const base = cdsButtonClass("secondary", size === null ? "default" : (size as CdsButtonSize));
+				const size = element.getAttribute("data-step") === "1" ? "xxs" : element.getAttribute("data-size");
+				const base = cdsButtonRootClass(
+					"secondary",
+					size === null ? "default" : (size as CdsButtonSize),
+					element.hasAttribute("data-cds-icon-only"),
+					undefined,
+				);
 				return {
 					button: element.textContent,
 					size,
@@ -743,7 +748,7 @@ describe("ChunkErrorView row and control forms", () =>
 							{
 								button: "",
 								size: "xxs",
-								extra: "h-full w-full min-w-0 px-0",
+								extra: "h-full w-full min-w-0",
 								label: "Reload",
 								describedByCopy: true,
 								icon: true,

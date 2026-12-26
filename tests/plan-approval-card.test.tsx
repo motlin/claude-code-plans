@@ -95,7 +95,7 @@ describe("PlanApprovalCard", () =>
 					"AcceptCtrl\u00a0Shift\u00a0⏎Enter",
 					"Accept and use auto modeCtrl\u00a0⏎Enter",
 				],
-				keyshortcuts: [null, null, "Shift+Meta+Enter", "Meta+Enter"],
+				keyshortcuts: [null, "Escape", "Shift+Meta+Enter", "Meta+Enter"],
 			},
 		);
 	});

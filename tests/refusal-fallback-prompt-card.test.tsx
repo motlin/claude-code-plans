@@ -5,6 +5,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {RefusalFallbackPromptCard} from "../src/components/approval-card";
 import type {HerdrRefusalFallbackDialog, RefusalFallbackChoice} from "../src/lib/api/herdr";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {bodyBusyLabelRegions} from "./helpers/busy-label-regions";
 
 afterEach(cleanup);
@@ -64,6 +65,7 @@ describe("RefusalFallbackPromptCard", () =>
 					.closest("span.self-center")
 					?.getAttribute("class"),
 				buttons: buttons().map((button) => button.name),
+				anatomy: screen.getAllByRole("button").map(cdsButtonAnatomy),
 				text: group.querySelector("[data-refusal-body]")?.textContent,
 				link: [link.textContent, link.getAttribute("href"), link.getAttribute("target")],
 				code: group.querySelector("code")?.textContent,
@@ -75,6 +77,11 @@ describe("RefusalFallbackPromptCard", () =>
 				stopName: "Session paused",
 				trailingClass: "shrink-0 self-center",
 				buttons: ["Dismiss", "Edit prompt and retry with Opus 4.7", "Switch to Sonnet 4.6"],
+				anatomy: [
+					restingCdsButton("ghost", "", "default", undefined, true),
+					restingCdsButton("secondary", "Edit prompt and retry with Opus 4.7"),
+					restingCdsButton("secondary", "Switch to Sonnet 4.6"),
+				],
 				text: "This model's safeguards flagged this message. This sometimes happens with safe, normal conversations. Learn more(opens in new tab).Details: [cyber]",
 				link: ["Learn more(opens in new tab)", "https://support.claude.com/en/articles/8106465", "_blank"],
 				code: "[cyber]",

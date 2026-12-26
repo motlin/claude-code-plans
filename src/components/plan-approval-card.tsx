@@ -51,7 +51,6 @@ import {STACK_ACTIONS} from "./approval-card";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import type {PlanApprovalContextValue} from "./plan-approval-context";
 import {ReadOnlyAnswerHint} from "./terminal-writes-tip";
-import {Shortcut} from "./ui/shortcut";
 
 const HINT_CLASS = "text-footnote text-secondary";
 /**
@@ -427,10 +426,18 @@ function PlanApprovalActions({
 							>
 								{PLAN_REJECT_LABEL}
 							</ApprovalActionButton>
-							<ApprovalActionButton variant="secondary" onClick={openRevise}>
+							{/* Upstream shows the Revise… and manual Accept keycaps only in the dock. */}
+							<ApprovalActionButton
+								variant="secondary"
+								{...(docked
+									?
+										{
+											shortcut: "esc",
+										}
+									: {})}
+								onClick={openRevise}
+							>
 								{PLAN_REVISE_OPEN_LABEL}
-								{/* Upstream shows the Revise… and manual Accept keycaps only in the dock. */}
-								{docked && <Shortcut keys="esc" className="pointer-coarse:hidden" />}
 							</ApprovalActionButton>
 						</span>
 						<span
@@ -444,6 +451,12 @@ function PlanApprovalActions({
 									<ApprovalActionButton
 										variant="secondary"
 										disabled={readHeld}
+										{...(docked
+											?
+												{
+													shortcut: "cmd+shift+enter",
+												}
+											: {})}
 										aria-keyshortcuts="Shift+Meta+Enter"
 										onClick={() =>
 											void send(
@@ -456,15 +469,13 @@ function PlanApprovalActions({
 										}
 									>
 										{PLAN_ACCEPT_LABEL.default}
-										{docked && (
-											<Shortcut keys="cmd+shift+enter" className="pointer-coarse:hidden" />
-										)}
 									</ApprovalActionButton>
 								)}
 								{primary !== null && (
 									<ApprovalActionButton
 										variant="primary"
 										disabled={readHeld}
+										shortcut="cmd+enter"
 										aria-keyshortcuts="Meta+Enter"
 										onClick={() =>
 											void send(
@@ -477,7 +488,6 @@ function PlanApprovalActions({
 										}
 									>
 										{PLAN_ACCEPT_LABEL[primary]}
-										<Shortcut keys="cmd+enter" className="pointer-coarse:hidden" />
 									</ApprovalActionButton>
 								)}
 							</span>

@@ -1,6 +1,7 @@
 import {type ReactNode, useState} from "react";
 
-import {ApprovalActionButton, type ApprovalActionSize, type ApprovalActionVariant} from "./approval-action-button";
+import {ApprovalActionButton} from "./approval-action-button";
+import type {CdsButtonSize, CdsButtonVariant} from "./ui/cds-button";
 
 /**
  * Upstream's RetryButton (`Ka`): a busy-capable cds Button labelled "Try again". `onRetry` resolves
@@ -16,8 +17,8 @@ export function RetryButton({
 	onRetry,
 	children,
 }: {
-	size?: ApprovalActionSize;
-	variant?: ApprovalActionVariant;
+	size?: CdsButtonSize;
+	variant?: CdsButtonVariant;
 	busy: boolean;
 	busyLabel: string;
 	failedLabel: string;

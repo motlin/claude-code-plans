@@ -534,7 +534,7 @@ describe("QuestionCard question text, as upstream's code chip and TextLink heade
 
 describe("QuestionCard Skip while read-only, as upstream's disabled cds Button", () =>
 {
-	it("keeps the disabled Skip at opacity 1 with the fizzy disabled ink and fill, opacity .4 elsewhere, and no pointer events", () =>
+	it("draws Skip as a disabled CdsButton", () =>
 	{
 		render(<QuestionCard questions={[SINGLE]} />);
 		const skip = screen.getByRole(
@@ -543,25 +543,15 @@ describe("QuestionCard Skip while read-only, as upstream's disabled cds Button",
 				name: "Skip",
 			},
 		);
-		const classes = skip.className.split(" ");
 		expect(
 			{
+				...cdsButtonAnatomy(skip),
 				disabled: skip.hasAttribute("disabled"),
-				disabledClasses: classes.filter((name) => name.includes("disabled") || name.includes("not-allowed")),
 			},
 		).toStrictEqual(
 			{
+				...restingCdsButton("secondary", "Skip"),
 				disabled: true,
-				disabledClasses: [
-					"[&:disabled:not([aria-busy])]:opacity-disabled",
-					"disabled:pointer-events-none",
-					"stacks:[&:disabled:not([aria-busy])]:opacity-100",
-					"stacks:[&:disabled:not([aria-busy])]:text-button-disabled",
-					"stacks:[&:disabled:not([aria-busy])]:[--shortcut-cap-ink:currentColor]",
-					"stacks:[&:disabled:not([aria-busy])]:bg-fill-disabled",
-					"stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-fill-disabled",
-					"stacks:[&:disabled:not([aria-busy])]:[&[aria-haspopup][aria-expanded=true]]:bg-none",
-				],
 			},
 		);
 	});

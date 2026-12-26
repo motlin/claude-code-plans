@@ -2,6 +2,7 @@
 
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {actAndSettle} from "./act-and-settle";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {queueFrames} from "./frame-queue";
 import {bodyBusyLabelRegions} from "./helpers/busy-label-regions";
 import type {ComponentProps} from "react";
@@ -3124,6 +3125,7 @@ describe("PermissionCard", () =>
 				allowKeys: [...allow.querySelectorAll("kbd")].map((kbd) => kbd.textContent),
 				denyShortcut: deny.getAttribute("aria-keyshortcuts"),
 				allowShortcut: allow.getAttribute("aria-keyshortcuts"),
+				anatomy: [deny, allow].map(cdsButtonAnatomy),
 				denyData: Object.fromEntries(Object.entries(deny.dataset)),
 				allowData: Object.fromEntries(Object.entries(allow.dataset)),
 				digits: [deny, allow].map((button) =>
@@ -3142,6 +3144,10 @@ describe("PermissionCard", () =>
 				allowKeys: ["Ctrl", "⏎Enter"],
 				denyShortcut: "Escape",
 				allowShortcut: "Control+Enter",
+				anatomy: [
+					restingCdsButton("secondary", "Deny"),
+					restingCdsButton("primary", "Allow onceCtrl\u00a0⏎Enter"),
+				],
 				denyData:
 				{
 					cds: "Button",
@@ -3374,38 +3380,6 @@ describe("PermissionCard", () =>
 					.querySelector("[data-permission-detail] .select-none")
 					?.getAttribute("data-find-omitted"),
 				pathDetail,
-				deny: missing(
-					screen.getByRole(
-						"button",
-						{
-							name: /^Deny/,
-						},
-					),
-					[
-						"h-control",
-						"rounded-[var(--upstream-radius)]",
-						"px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]",
-						"text-body",
-						"bg-fill-secondary",
-						"[:root:not([data-cds-fizzy-lake~=color])_&]:shadow-field-drop",
-					],
-				),
-				allow: missing(
-					screen.getByRole(
-						"button",
-						{
-							name: /^Allow once/,
-						},
-					),
-					[
-						"h-control",
-						"rounded-[var(--upstream-radius)]",
-						"px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))]",
-						"text-body",
-						"bg-fill-primary",
-						"text-on-primary",
-					],
-				),
 			},
 		).toStrictEqual(
 			{
@@ -3422,8 +3396,6 @@ describe("PermissionCard", () =>
 				gutter: "$ ",
 				gutterHidden: "true",
 				gutterOmitted: "",
-				deny: [],
-				allow: [],
 			},
 		);
 	});
@@ -5133,8 +5105,7 @@ describe("PermissionCard", () =>
 				denyShortcut: deny.getAttribute("aria-keyshortcuts"),
 				allowShortcut: allow.getAttribute("aria-keyshortcuts"),
 				allowKeys: allow.querySelectorAll("kbd").length,
-				denyFill: deny.className.split(/\s+/).includes("bg-fill-primary"),
-				allowFill: allow.className.split(/\s+/).includes("bg-fill-primary"),
+				anatomy: [deny, allow].map(cdsButtonAnatomy),
 			};
 		}
 
@@ -5155,8 +5126,7 @@ describe("PermissionCard", () =>
 			denyShortcut: null,
 			allowShortcut: null,
 			allowKeys: 0,
-			denyFill: true,
-			allowFill: false,
+			anatomy: [restingCdsButton("primary", "Deny"), restingCdsButton("secondary", "Allow once")],
 		};
 
 		it.each([
