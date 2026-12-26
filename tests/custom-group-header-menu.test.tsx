@@ -15,6 +15,7 @@ import {takePendingHomeLaunchFolder} from "../src/lib/home-composer-focus";
 import {assignLaunchedSession, readSessionGroupState, setPendingLaunchGroup} from "../src/lib/session-group-store";
 import type {SessionGroup} from "../src/lib/session-groups";
 import {readSidebarSections} from "../src/lib/sidebar-sections";
+import {DEFAULT_SIDEBAR_STATE, readSidebarState, writeSidebarState} from "../src/lib/sidebar-store";
 import {installLocalStorage} from "./fake-storage";
 
 const GROUPS_KEY = "ccp-session-groups";
@@ -779,8 +780,23 @@ describe("Delete section", () =>
 		);
 	});
 
-	it("deletes the group and ungroups its sessions on Delete", async () =>
+	it("deletes the group, ungroups its sessions and forgets its remembered rows on Delete", async () =>
 	{
+		const remembered =
+		{
+			rows: 1,
+			showMore: false,
+		};
+		writeSidebarState(
+			{
+				...DEFAULT_SIDEBAR_STATE,
+				sectionRowCounts:
+				{
+					"cg-gtd": remembered,
+					"cg-blog": remembered,
+				},
+			},
+		);
 		await openDelete(
 			{
 				s1: "cg-gtd",
@@ -814,6 +830,11 @@ describe("Delete section", () =>
 					s2: "cg-blog",
 				},
 				order: {},
+			},
+		);
+		expect(readSidebarState().sectionRowCounts).toStrictEqual(
+			{
+				"cg-blog": remembered,
 			},
 		);
 		await waitFor(() =>

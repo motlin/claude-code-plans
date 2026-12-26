@@ -31,6 +31,7 @@ import
 	buildSidebarSections,
 	DEFAULT_SESSION_LIST_PREFS,
 	EMPTY_LIST_GROUP_LABELS,
+	GROUP_PAGE_SIZE,
 	nextPageCanHoldVisibleRows,
 	PINNED_GROUP_KEY,
 	RECENTS_GROUP_KEY,
@@ -75,6 +76,7 @@ import
 	recordRecentsRowCount,
 	recordSectionRowCount,
 	rememberedRecentsRows,
+	rememberedSectionRows,
 	useSidebarState,
 } from "../../lib/sidebar-store";
 import
@@ -549,12 +551,23 @@ export function SessionGroups({
 			);
 		}
 		return (
-			<RecentsPlaceholder
-				groupBy={prefs.groupBy}
-				filterSlot={filterSlot}
-				collapsed={collapsedSet.has(RECENTS_GROUP_KEY)}
-				described={settings.sessionListPrefs.showMetadata}
-			/>
+			<div className="df-session-list contents">
+				<ManualSectionPlaceholders
+					sections={manualSections.filter((section) => section.shown)}
+					assignments={assignments}
+					pinnedIds={pinnedIds}
+					prefs={prefs}
+					collapsedKeys={collapsedSet}
+					activeItemId={activeItemId}
+					onReveal={onReveal}
+				/>
+				<RecentsPlaceholder
+					groupBy={prefs.groupBy}
+					filterSlot={filterSlot}
+					collapsed={collapsedSet.has(RECENTS_GROUP_KEY)}
+					described={settings.sessionListPrefs.showMetadata}
+				/>
+			</div>
 		);
 	}
 
@@ -928,6 +941,116 @@ function sectionRowCount(
 	};
 }
 
+/** Upstream `o5` with `truncateAt` 20: a section's first page and its Show more row. */
+const SECTION_PLACEHOLDER_ROW_CAP = GROUP_PAGE_SIZE + 1;
+
+/**
+ * Upstream `Yz`: the rows to hold for a manual section, its unpinned members up to the count it last had, and
+ * whether the last of them stands in for Show more.
+ */
+function heldSectionRows(
+	sectionId: string,
+	assignments: Readonly<Record<string, string>>,
+	pinnedIds: readonly string[],
+):
+{
+	rows: number;
+	showMoreSeat: boolean;
+}
+{
+	const known = Object.entries(assignments).filter(
+		([sessionId, assignedTo]) => assignedTo === sectionId && !pinnedIds.includes(sessionId),
+	).length;
+	const remembered = rememberedSectionRows(sectionId);
+	const count = Math.min(known, remembered?.rows ?? known);
+	const rows = Math.min(count, SECTION_PLACEHOLDER_ROW_CAP);
+	return {
+		rows,
+		showMoreSeat: rows < count && remembered?.showMore === true,
+	};
+}
+
+/**
+ * The manual sections while the feed's first page loads: their usual headers, known from this browser's storage,
+ * each open one over placeholder rows (upstream `Yw`).
+ */
+function ManualSectionPlaceholders({
+	sections,
+	assignments,
+	pinnedIds,
+	prefs,
+	collapsedKeys,
+	activeItemId,
+	onReveal,
+}: {
+	sections: readonly SidebarSection[];
+	assignments: Readonly<Record<string, string>>;
+	pinnedIds: readonly string[];
+	prefs: SessionListPrefs;
+	collapsedKeys: ReadonlySet<string>;
+	activeItemId: string | null;
+	onReveal: (key: string, extraRevealed: number) => void;
+})
+{
+	// Upstream `Yw`: Show more keeps its seat only when no session was open at mount, since an open row can reveal more.
+	const [seatsShowMore] = useState(activeItemId === null);
+	const {manual} = buildSidebarSections<SidebarSessionRow>(
+		[],
+		prefs,
+		Date.now(),
+		{},
+		{
+			sections,
+			assignments,
+			order: {},
+		},
+	);
+	const sectionById = new Map(sections.map((section) => [section.id, section]));
+	const manualIds = manual.map((section) => section.id);
+	const sectionKeys = manual.map((section) => section.group.key);
+	return (
+		<div data-testid="sidebar-sections" className="contents">
+			<SortableSections sectionIds={manualIds} onMove={applySectionMove}>
+				{manual.map(({id, group}) =>
+				{
+					const view = sectionById.get(id);
+					if (view === undefined) throw new Error(`No sidebar section ${id}`);
+					const expanded = !collapsedKeys.has(group.key);
+					const {rows, showMoreSeat} = heldSectionRows(id, assignments, pinnedIds);
+					return (
+						<SortableSection key={group.key} id={id}>
+							{(activator) => (
+								<GroupSection
+									group={group}
+									groupBy={prefs.groupBy}
+									expanded={expanded}
+									activeItemId={activeItemId}
+									filterSlot={<SectionViewMenu section={view} statusFilter={prefs.statusFilter} />}
+									onReveal={onReveal}
+									sectionKeys={sectionKeys}
+									manualIds={manualIds}
+									headerActivator={activator}
+									placeholder={
+										expanded &&
+										rows > 0 && (
+											<PlaceholderRows
+												rows={rows}
+												testId="sidebar-bucket-rows-skeleton"
+												described={view.show.metadata}
+												showMoreSeat={seatsShowMore && showMoreSeat}
+											/>
+										)
+									}
+								/>
+							)}
+						</SortableSection>
+					);
+				})}
+			</SortableSections>
+		</div>
+	);
+}
+
 /** Upstream `Uu`: the rows a cold load holds when no Recents count is remembered. */
 const DEFAULT_PLACEHOLDER_ROWS = 3;
 
@@ -983,15 +1106,13 @@ function RecentsPlaceholder({
 		);
 	}
 	return (
-		<div className="df-session-list contents">
-			<div
-				data-testid="sidebar-recents"
-				data-tab-section=""
-				data-recents-list=""
-				className="flex min-h-[120px] shrink-0 grow flex-col"
-			>
-				{slot}
-			</div>
+		<div
+			data-testid="sidebar-recents"
+			data-tab-section=""
+			data-recents-list=""
+			className="flex min-h-[120px] shrink-0 grow flex-col"
+		>
+			{slot}
 		</div>
 	);
 }

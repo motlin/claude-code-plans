@@ -370,6 +370,22 @@ export function recordSectionRowCount(
 	);
 }
 
+/** Drop a deleted manual section's remembered rows, and any count still waiting to be written for it. */
+export function forgetSectionRowCount(sectionId: string): void
+{
+	clearTimeout(pendingSectionRowCounts.get(sectionId));
+	pendingSectionRowCounts.delete(sectionId);
+	const state = readSidebarState();
+	if (state.sectionRowCounts?.[sectionId] === undefined) return;
+	const {[sectionId]: _removed, ...sectionRowCounts} = state.sectionRowCounts;
+	writeSidebarState(
+		{
+			...state,
+			sectionRowCounts,
+		},
+	);
+}
+
 /** Drop the Recents and section counts still waiting to be written, as leaving the page would. */
 export function cancelPendingRecentsRowCount(): void
 {

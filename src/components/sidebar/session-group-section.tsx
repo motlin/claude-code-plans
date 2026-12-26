@@ -442,6 +442,7 @@ export function GroupSection({
 	projectReorder = null,
 	manualIds = NO_IDS,
 	onToggleTemporary,
+	placeholder,
 }: {
 	group: SessionGroup<SidebarSessionRow>;
 	/** The list's grouping: grouped by status, the open session moving into a collapsed section expands it. */
@@ -481,6 +482,8 @@ export function GroupSection({
 	manualIds?: readonly string[];
 	/** Set for a hidden section on screen only while a session needs it: folds it without saving the fold. */
 	onToggleTemporary?: (() => void) | undefined;
+	/** Rows that hold the section's place below its header while the feed first loads. */
+	placeholder?: ReactNode;
 })
 {
 	const {settings} = useSettings();
@@ -825,6 +828,7 @@ export function GroupSection({
 					))}
 				</div>
 			)}
+			{placeholder}
 			{openRows.length > 0 && (
 				<div data-group-rows className={ROWS_CLASS}>
 					{shownFamilies.map(({row, members}) => (

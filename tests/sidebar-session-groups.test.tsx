@@ -41,6 +41,7 @@ import
 import {PIN_STORAGE_KEY, writePinState} from "../src/lib/pin-store";
 import {assign, createGroup} from "../src/lib/session-group-store";
 import {readProjectOrder} from "../src/lib/project-order-store";
+import {setSidebarSectionView} from "../src/lib/sidebar-sections";
 import {readFileSync} from "node:fs";
 import {rowTitle} from "./sidebar-row-title";
 import {requestRevealRow, useRevealRow} from "../src/components/sidebar/reveal-row-store";
@@ -6081,6 +6082,218 @@ describe("sidebar Recents placeholder rows", () =>
 				row.hasAttribute("data-described"),
 			),
 		).toStrictEqual([true, true, false]);
+	});
+
+	it("holds each manual section's rows under its header until the feed lands", async () =>
+	{
+		const seed = (
+			assigned: number,
+			remembered:
+			{
+				rows: number;
+				showMore: boolean;
+			},
+			collapsedGroups: string[] = [],
+		) =>
+		{
+			localStorage.setItem(
+				"ccp-session-groups",
+				JSON.stringify(
+					{
+						groups: [
+							{
+								id: "g1",
+								name: "Work",
+							},
+						],
+						assignments: Object.fromEntries(doneSessions(assigned).map((row) => [row.id, "g1"])),
+						order: {},
+					},
+				),
+			);
+			localStorage.setItem(
+				"ccb-sidebar",
+				JSON.stringify(
+					{
+						collapsed: false,
+						width: 288,
+						collapsedGroups,
+						collapsedFamilies: [],
+						sectionRowCounts:
+						{
+							g1: remembered,
+						},
+					},
+				),
+			);
+		};
+		const load = async (activeItemId?: string) =>
+			await renderGroups(
+				[],
+				{
+					unseeded: true,
+					loading: true,
+					...(activeItemId === undefined
+						? {}
+						:
+							{
+								activeItemId,
+							}),
+				},
+			);
+		const held = (container: HTMLElement) =>
+		{
+			const section = container.querySelector('.df-sortable-section [data-group-key="custom-g1"]');
+			return {
+				header: section?.querySelector("[data-group-name]")?.textContent ?? null,
+				described: [
+					...(section?.querySelectorAll('[data-testid="sidebar-bucket-rows-skeleton"] > [data-row]') ?? []),
+				].map((row) => row.hasAttribute("data-described")),
+				blocks: [
+					...container.querySelectorAll(
+						'[data-testid="sidebar-bucket-rows-skeleton"], [data-testid="sidebar-column-placeholder"]',
+					),
+				].map((block) => block.getAttribute("data-testid")),
+			};
+		};
+		const showMetadata = () =>
+		{
+			setSidebarSectionView(
+				"g1",
+				{
+					show:
+					{
+						metadata: true,
+					},
+				},
+			);
+		};
+		holdFeed();
+
+		seed(
+			3,
+			{
+				rows: 5,
+				showMore: false,
+			},
+		);
+		writePinState(
+			{
+				pinnedIds: ["d0"],
+				pinnedOrder: ["d0"],
+			},
+		);
+		const {container, queryClient} = await load();
+		const short = held(container);
+		act(() =>
+		{
+			queryClient.setQueryData(
+				recentSessionsInfiniteQueryOptions().queryKey,
+				{
+					pages: [
+						RecentSessionsResponse.parse(
+							{
+								sessions: doneSessions(3),
+								nextCursor: null,
+							},
+						),
+					],
+					pageParams: [null],
+				},
+			);
+		});
+		await waitFor(() =>
+		{
+			expect(rowTitlesIn(container, "custom-g1")).toStrictEqual(["Done 1", "Done 2"]);
+		});
+		const landed = held(container);
+		cleanup();
+
+		writePinState(
+			{
+				pinnedIds: [],
+				pinnedOrder: [],
+			},
+		);
+		const long =
+		{
+			rows: 22,
+			showMore: true,
+		};
+		seed(25, long);
+		showMetadata();
+		const showMore = held((await load()).container);
+		cleanup();
+		const openAtMount = held((await load("d3")).container);
+		cleanup();
+		seed(25, long, ["custom-g1"]);
+		const collapsed = held((await load()).container);
+		cleanup();
+		setSidebarSectionView(
+			"g1",
+			{
+				shown: false,
+			},
+		);
+		const hidden = held((await load()).container);
+
+		const describedRows = (count: number) =>
+			Array.from(
+				{
+					length: count,
+				},
+				() => true,
+			);
+		const bothBlocks = ["sidebar-bucket-rows-skeleton", "sidebar-column-placeholder"];
+		expect(
+			{
+				short,
+				landed,
+				showMore,
+				openAtMount,
+				collapsed,
+				hidden,
+			},
+		).toStrictEqual(
+			{
+				short:
+				{
+					header: "Work",
+					described: [false, false],
+					blocks: bothBlocks,
+				},
+				landed:
+				{
+					header: "Work",
+					described: [],
+					blocks: [],
+				},
+				showMore:
+				{
+					header: "Work",
+					described: [...describedRows(20), false],
+					blocks: bothBlocks,
+				},
+				openAtMount:
+				{
+					header: "Work",
+					described: describedRows(21),
+					blocks: bothBlocks,
+				},
+				collapsed:
+				{
+					header: "Work",
+					described: [],
+					blocks: ["sidebar-column-placeholder"],
+				},
+				hidden:
+				{
+					header: null,
+					described: [],
+					blocks: ["sidebar-column-placeholder"],
+				},
+			},
+		);
 	});
 
 	it("clamps a remembered count to upstream's 21 rows", async () =>

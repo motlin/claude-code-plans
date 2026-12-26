@@ -12,7 +12,7 @@ import
 import {ignoresSectionActivation} from "../../lib/section-sort-physics";
 import type {SessionGroup} from "../../lib/session-groups";
 import {moveSidebarSection, setSidebarSectionView, useSidebarSections} from "../../lib/sidebar-sections";
-import {readSidebarState, toggleSidebarGroup} from "../../lib/sidebar-store";
+import {forgetSectionRowCount, readSidebarState, toggleSidebarGroup} from "../../lib/sidebar-store";
 import type {GroupAppearance, GroupAppearancePatch} from "../../lib/group-appearance";
 import {ConfirmDialog} from "../confirm-dialog";
 import {InlineRenameInput} from "../inline-rename-input";
@@ -269,6 +269,7 @@ export function CustomGroupHeader({
 				onConfirm={() =>
 				{
 					deleteGroup(groupId);
+					forgetSectionRowCount(groupId);
 					if (readSidebarState().collapsedGroups.includes(groupKey)) toggleSidebarGroup(groupKey);
 				}}
 			/>
