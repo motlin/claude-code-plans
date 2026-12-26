@@ -6,7 +6,7 @@ import {useSidebarSelection} from "./selection-context";
 /** Upstream's `RB` disabled reasons for a section header menu's bulk items. */
 export const BULK_REASONS =
 {
-	selectAll: "Select all needs at least two visible sessions in this group.",
+	selectAll: "You need at least 2 sessions here that can be selected.",
 	collapseAll: "Everything shown is already collapsed.",
 	expandAll: "Everything is already expanded.",
 	markAllRead: "Nothing to mark as read right now.",

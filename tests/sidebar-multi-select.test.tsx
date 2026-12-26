@@ -1097,7 +1097,7 @@ describe("sidebar group header context menu", () =>
 			},
 			{
 				label: "Select all",
-				disabledReason: "Select all needs at least two visible sessions in this group.",
+				disabledReason: "You need at least 2 sessions here that can be selected.",
 			},
 			{
 				label: "---",
