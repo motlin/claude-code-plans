@@ -3,6 +3,7 @@ import {useNavigate} from "@tanstack/react-router";
 import {sendHerdrPrompt} from "../lib/api/herdr";
 import {assertNever} from "../lib/assert-never";
 import {useSessionArchive} from "../hooks/use-session-archive";
+import {useSessionDetach} from "../hooks/use-session-detach";
 import {useSessionFork} from "../hooks/use-session-fork";
 import type {SessionMenuItemId} from "../lib/session-menu-items";
 import
@@ -52,6 +53,7 @@ export function useSessionMenuRunner({
 	const toast = useToast();
 	const transcriptViewRunner = useTranscriptViewRunner(sessionId, transcriptView);
 	const setArchived = useSessionArchive(sessionId);
+	const detach = useSessionDetach(sessionId);
 	const navigate = useNavigate();
 	const fork = useSessionFork();
 
@@ -151,6 +153,9 @@ export function useSessionMenuRunner({
 				return;
 			case "toggle-nested-sessions":
 				toggleNested?.();
+				return;
+			case "detach":
+				detach();
 				return;
 			case "move-to-custom-group":
 				if (value !== undefined) moveToSection(sessionId, value);

@@ -1058,6 +1058,75 @@ describe("getSessionMenuItems", () =>
 		);
 	});
 
+	it("ends the organize block with Detach to top level for an unarchived detachable session", () =>
+	{
+		const organize = (overrides: Partial<SessionMenuSession>, surface: "header" | "row") =>
+			getSessionMenuItems(
+				session(
+					{
+						customGroup:
+						{
+							groups: [],
+							current: null,
+						},
+						...overrides,
+					},
+				),
+				new Set<SessionMenuCapability>(["customGroups"]),
+				{
+					surface,
+				},
+			);
+		const moveToSection =
+		{
+			kind: "item",
+			id: "move-to-group",
+			label: "Move to section",
+			submenu: [
+				{
+					kind: "item",
+					id: "new-group",
+					label: "New section",
+					accelerator: "1",
+				},
+			],
+		};
+		const detach =
+		{
+			kind: "item",
+			id: "detach",
+			label: "Detach to top level",
+		};
+		const detachable =
+		{
+			detachable: true,
+		};
+		const archived =
+		{
+			detachable: true,
+			archived: true,
+		};
+		expect(
+			{
+				row: organize(detachable, "row"),
+				header: organize(detachable, "header"),
+				archivedRow: organize(archived, "row"),
+				archivedHeader: organize(archived, "header"),
+				flatRow: organize({}, "row"),
+				flatHeader: organize({}, "header"),
+			},
+		).toStrictEqual(
+			{
+				row: [moveToSection, detach],
+				header: [detach],
+				archivedRow: [moveToSection],
+				archivedHeader: [],
+				flatRow: [moveToSection],
+				flatHeader: [],
+			},
+		);
+	});
+
 	it("adds Move up and Move down in their own block for a pinned row mid-list", () =>
 	{
 		expect(

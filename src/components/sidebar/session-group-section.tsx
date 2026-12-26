@@ -1310,6 +1310,7 @@ function SessionFamily({
 									envGlyph={envGlyph}
 									place={place}
 									awaitingHintId={awaitingHintId}
+									detachable
 									lineage={
 										parentTitle === undefined ? "Nested session" : `Forked from ${parentTitle}`
 									}
@@ -1431,6 +1432,7 @@ function SessionRowLink({
 	awaitingHintId,
 	nameSuffix,
 	familyHead = false,
+	detachable = false,
 }: {
 	row: SidebarSessionRow;
 	selected: boolean;
@@ -1447,6 +1449,8 @@ function SessionRowLink({
 	nameSuffix?: ReactNode;
 	/** The row heads a foldable fork family, so its menu offers Hide/Show nested sessions. */
 	familyHead?: boolean;
+	/** The row nests under a family head, so its menu offers Detach to top level. */
+	detachable?: boolean;
 })
 {
 	const queryClient = useQueryClient();
@@ -1521,6 +1525,7 @@ function SessionRowLink({
 				touchMenu={marked}
 				described={metaLine !== undefined}
 				familyHead={familyHead}
+				detachable={detachable}
 				{...(entries.length === 0
 					? {}
 					:

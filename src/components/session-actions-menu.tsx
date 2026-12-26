@@ -169,6 +169,7 @@ function useSessionMenu(
 	session: SessionListItem,
 	pinnedRow: PinnedRowContext | undefined,
 	familyHead: boolean,
+	detachable: boolean,
 	{requestRename, requestNewGroup}: Pick<RowRename, "requestRename" | "requestNewGroup">,
 	capabilities: ReadonlySet<SessionMenuCapability> = SESSION_MENU_CAPABILITIES,
 )
@@ -217,6 +218,7 @@ function useSessionMenu(
 			current: customGroups.groupOf(session.id),
 		},
 		liveApproval,
+		detachable,
 	};
 	if (familyHead)
 	{
@@ -425,13 +427,15 @@ function SessionMenuBody({
 	session,
 	pinnedRow,
 	familyHead,
+	detachable,
 }: {
 	session: SessionListItem;
 	pinnedRow: PinnedRowContext | undefined;
 	familyHead: boolean;
+	detachable: boolean;
 })
 {
-	const {entries, run} = useSessionMenu(session, pinnedRow, familyHead, useRowRename());
+	const {entries, run} = useSessionMenu(session, pinnedRow, familyHead, detachable, useRowRename());
 	return <MenuEntries entries={entries} run={run} />;
 }
 
@@ -441,6 +445,7 @@ export function SessionChipMenuBody({session, requestRename}: {session: SessionL
 	const {entries, run} = useSessionMenu(
 		session,
 		undefined,
+		false,
 		false,
 		{
 			requestRename,
@@ -546,11 +551,13 @@ function RowMenuBody({
 	session,
 	pinnedRow,
 	familyHead,
+	detachable,
 	requestBulkNewGroup,
 }: {
 	session: SessionListItem;
 	pinnedRow: PinnedRowContext | undefined;
 	familyHead: boolean;
+	detachable: boolean;
 	requestBulkNewGroup: RequestBulkNewGroup;
 })
 {
@@ -560,7 +567,7 @@ function RowMenuBody({
 	{
 		return <BulkMenuBody ids={bulkIds} selection={selection} requestNewGroup={requestBulkNewGroup} />;
 	}
-	return <SessionMenuBody session={session} pinnedRow={pinnedRow} familyHead={familyHead} />;
+	return <SessionMenuBody session={session} pinnedRow={pinnedRow} familyHead={familyHead} detachable={detachable} />;
 }
 
 /** A sidebar row's menu button, shown while its `group/session-row` is hovered or focused. */
@@ -583,6 +590,7 @@ export function SessionActionsMenu({
 	touchMenu = false,
 	described = false,
 	familyHead = false,
+	detachable = false,
 }: {
 	session: SessionListItem;
 	/** The sidebar Pinned section's display order, when this row is rendered inside it. */
@@ -599,6 +607,8 @@ export function SessionActionsMenu({
 	described?: boolean;
 	/** A sidebar fork-family head (upstream `treePlace "head"`): the menu offers Hide/Show nested sessions. */
 	familyHead?: boolean;
+	/** A nested sidebar row (upstream `treePlace "nested"`): the menu offers Detach to top level. */
+	detachable?: boolean;
 	children: ReactNode;
 	className?: string;
 })
@@ -682,6 +692,7 @@ export function SessionActionsMenu({
 			session={session}
 			pinnedRow={pinnedRow}
 			familyHead={familyHead}
+			detachable={detachable}
 			requestBulkNewGroup={requestBulkNewGroup}
 		/>
 	);

@@ -19,11 +19,13 @@ import {ToastProvider} from "../src/components/toast";
 import {herdrPanesQueryOptions, type HerdrPaneIndexData} from "../src/lib/api/herdr";
 import
 {
+	recentSessionsInfiniteQueryOptions,
 	sessionDetailQueryOptions,
 	sessionOpenInQueryOptions,
 	sessionSubagentsQueryOptions,
 	transcriptQueryOptions,
 	type SessionDetailData,
+	type SessionListItem,
 } from "../src/lib/api/sessions";
 import {getSessionMenuItems, type SessionMenuEntry} from "../src/lib/session-menu-items";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
@@ -150,6 +152,7 @@ async function renderTitlebar(
 		bridgeSessionId = null,
 		githubUrl = null,
 		transcriptView,
+		listed = [],
 	}:
 	{
 		live?: boolean;
@@ -157,6 +160,8 @@ async function renderTitlebar(
 		bridgeSessionId?: string | null;
 		githubUrl?: string | null;
 		transcriptView?: SessionHeaderTranscriptView;
+		/** The sidebar's cached session list. */
+		listed?: SessionListItem[];
 	} = {},
 )
 {
@@ -192,6 +197,18 @@ async function renderTitlebar(
 			remoteControl: null,
 			remoteHistory: null,
 			githubUrl,
+		},
+	);
+	queryClient.setQueryData(
+		recentSessionsInfiniteQueryOptions().queryKey,
+		{
+			pages: [
+				{
+					sessions: listed,
+					nextCursor: null,
+				},
+			],
+			pageParams: [null],
 		},
 	);
 	const rootRoute = createRootRoute(
@@ -359,6 +376,90 @@ describe("session header menu", () =>
 			"Download raw JSONL",
 			"Generate AI summary",
 		]);
+	});
+
+	it("offers Detach to top level only while the open fork nests under a listed parent", async () =>
+	{
+		const listItem = (id: string, overrides: Partial<SessionListItem> = {}): SessionListItem => (
+		{
+			id,
+			title: id,
+			mtime: "2000-01-01T00:00:00.000Z",
+			created: "2000-01-01T00:00:00.000Z",
+			project: "-projects-alpha",
+			projectName: "alpha",
+			messageCount: 1,
+			archived: false,
+			state: "ended",
+			bucket: "done",
+			liveAgentCount: 0,
+			unseen: false,
+			blockedSince: null,
+			...overrides,
+		});
+		const parent = listItem("parent");
+		const fork = listItem(
+			SESSION_ID,
+			{
+				forkedFromSessionId: "parent",
+			},
+		);
+		const detached: SessionListItem =
+		{
+			...fork,
+			detachedFromParentAt: "2000-01-01T00:00:00.000Z",
+		};
+		const offered = async (listed: SessionListItem[], data: SessionDetailData = detail) =>
+		{
+			await renderTitlebar(
+				localActions(),
+				{
+					listed,
+					data,
+				},
+			);
+			const shape = menuShape(await openHeaderMenu());
+			cleanup();
+			return shape.includes("Detach to top level");
+		};
+
+		expect(
+			{
+				nested: await offered([parent, fork]),
+				unlistedParent: await offered([fork]),
+				detached: await offered([parent, detached]),
+				head: await offered([
+					listItem(SESSION_ID),
+					listItem(
+						"child",
+						{
+							forkedFromSessionId: SESSION_ID,
+						},
+					),
+				]),
+				archived: await offered(
+					[
+						parent,
+						{
+							...fork,
+							archived: true,
+						},
+					],
+					{
+						...detail,
+						archived: true,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				nested: true,
+				unlistedParent: false,
+				detached: false,
+				head: false,
+				archived: false,
+			},
+		);
 	});
 
 	it("wraps each section in a role=group with separators between the groups, like upstream", async () =>

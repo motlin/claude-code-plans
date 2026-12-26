@@ -32,6 +32,7 @@ export const SessionMenuItemIdSchema = z.enum([
 	"copy-link",
 	"fork",
 	"toggle-nested-sessions",
+	"detach",
 	"move-to-group",
 	"move-to-custom-group",
 	"ungroup",
@@ -153,6 +154,8 @@ export interface SessionMenuSession
 	{
 		hidden: boolean;
 	};
+	/** A fork nested under a listed parent (upstream `lineageDetachable`); enables Detach to top level. */
+	detachable?: boolean;
 }
 
 export interface TranscriptViewState
@@ -622,6 +625,16 @@ export function getSessionMenuItems(
 	if (surface === "row" && has("customGroups") && session.customGroup !== undefined)
 	{
 		grouping.push(moveToGroupItem(session.customGroup));
+	}
+	if (session.detachable === true && !session.archived)
+	{
+		grouping.push(
+			{
+				kind: "item",
+				id: "detach",
+				label: sessionMenuItemLabels.detach,
+			},
+		);
 	}
 
 	const settingsBlock: SessionMenuItem[] = [];

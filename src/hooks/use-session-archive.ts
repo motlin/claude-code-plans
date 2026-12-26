@@ -2,12 +2,11 @@ import {type QueryClient, useQueryClient} from "@tanstack/react-query";
 import {useCallback, useState} from "react";
 
 import {useToast} from "../components/toast-context";
-import {toGroupRow} from "../components/sidebar/sidebar-session-row";
-import {cachedRecentSessions, requestSessionArchived, requestSessionDetached} from "../lib/api/sessions";
+import {requestSessionArchived, requestSessionDetached} from "../lib/api/sessions";
 import {assertNever} from "../lib/assert-never";
 import {detachFailedMessage} from "../lib/nested-archive-copy";
 import {askNestedArchive} from "../lib/nested-archive-prompt";
-import {resolveFamilies} from "../lib/session-families";
+import {cachedSessionFamilies} from "../lib/cached-session-families";
 import {confirmSessionName} from "../lib/session-stand-in-title";
 import {offerSessionUndo} from "../lib/session-undo";
 import {withUnsavedWorkConfirmed} from "../lib/unsaved-session-work";
@@ -230,9 +229,7 @@ export async function chooseSessionsToArchive(
 	toast: ReturnType<typeof useToast>,
 ): Promise<readonly string[] | null>
 {
-	const family = resolveFamilies(cachedRecentSessions(qc).map((session) => toGroupRow(session))).find(
-		({head}) => head.sessionId === sessionId,
-	);
+	const family = cachedSessionFamilies(qc).find(({head}) => head.sessionId === sessionId);
 	const nested = family?.children.filter((row) => !row.archived) ?? [];
 	if (family === undefined || nested.length === 0) return [sessionId];
 	const choice = await askNestedArchive(

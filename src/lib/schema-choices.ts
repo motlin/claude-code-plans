@@ -1638,6 +1638,7 @@ export const sessionMenuItemLabels =
 	"copy-link": "Copy link",
 	fork: "Fork",
 	"toggle-nested-sessions": "Hide nested sessions",
+	detach: "Detach to top level",
 	"move-to-group": "Move to section",
 	"move-to-custom-group": "Custom group",
 	ungroup: "Remove from sections",

@@ -12,7 +12,7 @@ import
 	useRouterState,
 } from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, renderHook, screen, waitFor} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {DEFAULT_SESSION_LIST_PREFS} from "../src/lib/session-groups";
@@ -850,15 +850,17 @@ describe("sidebar session families", () =>
 		});
 	});
 
-	it("offers no nested toggle on nested or flat rows", async () =>
+	it("offers the nested toggle only on heads and Detach to top level only on nested rows", async () =>
 	{
 		const {container} = await renderGroups(FAMILY);
 
 		const labels: Record<string, string[]> = {};
-		for (const id of ["c1", "s1"])
+		for (const id of ["h1", "c1", "g1", "s1"])
 		{
 			const menu = await rightClickRow(container, id);
-			labels[id] = menuOutline(menu).filter((label) => label.includes("nested sessions"));
+			labels[id] = menuOutline(menu).filter(
+				(label) => label.includes("nested sessions") || label === "Detach to top level",
+			);
 			fireEvent.keyDown(
 				menu,
 				{
@@ -872,8 +874,109 @@ describe("sidebar session families", () =>
 		}
 		expect(labels).toStrictEqual(
 			{
-				c1: [],
+				h1: ["Hide nested sessions"],
+				c1: ["Detach to top level"],
+				g1: ["Detach to top level"],
 				s1: [],
+			},
+		);
+	});
+
+	it.each([
+		{
+			outcome: "keeps it there once the request succeeds",
+			ok: true,
+			settled:
+			{
+				heads: ["c1"],
+				nested: ["Grandchild one"],
+				toasts: [],
+			},
+		},
+		{
+			outcome: "puts it back and says so when the request fails",
+			ok: false,
+			settled:
+			{
+				heads: ["h1"],
+				nested: ["Child one", "Grandchild one"],
+				toasts: ["Couldn’t detach the session. Try again."],
+			},
+		},
+	])("takes a detached row out of its family at once and $outcome", async ({ok, settled}) =>
+	{
+		let answer: (response: Response) => void = () => undefined;
+		const detachCalls: Array<string | undefined> = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				async (url: string, init?: RequestInit) =>
+					new Promise<Response>((resolve) =>
+					{
+						if (url !== "/api/sessions/c1/detached") return;
+						detachCalls.push(init?.method);
+						answer = resolve;
+					}),
+			),
+		);
+		onTestFinished(() =>
+		{
+			vi.unstubAllGlobals();
+		});
+		const {container} = await renderGroups(FAMILY);
+		const families = () =>
+		{
+			const heads = [...container.querySelectorAll(".df-family")];
+			return {
+				heads: heads.map((element) => element.getAttribute("data-family-head")),
+				nested: heads.flatMap((element) => rowTitles(element)),
+				toasts: [...document.querySelectorAll("[data-toast-message]")].map((toast) => toast.textContent),
+			};
+		};
+
+		await rightClickRow(container, "c1");
+		fireEvent.click(
+			screen.getByRole(
+				"menuitem",
+				{
+					name: "Detach to top level",
+				},
+			),
+		);
+		await flush();
+		const pending = families();
+		await act(async () =>
+		{
+			answer(
+				Response.json(
+					{
+						detached: true,
+					},
+					{
+						status: ok ? 200 : 500,
+					},
+				),
+			);
+			await Promise.resolve();
+		});
+		await flush();
+
+		expect(
+			{
+				detachCalls,
+				pending,
+				settled: families(),
+			},
+		).toStrictEqual(
+			{
+				detachCalls: ["PUT"],
+				pending:
+				{
+					heads: ["c1"],
+					nested: ["Grandchild one"],
+					toasts: [],
+				},
+				settled,
 			},
 		);
 	});

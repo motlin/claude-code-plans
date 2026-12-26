@@ -308,6 +308,7 @@ function SessionCard({
 			case "move-down":
 			case "fork":
 			case "toggle-nested-sessions":
+			case "detach":
 			case "move-to-group":
 			case "move-to-custom-group":
 			case "ungroup":

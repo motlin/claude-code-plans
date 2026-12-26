@@ -17,6 +17,7 @@ import {sessionOpenInQueryOptions, type SessionDetailData} from "../lib/api/sess
 import {formatModelName} from "../lib/model-name";
 import {formatUsd} from "../lib/session-cost";
 import {usePins} from "../lib/pin-store";
+import {isNestedSession} from "../lib/cached-session-families";
 import {forkDisabledReason} from "../lib/session-fork";
 import {repositoryUrl} from "../lib/session-open-in";
 import {getSessionMenuItems, type SessionMenuSession} from "../lib/session-menu-items";
@@ -317,6 +318,7 @@ function HeaderMenuBody({
 	requestNewOutputStyle: () => void;
 })
 {
+	const queryClient = useQueryClient();
 	const {data: herdr} = useQuery(herdrPanesQueryOptions);
 	const {data: openIn} = useQuery(sessionOpenInQueryOptions(sessionId));
 	const pins = usePins();
@@ -354,6 +356,7 @@ function HeaderMenuBody({
 			items: hasLiveTerminal ? outputStyleItems(styles, sessionOutputStyle(statusline)) : undefined,
 			canCreate: !sessionId.startsWith("agent-"),
 		},
+		detachable: isNestedSession(queryClient, sessionId),
 	};
 	if (transcriptView !== undefined)
 	{

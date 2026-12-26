@@ -632,21 +632,22 @@ export const recentSessionsInfiniteQueryOptions = (
 		},
 	);
 
+type RecentListData =
+	|
+	  {
+			sessions: SessionListItem[];
+	  }
+	|
+	  {
+			pages: Array<
+			{
+				sessions: SessionListItem[];
+			}>;
+	  };
+
 /** Every session in a cached recent list, paged or not, of any status filter; one row per session. */
 export function cachedRecentSessions(queryClient: QueryClient): SessionListItem[]
 {
-	type RecentListData =
-		|
-		  {
-				sessions: SessionListItem[];
-		  }
-		|
-		  {
-				pages: Array<
-				{
-					sessions: SessionListItem[];
-				}>;
-		  };
 	const byId = new Map<string, SessionListItem>();
 	for (const [, data] of queryClient.getQueriesData<RecentListData>(
 		{
@@ -1278,6 +1279,50 @@ export async function requestSessionArchived(qc: QueryClient, sessionId: string,
 		},
 	);
 	refetchSessionLists(qc);
+}
+
+/** Show a session as detached, or back in its family, in every cached recent list: the lists that draw families. */
+export function setCachedSessionDetached(qc: QueryClient, sessionId: string, detached: boolean): void
+{
+	const update = <
+		Page extends
+		{
+			sessions: SessionListItem[];
+		},
+	>(
+		page: Page,
+	): Page => (
+	{
+		...page,
+		sessions: page.sessions.map((session) =>
+		{
+			if (session.id !== sessionId) return session;
+			const {detachedFromParentAt: _previous, ...attached} = session;
+			return detached
+				?
+					{
+						...attached,
+						detachedFromParentAt: new Date().toISOString(),
+					}
+				: attached;
+		}),
+	});
+	qc.setQueriesData<RecentListData>(
+		{
+			queryKey: sessionQueryKeys.recentLists(),
+		},
+		(data) =>
+		{
+			if (data === undefined) return undefined;
+			return "pages" in data
+				?
+					{
+						...data,
+						pages: data.pages.map((page) => update(page)),
+					}
+				: update(data);
+		},
+	);
 }
 
 /** Move a nested session to the top level for good, then refetch every list and the session's detail. */
