@@ -8994,23 +8994,27 @@ function ReviewCardOrRow({call, sessionId, row}: {call: ClientToolCall; sessionI
  * A row subject's file name: a file link once the file is confirmed to exist, else a plain bdi
  * (inked primary with `inkPlain`, as upstream's tool row keeps its name primary while unlinked); a path outside
  * the session's folders keeps that bdi inside upstream's disabled-reason wrapper with its hidden reason.
+ * `preferDiff` opens a file in the session's diff in the Changes pane.
  */
 function RowFileName({
 	path,
 	name,
 	unclipped = false,
 	inkPlain = false,
+	preferDiff = false,
 }: {
 	path: string;
 	name: string;
 	unclipped?: boolean;
 	inkPlain?: boolean;
+	preferDiff?: boolean;
 })
 {
 	return (
 		<FileRefTarget
 			path={path}
 			wrapBlocked
+			preferDiff={preferDiff}
 			render={(props) =>
 				props === null ? (
 					inkPlain ? (
@@ -10369,7 +10373,11 @@ function ToolCallSummary({
 						className="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-secondary group-hover/tool:text-primary group-has-[:focus-visible]/tool:text-primary"
 						title={maskSecrets(fileMeta.file.path)}
 					>
-						<RowFileName path={fileMeta.file.path} name={fileMeta.name} />
+						<RowFileName
+							path={fileMeta.file.path}
+							name={fileMeta.name}
+							preferDiff={fileMeta.file.preferDiff}
+						/>
 					</span>
 				</span>
 			)}

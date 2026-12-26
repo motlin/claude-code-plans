@@ -2,11 +2,16 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {type KeyboardEvent, type MouseEvent, useCallback, useContext, useMemo, useSyncExternalStore} from "react";
 
 import {type FileRefStatus, fileRefStatusQueryOptions} from "../lib/api/file-refs";
+import {sessionDiffQueryOptions} from "../lib/api/session-diff";
+import {changesFileFor, scrollToDiffLine} from "../lib/diff-scroll-target";
 import {type FileRef, type FileRefParser, folderMentionPath, parseFileRefText} from "../lib/file-refs";
 import {markFileRefMissing, missingFileRefs, subscribeMissingFileRefs} from "../lib/missing-file-refs";
+import {loadChangesScope} from "../lib/pane-layout";
 import {relativeToCwd} from "./files/mention-path";
 import {useOpenInDefaultApp} from "./use-open-in-default-app";
 import {FileRefsContext, useFileRefsCwd} from "./file-refs-context";
+import {useOptionalPaneHost} from "./panes/pane-host-context";
+import {useSettings} from "./settings-context";
 import {useResolvedFileRefs, EMPTY_REFS} from "./use-resolved-file-refs";
 
 const NO_PATHS: readonly string[] = [];
@@ -123,6 +128,55 @@ export function useDefaultAppOpen(): (ref: FileRef) => boolean
 			return true;
 		},
 		[cwd, openInDefaultApp],
+	);
+}
+
+/**
+ * Upstream `Oq`: opens the session's Changes pane scrolled to a file its diff lists. Returns false, for the caller to
+ * open the file itself, when the diff doesn't list it or isn't cached: this never fetches one.
+ */
+export function useChangesFileOpener(): (path: string) => boolean
+{
+	const sessionId = useContext(FileRefsContext)?.sessionId;
+	const openPane = useOptionalPaneHost()?.openPane;
+	const hideWhitespace = useSettings().settings.diffHideWhitespace;
+	const queryClient = useQueryClient();
+	return useCallback(
+		(path) =>
+		{
+			if (sessionId === undefined || openPane === undefined) return false;
+			const scope = loadChangesScope(sessionId, "changes");
+			const {queryKey} = sessionDiffQueryOptions(
+				sessionId,
+				scope,
+				{
+					hideWhitespace,
+				},
+			);
+			const diff = queryClient.getQueryData(queryKey);
+			if (diff === undefined) return false;
+			const exact = scope === "uncommitted";
+			// The diff's paths are relative to its own root, which is above the cwd of a session in a subfolder.
+			const file = changesFileFor(
+				path,
+				diff.root,
+				diff.files.map((candidate) => candidate.path),
+				{
+					exact,
+				},
+			);
+			if (file === null) return false;
+			scrollToDiffLine(
+				sessionId,
+				file,
+				{
+					fuzzy: !exact,
+				},
+			);
+			openPane("changes");
+			return true;
+		},
+		[sessionId, openPane, hideWhitespace, queryClient],
 	);
 }
 

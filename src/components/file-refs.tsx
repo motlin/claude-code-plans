@@ -17,6 +17,7 @@ import
 {
 	type FileRefButtonProps,
 	fileRefButtonProps,
+	useChangesFileOpener,
 	useCheckedOpen,
 	useDefaultAppOpen,
 	useFileRefs,
@@ -80,16 +81,19 @@ function ResolvedFileRefTarget({
 	open,
 	render,
 	wrapBlocked,
+	preferDiff,
 }: {
 	path: string;
 	open: (ref: FileRef) => void;
 	render: RenderFileRef;
 	wrapBlocked: boolean;
+	preferDiff: boolean;
 }): ReactNode
 {
 	const texts = useMemo(() => [path], [path]);
 	const ref = useFileRefs(texts).get(path);
 	const openDefaultApp = useDefaultAppOpen();
+	const openInChanges = useChangesFileOpener();
 	const focusSlot = useFocusSlot();
 	if (ref?.block !== undefined && wrapBlocked)
 		return (
@@ -97,30 +101,50 @@ function ResolvedFileRefTarget({
 				{render(null)}
 			</BlockedFileRef>
 		);
-	return render(ref === undefined || ref.block !== undefined ? null : fileRefButtonProps(ref, open, openDefaultApp));
+	if (ref === undefined || ref.block !== undefined) return render(null);
+	return render(
+		fileRefButtonProps(
+			ref,
+			(target) =>
+			{
+				if (preferDiff && openInChanges(target.path)) return;
+				open(target);
+			},
+			openDefaultApp,
+		),
+	);
 }
 
 /**
  * Renders a tool path, handing `render` button props once the path is
  * confirmed to exist (null until then, for a blocked path, and always null
  * outside a provider). With `wrapBlocked`, a blocked path's fallback sits in
- * upstream's disabled-reason wrapper (`Ia` > `Jr`).
+ * upstream's disabled-reason wrapper (`Ia` > `Jr`). With `preferDiff`, a file
+ * in the session's diff opens in the Changes pane instead.
  */
 export function FileRefTarget({
 	path,
 	render,
 	wrapBlocked = false,
+	preferDiff = false,
 }: {
 	path: string;
 	render: RenderFileRef;
 	wrapBlocked?: boolean;
+	preferDiff?: boolean;
 }): ReactNode
 {
 	const open = useOpenFileRef();
 	return open === null ? (
 		render(null)
 	) : (
-		<ResolvedFileRefTarget path={path} open={open} render={render} wrapBlocked={wrapBlocked} />
+		<ResolvedFileRefTarget
+			path={path}
+			open={open}
+			render={render}
+			wrapBlocked={wrapBlocked}
+			preferDiff={preferDiff}
+		/>
 	);
 }
 
