@@ -1,5 +1,4 @@
-import type {KeyboardEvent} from "react";
-import {AppWindow, ChevronRight} from "lucide-react";
+import {AppWindow} from "lucide-react";
 import type {ArtifactSummary} from "../../lib/api/artifacts";
 import {ARTIFACT_MARK_KINDS, ARTIFACT_TYPE_KINDS, MARK_INK, resolveArtifactMark} from "../../lib/artifact-mark";
 import {artifactCardStatus, type ArtifactCardStatus, type ParsedArtifact} from "../../lib/artifact-output";
@@ -8,6 +7,7 @@ import {artifactPreviewPath, isPreviewableSourcePath} from "../../lib/artifact-s
 import {ArtifactGlyph} from "../artifact-mark";
 import {FallbackRenderer} from "./fallback-renderer";
 import {KeyValueCard} from "./shared";
+import {TASK_CARD_ICON_CLASS, TaskCardShell} from "./task-card-shell";
 import {isArtifactCard, type ClientToolCall, type ToolRendererProps} from "./types";
 
 type ArtifactKind = ArtifactSummary["kind"];
@@ -45,25 +45,6 @@ const STATUS_TEXT: Record<ArtifactCardStatus, string> =
 };
 
 /**
- * Upstream's xs cds Card: a CardLink inside paints the fill-card after-layer (3.5% ink), fill-card-hover on hover,
- * neutral-hover while pressed and the focus ring; its card ring is a zero-width flat edge, so none is drawn. Upstream's
- * transcript root zeroes --chat-card-bump, so the wrapper keeps its 6px margin only outside it.
- */
-const CARD_CLASS =
-	"group/card relative isolate flex flex-col rounded-card-xs after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] has-[[data-cds=CardLink]:focus-visible]:after:shadow-focus has-[[data-cds=CardLink]:active]:after:bg-neutral-hover has-[[data-cds=CardLink]]:after:bg-fill-card has-[[data-cds=CardLink]]:not-has-[[data-cds=CardLink]:active]:hover:after:bg-fill-card-hover self-start min-w-[min(100%,318px)] max-w-[min(100%,318px)] text-start";
-
-const CARD_FILL_CLASS = "cds-card-fill pointer-events-none absolute inset-0 -z-[1] m-0 rounded-[inherit]";
-
-/** Upstream `p-lg`: the xs pad-lg, 12px in the comfortable transcript (10px compact). */
-const CARD_BODY_CLASS = "cds-card-body flex min-h-0 flex-1 flex-col self-stretch rounded-[inherit] p-lg";
-
-/** Upstream gets the pointer from cds [role=button] base styles; the local span needs cursor-pointer. */
-const CARD_LINK_CLASS =
-	"cds-reset outline-none after:absolute after:inset-0 after:rounded-card after:contain-paint after:content-[''] cursor-pointer";
-
-const ICON_CLASS = "shrink-0 self-center text-muted-as-secondary";
-
-/**
  * Upstream's "Open artifact" card (`R`): an xs Card whose CardLink span
  * (role=button) click, Enter and Space activate. Local has no in-app artifact pane, so every activation
  * opens the claude.ai URL in a new tab, upstream's own no-opener fallback.
@@ -95,61 +76,38 @@ export function ArtifactCard({
 	{
 		window.open(url, "_blank", "noopener,noreferrer");
 	};
-	const onKeyDown = (event: KeyboardEvent<HTMLSpanElement>) =>
-	{
-		if (event.key !== "Enter" && event.key !== " ") return;
-		event.preventDefault();
-		open();
-	};
 	return (
-		<div className="flex flex-col w-full my-[var(--chat-card-bump,6px)]">
-			<div data-cds="Card" data-size="xs" className={CARD_CLASS}>
-				<span aria-hidden="true" className={CARD_FILL_CLASS} />
-				<div data-cds-card-body="" className={CARD_BODY_CLASS}>
-					<span
-						data-cds="CardLink"
-						role="button"
-						tabIndex={0}
-						aria-label={`Open artifact ${label}`}
-						onClick={open}
-						onKeyDown={onKeyDown}
-						className={CARD_LINK_CLASS}
+		<TaskCardShell
+			ariaLabel={`Open artifact ${label}`}
+			onOpen={open}
+			footer={
+				previewHref !== undefined && (
+					<a
+						href={previewHref}
+						className="mt-1 self-start rounded px-1 text-caption text-secondary hover:bg-fill-ghost-hover hover:text-primary"
 					>
-						<span className="flex min-w-0 items-center gap-xs">
-							{mark === undefined ? (
-								<span className={ICON_CLASS}>
-									<AppWindow size={16} aria-hidden="true" />
-								</span>
-							) : (
-								// Upstream c33aef2b7 `L`: `Q$(…, "sm")`'s bare glyph, its ink on the slot.
-								<span className={`flex shrink-0 self-center ${MARK_INK[mark.hue]}`}>
-									<span data-artifact-mark={mark.kind} className="flex">
-										<ArtifactGlyph icon={ARTIFACT_MARK_KINDS[mark.kind].icon} size="sm" />
-									</span>
-								</span>
-							)}
-							<span className="min-w-0 flex-1 text-body text-primary truncate">{label}</span>
-							{status === undefined ? null : (
-								<span className="shrink-0 text-footnote text-muted-as-secondary">
-									{STATUS_TEXT[status]}
-								</span>
-							)}
-							<span className={ICON_CLASS}>
-								<ChevronRight size={16} aria-hidden="true" data-cds-mirror="" />
-							</span>
-						</span>
+						Preview source
+					</a>
+				)
+			}
+		>
+			{mark === undefined ? (
+				<span className={TASK_CARD_ICON_CLASS}>
+					<AppWindow size={16} aria-hidden="true" />
+				</span>
+			) : (
+				// Upstream c33aef2b7 `L`: `Q$(…, "sm")`'s bare glyph, its ink on the slot.
+				<span className={`flex shrink-0 self-center ${MARK_INK[mark.hue]}`}>
+					<span data-artifact-mark={mark.kind} className="flex">
+						<ArtifactGlyph icon={ARTIFACT_MARK_KINDS[mark.kind].icon} size="sm" />
 					</span>
-				</div>
-			</div>
-			{previewHref !== undefined && (
-				<a
-					href={previewHref}
-					className="mt-1 self-start rounded px-1 text-caption text-secondary hover:bg-fill-ghost-hover hover:text-primary"
-				>
-					Preview source
-				</a>
+				</span>
 			)}
-		</div>
+			<span className="min-w-0 flex-1 text-body text-primary truncate">{label}</span>
+			{status === undefined ? null : (
+				<span className="shrink-0 text-footnote text-muted-as-secondary">{STATUS_TEXT[status]}</span>
+			)}
+		</TaskCardShell>
 	);
 }
 

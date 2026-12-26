@@ -3156,7 +3156,11 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 		},
 	};
 
-	function renderWithOpener(records: unknown[], open: (agentId: string) => void): HTMLElement
+	function renderWithOpener(
+		records: unknown[],
+		open: (agentId: string) => void,
+		subagent: Subagent = SUBAGENT,
+	): HTMLElement
 	{
 		const {lines, toolResultMap} = processTranscript(records);
 		return render(
@@ -3165,7 +3169,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 					sessionId="test-session"
 					lines={lines}
 					toolResultMap={toolResultMap}
-					subagents={[SUBAGENT]}
+					subagents={[subagent]}
 					showCompactSummaries
 					showTranscriptOnly
 					shouldScrollToEnd={false}
@@ -3387,7 +3391,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 				},
 				pendingIdle:
 				{
-					text: "Committing lazy allocation fixuprunning",
+					text: "Commit lazy allocation fixup",
 					spans: [],
 				},
 				settled:
@@ -3399,6 +3403,210 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 				{
 					text: "Commit lazy allocation fixupFailed",
 					spans: [],
+				},
+			},
+		);
+	});
+
+	it("draws a just-launched agent as a card that opens its pane, until its first tool call", () =>
+	{
+		const opened: string[] = [];
+		const pending = toolCallRecords([AGENT_CALL]).slice(0, 1);
+		const container = renderWithOpener(pending, (agentId) => opened.push(agentId));
+		const link = agentRow(container);
+		fireEvent.click(link);
+		fireEvent.keyDown(
+			link,
+			{
+				key: "Enter",
+			},
+		);
+		fireEvent.keyDown(
+			link,
+			{
+				key: " ",
+			},
+		);
+		const card = link.closest("[data-cds=Card]");
+
+		expect(
+			{
+				opened,
+				wrapper: card?.parentElement?.className,
+				widths: [...(card?.classList ?? [])].filter((name) => name.includes("318px")),
+				link: [link.getAttribute("data-cds"), link.getAttribute("role"), link.getAttribute("tabindex")],
+				children: [...(link.firstElementChild?.children ?? [])].map((child) => [
+					child.tagName,
+					child.getAttribute("class"),
+					child.textContent,
+				]),
+				mark: container.querySelector("[data-cds=WorkingMark]"),
+			},
+		).toStrictEqual(
+			{
+				opened: ["agent-abc123", "agent-abc123", "agent-abc123"],
+				wrapper: "flex flex-col w-full my-[var(--chat-card-bump,6px)]",
+				widths: ["min-w-[min(100%,318px)]", "max-w-[min(100%,318px)]"],
+				link: ["CardLink", "button", "0"],
+				children: [
+					["svg", "lucide lucide-bot shrink-0 self-center text-muted-as-secondary", ""],
+					["SPAN", "min-w-0 flex-1 text-body truncate text-primary", "Commit lazy allocation fixup"],
+					["SPAN", "shrink-0 self-center text-muted-as-secondary", ""],
+				],
+				mark: null,
+			},
+		);
+	});
+
+	it("keeps the plain row for an agent that is grouped, blocked, awaiting approval, undescribed or already active", () =>
+	{
+		function cards({
+			calls = [AGENT_CALL],
+			subagent = SUBAGENT,
+			blocked = false,
+			permissionWaitToolUseId = null,
+		}: {
+			calls?: Parameters<typeof toolCallRecords>[0];
+			subagent?: Subagent;
+			blocked?: boolean;
+			permissionWaitToolUseId?: string | null;
+		}):
+		{
+			cards: number;
+			agentRows: number;
+		}
+		{
+			const records = toolCallRecords(calls);
+			const {lines, toolResultMap} = processTranscript(blocked ? records : records.slice(0, 1));
+			if (blocked)
+			{
+				toolResultMap.set(
+					"t1",
+					{
+						...toolResultMap.get("t1")!,
+						blocked: true,
+					},
+				);
+			}
+			const {container} = render(
+				<BackgroundTasksOpenerProvider
+					value={
+					{
+						open: () =>
+						{
+						},
+						running: new Map([["t1", "task-1"]]),
+					}}
+				>
+					<SubagentOpenerProvider
+						value={() =>
+						{
+						}}
+					>
+						<SessionChat
+							sessionId="test-session"
+							lines={lines}
+							toolResultMap={toolResultMap}
+							subagents={[subagent]}
+							permissionWaitToolUseId={permissionWaitToolUseId}
+							showCompactSummaries
+							showTranscriptOnly
+							shouldScrollToEnd={false}
+						/>
+					</SubagentOpenerProvider>
+				</BackgroundTasksOpenerProvider>,
+			);
+			if (calls.length > 1) expandGroupSummary(container);
+			return {
+				cards: container.querySelectorAll("[data-cds=Card]").length,
+				agentRows: container.querySelectorAll("[data-tool-row] [role=button]").length,
+			};
+		}
+		const BASH_CALL =
+		{
+			id: "t0",
+			name: "Bash",
+			input:
+			{
+				command: "git status",
+			},
+		};
+
+		expect(
+			{
+				lone: cards({}),
+				grouped: cards(
+					{
+						calls: [BASH_CALL, AGENT_CALL],
+					},
+				).cards,
+				blocked: cards(
+					{
+						blocked: true,
+					},
+				),
+				awaitingApproval: cards(
+					{
+						permissionWaitToolUseId: "t1",
+					},
+				),
+				undescribed: cards(
+					{
+						calls: [
+							{
+								...AGENT_CALL,
+								input:
+								{
+									prompt: "Commit the fixup",
+									subagent_type: "Code",
+								},
+							},
+						],
+						subagent:
+						{
+							...SUBAGENT,
+							description: null,
+						},
+					},
+				),
+				active: cards(
+					{
+						subagent:
+						{
+							...SUBAGENT,
+							toolCallCount: 1,
+							latestToolName: "Read",
+						},
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				lone:
+				{
+					cards: 1,
+					agentRows: 1,
+				},
+				grouped: 0,
+				blocked:
+				{
+					cards: 0,
+					agentRows: 1,
+				},
+				awaitingApproval:
+				{
+					cards: 0,
+					agentRows: 1,
+				},
+				undescribed:
+				{
+					cards: 0,
+					agentRows: 1,
+				},
+				active:
+				{
+					cards: 0,
+					agentRows: 1,
 				},
 			},
 		);
@@ -3420,7 +3628,15 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 		},
 	])("preserves the $state resolved agent label treatment", ({records, expectedClasses}) =>
 	{
-		const container = renderWithOpener(records, () => {});
+		const container = renderWithOpener(
+			records,
+			() => {},
+			{
+				...SUBAGENT,
+				toolCallCount: 1,
+				latestToolName: "Read",
+			},
+		);
 		expect([...agentRow(container).querySelectorAll("span.text-body")].map((span) => span.className)).toStrictEqual(
 			expectedClasses,
 		);

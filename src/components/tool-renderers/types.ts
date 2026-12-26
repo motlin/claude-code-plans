@@ -262,6 +262,40 @@ function resolveSubagentInfo(
 }
 
 /**
+ * The description a running `Agent` call's card shows until its subagent's first tool call (upstream `kt`), or null
+ * once the subagent has called a tool, or when the call has no description or no resolved subagent.
+ */
+export function launchedAgentDescription(
+	name: string,
+	input: Record<string, unknown>,
+	subagentInfo: SubagentInlineInfo | undefined,
+): string | null
+{
+	if (name !== "Agent" || subagentInfo === undefined || subagentInfo.toolCallCount !== undefined) return null;
+	return nonEmpty(inputString(input, "description")) ?? null;
+}
+
+/** {@link launchedAgentDescription} for a call still pending in the transcript. */
+export function pendingAgentDescription(
+	{
+		name,
+		input,
+	}: Readonly<
+	{
+		name: string;
+		input: Record<string, unknown>;
+	}>,
+	subagentLookup: SubagentLookup,
+): string | null
+{
+	return launchedAgentDescription(
+		name,
+		input,
+		resolveSubagentInfo(name, input, undefined, undefined, subagentLookup),
+	);
+}
+
+/**
  * Live failure info derived from a `PostToolUseFailure` hook payload. Keyed
  * by tool_use_id in the caller's map. Lets the session view mark a tool call
  * as errored before the failure shows up in the JSONL (~2s after the hook).

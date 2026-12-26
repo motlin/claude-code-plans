@@ -367,6 +367,7 @@ import {TranscriptAfterRows} from "./transcript-after-rows";
 import {TailActionsOutletContext} from "./tail-actions-context";
 import {createTailActionsOutlet} from "../lib/tail-actions-outlet";
 import {useTurnMarkStore} from "./turn-mark-context";
+import {buildSubagentLookup, pendingAgentDescription} from "./tool-renderers/types";
 import {cardHoldsTranscriptTail, markedRowBelowTailSlot, type RowUnderPrompt} from "../lib/turn-mark-outlet";
 import {usePlanExitHold} from "../lib/plan-exit-hold";
 import {planHoldsLoader, runningAgentLaunchIds, turnPlanBox, turnPlanState} from "../lib/turn-plan-box";
@@ -1023,7 +1024,12 @@ function SessionView({
 			planText: dockedPlan.plan,
 		};
 	}, [inlinePlanId, pendingCall, dockedPlan]);
-	const inFlightRow = workingMarkerState.status === "working" && pendingCall !== null;
+	const subagentLookup = useMemo(() => buildSubagentLookup(subagents), [subagents]);
+	// A just-launched agent's card holds no mark, so the line stays; a grouped one's mark reports through the store.
+	const inFlightRow =
+		workingMarkerState.status === "working" &&
+		pendingCall !== null &&
+		pendingAgentDescription(pendingCall, subagentLookup) === null;
 	const processLive = sessionProcessLive(
 		{
 			hookActive: isActive,

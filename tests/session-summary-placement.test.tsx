@@ -2208,6 +2208,52 @@ describe("SessionPage dock composition", () =>
 			);
 		},
 	);
+	it("keeps the working line showing under a just-launched agent's card, which holds no mark, as upstream", async () =>
+	{
+		await renderSessionPage(
+			detail,
+			[
+				{
+					id: "agent-survey",
+					sessionId: SESSION_ID,
+					projectId: "proj-1",
+					parentAgentId: null,
+					agentType: "Explore",
+					attributionAgent: null,
+					slug: null,
+					description: "Survey the repo",
+					model: null,
+					startedAt: "2026-09-28T10:00:01.000Z",
+					finishedAt: null,
+				},
+			],
+			seedWorking,
+			pendingCallRecords(
+				"Agent",
+				{
+					description: "Survey the repo",
+					prompt: "Look around",
+					subagent_type: "Explore",
+				},
+			),
+		);
+		await flush();
+		const row = [...document.querySelectorAll('[data-testid="transcript-row"] [data-tool-row]')].at(-1);
+		expect(
+			{
+				card: row?.querySelector("[data-cds=Card]")?.textContent,
+				rowMark: row?.querySelector("[data-cds=WorkingMark]"),
+				quiet: document.querySelector('[data-testid="code-working-line"]')?.getAttribute("data-quiet"),
+			},
+		).toStrictEqual(
+			{
+				card: "Survey the repo",
+				rowMark: null,
+				quiet: null,
+			},
+		);
+	});
+
 	it("draws the stored question once, inline in the transcript, not a permission card, when the registry's permission wait is really a question", async () =>
 	{
 		await renderSessionPage(

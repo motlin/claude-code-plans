@@ -58,6 +58,7 @@ import {formatThinkingQuote, prefillComposer, requestComposerInsert, useHasCompo
 import {hasFindingOutcomes} from "../lib/report-findings";
 import {ExternalTextLink} from "./external-text-link";
 import {ShimmerText} from "./shimmer-text";
+import {Icon} from "./ui/icon";
 import {ThinkingStep, TOGGLE_STRETCHED, TOGGLE_UNSTRETCHED} from "./thinking-step";
 import {FileRefTarget, ProseMarkdown} from "./file-refs";
 import {FileRefsContext} from "./file-refs-context";
@@ -87,6 +88,7 @@ import
 {
 	buildClientToolCall,
 	buildSubagentLookup,
+	launchedAgentDescription,
 	getToolDescription,
 	getToolParam,
 	isArtifactCard,
@@ -99,6 +101,7 @@ import {useSubagentOpener} from "./subagent-opener-context";
 import {useBackgroundTasksOpener} from "./background-tasks-opener-context";
 import {useClaudeEvents} from "../hooks/use-claude-events";
 import {BlockedCallContext} from "./tool-renderers/blocked-call-context";
+import {TASK_CARD_ICON_CLASS, TaskCardShell} from "./tool-renderers/task-card-shell";
 import {ToolAwaitingResultContext} from "./tool-renderers/tool-awaiting-result-context";
 import {ChevronIcon, TerminalOutput} from "./tool-renderers/shared";
 import {SystemBanner, type CompactMetadata} from "./system-banner";
@@ -9263,6 +9266,12 @@ function ToolCallRow({
 	const busy = pending || busyAgent;
 	// Upstream `ct`: a turn parked on this call's permission card is not live, so its row holds no turn mark.
 	const parked = permissionWaitId === call.id;
+	// Upstream `kt`: a lone launched agent is a card until its first tool call. The card holds no turn mark and says no words.
+	const launchedDescription =
+		paneAgentId !== undefined && !nested && busyAgent && !parked && call.blocked !== true
+			? launchedAgentDescription(call.name, call.input, call.subagentInfo)
+			: null;
+	const isLaunchCard = launchedDescription !== null;
 	const running = busy ? runningToolLabel(heldLive ?? labelCall) : null;
 	const isFileParam = FILE_PARAM_TOOLS.has(call.name);
 	const diffStats = useEditDiffStats(members);
@@ -9443,7 +9452,7 @@ function ToolCallRow({
 	const runningRow = pending && isTurnStatus && !parked;
 	// Upstream (`bt`) leads an in-flight top-level row, a pending Agent step too, with its activity WorkingMark while
 	// it holds the turn mark; once the working line takes the mark, the row hands its running words to the line.
-	const markedRow = useMarkClaim(pending && !nested && !parked);
+	const markedRow = useMarkClaim(pending && !nested && !parked && !isLaunchCard);
 	// Upstream `zG`: the mark slot outlives the claim by its 400ms leave, then unmounts.
 	const [wasMarked, setWasMarked] = useState(markedRow);
 	const [markLeaving, setMarkLeaving] = useState(false);
@@ -9457,7 +9466,7 @@ function ToolCallRow({
 	const panelLeaving = markLeaving && !pending;
 	// Upstream's `runningWords`: the row's own label, as it reads it.
 	useSayWords(
-		pending && !nested && !parked && !markedRow
+		pending && !nested && !parked && !isLaunchCard && !markedRow
 			? [liveLabel, liveDisplayParam].filter((part) => part !== "").join(" ")
 			: undefined,
 		false,
@@ -9882,6 +9891,19 @@ function ToolCallRow({
 		{
 			openSubagent(paneAgentId);
 		};
+		if (launchedDescription !== null)
+		{
+			return (
+				<div data-tool-row="" data-find-omitted="" className="contents">
+					<TaskCardShell navigates onOpen={open}>
+						<Icon name="AgentsSimple" size="sm" className={TASK_CARD_ICON_CLASS} />
+						<ShimmerText className="min-w-0 flex-1 text-body truncate text-primary">
+							{stripControlsAndMask(launchedDescription)}
+						</ShimmerText>
+					</TaskCardShell>
+				</div>
+			);
+		}
 		return (
 			<div
 				data-tool-row=""
