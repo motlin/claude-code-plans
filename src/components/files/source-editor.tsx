@@ -399,6 +399,9 @@ export function SourceEditor(props: SourceEditorProps)
 	const disk = useRef(value);
 	/** Upstream `Lp`: a write of this editor's text is running. */
 	const saveUnsettled = useRef(false);
+	const saveFailed = useRef(false);
+	/** Upstream `zp`: a save was running or had failed at the last reset, and nothing has changed the document since. */
+	const diskChangeUndoable = useRef(false);
 	const autoRef = useRef<AutoSave | null>(null);
 	useLayoutEffect(() =>
 	{
@@ -580,6 +583,7 @@ export function SourceEditor(props: SourceEditorProps)
 								}
 								if (!update.docChanged || update.transactions.some((tr) => tr.annotation(fromDisk)))
 									return;
+								diskChangeUndoable.current = false;
 								latest.current.onChange?.(isDirty(update.view));
 								auto.change();
 							}),
@@ -653,15 +657,20 @@ export function SourceEditor(props: SourceEditorProps)
 			reset: (text) =>
 			{
 				const view = viewRef.current;
-				if (view) replaceFromDisk(view, text, "undoable");
+				if (!view) return;
+				replaceFromDisk(view, text, "undoable");
+				diskChangeUndoable.current ||= saveUnsettled.current || saveFailed.current;
+				saveFailed.current = false;
 			},
 			saveStart: () =>
 			{
 				saveUnsettled.current = true;
+				saveFailed.current = false;
 			},
 			saveEnd: (saved) =>
 			{
 				saveUnsettled.current = false;
+				saveFailed.current = saved === null;
 				if (saved !== null) disk.current = saved;
 				const view = viewRef.current;
 				if (!view) return;
@@ -766,8 +775,9 @@ export function SourceEditor(props: SourceEditorProps)
 		disk.current = value;
 		const view = viewRef.current;
 		if (!view || value === previous || saveUnsettled.current) return;
-		if (sameExceptLineBreaks(view.state.sliceDoc(), splitByteOrderMark(previous).body))
-			replaceFromDisk(view, value, "forgetHistory");
+		if (!sameExceptLineBreaks(view.state.sliceDoc(), splitByteOrderMark(previous).body)) return;
+		replaceFromDisk(view, value, diskChangeUndoable.current ? "undoable" : "forgetHistory");
+		diskChangeUndoable.current = false;
 	}, [value, replaceFromDisk]);
 
 	useEffect(() =>

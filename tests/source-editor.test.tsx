@@ -773,6 +773,78 @@ describe("SourceEditor editing", () =>
 			],
 		]);
 	});
+
+	it("lets ⌘Z take back a disk change that follows a reset during an unsettled or failed save, until the next edit", () =>
+	{
+		const textsAfter = (
+			act: (editor: SourceEditorHandle, view: EditorView) => void,
+			diskValues: string[] = ["theirs"],
+		) =>
+		{
+			const ref = createRef<SourceEditorHandle>();
+			const {view, rerender, unmount, handlers} = renderEditor(
+				{
+					ref,
+				},
+			);
+			type(view, "!");
+			act(ref.current!, view);
+			for (const value of diskValues)
+				rerender(<SourceEditor ref={ref} value={value} ariaLabel="notes.md" {...handlers} />);
+			const texts = [view.state.doc.toString()];
+			for (let press = 0; press < 2; press++)
+			{
+				pressEditorKey(view.contentDOM, "z");
+				texts.push(view.state.doc.toString());
+			}
+			unmount();
+			return texts;
+		};
+		const failThenReset = (editor: SourceEditorHandle) =>
+		{
+			editor.saveStart();
+			editor.saveEnd(null);
+			editor.reset("disk");
+		};
+		expect(
+			{
+				failed: textsAfter(failThenReset),
+				running: textsAfter((editor) =>
+				{
+					editor.saveStart();
+					editor.reset("disk");
+					editor.saveEnd(null);
+				}),
+				noSave: textsAfter((editor) =>
+				{
+					editor.reset("disk");
+				}),
+				editedSince: textsAfter((editor, view) =>
+				{
+					failThenReset(editor);
+					type(view, "?");
+					view.dispatch(
+						{
+							changes:
+							{
+								from: 4,
+								to: 5,
+							},
+						},
+					);
+				}),
+				secondDiskChange: textsAfter(failThenReset, ["theirs", "later"]),
+			},
+		).toStrictEqual(
+			{
+				failed: ["theirs", "disk", "disk!"],
+				running: ["theirs", "disk", "disk!"],
+				noSave: ["theirs", "theirs", "theirs"],
+				editedSince: ["theirs", "theirs", "theirs"],
+				secondDiskChange: ["later", "later", "later"],
+			},
+		);
+	});
 });
 
 function lineFlags(container: HTMLElement, className: string): boolean[]
