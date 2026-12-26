@@ -4,6 +4,7 @@
  * (no Shiki, no MarkdownIt, no Node.js dependencies).
  */
 
+import type {FileDiffMetadata} from "@pierre/diffs";
 import {defined} from "./defined";
 
 // File links and file views read the language table on the cold load; the diff builders load with the views that draw diffs.
@@ -369,6 +370,52 @@ export function buildPatchFromHunks(
 		additions,
 		deletions,
 	};
+}
+
+/** Upstream's `Z_`: the height the transcript's code scroller clamps at. */
+const RESERVE_MAX_PX = 400;
+
+/** Upstream's `ev`: one row more than fills the clamp, so counting can stop there. */
+function reserveRowCap(linePx: number): number
+{
+	return Math.ceil(RESERVE_MAX_PX / linePx) + 1;
+}
+
+/** Upstream's `j`: a unified diff's drawn rows, counted only as far as the height reserve needs. */
+export function diffReserveRows({hunks}: FileDiffMetadata, linePx: number): number
+{
+	const cap = reserveRowCap(linePx);
+	let rows = 0;
+	for (const hunk of hunks)
+	{
+		for (const content of hunk.hunkContent)
+		{
+			rows += content.type === "context" ? content.lines : content.deletions + content.additions;
+			if (rows >= cap) return cap;
+		}
+	}
+	return rows;
+}
+
+/** Upstream's `A`: a text's lines, a final newline ending the last one, counted only as far as the reserve needs. */
+export function textReserveRows(text: string, linePx: number): number
+{
+	if (text === "") return 0;
+	const cap = reserveRowCap(linePx);
+	let rows = 1;
+	let newline = text.indexOf("\n");
+	while (newline !== -1 && newline !== text.length - 1 && rows < cap)
+	{
+		rows++;
+		newline = text.indexOf("\n", newline + 1);
+	}
+	return rows;
+}
+
+/** Upstream's `tv`: the height to hold for rows not drawn yet, never past the scroller's clamp. */
+export function reservePx(rows: number, linePx: number): number
+{
+	return Math.min(rows * linePx, RESERVE_MAX_PX);
 }
 
 /**

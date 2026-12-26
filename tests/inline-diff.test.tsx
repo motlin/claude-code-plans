@@ -108,6 +108,7 @@ interface PureSideMarkup
 	base: string;
 	gapStyle: string | undefined;
 	wrapper: boolean;
+	minHeight: string | undefined;
 	rails: string;
 }
 
@@ -150,6 +151,7 @@ function pureSideMarkup(container: HTMLElement): PureSideMarkup
 		gapStyle: container.querySelector<HTMLElement>("diffs-container")?.style.getPropertyValue("--diffs-gap-style"),
 		// Upstream's live 2026-11-21 DOM: the diffs-container sits directly in the code card.
 		wrapper: container.querySelector("[data-cds=FileDiff]") !== null,
+		minHeight: container.querySelector<HTMLElement>("diffs-container")?.style.minHeight,
 		rails: unsafe.slice(unsafe.indexOf(":host{--diff-rail-added")).replace(/\s*\}\s*$/, ""),
 	};
 }
@@ -347,6 +349,10 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 				},
 			]);
 		});
+		// Upstream reserves rows × the 19px code leading, so the row keeps its height while pierre draws.
+		expect(
+			[...container.querySelectorAll<HTMLElement>(".epitaxy-diff")].map((wrapper) => wrapper.style.minHeight),
+		).toStrictEqual(["57px"]);
 	});
 
 	it("draws every hunk of a two-hunk patch with a separator between them", async () =>
@@ -561,6 +567,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					base: PURE_SIDE_BASE_CSS,
 					gapStyle: "",
 					wrapper: false,
+					minHeight: "38px",
 					// Upstream cb6930dae Vd("additions"), appended after the sign rule.
 					rails: [
 						RAIL_VARS,
@@ -605,6 +612,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 					base: PURE_SIDE_BASE_CSS,
 					gapStyle: "",
 					wrapper: false,
+					minHeight: "19px",
 					// Upstream cb6930dae Vd("deletions"): U+2212, the 90%/82% mix and the striped rail.
 					rails: [
 						RAIL_VARS,

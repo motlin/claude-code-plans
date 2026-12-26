@@ -3,10 +3,19 @@ import {FileDiff} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
 import {useCodeThemes} from "../../hooks/use-code-themes";
-import type {CodeThemeId} from "../../lib/code-themes";
-import {buildPatchFromHunks, buildUnifiedHunk, type PatchHunk} from "../../lib/diff-utils";
+import {codeLeadingPx, DEFAULT_CODE_FONT_SIZE, type CodeThemeId} from "../../lib/code-themes";
+import
+{
+	buildPatchFromHunks,
+	buildUnifiedHunk,
+	diffReserveRows,
+	type PatchHunk,
+	reservePx,
+	textReserveRows,
+} from "../../lib/diff-utils";
 import {railsPostRender} from "../changes/diff-rails";
 import {DIFFS_HOST_CLASS, INLINE_DIFFS_STYLE_OVERRIDES, diffsInjectedCss} from "../changes/diffs-config";
+import {useSettings} from "../settings-context";
 import {useResolvedTheme} from "../theme-context";
 import {type PureSide, PureSideFile} from "./pure-side-diff";
 
@@ -95,6 +104,9 @@ function inlineDiffView(
  * With the result's `patch` it draws the real hunks with the file's line
  * numbers; without one it diffs the input's strings with the numbers off, or
  * shows a lone side as upstream's pure-side view (`excerpt` hides its numbers).
+ *
+ * Its rows' height is reserved up front, so the transcript doesn't jump when
+ * pierre draws them after the row has been measured.
  */
 export function InlineDiff({
 	filePath,
@@ -111,14 +123,31 @@ export function InlineDiff({
 })
 {
 	const view = useMemo(() => inlineDiffView(filePath, oldStr, newStr, patch), [filePath, oldStr, newStr, patch]);
+	const linePx = codeLeadingPx(useSettings().settings.codeFontSize ?? DEFAULT_CODE_FONT_SIZE);
+	const reserveStyle = useMemo<CSSProperties>(() =>
+	{
+		const rows =
+			view.kind === "pure" ? textReserveRows(view.content, linePx) : diffReserveRows(view.fileDiff, linePx);
+		return {
+			minHeight: reservePx(rows, linePx),
+		};
+	}, [view, linePx]);
 	if (view.kind === "pure")
 	{
-		return <PureSideFile path={filePath} content={view.content} side={view.side} excerpt={excerpt} />;
+		return (
+			<PureSideFile
+				path={filePath}
+				content={view.content}
+				side={view.side}
+				excerpt={excerpt}
+				hostStyle={reserveStyle}
+			/>
+		);
 	}
 	// Upstream's `epitaxy-diff` hook class carries Settings ▸ Code font size into the diff; the cds FileDiff
 	// div (`Va`) inside it carries the host style.
 	return (
-		<div className="epitaxy-diff">
+		<div className="epitaxy-diff" style={reserveStyle}>
 			<InlineFileDiff fileDiff={view.fileDiff} disableLineNumbers={!view.numbered} />
 		</div>
 	);

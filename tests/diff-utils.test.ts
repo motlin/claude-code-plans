@@ -1,4 +1,13 @@
-import {computeDiffData, extractLineNumbers} from "../src/lib/diff-utils.js";
+import {getSingularPatch} from "@pierre/diffs";
+import
+{
+	buildUnifiedHunk,
+	computeDiffData,
+	diffReserveRows,
+	extractLineNumbers,
+	reservePx,
+	textReserveRows,
+} from "../src/lib/diff-utils.js";
 
 describe("computeDiffData", () =>
 {
@@ -153,5 +162,39 @@ describe("extractLineNumbers", () =>
 		const result = extractLineNumbers("");
 		expect(result.text).toBe("");
 		expect(result.startLine).toBe(1);
+	});
+});
+
+describe("inline diff height reserve", () =>
+{
+	it("counts rows up to one past the 400px clamp and caps the height there", () =>
+	{
+		const fiveLines = "a\nb\nc\nd\ne";
+		const fortyLines = Array.from(
+			{
+				length: 40,
+			},
+			(_, index) => `line ${index}`,
+		).join("\n");
+		const fileDiff = (oldStr: string, newStr: string) => getSingularPatch(buildUnifiedHunk(oldStr, newStr));
+		expect(
+			{
+				// One context row counts once; the change counts both its sides.
+				diffRows: diffReserveRows(fileDiff("a\nb", "a\nc"), 19),
+				// ceil(400 / 19) + 1 = 23, ceil(400 / 29) + 1 = 15.
+				longDiffRows: diffReserveRows(fileDiff(fortyLines, `${fortyLines}\nend`), 19),
+				longDiffRowsAt29: diffReserveRows(fileDiff(fortyLines, `${fortyLines}\nend`), 29),
+				textRows: ["", "a", "a\n", "a\n\n", fiveLines, fortyLines].map((text) => textReserveRows(text, 19)),
+				heights: [reservePx(5, 19), reservePx(5, 29), reservePx(21, 19), reservePx(23, 19)],
+			},
+		).toStrictEqual(
+			{
+				diffRows: 3,
+				longDiffRows: 23,
+				longDiffRowsAt29: 15,
+				textRows: [0, 1, 1, 2, 5, 23],
+				heights: [95, 145, 399, 400],
+			},
+		);
 	});
 });
