@@ -1,7 +1,7 @@
 import {useDirection} from "@base-ui/react/direction-provider";
 import {type CSSProperties, useEffect, useEffectEvent, useRef, useState} from "react";
 
-import {RTL_LETTER} from "./bidi-lines";
+import {RTL_LETTER} from "../lib/text-direction";
 import styles from "./reveal-text.module.css";
 
 /** Upstream's per-grapheme stagger (`Y_`), in ms. */

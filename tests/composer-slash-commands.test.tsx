@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import {DirectionProvider} from "@base-ui/react/direction-provider";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
@@ -567,6 +568,88 @@ describe("Composer slash commands", () =>
 				configLabel: '<span class="min-w-0 truncate">config</span>',
 				sRows: ["standup", "usage(stats)", "config(settings)", "model", "plan"],
 				coRows: ["config", "usage(cost)"],
+			},
+		);
+	});
+
+	it("sets dir=ltr on a left-to-right label only, and only under a right-to-left direction", () =>
+	{
+		const commands: SlashCommand[] = [
+			{
+				name: "review",
+				description: "Review my changes",
+				source: "personal-skill",
+				aliases: ["ship"],
+			},
+			{
+				name: "\u05E9\u05DC\u05D5\u05DD",
+				description: "Say hello",
+				source: "personal-skill",
+				aliases: ["shalom"],
+			},
+		];
+		const spanDirections = (direction: "ltr" | "rtl") =>
+		{
+			render(
+				<DirectionProvider direction={direction}>
+					<Composer
+						compactSlashMenu={false}
+						variant="session"
+						draftKey="session-alice"
+						onSend={vi.fn<(prompt: string) => void>()}
+						slashCommands={commands}
+					/>
+				</DirectionProvider>,
+			);
+			fireEvent.change(
+				screen.getByRole(
+					"textbox",
+					{
+						name: "Prompt",
+					},
+				),
+				{
+					target:
+					{
+						value: "/sh",
+					},
+				},
+			);
+			const directions = screen
+				.getAllByRole("menuitem")
+				.map((row) => [...row.children].map((span) => [span.textContent, span.getAttribute("dir")]));
+			cleanup();
+			localStorage.clear();
+			return directions;
+		};
+
+		expect(
+			{
+				ltr: spanDirections("ltr"),
+				rtl: spanDirections("rtl"),
+			},
+		).toStrictEqual(
+			{
+				ltr: [
+					[
+						["review", null],
+						["(ship)", null],
+					],
+					[
+						["\u05E9\u05DC\u05D5\u05DD", null],
+						["(shalom)", null],
+					],
+				],
+				rtl: [
+					[
+						["review", "ltr"],
+						["(ship)", null],
+					],
+					[
+						["\u05E9\u05DC\u05D5\u05DD", null],
+						["(shalom)", null],
+					],
+				],
 			},
 		);
 	});

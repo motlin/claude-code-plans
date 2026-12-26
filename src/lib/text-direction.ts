@@ -1,3 +1,6 @@
+/** Strong right-to-left letters (upstream `FN`). */
+export const RTL_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+
 /** Upstream `I8` (shared-33): a strong right-to-left code point. */
 function isRtl(c: number): boolean
 {
@@ -50,4 +53,10 @@ export function firstStrongDir(text: string, limit = Infinity): "rtl" | "ltr" | 
 		if (isLtr(code)) return "ltr";
 	}
 	return undefined;
+}
+
+/** Upstream's `bq`: the text has a letter, and no right-to-left letter, mark or embedding control. */
+export function isPureLtrText(text: string): boolean
+{
+	return !/[\u200F\u061C\u202A-\u202E]/.test(text) && /\p{L}/u.test(text) && !RTL_LETTER.test(text);
 }

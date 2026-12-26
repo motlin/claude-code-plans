@@ -1,7 +1,6 @@
 import {useDirection} from "@base-ui/react/direction-provider";
+import {RTL_LETTER} from "../lib/text-direction";
 
-/** Strong right-to-left letters (upstream `FN`). */
-export const RTL_LETTER = /[֐-ࣿיִ-﷿ﹰ-﻿\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 const BIDI_CONTROL = /\p{Bidi_Control}/u;
 
 /** Upstream's `ra`: the text, byte order marks aside, has a right-to-left letter or a bidi control (`Qv`). */

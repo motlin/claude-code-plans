@@ -1,3 +1,4 @@
+import {useDirection} from "@base-ui/react/direction-provider";
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from "react";
 
 import
@@ -9,6 +10,7 @@ import
 	type SlashCommand,
 	type SlashMenuItem,
 } from "../lib/slash-commands";
+import {isPureLtrText} from "../lib/text-direction";
 import {useLazyShrinkwrap} from "../hooks/use-lazy-shrinkwrap";
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
 import {popupClass, POPUP_SURFACE_CLASS, SLASH_CLASSES} from "./slash-command-menu-classes";
@@ -167,15 +169,16 @@ function srSubtitle(subtitle: string | undefined)
 }
 
 /** A command row's label, `(alias)` suffix and trailing plugin or Custom command subtitle. */
-function commandRowContent(command: SlashCommand, label: string | undefined, query: string)
+function commandRowContent(command: SlashCommand, label: string | undefined, query: string, rtl: boolean)
 {
+	const labelText = label ?? slashCommandLabel(command);
 	const alias = matchingAlias(command, query);
 	// Upstream's `subtitle ?? (query ? pluginLabel : undefined)`: one trailing span at most.
 	const subtitle = command.shadowsHost === true ? "Custom command" : query === "" ? undefined : command.pluginName;
 	return (
 		<>
-			<span className="min-w-0 truncate">
-				<Highlighted text={label ?? slashCommandLabel(command)} query={query} />
+			<span dir={rtl && isPureLtrText(labelText) ? "ltr" : undefined} className="min-w-0 truncate">
+				<Highlighted text={labelText} query={query} />
 			</span>
 			{alias !== undefined && (
 				<span className="min-w-0 truncate text-muted-as-secondary">
@@ -281,6 +284,7 @@ export function SlashCommandMenu({
 	);
 	const clampRef = useRef<HTMLSpanElement>(null);
 	const detailRef = useRef<HTMLSpanElement>(null);
+	const rtl = useDirection() === "rtl";
 	const [scrollTop, setScrollTop] = useState(0);
 	/* Upstream scrolls the active row into view only on keyboard navigation, never under a hovering pointer. */
 	const hoverHighlightRef = useRef(false);
@@ -492,7 +496,7 @@ export function SlashCommandMenu({
 							onAccept(item.command);
 						}}
 					>
-						{commandRowContent(item.command, item.label, query)}
+						{commandRowContent(item.command, item.label, query, rtl)}
 					</div>
 				);
 		}
@@ -569,7 +573,7 @@ export function SlashCommandMenu({
 										onAccept(item.command);
 									}}
 								>
-									{commandRowContent(item.command, item.label, query)}
+									{commandRowContent(item.command, item.label, query, rtl)}
 								</div>
 							) : null,
 						)}
