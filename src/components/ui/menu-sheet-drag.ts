@@ -5,7 +5,7 @@ import {isMotionReduced} from "../../lib/reduced-motion";
 import {rawAt, release, type SheetDetent, type SheetGeometry, follow, sheetGeometry} from "../../lib/sheet-drag";
 
 /** Upstream's Gf: the tall detent is .9 of the viewport below the top safe area. */
-const TALL_FRACTION = 0.9;
+export const TALL_FRACTION = 0.9;
 
 /** Upstream's yk: the tall detent's height. */
 export const SHEET_TALL_HEIGHT = "calc((100dvh - env(safe-area-inset-top,0px)) * .9)";
@@ -70,6 +70,7 @@ function endDrag(drag: Drag, dismiss: boolean)
 {
 	for (const {el, height} of drag.levels)
 	{
+		draggedLevels.delete(el);
 		el.style.transition = "";
 		if (dismiss)
 		{
@@ -88,8 +89,16 @@ function endDrag(drag: Drag, dismiss: boolean)
 	}
 }
 
+/** The levels whose inline height a finger holds. */
+const draggedLevels = new WeakSet<HTMLElement>();
+
+export function isSheetDragging(popup: HTMLElement): boolean
+{
+	return draggedLevels.has(popup);
+}
+
 /** Upstream's bM: the viewport height below the positioner's top safe-area margin. */
-function availableHeight(popup: HTMLElement): number
+export function availableHeight(popup: HTMLElement): number
 {
 	const view = popup.ownerDocument.defaultView;
 	if (view === null) return popup.getBoundingClientRect().height;
@@ -164,6 +173,7 @@ export function useSheetDrag()
 					(el) =>
 					{
 						const saved = el.style.height;
+						draggedLevels.add(el);
 						el.style.transition = "none";
 						el.style.height = `${height}px`;
 						return {

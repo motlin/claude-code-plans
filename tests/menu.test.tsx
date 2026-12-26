@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {useState} from "react";
+import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {type ReactNode, useState} from "react";
 import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 
 import
@@ -2769,32 +2769,113 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 		);
 	});
 
-	it("pins every open level to the tallest level's height, as upstream's pinHeight and pushLevelHeight", async () =>
+	/**
+	 * jsdom has no layout: a level is its chrome plus a scroller that fills the rest, and every row is 40px. A level
+	 * with an inline height takes it, so its scroller is squeezed or stretched as in a browser.
+	 */
+	function stubSheetLayout()
 	{
-		vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element)
+		const rows = (element: Element) =>
+			Number(element.matches("[role^=menuitem], [role=status]")) +
+			element.querySelectorAll("[role^=menuitem], [role=status]").length;
+		const chrome = (level: Element) => (level.hasAttribute("data-nested") ? 120 : 40);
+		const levelHeight = (level: HTMLElement) =>
 		{
-			if (this.getAttribute("role") !== "menu") return 0;
-			return this.hasAttribute("data-nested") ? 320 : 200;
+			const scroller = level.querySelector("[data-cds-sheet-scroll]");
+			if (scroller === null) throw new Error("no scroller");
+			return level.style.height === ""
+				? chrome(level) + rows(scroller) * 40
+				: Number.parseFloat(level.style.height);
+		};
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement)
+		{
+			return this.getAttribute("role") === "menu" ? levelHeight(this) : rows(this) * 40;
 		});
+		vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement)
+		{
+			const previous = this.previousElementSibling as HTMLElement | null;
+			return previous === null ? 0 : previous.offsetTop + previous.offsetHeight;
+		});
+		vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element)
+		{
+			const level = this.closest<HTMLElement>("[role=menu]");
+			return level === null ? 0 : Math.max(0, levelHeight(level) - chrome(level));
+		});
+	}
+
+	/** Drills into a level under a pinned header, whose rows arrive (and change) after it opens. */
+	async function drillIntoLateRows(header: ReactNode)
+	{
 		stubCoarseAtWidth(639);
-		renderDropdown();
+		stubSheetLayout();
+		let setCount: (count: number) => void = () =>
+		{
+			throw new Error("the level is not open");
+		};
+		function LateRows()
+		{
+			const [count, set] = useState(0);
+			setCount = set;
+			if (count === 0) return <div role="status">Loading</div>;
+			return Array.from(
+				{
+					length: count,
+				},
+				(_, index) => <MenuItem key={index}>{`Row ${index}`}</MenuItem>,
+			);
+		}
+		render(
+			<Menu>
+				<MenuTrigger aria-label="More options">...</MenuTrigger>
+				<MenuContent>
+					<MenuSub>
+						<MenuSubTrigger>Late</MenuSubTrigger>
+						<MenuSubContent header={header}>
+							<LateRows />
+						</MenuSubContent>
+					</MenuSub>
+				</MenuContent>
+			</Menu>,
+		);
 		const root = await openDropdown();
 		const atOpen = root.style.height;
 		fireEvent.click(
 			screen.getByRole(
 				"menuitem",
 				{
-					name: /Status/,
+					name: "Late",
 				},
 			),
 		);
 		await flush();
-		const child = Array.from(document.querySelectorAll<HTMLElement>("[role=menu]")).find((menu) => menu !== root);
-		const drilled =
-		{
-			root: root.style.height,
-			child: child?.style.height,
+		const child = document.querySelector<HTMLElement>("[role=menu][data-nested]");
+		if (child === null) throw new Error("no drilled level");
+		return {
+			root,
+			child,
+			atOpen,
+			heights: () => [root.style.height, child.style.height],
+			showRows: async (count: number) =>
+			{
+				act(() =>
+				{
+					setCount(count);
+				});
+				await flush();
+			},
 		};
+	}
+
+	it("keeps every open level at the tallest level's height as rows come and go, as upstream's pushLevelHeight", async () =>
+	{
+		const {root, atOpen, heights, showRows} = await drillIntoLateRows(<div>Pinned</div>);
+		const loading = heights();
+		await showRows(6);
+		const loaded = heights();
+		await showRows(2);
+		const filtered = heights();
+		await showRows(40);
+		const capped = heights();
 		fireEvent.click(
 			screen.getByRole(
 				"menuitem",
@@ -2807,18 +2888,38 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 		expect(
 			{
 				atOpen,
-				drilled,
+				loading,
+				loaded,
+				filtered,
+				capped,
 				back: root.style.height,
 			},
 		).toStrictEqual(
 			{
-				atOpen: "200px",
-				drilled:
-				{
-					root: "320px",
-					child: "320px",
-				},
-				back: "200px",
+				atOpen: "120px",
+				loading: ["160px", "160px"],
+				loaded: ["360px", "360px"],
+				filtered: ["200px", "200px"],
+				capped: ["691px", "691px"],
+				back: "120px",
+			},
+		);
+	});
+
+	it("holds a level with a text field at half the viewport, as upstream's _L", async () =>
+	{
+		const {heights, showRows} = await drillIntoLateRows(<input aria-label="Search" />);
+		const loading = heights();
+		await showRows(6);
+		expect(
+			{
+				loading,
+				loaded: heights(),
+			},
+		).toStrictEqual(
+			{
+				loading: ["384px", "384px"],
+				loaded: ["384px", "384px"],
 			},
 		);
 	});
@@ -3178,6 +3279,32 @@ describe("Menu sheet gate (coarse pointer, width < 640px)", () =>
 				open: false,
 			},
 		);
+	});
+
+	it("takes the height of rows that arrive during a drag once the finger lifts", async () =>
+	{
+		const {child, heights, showRows} = await drillIntoLateRows(<div>Pinned</div>);
+		stubSheetRects();
+		const handle = child.querySelector("[data-cds-sheet-handle]");
+		if (handle === null) throw new Error("no handle");
+		pointer(handle, "pointerdown", 400, 0);
+		await showRows(6);
+		const during = heights();
+		pointer(handle, "pointerup", 400, 1000);
+		await waitFor(() =>
+		{
+			expect(
+				{
+					during,
+					released: heights(),
+				},
+			).toStrictEqual(
+				{
+					during: ["400px", "400px"],
+					released: ["360px", "360px"],
+				},
+			);
+		});
 	});
 
 	it("springs back from a short, slow handle drag", async () =>

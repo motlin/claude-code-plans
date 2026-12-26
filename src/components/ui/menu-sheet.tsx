@@ -39,9 +39,17 @@ import
 	useItemClass,
 } from "./menu-internals";
 import {MenuBody, type MenuBodySlots} from "./menu-body";
-import {SHEET_TALL_HEIGHT, SheetDragContext, useSheetDrag} from "./menu-sheet-drag";
+import
+{
+	availableHeight,
+	isSheetDragging,
+	SHEET_TALL_HEIGHT,
+	SheetDragContext,
+	TALL_FRACTION,
+	useSheetDrag,
+} from "./menu-sheet-drag";
 import {menuOverlayAttrs} from "../../lib/overlay";
-import {registerPopupOpener} from "../../lib/overlay-focus";
+import {registerPopupOpener, TEXT_ENTRY_SELECTOR} from "../../lib/overlay-focus";
 
 /*
  * The bottom-sheet presentation of the menu primitive, which ./menu loads lazily behind the
@@ -270,7 +278,44 @@ function useSheetFrameStack(): SheetFrame
 	);
 }
 
-/** Pins a level's own content height (its `scrollHeight` at open) on the frame stack until it unmounts. */
+/** Upstream's _L: a level with a text field rests at half the viewport, so filtering its rows never resizes it. */
+const TEXT_ENTRY_FRACTION = 0.5;
+
+/**
+ * Upstream's yt: the height a level needs to show every row, whatever height it has now: the popup with its
+ * scroller swapped for the scroller's rows. Offsets, unlike rects, ignore the covered level's scale.
+ */
+function naturalHeight(popup: HTMLElement): number
+{
+	let height = popup.offsetHeight;
+	for (const scroller of popup.querySelectorAll<HTMLElement>("[data-cds-sheet-scroll]"))
+	{
+		const rowsBottom = Math.max(
+			0,
+			...Array.from(scroller.children, (child) =>
+				child instanceof HTMLElement ? child.offsetTop + child.offsetHeight : 0,
+			),
+		);
+		const padding = Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+		height += rowsBottom + padding - scroller.clientHeight;
+	}
+	return height;
+}
+
+/** The height a level asks the frame for: its natural height up to the resting cap, or half with a text field. */
+function restingHeight(popup: HTMLElement): number
+{
+	return Math.round(
+		popup.querySelector(TEXT_ENTRY_SELECTOR) === null
+			? Math.min(naturalHeight(popup), availableHeight(popup) * TALL_FRACTION)
+			: window.innerHeight * TEXT_ENTRY_FRACTION,
+	);
+}
+
+/**
+ * Pins a level's resting height on the frame stack until it unmounts, measuring again whenever its rows come or
+ * go. A drag owns the height of every level, so a change during one waits for the release.
+ */
 function usePinLevelHeight(popup: HTMLDivElement | null, frame: SheetFrame | null)
 {
 	const level = useId();
@@ -279,10 +324,31 @@ function usePinLevelHeight(popup: HTMLDivElement | null, frame: SheetFrame | nul
 	useLayoutEffect(() =>
 	{
 		if (popup === null || push === undefined || release === undefined) return undefined;
-		const height = popup.scrollHeight;
-		if (height > 0) push(level, height);
+		let afterDrag = 0;
+		const pin = () =>
+		{
+			cancelAnimationFrame(afterDrag);
+			if (isSheetDragging(popup))
+			{
+				afterDrag = requestAnimationFrame(pin);
+				return;
+			}
+			const height = restingHeight(popup);
+			if (height > 0) push(level, height);
+		};
+		pin();
+		const observer = new MutationObserver(pin);
+		observer.observe(
+			popup,
+			{
+				childList: true,
+				subtree: true,
+			},
+		);
 		return () =>
 		{
+			observer.disconnect();
+			cancelAnimationFrame(afterDrag);
 			release(level);
 		};
 	}, [popup, push, release, level]);
