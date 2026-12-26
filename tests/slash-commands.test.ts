@@ -769,13 +769,13 @@ describe("listSlashCommands", () =>
 			},
 			{
 				name: "tools:lint",
-				description: "Lint code",
+				description: "(tools) Lint code",
 				source: "plugin-skill",
 				pluginName: "tools",
 			},
 			{
 				name: "tools:fix",
-				description: "Fix lint errors",
+				description: "(tools) Fix lint errors",
 				source: "plugin-command",
 				argumentHint: "<path>",
 				pluginName: "tools",

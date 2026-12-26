@@ -31,10 +31,11 @@ const CLI_SOURCE_SUFFIX =
 	"plugin-command": "",
 } satisfies Record<SlashCommandSource, string>;
 
-/** The description as the CLI's own command list words it. */
-function cliDescription(description: string, source: SlashCommandSource): string
+/** The description as the CLI's own command list words it: a plugin entry starts with its plugin's name. */
+function cliDescription(description: string, source: SlashCommandSource, pluginName: string | undefined): string
 {
-	return `${description}${CLI_SOURCE_SUFFIX[source]}`;
+	const prefix = pluginName === undefined ? "" : `(${pluginName}) `;
+	return `${prefix}${description}${CLI_SOURCE_SUFFIX[source]}`;
 }
 
 /** `<dir>/*.md` command files, invoked as `/<basename>`, or `/<pluginName>:<basename>` for a plugin. */
@@ -70,6 +71,7 @@ async function readCommandsDir(dir: string, source: SlashCommandSource, pluginNa
 				description: cliDescription(
 					frontmatterString(frontmatter, "description") ?? firstBodyLine(content),
 					source,
+					pluginName,
 				),
 				source,
 				...(argumentHint === undefined
@@ -135,10 +137,11 @@ export async function listSlashCommands({
 		const {userInvocable, argumentHint} = await readSkillInvocation(skill.dir);
 		if (!userInvocable) continue;
 		const source: SlashCommandSource = `${skill.source}-skill`;
+		const pluginName = skill.source === "plugin" ? skill.sourceLabel : undefined;
 		skillCommands[skill.source].push(
 			{
-				name: skill.source === "plugin" ? `${skill.sourceLabel}:${skill.name}` : skill.name,
-				description: cliDescription(skill.description, source),
+				name: pluginName === undefined ? skill.name : `${pluginName}:${skill.name}`,
+				description: cliDescription(skill.description, source, pluginName),
 				source,
 				...(argumentHint === undefined
 					? {}
@@ -146,12 +149,12 @@ export async function listSlashCommands({
 						{
 							argumentHint,
 						}),
-				...(skill.source === "plugin"
-					?
+				...(pluginName === undefined
+					? {}
+					:
 						{
-							pluginName: skill.sourceLabel,
-						}
-					: {}),
+							pluginName,
+						}),
 			},
 		);
 	}
