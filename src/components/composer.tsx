@@ -1295,6 +1295,7 @@ export function Composer({
 	const pendingCaretRef = useRef<number | null>(null);
 	const {queued: queuedComments} = useDiffComments(draftKey);
 	const contextChips = useContextChips(draftKey);
+	const uploading = contextChips.some((chip) => chip.status === "pending");
 	const restoredChipIds = useRestoredChipIds(draftKey);
 	// Upstream restores staged attachments with the draft; after mount, so SSR and hydration render none.
 	useEffect(() =>
@@ -2567,7 +2568,7 @@ export function Composer({
 			else send(composed, context);
 			clearDraft();
 		};
-		if (!contextChips.some((chip) => chip.status === "pending"))
+		if (!uploading)
 		{
 			finish();
 			return;
@@ -3531,12 +3532,13 @@ export function Composer({
 	const dropFromChatPanel = useEffectEvent(attachFiles);
 	useEffect(() =>
 	{
-		if (!chatPanelDrop || registerChatDrop === null) return undefined;
+		// Upstream's attachmentsLocked: the tile's drop zone is disabled until the uploads in flight settle.
+		if (!chatPanelDrop || uploading || registerChatDrop === null) return undefined;
 		return registerChatDrop((files) =>
 		{
 			dropFromChatPanel(files);
 		});
-	}, [chatPanelDrop, registerChatDrop]);
+	}, [chatPanelDrop, uploading, registerChatDrop]);
 
 	function handlePaste(e: React.ClipboardEvent)
 	{

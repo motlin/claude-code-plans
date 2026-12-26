@@ -415,9 +415,9 @@ describe("Composer attachments", () =>
 		);
 	});
 
-	it("hands a chat-panel composer's attach to the chat tile's drop zone instead of the page scrim", async () =>
+	it("hands a chat-panel composer's attach to the chat tile's drop zone instead of the page scrim, except while an upload is pending", async () =>
 	{
-		mockUploads(savedAs(`${ATTACHMENTS}/0003.png`));
+		const pending = deferUploads();
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(customizeMcpServersQueryOptions.queryKey, []);
 		const {unmount} = render(
@@ -450,12 +450,19 @@ describe("Composer attachments", () =>
 		const scrim = document.querySelector('[data-cds="ChatComposerDropScrim"]');
 		const registered = chatDropHandlers.length;
 		chatDropHandlers[0]?.([png("dropped.png")]);
+		await waitFor(() =>
+		{
+			expect(document.querySelector("[data-state=pending]")).not.toBeNull();
+		});
+		const registeredWhilePending = chatDropHandlers.length;
+		pending[0]!(savedAs(`${ATTACHMENTS}/0003.png`)(png("dropped.png")));
 		await screen.findByRole(
 			"button",
 			{
 				name: "dropped.png",
 			},
 		);
+		const registeredAfterUpload = chatDropHandlers.length;
 		unmount();
 
 		expect(
@@ -463,6 +470,8 @@ describe("Composer attachments", () =>
 				pageDragNotPrevented,
 				scrim,
 				registered,
+				registeredWhilePending,
+				registeredAfterUpload,
 				uploads,
 				afterUnmount: chatDropHandlers.length,
 			},
@@ -471,6 +480,8 @@ describe("Composer attachments", () =>
 				pageDragNotPrevented: true,
 				scrim: null,
 				registered: 1,
+				registeredWhilePending: 0,
+				registeredAfterUpload: 1,
 				uploads: ["dropped.png"],
 				afterUnmount: 0,
 			},
