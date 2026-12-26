@@ -86,7 +86,7 @@ function user(lineIndex: number, content: string, extra: Partial<SessionLine> = 
 	} as SessionLine;
 }
 
-function assistant(lineIndex: number): SessionLine
+function assistant(lineIndex: number, text = `Fabricated reply ${lineIndex}`): SessionLine
 {
 	return {
 		type: "assistant",
@@ -98,7 +98,7 @@ function assistant(lineIndex: number): SessionLine
 			content: [
 				{
 					type: "text",
-					text: `Fabricated reply ${lineIndex}`,
+					text,
 				},
 			],
 		},
@@ -440,10 +440,14 @@ describe("SessionChat prompt jump", () =>
 			{
 				length: 40,
 			},
-			(_, index) => (index % 2 === 0 ? user(index, `Fabricated prompt ${index}`) : assistant(index)),
+			(_, index) =>
+				index % 2 === 0
+					? user(index, `Fabricated prompt ${index}${"\nFabricated line".repeat(19)}`)
+					: assistant(index, `Fabricated reply ${index}${"\nFabricated line".repeat(14)}`),
 		);
 		const {container, scroller, scrollTo} = renderInScroller(lines);
-		scrollTo(LIST_TOP + 38 * 320);
+		// 20-line prompts are estimated at 315px and 15-line replies at 316px.
+		scrollTo(LIST_TOP + 19 * (315 + 316));
 		const landed = () =>
 			[...container.querySelectorAll("[data-transcript-entry-index]")]
 				.map((row) => [Number(row.getAttribute("data-transcript-entry-index")), boxOf(row).top])

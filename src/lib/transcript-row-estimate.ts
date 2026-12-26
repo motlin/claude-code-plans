@@ -4,7 +4,7 @@ export const ESTIMATED_TURN_HEIGHT_PIXELS = 320;
 const ESTIMATED_CHAPTER_HEIGHT_PIXELS = 48;
 
 /** A row's estimate by its `data-perf-row` kind; `assistant_other` is a chapter heading or a collapsed context card. */
-export function estimatedRowHeight(kind: string): number
+function estimatedRowHeight(kind: string): number
 {
 	return kind === "assistant_other" ? ESTIMATED_CHAPTER_HEIGHT_PIXELS : ESTIMATED_TURN_HEIGHT_PIXELS;
 }
@@ -57,6 +57,12 @@ interface EstimatedEntry
 {
 	kind: string;
 	text?: string;
+}
+
+/** An {@link EstimatedEntry} the virtualizer lists. */
+interface KeyedEntry extends EstimatedEntry
+{
+	key: string;
 }
 
 /** The width of one character column (upstream `g5`). */
@@ -323,4 +329,38 @@ export function estimateEntryHeight(entry: EstimatedEntry, widthChars: number, p
 		);
 	}
 	return estimatedRowHeight(kind);
+}
+
+/** How many whole character columns a transcript `widthPx` wide holds, the width an estimate depends on. */
+export function columnsForWidth(widthPx: number): number
+{
+	return Math.floor(widthPx / COLUMN_PIXELS);
+}
+
+/** {@link estimateEntryHeight} at one width, kept per entry key until the entry's text changes. */
+export function createRowEstimator(widthChars: number): (entry: KeyedEntry) => number
+{
+	const estimates = new Map<
+		string,
+		{
+			text: string;
+			height: number;
+		}
+	>();
+	return (entry) =>
+	{
+		const {key, text} = entry;
+		if (text === undefined) return estimateEntryHeight(entry, widthChars, COMPACT_ROW_PROFILE);
+		const known = estimates.get(key);
+		if (known?.text === text) return known.height;
+		const height = estimateEntryHeight(entry, widthChars, COMPACT_ROW_PROFILE);
+		estimates.set(
+			key,
+			{
+				text,
+				height,
+			},
+		);
+		return height;
+	};
 }

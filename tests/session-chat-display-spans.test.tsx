@@ -1401,10 +1401,10 @@ describe("assistant display-span actions", () =>
 					message:
 					{
 						role: "user",
-						content: `Example prompt ${index}`,
+						content: `Example prompt ${index}${"\nExample line".repeat(19)}`,
 					},
 				},
-				text(`example-answer-${index}`, `Example answer ${index}.`),
+				text(`example-answer-${index}`, `Example answer ${index}.${"\nExample line".repeat(14)}`),
 			],
 		).flat();
 		const view = render(chat(records));

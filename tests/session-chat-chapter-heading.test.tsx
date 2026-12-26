@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {addUserChapter, readSessionChapters, renameChapter, setChapterHidden} from "../src/lib/chapter-store";
 import {processTranscript} from "../src/lib/transcript";
-import {ESTIMATED_TURN_HEIGHT_PIXELS, estimatedRowHeight} from "../src/lib/transcript-row-estimate";
+import {ESTIMATED_TURN_HEIGHT_PIXELS} from "../src/lib/transcript-row-estimate";
 import type {TranscriptMode} from "../src/lib/transcript-mode";
 import {installLocalStorage} from "./fake-storage";
 import {stubSettings} from "./helpers/fake-settings";
@@ -481,19 +481,76 @@ describe("a pinned message draws its chapter heading above it", () =>
 	});
 });
 
+/** Forty lines of prose, 20px each. */
+const longReply = (id: string) => (
+{
+	type: "assistant",
+	uuid: `a-${id}`,
+	message:
+	{
+		id: `msg-${id}`,
+		role: "assistant",
+		content: [
+			{
+				type: "text",
+				text: Array.from(
+					{
+						length: 40,
+					},
+					() => "a",
+				).join("\n"),
+			},
+		],
+	},
+});
+
+/** The transcript's height below the rows that a small viewport mounts, all of it estimated: jsdom lays out nothing. */
+function unmountedHeight(records: unknown[]): number
+{
+	const {lines, toolResultMap} = processTranscript([
+		...Array.from(
+			{
+				length: 20,
+			},
+			(_, index) => longReply(`lead-${index}`),
+		),
+		...records,
+	]);
+	const {container, unmount} = render(
+		<SessionChat
+			sessionId="test-session"
+			lines={lines}
+			toolResultMap={toolResultMap}
+			showTools
+			shouldScrollToEnd={false}
+		/>,
+	);
+	const height = Number.parseFloat(
+		container.querySelector<HTMLElement>("[data-transcript-spacer='after']")!.style.height,
+	);
+	unmount();
+	return height;
+}
+
 describe("chapter row height estimate", () =>
 {
-	it("estimates a chapter row at upstream's 48px and any other row at the turn estimate", () =>
+	it("sizes an unmounted chapter row at upstream's 48px, prose by its text and any other row at the turn estimate", () =>
 	{
+		vi.stubGlobal("innerHeight", 100);
+		const lead = unmountedHeight([]);
 		expect(
 			{
-				chapter: estimatedRowHeight("assistant_other"),
-				tool: estimatedRowHeight("assistant_tool"),
+				chapter: unmountedHeight(call(chapter(MARKED))) - lead,
+				tool: unmountedHeight(call(read("one"))) - lead,
+				longReply: unmountedHeight([longReply("last")]) - lead,
+				prompt: unmountedHeight([prompt]) - lead,
 			},
 		).toStrictEqual(
 			{
 				chapter: 48,
 				tool: ESTIMATED_TURN_HEIGHT_PIXELS,
+				longReply: 16 + 40 * 20,
+				prompt: 49 + 20 + 10,
 			},
 		);
 	});

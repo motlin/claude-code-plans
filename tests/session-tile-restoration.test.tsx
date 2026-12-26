@@ -68,7 +68,7 @@ const lines: SessionLine[] = Array.from(
 		message:
 		{
 			role: index % 2 === 0 ? "user" : "assistant",
-			content: `Fabricated message ${index}`,
+			content: `Fabricated message ${index}${"\nFabricated line".repeat(19)}`,
 		},
 	}),
 );
@@ -270,7 +270,7 @@ function installGeometry()
 						requested: value,
 						applied,
 						estimatedBefore:
-							Number(mountedRows(this)[0]?.getAttribute("data-transcript-entry-index") ?? 0) * 320,
+							Number(mountedRows(this)[0]?.getAttribute("data-transcript-entry-index") ?? 0) * 315,
 						actualBefore: spacerHeight(this, "before"),
 					},
 				);
@@ -1789,6 +1789,7 @@ it.each(["source", "layout", "width"] as const)(
 						["line-50", 500],
 						["line-52", 150],
 						["line-54", 400],
+						["line-56", 200],
 					])
 				: new Map(),
 		);

@@ -79,6 +79,7 @@ class FakeResizeObserver
 	}
 }
 
+/** 20-line prompts, each estimated at 315px. */
 function messages(count: number): SessionLine[]
 {
 	return Array.from(
@@ -93,7 +94,7 @@ function messages(count: number): SessionLine[]
 			message:
 			{
 				role: index % 2 === 0 ? "user" : "assistant",
-				content: `Fabricated message ${index}`,
+				content: `Fabricated message ${index}${"\nFabricated line".repeat(19)}`,
 			},
 		}),
 	);
@@ -381,11 +382,11 @@ describe("SessionChat initial scrolling", () =>
 				initialState:
 				{
 					mountedTurns: 5,
-					spacerHeights: ["0px", "14400px"],
+					spacerHeights: ["0px", `${45 * 315}px`],
 				},
 				mountedJumpWindowTurns: 3,
 				jumpRequested: false,
-				spacerHeights: ["14080px", "960px"],
+				spacerHeights: [`${44 * 315}px`, `${3 * 315}px`],
 			},
 		);
 

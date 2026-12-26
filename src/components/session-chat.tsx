@@ -193,7 +193,7 @@ import
 } from "../lib/tool-runs";
 import {chapterDisposition, isChapterTool, type ChapterDisposition} from "../lib/chapter-tool";
 import {ChapterHeading, ClaudeChapterHeading} from "./chapter-heading";
-import {estimatedRowHeight} from "../lib/transcript-row-estimate";
+import {columnsForWidth, createRowEstimator} from "../lib/transcript-row-estimate";
 import {renameChapter, useSessionChapters, type UserChapter} from "../lib/chapter-store";
 import {toolCardStage, toolGroupStage} from "../lib/tool-card-stage";
 import {AttachmentBanner, Banner} from "./attachment-banner";
@@ -246,7 +246,8 @@ import {useStepCollapseFocusReturn} from "../hooks/use-step-collapse-focus-retur
 import {useLabelUnclip} from "../hooks/use-label-unclip";
 import {useOpenTextRow} from "../hooks/use-open-text-row";
 import {useTranscriptSelectionAttach} from "../hooks/use-transcript-selection-attach";
-import {CHAT_LIST_COLUMN_CLASS} from "../lib/transcript-width";
+import {CHAT_LIST_COLUMN_CLASS, TRANSCRIPT_WIDTH_PX} from "../lib/transcript-width";
+import {useSettings} from "./settings-context";
 import {glideScrollTo, shiftScrollWithContent} from "../lib/glide-scroll";
 import {isMotionReduced} from "../lib/reduced-motion";
 import {stickyPromptText} from "../lib/sticky-prompt";
@@ -3357,6 +3358,8 @@ interface SessionListEntry
 	focusArrivals?: readonly FocusArrival[];
 	/** A prompt waiting in the CLI's queue, which no turn has read yet. */
 	queued?: true;
+	/** A prompt's or reply's own words, which size the row until it is measured. */
+	text?: string;
 	element: React.ReactNode;
 }
 
@@ -3417,6 +3420,22 @@ function isOrdinaryPromptLine(line: SessionLine, renderProps: LineRenderProps): 
 		line.isCompactSummary !== true &&
 		ORDINARY_PROMPT_KINDS.has(classifyUserContent(line))
 	);
+}
+
+/** The words a prompt or reply row draws; a row without any keeps its kind's flat height estimate. */
+function rowTextEntry(line: SessionLine):
+{
+	text?: string;
+}
+{
+	if (line.type !== "user" && line.type !== "assistant") return {};
+	const text = (line.type === "user" ? typedCommandText(line) : null) ?? messageText(line);
+	return text === ""
+		? {}
+		:
+			{
+				text,
+			};
 }
 
 /** Upstream `qw`: only the user's own typed prompts with text are sticky prompt candidates, a slash command as typed. */
@@ -4901,6 +4920,7 @@ function buildSessionListEntries(
 							},
 						}
 					: {}),
+				...rowTextEntry(line),
 				...stickyTextEntry(line, renderProps),
 				...pinnedPromptEntry(line, nextLine, renderProps),
 				...(!verbose &&
@@ -4941,6 +4961,7 @@ function buildSessionListEntries(
 				startRecordIndex: lastRecordIndex + (position + 1) / (waitingPrompts.length + 1),
 				isPrompt: false,
 				queued: true,
+				text: line.content,
 				kind: "human",
 				element: (
 					<QueuedWaitingTurn
@@ -5444,6 +5465,25 @@ function VirtualizedSessionEntries({
 			heights: new Map<string, number>(saved?.heights),
 		};
 	});
+	const {settings} = useSettings();
+	const columnWidth = TRANSCRIPT_WIDTH_PX[settings.transcriptWidth];
+	const [widthChars, setWidthChars] = useState(() =>
+		columnsForWidth(Math.min(restoration.saved?.width ?? columnWidth, columnWidth)),
+	);
+	const estimateHeight = useMemo(() => createRowEstimator(widthChars), [widthChars]);
+	/** Estimate at the width the rows really have, once the list is laid out. */
+	const estimateAtWidth = useCallback(
+		(width: number) =>
+		{
+			if (width > 0) setWidthChars(columnsForWidth(Math.min(width, columnWidth)));
+		},
+		[columnWidth],
+	);
+	useLayoutEffect(() =>
+	{
+		const list = listRef.current;
+		if (list && !inHiddenTile(list)) estimateAtWidth(list.getBoundingClientRect().width);
+	}, [estimateAtWidth]);
 	const measuredHeightsRef = useRef(restoration.heights);
 	const reusableRef = useRef(true);
 	const restoringRangeRef = useRef((restoration.saved?.range.startIndex ?? 0) > 0);
@@ -5592,11 +5632,11 @@ function VirtualizedSessionEntries({
 		const result = [total];
 		for (const entry of entries)
 		{
-			total += measuredHeights.get(entry.key) ?? estimatedRowHeight(entry.kind);
+			total += measuredHeights.get(entry.key) ?? estimateHeight(entry);
 			result.push(total);
 		}
 		return result;
-	}, [entries, measuredHeights]);
+	}, [entries, measuredHeights, estimateHeight]);
 
 	/**
 	 * Keep the first painted row where the reader saw it. Mounting a row whose real
@@ -5689,13 +5729,13 @@ function VirtualizedSessionEntries({
 			if (!entry) continue;
 			const height = row.getBoundingClientRect().height;
 			if (height === 0) continue;
-			const previousHeight = measuredHeightsRef.current.get(entry.key) ?? estimatedRowHeight(entry.kind);
+			const previousHeight = measuredHeightsRef.current.get(entry.key) ?? estimateHeight(entry);
 			if (Math.abs(previousHeight - height) < 0.5) continue;
 			measuredHeightsRef.current.set(entry.key, height);
 			changed = true;
 		}
 		if (changed) setMeasuredHeights(new Map(measuredHeightsRef.current));
-	}, [entries, range.startIndex, range.endIndex, measuredHeights, holdScrollAnchor]);
+	}, [entries, range.startIndex, range.endIndex, measuredHeights, holdScrollAnchor, estimateHeight]);
 
 	useLayoutEffect(() =>
 	{
@@ -5747,10 +5787,11 @@ function VirtualizedSessionEntries({
 			{
 				if (observation.target === list)
 				{
-					const width = list.getBoundingClientRect().width;
+					const {width} = list.getBoundingClientRect();
+					estimateAtWidth(width);
 					if (width !== measurementWidthRef.current)
 					{
-						// Preserve the settled tile's rendered prefix, including offscreen estimates.
+						// Keep the settled tile's measured rows; only its offscreen estimates follow the width.
 						if (managesTileGeometry) measurementWidthRef.current = width;
 						else reusableRef.current = false;
 					}
@@ -5762,7 +5803,7 @@ function VirtualizedSessionEntries({
 				const entry = entries[index];
 				if (!entry) continue;
 				const height = observation.borderBoxSize[0]?.blockSize ?? element.getBoundingClientRect().height;
-				const previousHeight = measuredHeightsRef.current.get(entry.key) ?? estimatedRowHeight(entry.kind);
+				const previousHeight = measuredHeightsRef.current.get(entry.key) ?? estimateHeight(entry);
 				if (Math.abs(previousHeight - height) < 0.5) continue;
 				measuredHeightsRef.current.set(entry.key, height);
 				changed = true;
@@ -5771,7 +5812,7 @@ function VirtualizedSessionEntries({
 			holdScrollAnchor();
 			setMeasuredHeights(new Map(measuredHeightsRef.current));
 		});
-		if (restoration.source !== undefined) observer.observe(list);
+		observer.observe(list);
 		for (const element of transcriptRows(list))
 		{
 			observer.observe(element);
@@ -5780,7 +5821,15 @@ function VirtualizedSessionEntries({
 		{
 			observer.disconnect();
 		};
-	}, [entries, range.startIndex, range.endIndex, managesTileGeometry, holdScrollAnchor, restoration.source]);
+	}, [
+		entries,
+		range.startIndex,
+		range.endIndex,
+		managesTileGeometry,
+		holdScrollAnchor,
+		estimateHeight,
+		estimateAtWidth,
+	]);
 
 	useLayoutEffect(() =>
 	{
@@ -7454,6 +7503,7 @@ function clientRowEntries(
 			...shared,
 			key: `${row.id}-u`,
 			isPrompt: true,
+			text: row.text,
 			kind: "human",
 			element: <ClientUserRow row={row} />,
 		};

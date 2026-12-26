@@ -25,12 +25,12 @@ const lines: SessionLine[] = Array.from(
 		message:
 		{
 			role: index % 2 === 0 ? "user" : "assistant",
-			content: `Fabricated message ${index}`,
+			content: `Fabricated message ${index}${"\nFabricated line".repeat(19)}`,
 		},
 	}),
 );
 
-// Browser geometry: every row is far shorter than the virtualizer's 320px estimate.
+// Browser geometry: every row is far shorter than the 315px the virtualizer estimates from its 20 lines.
 const ROW_HEIGHT = 60;
 const VIEWPORT_HEIGHT = 600;
 let scrollPosition = 0;

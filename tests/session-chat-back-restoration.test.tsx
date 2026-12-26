@@ -66,7 +66,7 @@ const lines: SessionLine[] = Array.from(
 		message:
 		{
 			role: index % 2 === 0 ? "user" : "assistant",
-			content: `Fabricated message ${index}`,
+			content: `Fabricated message ${index}${"\nFabricated line".repeat(19)}`,
 		},
 	}),
 );
@@ -516,18 +516,18 @@ it.each([
 			initialAtEnd
 				?
 					{
-						restoredOffset: 11740,
+						restoredOffset: 11585,
 						routerWrites: [
 							{
 								phase: "back-router",
-								requested: 11740,
-								applied: 11740,
+								requested: 11585,
+								applied: 11585,
 							},
 						],
 						measurementWrites: [],
 						before:
 						{
-							scrollTop: 11740,
+							scrollTop: 11585,
 							anchor:
 							{
 								record: "72",
@@ -536,7 +536,7 @@ it.each([
 						},
 						after:
 						{
-							scrollTop: 11740,
+							scrollTop: 11585,
 							anchor:
 							{
 								record: "72",
@@ -546,31 +546,31 @@ it.each([
 					}
 				:
 					{
-						restoredOffset: 7430,
+						restoredOffset: 7440,
 						routerWrites: [
 							{
 								phase: "back-router",
-								requested: 7430,
-								applied: 7430,
+								requested: 7440,
+								applied: 7440,
 							},
 						],
 						measurementWrites: [],
 						before:
 						{
-							scrollTop: 7430,
+							scrollTop: 7440,
 							anchor:
 							{
 								record: "46",
-								top: -270,
+								top: -370,
 							},
 						},
 						after:
 						{
-							scrollTop: 7430,
+							scrollTop: 7440,
 							anchor:
 							{
 								record: "46",
-								top: -270,
+								top: -370,
 							},
 						},
 					},
@@ -711,9 +711,9 @@ it.each(["width-return", "source-return", "source-away", "layout-away", "width-a
 				],
 				geometry:
 				{
-					before: 7680,
-					after: 3840,
-					rows: ["48", "50", "52", "54"],
+					before: 24 * 315,
+					after: 11 * 315,
+					rows: ["48", "50", "52", "54", "56"],
 				},
 			},
 		);
@@ -746,13 +746,13 @@ it("resets virtual measurements when the active layout changes", async () =>
 		{
 			measured:
 			{
-				before: 7650,
-				after: 3520,
+				before: 7550,
+				after: 11 * 315,
 			},
 			reset:
 			{
-				before: 7680,
-				after: 3840,
+				before: 24 * 315,
+				after: 11 * 315,
 			},
 		},
 	);
@@ -1090,18 +1090,18 @@ it("keeps a fresh end-follow visit at the true end after a row above the anchor 
 			writes: [
 				{
 					phase: "tail-shrink",
-					requested: 12532,
-					applied: 12532,
+					requested: 12367,
+					applied: 12367,
 				},
 				{
 					phase: "tail-shrink",
-					requested: 13196,
-					applied: 12596,
+					requested: 13031,
+					applied: 12431,
 				},
 				{
 					phase: "tail-shrink",
-					requested: 13196,
-					applied: 12596,
+					requested: 13031,
+					applied: 12431,
 				},
 			],
 		},
@@ -1140,8 +1140,8 @@ it("the actual bottom button targets the full static extent including content af
 		},
 	).toStrictEqual(
 		{
-			target: 13340,
-			extent: 13340,
+			target: 13185,
+			extent: 13185,
 			distance: 0,
 		},
 	);
@@ -1199,21 +1199,21 @@ it.each([false, true])(
 						before:
 						{
 							index: 36,
-							top: -90,
-							distance: 960,
+							top: -80,
+							distance: 970,
 						},
 						after:
 						{
 							index: 36,
-							top: -90,
-							distance: 960,
+							top: -80,
+							distance: 970,
 						},
 						changedRow: 35,
 						writes: [
 							{
 								phase: "away-shrink",
-								requested: 11596,
-								applied: 11596,
+								requested: 11431,
+								applied: 11431,
 							},
 						],
 					}
@@ -1221,27 +1221,22 @@ it.each([false, true])(
 					{
 						before:
 						{
-							index: 35,
-							top: -170,
-							distance: 970,
+							index: 34,
+							top: -105,
+							distance: 1175,
 						},
 						after:
 						{
-							index: 35,
-							top: -170,
-							distance: 970,
+							index: 34,
+							top: -105,
+							distance: 1175,
 						},
-						changedRow: 34,
+						changedRow: 33,
 						writes: [
 							{
 								phase: "away-shrink",
-								requested: 11106,
-								applied: 11106,
-							},
-							{
-								phase: "away-shrink",
-								requested: 11286,
-								applied: 11286,
+								requested: 10926,
+								applied: 10926,
 							},
 						],
 					},
