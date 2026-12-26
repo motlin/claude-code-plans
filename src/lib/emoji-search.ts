@@ -57,6 +57,12 @@ export function warmEmoji(): void
 	loadEmoji().catch(() => undefined);
 }
 
+/** Upstream `Zs`: whether the table has loaded. */
+export function emojiTableLoaded(): boolean
+{
+	return names !== null;
+}
+
 /** Upstream `ys`: GitHub/Slack-style shortcodes, entry for entry (the integer key enumerates first, as upstream's does). */
 export const EXTRA_SHORTCODES: Readonly<Record<string, string>> =
 {
@@ -136,6 +142,33 @@ export const EXTRA_SHORTCODES: Readonly<Record<string, string>> =
 	cry: "\uD83D\uDE22",
 	disappointed: "\uD83D\uDE1E",
 };
+
+/** Upstream `nc`: the emoji for a whole shortcode name, from the extras and then (when `full`) the loaded table. */
+function shortcodeEmoji(name: string, full: boolean): string | undefined
+{
+	if (Object.hasOwn(EXTRA_SHORTCODES, name)) return EXTRA_SHORTCODES[name];
+	return full ? names?.get(name) : undefined;
+}
+
+/** Upstream `lc`/`cc`: back-to-back `:name:` tokens, with no word character on either side and no colon before. */
+const SHORTCODE_RUN = /(?<![\w:])(?::[\w+-]+:(?!\w))+/g;
+
+/** Upstream `dc`: replace every known `:name:` with its emoji and leave the rest as it is. */
+export function replaceShortcodes(text: string, full: boolean): string
+{
+	return text.replace(SHORTCODE_RUN, (run) =>
+		run.replace(/:([\w+-]+):/g, (token, name: string) => shortcodeEmoji(name, full) ?? token),
+	);
+}
+
+/** Upstream `gc`: whether Markdown source may hold a shortcode that only the table can resolve. */
+export function needsEmojiTable(markdown: string): boolean
+{
+	const unescaped = markdown.replace(/\\|&(?:colon|#0*58|#x0*3a);/gi, (match) => (match === "\\" ? "" : ":"));
+	return Array.from(unescaped.matchAll(/:([\w+-]+)(?=:)/g)).some(
+		([, name = ""]) => shortcodeEmoji(name, false) === undefined,
+	);
+}
 
 /** Upstream `Wm`: names starting with the query, then containing it, then keywords starting with it; extras last. */
 export async function searchEmoji(query: string): Promise<EmojiItem[]>

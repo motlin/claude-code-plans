@@ -1,6 +1,15 @@
 import {describe, expect, it} from "vite-plus/test";
 import {EMOJI_TABLE, EMOJI_TABLE_CATEGORIES} from "../src/lib/emoji-table";
-import {EXTRA_SHORTCODES, loadEmoji, searchEmoji, stripVs16} from "../src/lib/emoji-search";
+import
+{
+	EXTRA_SHORTCODES,
+	emojiTableLoaded,
+	loadEmoji,
+	needsEmojiTable,
+	replaceShortcodes,
+	searchEmoji,
+	stripVs16,
+} from "../src/lib/emoji-search";
 
 async function names(query: string): Promise<string[]>
 {
@@ -9,6 +18,44 @@ async function names(query: string): Promise<string[]>
 
 describe("emoji search (upstream Wm)", () =>
 {
+	// First, while nothing has loaded the table yet.
+	it("replaces whole shortcodes, from the extras at once and from the table after it loads", async () =>
+	{
+		const convert = () => (
+		{
+			loaded: emojiTableLoaded(),
+			boundaries: replaceShortcodes("ship it :rocket: (:+1:) a:rocket: :memory: :rocket:s", false),
+			adjacent: replaceShortcodes(":rocket::tada: :memory::tada: ::tada: :tada::rocket:s", true),
+			inherited: replaceShortcodes(":constructor:", true),
+			tableName: replaceShortcodes(":unicorn:", true),
+			tableNameExtrasOnly: replaceShortcodes(":unicorn:", false),
+		});
+		const beforeLoad =
+		{
+			loaded: false,
+			boundaries: "ship it 🚀 (👍) a:rocket: :memory: :rocket:s",
+			adjacent: "🚀🎉 :memory:🎉 ::tada: 🎉:rocket:s",
+			inherited: ":constructor:",
+			tableName: ":unicorn:",
+			tableNameExtrasOnly: ":unicorn:",
+		};
+		expect(convert()).toEqual(beforeLoad);
+		await loadEmoji();
+		expect(convert()).toEqual(
+			{
+				...beforeLoad,
+				loaded: true,
+				tableName: "🦄",
+			},
+		);
+	});
+
+	it("needs the table only for names the extras lack, seeing through Markdown escapes and colon entities", () =>
+	{
+		const sources = [":unicorn: :rocket:", ":rocket:", "&#58;unicorn&colon;", ":ok\\_hand:", "10:30"];
+		expect(sources.map((source) => needsEmojiTable(source))).toEqual([true, false, true, false, false]);
+	});
+
 	it("ports the 1870-row table and its categories", () =>
 	{
 		expect(EMOJI_TABLE.length).toBe(1870);
