@@ -349,7 +349,7 @@ describe("WorkflowTaskCard", () =>
 		);
 	});
 
-	it("opens a running run's phases with each agent's status word", () =>
+	it("opens a running run's phases with each agent's status word, and an upcoming phase as pending", () =>
 	{
 		const {container} = render(
 			<WorkflowTaskCard
@@ -358,7 +358,18 @@ describe("WorkflowTaskCard", () =>
 						id: "wn2xo9rjo",
 					},
 				)}
-				run={RUNNING_RUN}
+				run={
+				{
+					...RUNNING_RUN,
+					progress: [
+						{
+							type: "workflow_phase",
+							index: 1,
+							title: "Land",
+						},
+						...SLOW_PROGRESS,
+					],
+				}}
 			/>,
 		);
 		expect(container.querySelector("[data-cds=ShimmerText]")?.className).toBe(
@@ -404,6 +415,15 @@ describe("WorkflowTaskCard", () =>
 				},
 			),
 		).toBeTruthy();
+		const upcoming = screen.getByRole(
+			"button",
+			{
+				name: "Phase: Land, Pending",
+			},
+		);
+		expect(upcoming.getAttribute("aria-expanded")).toBe("false");
+		fireEvent.click(upcoming);
+		expect(upcoming.closest("li")?.textContent).toBe("LandNo agents have started yet");
 	});
 
 	it("words each state of a running run's agents, and opens a failed agent's error, from its row or its collapsed phase", () =>

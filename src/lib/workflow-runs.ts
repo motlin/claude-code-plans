@@ -23,6 +23,7 @@ import
 	type WorkflowProgressEntry,
 	type WorkflowRunStatus,
 } from "./workflow-progress";
+import {scriptPhaseTitles} from "./workflow-script-meta";
 
 type IndexDb = BetterSQLite3Database<typeof schema>;
 
@@ -449,9 +450,26 @@ function agentTokens(transcriptPath: string): number | undefined
 	return undefined;
 }
 
+/** The phases the run's script declares; none when the launch named no script or it can't be read. */
+function declaredPhaseTitles(scriptPath: string | undefined): string[]
+{
+	if (scriptPath === undefined) return [];
+	let source: string;
+	try
+	{
+		source = trackedReadFileSync(scriptPath);
+	}
+	catch
+	{
+		return [];
+	}
+	return scriptPhaseTitles(source);
+}
+
 /**
  * A running run's `workflowProgress`, synthesized from its journal: agents in
- * first-started order, phases numbered in first-seen order, `started` →
+ * first-started order, phases numbered as the CLI does (the script's declared
+ * ones, then the others in first-seen order), `started` →
  * `progress`, `result` → `done`, `failed` → `error`. The agent's meta file
  * fills in a missing label or phase; its mtime is the start time,
  * its transcript's mtime the last progress and its transcript's last usage the tokens.
@@ -460,7 +478,7 @@ function agentTokens(transcriptPath: string): number | undefined
  * SDK/bridge, never journaled, so a live run's total is a lower bound; the anticipate ghost cell
  * stands in for them (upstream counts them as `pending`).
  */
-function journalProgress(transcriptDir: string): WorkflowProgressEntry[]
+function journalProgress(transcriptDir: string, scriptPath: string | undefined): WorkflowProgressEntry[]
 {
 	const events = journalEvents(transcriptDir);
 	const toolsUsed = journalToolsUsed(events);
@@ -503,7 +521,7 @@ function journalProgress(transcriptDir: string): WorkflowProgressEntry[]
 		}
 	}
 
-	const phases = new Map<string, number>();
+	const phases = new Map([...new Set(declaredPhaseTitles(scriptPath))].map((title, index) => [title, index + 1]));
 	const entries: WorkflowAgentEntry[] = [];
 	for (const agent of agents)
 	{
@@ -641,7 +659,7 @@ export function readWorkflowRuns(transcriptPath: string): WorkflowRun[]
 				totalTokens: file?.totalTokens ?? null,
 				progress:
 					file === null
-						? journalProgress(join(sessionDir, "subagents", "workflows", runId))
+						? journalProgress(join(sessionDir, "subagents", "workflows", runId), latest.result.scriptPath)
 						: withJournalToolsUsed(
 								progressEntries(file.workflowProgress),
 								join(sessionDir, "subagents", "workflows", runId),

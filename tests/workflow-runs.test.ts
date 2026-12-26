@@ -139,6 +139,18 @@ function writeRunFile(run: Record<string, unknown>): void
 	writeFileSync(join(sessionDir, "workflows", `${RUN}.json`), JSON.stringify(run));
 }
 
+function writeScript(source: string): void
+{
+	const scriptsDir = join(sessionDir, "workflows", "scripts");
+	mkdirSync(
+		scriptsDir,
+		{
+			recursive: true,
+		},
+	);
+	writeFileSync(join(scriptsDir, `outline-upstream-sync-${RUN}.js`), source);
+}
+
 const transcriptDir = (): string => join(sessionDir, "subagents", "workflows", RUN);
 
 function writeJournal(events: readonly unknown[]): void
@@ -386,6 +398,81 @@ describe("readWorkflowRuns", () =>
 				],
 			},
 		]);
+	});
+
+	describe("a running run's phases", () =>
+	{
+		const phaseEntry = (index: number, title: string) => (
+		{
+			type: "workflow_phase",
+			index,
+			title,
+		});
+		const agentEntry = (index: number, agentId: string, phaseIndex: number, phaseTitle: string) => (
+		{
+			type: "workflow_agent",
+			index,
+			label: agentId,
+			agentId,
+			state: "progress",
+			phaseIndex,
+			phaseTitle,
+		});
+
+		beforeEach(() =>
+		{
+			writeTranscript([launch("toolu_A", "wxkmbdj52", "2026-10-01T12:00:00.000Z")]);
+			writeJournal([
+				{
+					type: "launched",
+				},
+				{
+					type: "started",
+					key: "v2:aa",
+					agentId: "a1",
+					label: "a1",
+					phase: "Inventory",
+				},
+				{
+					type: "started",
+					key: "v2:bb",
+					agentId: "a2",
+					label: "a2",
+					phase: "Extra",
+				},
+			]);
+		});
+
+		it("start with the script's declared phases, then the undeclared ones as they appear", () =>
+		{
+			writeScript(`export const meta = { name: 'x', description: 'y', phases: [ { title: 'Plan' }, { title: 'Inventory', detail: 'd' }, { title: 'Land' } ] }
+agent('p')
+`);
+
+			expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+				phaseEntry(1, "Plan"),
+				phaseEntry(2, "Inventory"),
+				phaseEntry(3, "Land"),
+				phaseEntry(4, "Extra"),
+				agentEntry(1, "a1", 2, "Inventory"),
+				agentEntry(2, "a2", 4, "Extra"),
+			]);
+		});
+
+		it.each([
+			["is missing", null],
+			["has no literal phases", "export const meta = make()\n"],
+		])("come from the journal alone when the script %s", (_, script) =>
+		{
+			if (script !== null) writeScript(script);
+
+			expect(readWorkflowRuns(transcriptPath)[0]?.progress).toStrictEqual([
+				phaseEntry(1, "Inventory"),
+				phaseEntry(2, "Extra"),
+				agentEntry(1, "a1", 1, "Inventory"),
+				agentEntry(2, "a2", 2, "Extra"),
+			]);
+		});
 	});
 
 	it("carries a journal result's toolsUsed onto a running run's agent entry", () =>
