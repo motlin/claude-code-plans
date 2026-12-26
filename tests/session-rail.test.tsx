@@ -682,10 +682,12 @@ describe("session rail fit by chat-panel width", () =>
 		};
 	}
 
-	it("thresholds the fit at upstream's panels 640px alone and 800px beside a pane", () =>
+	it("thresholds the fit at upstream's 640px alone and 800px beside a pane", () =>
 	{
-		expect([railFit(639, true), railFit(640, true), railFit(799, true), railFit(800, true)]).toStrictEqual([
+		expect([610, 639, 640, 771, 799, 800].map((width) => railFit(width))).toStrictEqual([
 			"none",
+			"none",
+			"alone",
 			"alone",
 			"alone",
 			"beside-pane",
@@ -694,16 +696,6 @@ describe("session rail fit by chat-panel width", () =>
 			true,
 			false,
 			true,
-		]);
-	});
-
-	it("keeps upstream's pre-panels 611px alone and 771px beside a pane when panels is off", () =>
-	{
-		expect([railFit(610, false), railFit(611, false), railFit(770, false), railFit(771, false)]).toStrictEqual([
-			"none",
-			"alone",
-			"alone",
-			"beside-pane",
 		]);
 	});
 
