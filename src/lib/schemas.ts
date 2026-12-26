@@ -405,6 +405,8 @@ const BaseRecordFields =
 	// Validated-only: observed always true; meaning undocumented.
 	dataFlowOn: z.boolean().optional(),
 	// Observed always true, on every record of a session started from inside another Claude Code session (CLI 2.1.358).
+	// Validated-only (decided 2026-12-26): it never names the parent. The session's `derived-from` record (via "subprocess")
+	// does, and its banner links there. Upstream's saved bundles never read this field.
 	nestedSession: z.boolean().optional(),
 	// Validated-only: written on every record after a fork, usually null; parentUuid already threads the chat.
 	logicalParentUuid: z.string().nullable().optional(),

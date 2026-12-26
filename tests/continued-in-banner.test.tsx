@@ -40,6 +40,10 @@ describe("ContinuedInBanner", () =>
 							id: "session-alice-060",
 							via: "resume",
 						},
+						{
+							id: "session-alice-070",
+							via: "subprocess",
+						},
 					],
 					lineIndex: 0,
 				}}
@@ -52,6 +56,7 @@ describe("ContinuedInBanner", () =>
 		expect(links).toStrictEqual([
 			["/session/session-alice-050", "Compacted from an earlier session"],
 			["/session/session-alice-060", "Resumed from an earlier session"],
+			["/session/session-alice-070", "Started from inside another session"],
 		]);
 	});
 });

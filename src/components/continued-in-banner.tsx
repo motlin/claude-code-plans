@@ -37,10 +37,11 @@ function derivedFromLabel(via: string): string
 {
 	if (via === "compact") return "Compacted from an earlier session";
 	if (via === "resume") return "Resumed from an earlier session";
+	if (via === "subprocess") return "Started from inside another session";
 	return `Derived from an earlier session (${via})`;
 }
 
-/** A `derived-from` record: links to the sessions this one was compacted or resumed from. */
+/** A `derived-from` record: links to the sessions this one was compacted, resumed or started from. */
 export function DerivedFromBanner({line}: {line: DerivedFromLine})
 {
 	return (
