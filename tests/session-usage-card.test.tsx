@@ -3,7 +3,6 @@
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionUsageCard, type SessionUsageCardProps} from "../src/components/session-usage-card";
-import {cdsButtonClass} from "../src/components/ui/cds-button";
 import {formatResetLabel} from "../src/lib/composer-state";
 import {TRANSCRIPT_SNAP_TO_END_EVENT} from "../src/lib/jump-to-message";
 import
@@ -14,6 +13,7 @@ import
 	type SessionUsageStats,
 } from "../src/lib/session-usage-stats";
 import type {UsageSummary} from "../src/lib/usage";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const NOW = new Date("2026-11-06T12:00:00.000Z");
 const NOW_S = NOW.getTime() / 1000;
@@ -320,16 +320,16 @@ describe("SessionUsageCard plan section", () =>
 				usageError: true,
 			},
 		);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Retry",
-				},
-			),
+		const resting = screen.getByRole(
+			"button",
+			{
+				name: "Retry",
+			},
 		);
+		fireEvent.click(resting);
+		const restingAnatomy = cdsButtonAnatomy(resting);
 		cleanup();
-		renderCard(
+		const busyHandlers = renderCard(
 			{
 				usage: undefined,
 				usageError: true,
@@ -342,18 +342,48 @@ describe("SessionUsageCard plan section", () =>
 				name: "Retry",
 			},
 		);
+		// Upstream's busy Retry stays focusable, swallows clicks and announces "Loading usage limits".
+		fireEvent.click(retry);
+		act(() =>
+		{
+			vi.advanceTimersByTime(100);
+		});
 
 		expect(
 			{
 				message: screen.getByText("Couldn’t load usage limits").className,
 				retried: handlers.onRetry.mock.calls.length,
-				busy: [retry.getAttribute("aria-busy"), (retry as HTMLButtonElement).disabled],
+				resting: restingAnatomy,
+				busy:
+				{
+					busy: retry.getAttribute("aria-busy"),
+					ariaDisabled: retry.getAttribute("aria-disabled"),
+					disabled: retry.hasAttribute("disabled"),
+					anatomy: cdsButtonAnatomy(retry),
+					announced: screen.getByText("Loading usage limits").closest("[role=status]")?.parentElement
+						?.tagName,
+					retried: busyHandlers.onRetry.mock.calls.length,
+				},
 			},
 		).toStrictEqual(
 			{
 				message: "text-footnote text-muted-as-secondary",
 				retried: 1,
-				busy: ["true", true],
+				resting: restingCdsButton("secondary", "Retry", "sm"),
+				busy:
+				{
+					busy: "true",
+					ariaDisabled: "true",
+					disabled: false,
+					anatomy:
+					{
+						...restingCdsButton("secondary", "Retry", "sm"),
+						// The spinner overlay.
+						others: 1,
+					},
+					announced: "BODY",
+					retried: 0,
+				},
 			},
 		);
 	});
@@ -830,7 +860,7 @@ describe("SessionUsageCard attribution", () =>
 				name: "Show 2 more",
 			},
 		);
-		const collapsed = more.getAttribute("aria-expanded");
+		const collapsed = [more.getAttribute("aria-expanded"), cdsButtonAnatomy(more)];
 		fireEvent.click(more);
 		const name = screen.getByText("github");
 		const row = name.closest('[class~="gap-1.25"]');
@@ -844,7 +874,7 @@ describe("SessionUsageCard attribution", () =>
 				first,
 				collapsed,
 				expanded: rows(),
-				expandedAttr: more.getAttribute("aria-expanded"),
+				expandedToggle: [more.getAttribute("aria-expanded"), cdsButtonAnatomy(more)],
 				section: [
 					header.parentElement?.parentElement?.className,
 					header.parentElement?.className,
@@ -882,7 +912,7 @@ describe("SessionUsageCard attribution", () =>
 					"/planSkillSkillShare 3%",
 					"Show 2 more",
 				],
-				collapsed: "false",
+				collapsed: ["false", restingCdsButton("ghost", "Show 2 more", "sm", "-ms-1.5 self-start")],
 				expanded: [
 					"githubMCPMCPShare 30%",
 					"/reviewSkillSkillShare 20%",
@@ -893,7 +923,7 @@ describe("SessionUsageCard attribution", () =>
 					"slackMCPMCPShare 1%",
 					"Show less",
 				],
-				expandedAttr: "true",
+				expandedToggle: ["true", restingCdsButton("ghost", "Show less", "sm", "-ms-1.5 self-start")],
 				section: ["flex flex-col gap-1.25 text-footnote text-secondary", "flex flex-col gap-md", ""],
 				row:
 				{
@@ -1371,7 +1401,7 @@ describe("SessionUsageCard attribution", () =>
 			{
 				day,
 				week,
-				buttons: buttons.map((button) => [button.textContent, button.className]),
+				buttons: buttons.map(cdsButtonAnatomy),
 				log,
 			},
 		).toStrictEqual(
@@ -1398,8 +1428,8 @@ describe("SessionUsageCard attribution", () =>
 					"TipLonger sessions cost more, even when cached. Compact mid-task, and start a new session when you switch tasks.Compact this sessionNew session",
 				],
 				buttons: [
-					["Compact this session", cdsButtonClass("secondary", "sm")],
-					["New session", cdsButtonClass("secondary", "sm")],
+					restingCdsButton("secondary", "Compact this session", "sm"),
+					restingCdsButton("secondary", "New session", "sm"),
 				],
 				log: ["snap", "compact", "snap", "compact", "new session"],
 			},

@@ -453,7 +453,7 @@ describe("StatsCard models view", () =>
 				single,
 				folded,
 				expanded: modelRows().length,
-				toggle: screen.getByText("Show less").getAttribute("aria-expanded"),
+				toggle: screen.getByText("Show less").closest("button")?.getAttribute("aria-expanded"),
 			},
 		).toStrictEqual(
 			{

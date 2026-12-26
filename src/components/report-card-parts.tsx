@@ -3,6 +3,7 @@ import {useState} from "react";
 import {useTimedFlag} from "../hooks/use-timed-flag";
 import {writeClipboardText} from "../lib/clipboard";
 import {GhostCopyButton} from "./session-status-card";
+import {CdsButton} from "./ui/button";
 import {cdsButtonClass} from "./ui/cds-button";
 import {Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger} from "./ui/menu";
 
@@ -38,14 +39,9 @@ export function ReportCardHeader({title, report}: {title: string; report: (() =>
 export function ShowMoreButton({expanded, hidden, onToggle}: {expanded: boolean; hidden: number; onToggle: () => void})
 {
 	return (
-		<button
-			type="button"
-			aria-expanded={expanded}
-			className={`${cdsButtonClass("ghost", "sm")} -ms-1.5 self-start`}
-			onClick={onToggle}
-		>
+		<CdsButton variant="ghost" size="sm" aria-expanded={expanded} className="-ms-1.5 self-start" onClick={onToggle}>
 			{expanded ? "Show less" : `Show ${hidden} more`}
-		</button>
+		</CdsButton>
 	);
 }
 

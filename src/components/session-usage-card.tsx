@@ -24,7 +24,7 @@ import
 } from "../lib/session-usage-stats";
 import {type UsageSummary, type UsageVariant, type UsageWindow, usageVariant} from "../lib/usage";
 import {CardChoiceMenu, ReportCardHeader, ShowMoreButton} from "./report-card-parts";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {DisabledReason} from "./ui/disabled-reason";
 import {Tooltip} from "./ui/tooltip";
 import {TranscriptRevisionContext} from "./transcript-revision-context";
@@ -624,10 +624,9 @@ function TipActionButtons({actions, handlers}: {actions: readonly TipAction[]; h
 		const reason = action === "compact" ? handlers.compactDisabledReason : undefined;
 		return (
 			<DisabledReason key={action} reason={reason}>
-				<button
-					type="button"
+				<CdsButton
+					size="sm"
 					disabled={reason !== undefined}
-					className={cdsButtonClass("secondary", "sm")}
 					onClick={(event) =>
 					{
 						if (action === "compact") snapToEnd(event.currentTarget);
@@ -635,7 +634,7 @@ function TipActionButtons({actions, handlers}: {actions: readonly TipAction[]; h
 					}}
 				>
 					{TIP_ACTION_LABEL[action]}
-				</button>
+				</CdsButton>
 			</DisabledReason>
 		);
 	});
@@ -1046,15 +1045,14 @@ export function SessionUsageCard({
 											<span className="text-footnote text-muted-as-secondary">
 												Couldn’t load usage limits
 											</span>
-											<button
-												type="button"
-												aria-busy={retrying || undefined}
-												disabled={retrying}
-												className={cdsButtonClass("secondary", "sm")}
+											<CdsButton
+												size="sm"
+												busy={retrying}
+												busyLabel="Loading usage limits"
 												onClick={onRetry}
 											>
 												Retry
-											</button>
+											</CdsButton>
 										</div>
 									)}
 									{windows.map((plan) => (

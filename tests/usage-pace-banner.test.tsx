@@ -17,6 +17,7 @@ import
 	type UsageSummary,
 } from "../src/lib/usage";
 import {readUsageBandDismissals, writeUsageBandDismissal} from "../src/lib/usage-pace-dismissal";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(cleanup);
 
@@ -740,26 +741,60 @@ describe("usage limit band with held messages", () =>
 	it("draws the standalone held band with the parked bar's band props when no limit band shows", () =>
 	{
 		const notice = held();
-		render(<UsageHeldBand held={notice} />);
+		const {rerender} = render(<UsageHeldBand held={notice} />);
 		const band = screen.getByRole("status");
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Send anyway",
-				},
-			),
+		const sendAnyway = screen.getByRole(
+			"button",
+			{
+				name: "Send anyway",
+			},
 		);
+		fireEvent.click(sendAnyway);
+		const resting =
+		{
+			text: band.textContent,
+			icon: band.querySelector("svg"),
+			sendAnyway: cdsButtonAnatomy(sendAnyway),
+		};
+		rerender(
+			<UsageHeldBand
+				held={
+				{
+					...notice,
+					flushing: true,
+				}}
+			/>,
+		);
+		fireEvent.click(sendAnyway);
 		expect(
 			{
-				text: band.textContent,
-				icon: band.querySelector("svg"),
+				resting,
+				flushing:
+				{
+					...bandState().sendAnyway,
+					anatomy: cdsButtonAnatomy(sendAnyway),
+				},
 				flushed: vi.mocked(notice.sendAnyway).mock.calls.length,
 			},
 		).toStrictEqual(
 			{
-				text: "You hit your usage limit. Held messages will send when it resets.Resets at 6:00 PMSend anyway",
-				icon: null,
+				resting:
+				{
+					text: "You hit your usage limit. Held messages will send when it resets.Resets at 6:00 PMSend anyway",
+					icon: null,
+					sendAnyway: restingCdsButton("secondary", "Send anyway", "sm", "shrink-0"),
+				},
+				flushing:
+				{
+					disabled: true,
+					busy: "true",
+					anatomy:
+					{
+						...restingCdsButton("secondary", "Send anyway", "sm", "shrink-0"),
+						// The spinner overlay.
+						others: 1,
+					},
+				},
 				flushed: 1,
 			},
 		);

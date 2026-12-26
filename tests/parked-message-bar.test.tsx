@@ -70,7 +70,7 @@ function renderBar(overrides: Partial<ParkedMessageBarProps> = {})
 function bandText(container: HTMLElement)
 {
 	const band = container.querySelector("[role=status]");
-	return Array.from(band?.querySelectorAll("span.min-w-0") ?? []).map((span) => (
+	return Array.from(band?.querySelectorAll("span.min-w-0:not(button *)") ?? []).map((span) => (
 	{
 		text: span.textContent,
 		className: span.className,

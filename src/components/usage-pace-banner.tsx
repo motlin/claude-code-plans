@@ -6,9 +6,8 @@ import {useNow} from "../hooks/use-now";
 import {heldCountText, parkedNoticeMessage, parkedResetDetail} from "../lib/parked-prompts";
 import {formatPaceBannerReset, limitReached, meterPercent, usageBand} from "../lib/usage";
 import {NoticeBanner} from "./notice-banner";
-import {cdsButtonClass} from "./ui/cds-button";
+import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
-import {Spinner} from "./ui/spinner";
 import {ResetCountdown} from "./reset-countdown";
 import {useComposerNotice, useInNoticeRegion} from "./composer-notice-context";
 import {useUsageBandDismissals, writeUsageBandDismissal} from "../lib/usage-pace-dismissal";
@@ -208,25 +207,19 @@ export function ParkedNoticeBand({
 			actionsInline
 			actions={
 				<span className="flex h-[1lh] shrink-0 items-center">
-					<button
-						type="button"
-						aria-label="Send anyway"
-						aria-busy={flushing ? true : undefined}
+					<CdsButton
+						size="sm"
+						busy={flushing}
 						disabled={flushing || archived}
-						className={`${cdsButtonClass("secondary", "sm")} shrink-0`}
+						className="shrink-0"
 						onMouseDown={keepComposerFocus}
 						onClick={() =>
 						{
 							onSendAnyway();
 						}}
 					>
-						<span className={flushing ? "opacity-0" : undefined}>Send anyway</span>
-						{flushing && (
-							<span className="absolute inset-0 grid place-items-center leading-[0]">
-								<Spinner size="sm" />
-							</span>
-						)}
-					</button>
+						Send anyway
+					</CdsButton>
 				</span>
 			}
 		>
