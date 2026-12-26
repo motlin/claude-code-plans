@@ -636,6 +636,8 @@ describe("SessionChat initial scrolling", () =>
 					downToTenPixels: followsAt(end - 10),
 					downToOnePixel: followsAt(end - 1),
 					restingAtOnePixel: followsAt(end - 1),
+					upToTwoPixels: followsAt(end - 2),
+					upToThreePixels: followsAt(end - 3),
 				},
 			},
 		).toStrictEqual(
@@ -663,6 +665,8 @@ describe("SessionChat initial scrolling", () =>
 					downToTenPixels: 0,
 					downToOnePixel: 1,
 					restingAtOnePixel: 1,
+					upToTwoPixels: 1,
+					upToThreePixels: 0,
 				},
 			},
 		);
@@ -704,6 +708,17 @@ describe("SessionChat initial scrolling", () =>
 			return host.querySelector(selector)!;
 		};
 
+		const pressShiftTab = (feed: HTMLElement) =>
+		{
+			fireEvent.keyDown(
+				feed,
+				{
+					key: "Tab",
+					shiftKey: true,
+				},
+			);
+		};
+
 		expect(
 			{
 				untouched: followsAfter("untouched", () => undefined),
@@ -729,6 +744,33 @@ describe("SessionChat initial scrolling", () =>
 						},
 					);
 				}),
+				arrowUp: followsAfter("arrow-up", (feed) =>
+				{
+					fireEvent.keyDown(
+						feed,
+						{
+							key: "ArrowUp",
+						},
+					);
+				}),
+				controlPageUp: followsAfter("control-page-up", (feed) =>
+				{
+					fireEvent.keyDown(
+						feed,
+						{
+							key: "PageUp",
+							ctrlKey: true,
+						},
+					);
+				}),
+				shiftTabWithoutScroll: followsAfter("shift-tab", pressShiftTab),
+				shiftTabThenScrollDuringResize: followsAfter("shift-tab-scroll", (feed) =>
+				{
+					observerFor(feed.closest("[data-transcript-following]")!).resize();
+					pressShiftTab(feed);
+					window.scrollY = 8_900;
+					fireEvent.scroll(window);
+				}),
 				pressedPaneRow: followsAfter("keep", (feed) =>
 				{
 					fireEvent.pointerDown(
@@ -742,6 +784,10 @@ describe("SessionChat initial scrolling", () =>
 				pressedToggle: 0,
 				enterOnToggle: 0,
 				letterOnToggle: 1,
+				arrowUp: 0,
+				controlPageUp: 1,
+				shiftTabWithoutScroll: 1,
+				shiftTabThenScrollDuringResize: 0,
 				pressedPaneRow: 1,
 			},
 		);

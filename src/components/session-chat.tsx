@@ -230,7 +230,6 @@ import {useAutoResumeEntry} from "../hooks/use-limit-auto-resume";
 import {useElapsedSeconds} from "../hooks/use-elapsed-seconds";
 import {inlinePathImages} from "./inline-path-images";
 import {type AttachedImage, UserAttachments} from "./user-attachments";
-import {isEditableTarget} from "../lib/shortcuts/match";
 import {findScrollContainer} from "./scroll-container";
 import {PromptFlashContext, usePromptFlash} from "../hooks/use-prompt-flash";
 import {PROMPT_JUMP_SLACK, PROMPT_LANDING_OFFSET, usePromptJump} from "../hooks/use-prompt-jump";
@@ -270,6 +269,7 @@ import
 {
 	armStillClickRepin,
 	keyReleasesPin,
+	keyScrollsUp,
 	pressReleasesPin,
 	secondaryPressKeepsFollow,
 	FOCUS_FOLLOWS_END_ATTR,
@@ -614,6 +614,10 @@ const NO_SUBAGENTS: Subagent[] = [];
 const EMPTY_SLASH_COMMANDS: readonly SlashCommand[] = [];
 /** Upstream `Re` re-pins only when a downward scroll ends this close to the end. */
 const END_FOLLOW_THRESHOLD_PIXELS = 1;
+/** Upstream `Re` lets go only when a scroll leaves the transcript further than this from the end. */
+const END_RELEASE_THRESHOLD_PIXELS = 2;
+/** Upstream `VQ`: how long after a key an upward scroll still counts as that key's. */
+const KEY_SCROLL_INTENT_MS = 1_000;
 const TRANSCRIPT_FEED_SELECTOR = "[data-testid='virtualized-transcript']";
 
 /**
@@ -1215,6 +1219,8 @@ export const SessionChat = React.memo(function SessionChat({
 		let restedTop: number | undefined;
 		/** Upstream `getLastHoldAt`: the last press or key on a row that released follow. */
 		let lastHoldAt = Number.NEGATIVE_INFINITY;
+		/** When Shift+Tab was last pressed: only the scroll its focus move causes releases follow, not the key. */
+		let lastShiftTabAt = Number.NEGATIVE_INFINITY;
 		// The jump control outside the transcript reads this to stay hidden while the transcript follows the end.
 		const setFollowsEnd = (value: boolean) =>
 		{
@@ -1282,6 +1288,7 @@ export const SessionChat = React.memo(function SessionChat({
 			const {scrollHeight, scrollTop, clientHeight} = scrollMetrics(scroller);
 			if (clientHeight === 0) return;
 			const movedDown = scrollTop > previousTop;
+			const movedUp = scrollTop < previousTop;
 			previousTop = scrollTop;
 			if (restedTop !== undefined && Math.abs(scrollTop - restedTop) < REST_DRIFT_PIXELS)
 			{
@@ -1291,11 +1298,17 @@ export const SessionChat = React.memo(function SessionChat({
 			}
 			restedTop = undefined;
 			const extentChanged = scrollHeight !== previousHeight || clientHeight !== previousClientHeight;
-			const atEnd = scrollHeight - scrollTop - clientHeight <= END_FOLLOW_THRESHOLD_PIXELS;
+			const distanceToEnd = scrollHeight - scrollTop - clientHeight;
+			const keepsEnd = distanceToEnd <= END_RELEASE_THRESHOLD_PIXELS;
+			if (movedUp && !keepsEnd && performance.now() - lastShiftTabAt < KEY_SCROLL_INTENT_MS) cancelLayoutFollow();
 			// Only a downward scroll re-arms a released follow, so a small in-place expansion stays released.
 			// A row shrink and footer growth can move the browser away from the new end
 			// without reader input. Retain follow through its subsequent measurement scrolls.
-			setFollowsEnd(followsEnd ? atEnd || extentChanged || pendingLayoutFollow : atEnd && movedDown);
+			setFollowsEnd(
+				followsEnd
+					? keepsEnd || extentChanged || pendingLayoutFollow
+					: movedDown && distanceToEnd <= END_FOLLOW_THRESHOLD_PIXELS,
+			);
 			previousHeight = scrollHeight;
 			previousClientHeight = clientHeight;
 			if (followsEnd && extentChanged) queueLayoutFollow();
@@ -1376,15 +1389,9 @@ export const SessionChat = React.memo(function SessionChat({
 		const onKeyDown = (event: Event) =>
 		{
 			if (!(event instanceof KeyboardEvent)) return;
-			const key = event;
-			if (isEditableTarget(key.target) || !scrollReachesOwner(key.target)) return;
-			if (
-				key.key === "ArrowUp" ||
-				key.key === "PageUp" ||
-				key.key === "Home" ||
-				(key.key === " " && key.shiftKey)
-			)
-				cancelLayoutFollow();
+			if (!keyScrollsUp(event, scroller) || !scrollReachesOwner(event.target)) return;
+			if (event.key === "Tab") lastShiftTabAt = performance.now();
+			else cancelLayoutFollow();
 		};
 		const onTouchStart = (event: Event) =>
 		{

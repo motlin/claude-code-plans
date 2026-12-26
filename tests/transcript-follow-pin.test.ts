@@ -17,6 +17,7 @@ import
 	FOLLOW_REPIN_DELAY_MS,
 	isRunningRowToggle,
 	keyReleasesPin,
+	keyScrollsUp,
 	pressOrKeyReleasesPin,
 	pressReleasesPin,
 	secondaryPressKeepsFollow,
@@ -90,6 +91,94 @@ describe("keyReleasesPin (upstream ske keydown)", () =>
 				textarea: false,
 				plaintextOnly: false,
 				keepsPin: false,
+			},
+		);
+	});
+});
+
+describe("keyScrollsUp (upstream sg)", () =>
+{
+	it("counts the keys that scroll up, and only ArrowUp and Home with a modifier held", () =>
+	{
+		const scroller = element("<div><p>Reply</p><textarea></textarea></div>", "div");
+		const text = scroller.querySelector("p")!;
+		const textarea = scroller.querySelector("textarea")!;
+		const outside = element("<button>Elsewhere</button>", "button");
+		const scrollsUp = (key: string, modifiers: KeyboardEventInit = {}, target: Element = text) =>
+		{
+			const event = new KeyboardEvent(
+				"keydown",
+				{
+					key,
+					...modifiers,
+				},
+			);
+			target.dispatchEvent(event);
+			return keyScrollsUp(event, scroller);
+		};
+		const shift =
+		{
+			shiftKey: true,
+		};
+		const control =
+		{
+			ctrlKey: true,
+		};
+		const alt =
+		{
+			altKey: true,
+		};
+		const meta =
+		{
+			metaKey: true,
+		};
+		expect(
+			{
+				arrowUp: scrollsUp("ArrowUp"),
+				pageUp: scrollsUp("PageUp"),
+				home: scrollsUp("Home"),
+				shiftSpace: scrollsUp(" ", shift),
+				shiftTab: scrollsUp("Tab", shift),
+				shiftTabInTextarea: scrollsUp("Tab", shift, textarea),
+				controlArrowUp: scrollsUp("ArrowUp", control),
+				altArrowUp: scrollsUp("ArrowUp", alt),
+				metaHome: scrollsUp("Home", meta),
+				arrowUpOnBody: scrollsUp("ArrowUp", {}, document.body),
+				tab: scrollsUp("Tab"),
+				controlShiftTab: scrollsUp(
+					"Tab",
+					{
+						...control,
+						...shift,
+					},
+				),
+				controlPageUp: scrollsUp("PageUp", control),
+				altPageUp: scrollsUp("PageUp", alt),
+				space: scrollsUp(" "),
+				arrowDown: scrollsUp("ArrowDown"),
+				arrowUpInTextarea: scrollsUp("ArrowUp", {}, textarea),
+				arrowUpOutside: scrollsUp("ArrowUp", {}, outside),
+			},
+		).toStrictEqual(
+			{
+				arrowUp: true,
+				pageUp: true,
+				home: true,
+				shiftSpace: true,
+				shiftTab: true,
+				shiftTabInTextarea: true,
+				controlArrowUp: true,
+				altArrowUp: true,
+				metaHome: true,
+				arrowUpOnBody: true,
+				tab: false,
+				controlShiftTab: false,
+				controlPageUp: false,
+				altPageUp: false,
+				space: false,
+				arrowDown: false,
+				arrowUpInTextarea: false,
+				arrowUpOutside: false,
 			},
 		);
 	});

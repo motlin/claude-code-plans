@@ -122,6 +122,29 @@ export function keyReleasesPin(event: {key: string; target: EventTarget | null})
 	return isActivationKey(event.key) && !within(event.target, FOLLOW_EDITABLE_SELECTOR) && !feedKeeps(event.target);
 }
 
+/** Upstream `rm`: the keys that still scroll up with Ctrl, Alt or Meta held. */
+const MODIFIED_SCROLL_UP_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "Home"]);
+
+/**
+ * Upstream `sg`'s "up": whether a key scrolls the transcript up. Shift+Tab counts wherever it is pressed, since the
+ * focus it moves may scroll the transcript.
+ */
+export function keyScrollsUp(event: KeyboardEvent, scroller: Element): boolean
+{
+	if ((event.ctrlKey || event.altKey || event.metaKey) && !MODIFIED_SCROLL_UP_KEYS.has(event.key)) return false;
+	if (event.key === "Tab") return event.shiftKey;
+	const target = event.target;
+	if (!(target instanceof Node) || (target !== scroller.ownerDocument.body && !scroller.contains(target)))
+		return false;
+	if (within(target, FOLLOW_EDITABLE_SELECTOR)) return false;
+	return (
+		event.key === "ArrowUp" ||
+		event.key === "PageUp" ||
+		event.key === "Home" ||
+		(event.key === " " && event.shiftKey)
+	);
+}
+
 /** Upstream `_9`: a press or key from a row carried outside the feed (the turn-mark outlet). */
 export function pressOrKeyReleasesPin(event: Event): boolean
 {
