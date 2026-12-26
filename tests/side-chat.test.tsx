@@ -664,6 +664,14 @@ describe("SideChat", () =>
 		await chooseFromRow(1, "Edit in composer");
 		const rowEdited = state();
 		enter("two");
+		fireEvent.keyDown(
+			input,
+			{
+				key: "ArrowUp",
+			},
+		);
+		const takenBack = state();
+		enter("two");
 		press("Clear all");
 		const cleared = state();
 
@@ -712,6 +720,7 @@ describe("SideChat", () =>
 				removed,
 				collapsed,
 				rowEdited,
+				takenBack,
 				cleared,
 				failed,
 				sent: state(),
@@ -764,6 +773,15 @@ describe("SideChat", () =>
 					announced: "1 message queued",
 					buttons: band,
 				},
+				takenBack:
+				{
+					...idle,
+					draft: "two",
+					caret: 3,
+					face: "Send",
+					announced: "1 message queued",
+					buttons: band,
+				},
 				cleared: idle,
 				failed:
 				{
@@ -775,6 +793,144 @@ describe("SideChat", () =>
 				},
 				sent: idle,
 				requests: ["Where is config?", "three"],
+			},
+		);
+	});
+
+	it("walks its own questions with ↑ and ↓, and restores the draft on Escape without stopping the answer or closing", async () =>
+	{
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Promise.resolve(ndjsonResponse([textDelta("An answer.")]))),
+		);
+		renderSideChat();
+		act(() =>
+		{
+			openSideChat(SESSION_ID);
+		});
+		for (const question of ["older", "newer\nlines", "newer\nlines"])
+		{
+			await act(async () => askSideChat(SESSION_ID, question));
+		}
+		const requests = holdAnswers();
+		const input = screen.getByRole<HTMLTextAreaElement>(
+			"textbox",
+			{
+				name: "Side chat prompt",
+			},
+		);
+		const type = (value: string) =>
+		{
+			fireEvent.change(
+				input,
+				{
+					target:
+					{
+						value,
+					},
+				},
+			);
+		};
+		const press = (key: string, init: KeyboardEventInit = {}) =>
+		{
+			// False when the box took the key from the caret.
+			const passed = fireEvent.keyDown(
+				input,
+				{
+					key,
+					...init,
+				},
+			);
+			return [input.value, input.selectionStart, passed];
+		};
+
+		type("my draft");
+		const walk = [
+			press(
+				"ArrowUp",
+				{
+					shiftKey: true,
+				},
+			),
+			press(
+				"ArrowUp",
+				{
+					isComposing: true,
+				},
+			),
+			press("ArrowDown"),
+			press("ArrowUp"),
+			press("ArrowUp"),
+			press("ArrowUp"),
+			press("ArrowDown"),
+			press("ArrowDown"),
+		];
+
+		press("ArrowUp");
+		press("ArrowUp");
+		press("Enter");
+		press("ArrowUp");
+		const escaped =
+		{
+			box: press("Escape"),
+			open: getSideChat(SESSION_ID).open,
+			aborted: requests.map(({question, signal}) => [question, signal.aborted]),
+		};
+
+		// Sending ends the walk: the recalled text taken back from the queue is a draft of its own.
+		press("ArrowUp");
+		press("Enter");
+		const takenBack = press("ArrowUp");
+		press("Escape");
+		const stopped =
+		{
+			draft: input.value,
+			aborted: requests.map(({signal}) => signal.aborted),
+		};
+
+		// Typing ends it too, so Escape closes the side chat.
+		type("");
+		await waitFor(() =>
+		{
+			expect(getSideChat(SESSION_ID).entries.at(-1)?.status).toBe("stopped");
+		});
+		press("ArrowUp");
+		type("older, edited");
+		press("Escape");
+
+		expect(
+			{
+				walk,
+				escaped,
+				takenBack,
+				stopped,
+				open: getSideChat(SESSION_ID).open,
+			},
+		).toStrictEqual(
+			{
+				walk: [
+					["my draft", 8, true],
+					["my draft", 8, true],
+					["my draft", 8, true],
+					["newer\nlines", 0, false],
+					["older", 0, false],
+					["older", 0, true],
+					["newer\nlines", 11, false],
+					["my draft", 8, false],
+				],
+				escaped:
+				{
+					box: ["", 0, false],
+					open: true,
+					aborted: [["older", false]],
+				},
+				takenBack: ["older", 5, false],
+				stopped:
+				{
+					draft: "older",
+					aborted: [true],
+				},
+				open: false,
 			},
 		);
 	});

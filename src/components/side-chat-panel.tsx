@@ -2,6 +2,7 @@ import {ExternalLink, PanelRight, Trash2, X} from "lucide-react";
 import {type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 
 import {useShortcutKeys} from "../hooks/use-shortcut";
+import {useSideChatHistory} from "../hooks/use-side-chat-history";
 import {useSideChatScroll} from "../hooks/use-side-chat-scroll";
 import {insertAtCaret} from "../hooks/use-type-to-focus";
 import {ICON_GLYPHS} from "../lib/icon-glyphs";
@@ -174,6 +175,7 @@ export function SideChatPanel({
 	const {entries, focusAsked, name} = useSideChat(sessionId);
 	const shortcut = useShortcutKeys("toggle_side_chat");
 	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const history = useSideChatHistory(sessionId, inputRef);
 	const pendingEntry = entries.find((entry) => entry.status === "pending");
 	const workingStatus = pendingEntry === undefined ? null : pendingEntry.stopping === true ? "Stopping…" : "Working";
 	const lastEntry = entries.at(-1);
@@ -223,8 +225,8 @@ export function SideChatPanel({
 	);
 
 	/**
-	 * Upstream `$M`'s key capture: Escape stops a reply that is still working and
-	 * otherwise closes the side chat; a printable key pressed on a non-editable
+	 * Upstream `$M`'s key capture: Escape ends a walk through earlier questions,
+	 * else stops a reply that is still working, else closes the side chat; a printable key pressed on a non-editable
 	 * spot in the pane types into the input.
 	 */
 	function onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>)
@@ -235,6 +237,7 @@ export function SideChatPanel({
 		{
 			event.preventDefault();
 			event.stopPropagation();
+			if (history.restoreDraft()) return;
 			if (pendingEntry !== undefined && pendingEntry.stopping !== true)
 				void stopEntry(sessionId, pendingEntry.id);
 			else closeSideChat(sessionId);
@@ -273,6 +276,7 @@ export function SideChatPanel({
 			sessionId={sessionId}
 			docked={variant === "docked"}
 			inputRef={inputRef}
+			history={history}
 			awayFromEnd={awayFromEnd}
 			onScrollToBottom={scrollToBottom}
 		/>

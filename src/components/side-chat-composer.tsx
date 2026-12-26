@@ -1,6 +1,6 @@
 import {type ComponentProps, type RefObject, Suspense, useLayoutEffect, useState} from "react";
-import {flushSync} from "react-dom";
 
+import type {SideChatHistory} from "../hooks/use-side-chat-history";
 import {isRemoveKey} from "../lib/remove-key";
 import {excerptRowName} from "../lib/reply-tile-name";
 import {isButtonish} from "../lib/shortcuts/match";
@@ -9,7 +9,6 @@ import
 	clearQueue,
 	clearSideChat,
 	dismissSideChatError,
-	editQueued,
 	flushSideChatQueue,
 	removeQueued,
 	removeSideChatExcerpt,
@@ -50,6 +49,7 @@ export function SideChatComposer({
 	sessionId,
 	docked,
 	inputRef,
+	history,
 	awayFromEnd,
 	onScrollToBottom,
 }: {
@@ -57,6 +57,8 @@ export function SideChatComposer({
 	docked: boolean;
 	/** The prompt, which the panel's own keys and focus act on. */
 	inputRef: RefObject<HTMLTextAreaElement | null>;
+	/** The prompt's ↑ and ↓ recall, whose Escape the panel handles. */
+	history: SideChatHistory;
 	/** The thread is scrolled up, so the Scroll to bottom button shows. */
 	awayFromEnd: boolean;
 	onScrollToBottom: ComponentProps<typeof ScrollToBottomButton>["onClick"];
@@ -87,6 +89,7 @@ export function SideChatComposer({
 	function send()
 	{
 		const question = draft.trim();
+		history.end();
 		if (RESET_COMMAND.test(question))
 		{
 			setSideChatDraft(sessionId, "");
@@ -98,19 +101,6 @@ export function SideChatComposer({
 		sendSideChat(sessionId, question);
 		// Stop takes the pressed Send's place; focus stays in the side chat.
 		inputRef.current?.focus();
-	}
-
-	function edit(id: string)
-	{
-		// The input has to hold the new text before the caret can go to its end.
-		flushSync(() =>
-		{
-			editQueued(sessionId, id);
-		});
-		const input = inputRef.current;
-		if (input === null) return;
-		input.focus();
-		input.setSelectionRange(input.value.length, input.value.length);
 	}
 
 	return (
@@ -139,7 +129,7 @@ export function SideChatComposer({
 				items={queue}
 				onEdit={({id}) =>
 				{
-					edit(id);
+					history.editQueuedQuestion(id);
 				}}
 				// A queue is left with nothing pending only after a failure.
 				{...(pendingEntry === undefined
@@ -232,6 +222,7 @@ export function SideChatComposer({
 							placeholder={entries.length > 0 ? "Follow up…" : "Ask a quick question…"}
 							onChange={(event) =>
 							{
+								history.end();
 								setSideChatDraft(sessionId, event.target.value);
 							}}
 							onKeyDown={(event) =>
@@ -240,6 +231,11 @@ export function SideChatComposer({
 								{
 									event.preventDefault();
 									send();
+								}
+								else if (history.handleArrow(event))
+								{
+									event.preventDefault();
+									event.stopPropagation();
 								}
 							}}
 							className={`block max-h-[183px] min-h-7 w-full resize-none overflow-y-auto bg-transparent py-1 pl-[6px] text-primary ${PROMPT_TEXT_CLASS} [field-sizing:content] placeholder:text-placeholder focus:outline-none`}
