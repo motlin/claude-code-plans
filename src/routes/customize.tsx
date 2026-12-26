@@ -1,5 +1,6 @@
 import {pageTitle} from "../lib/route-title";
 import {createFileRoute, Outlet, useLocation, useNavigate} from "@tanstack/react-router";
+import {useLayoutEffect, useRef, useState} from "react";
 import {CustomizeHeader} from "../components/customize/customize-header";
 import {routeOptions} from "../components/customize/customize-navigation";
 import {CustomizeUnifiedSearch} from "../components/customize/customize-unified-search";
@@ -11,6 +12,9 @@ import
 	dropEmpty,
 	sectionForPathname,
 } from "../components/customize/sections";
+
+/** Upstream's 48px crumb bar, the pinned height until the header box is measured. */
+const CRUMB_BAR_HEIGHT = 48;
 
 export const Route = createFileRoute("/customize")(
 	{
@@ -67,11 +71,33 @@ function CustomizeLayout()
 			},
 		);
 
+	const headerRef = useRef<HTMLDivElement>(null);
+	const [scrollOffset, setScrollOffset] = useState(CRUMB_BAR_HEIGHT);
+
+	// Upstream shared-20 `BJ` sums its crumb bar and header; the one sticky box here (pt-12 is the crumb bar) measures both.
+	useLayoutEffect(() =>
+	{
+		const header = headerRef.current;
+		if (header === null || typeof ResizeObserver === "undefined") return undefined;
+		const observer = new ResizeObserver(() =>
+		{
+			if (header.offsetHeight > 0) setScrollOffset(header.offsetHeight);
+		});
+		observer.observe(header);
+		return () =>
+		{
+			observer.disconnect();
+		};
+	}, []);
+
 	return (
 		<div data-testid="customize-page" className="flex w-full flex-col bg-surface-1 text-body text-primary">
 			{/* Upstream's sticky `customize-crumb-bar` and PageHeader: the negative margin pulls the
 			    header over the root's empty top row so the band behind the sidebar trigger pins with it. */}
-			<div className="sticky top-0 z-10 mx-auto -mt-12 w-full max-w-5xl bg-surface-1 px-4 pt-12 pb-6 sm:-mt-9 md:px-8">
+			<div
+				ref={headerRef}
+				className="sticky top-0 z-10 mx-auto -mt-12 w-full max-w-5xl bg-surface-1 px-4 pt-12 pb-6 sm:-mt-9 md:px-8"
+			>
 				<CustomizeHeader section={section} search={search} onSearchChange={updateSearch} />
 			</div>
 			<div
@@ -79,6 +105,10 @@ function CustomizeLayout()
 				role="tabpanel"
 				aria-labelledby={`customize-tab-${section.id}`}
 				className="mx-auto w-full max-w-5xl px-4 md:px-8"
+				style={
+				{
+					"--list-header-scroll-offset": `${scrollOffset}px`,
+				}}
 			>
 				{search.q === undefined || search.q === "" ? (
 					<Outlet />

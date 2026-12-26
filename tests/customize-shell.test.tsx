@@ -541,20 +541,70 @@ describe("customize shell", () =>
 
 	it("pins the crumb band and header above the scrolling list, as upstream's sticky customize-crumb-bar and PageHeader do", async () =>
 	{
+		const observers: Array<
+		{
+			callback: () => void;
+			target: Element;
+		}> = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class
+			{
+				readonly callback: () => void;
+				constructor(callback: () => void)
+				{
+					this.callback = callback;
+				}
+				observe(target: Element)
+				{
+					observers.push(
+						{
+							callback: this.callback,
+							target,
+						},
+					);
+				}
+				unobserve()
+				{
+				}
+				disconnect()
+				{
+				}
+			},
+		);
 		await renderCustomize("/customize/skills");
 		const header = screen.getByTestId("customize-page").firstElementChild;
-		const controls = header?.querySelector("[data-customize-controls]");
+		const scrollOffset = () =>
+			document.getElementById("customize-pane")?.style.getPropertyValue("--list-header-scroll-offset");
+		const seededOffset = scrollOffset();
+		if (header === null) throw new Error("the customize page has no header box");
+		Object.defineProperty(
+			header,
+			"offsetHeight",
+			{
+				value: 196,
+			},
+		);
+		act(() =>
+		{
+			for (const {callback, target} of observers) if (target === header) callback();
+		});
+		const controls = header.querySelector("[data-customize-controls]");
 		expect(
 			{
-				header: header?.className
+				header: header.className
 					.split(" ")
 					.filter((name) => /^(sm:)?(sticky|top-|z-|-?mt-|pt-|bg-)/.test(name)),
 				controlsGap: controls?.className.split(" ").filter((name) => name.startsWith("gap-")),
+				seededOffset,
+				measuredOffset: scrollOffset(),
 			},
 		).toStrictEqual(
 			{
 				header: ["sticky", "top-0", "z-10", "-mt-12", "bg-surface-1", "pt-12", "sm:-mt-9"],
 				controlsGap: ["gap-2"],
+				seededOffset: "48px",
+				measuredOffset: "196px",
 			},
 		);
 	});
