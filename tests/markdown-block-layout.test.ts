@@ -109,6 +109,8 @@ describe("markdown block layout", () =>
 		const struck =
 			".markdown :is(s, del, li:global(.task-list-item):has(> input:first-child:checked, > p:first-child > input:first-child:checked))";
 		const screenSubList = `@media screen { ${item} > :is(ul, ol) {`;
+		const checkbox = ".markdown li :global(.task-list-item-checkbox)";
+		const moreContrast = css.split("@media screen and (prefers-contrast: more) and (forced-colors: none) {");
 
 		expect(
 			{
@@ -116,7 +118,11 @@ describe("markdown block layout", () =>
 				flexItemRule: css.includes(".markdown :global(.task-list-item) {"),
 				item: ruleDeclarations(css, item),
 				itemLayout: ruleDeclarations(css, ".markdown.markdown li:global(.task-list-item)"),
-				checkbox: ruleDeclarations(css, ".markdown li :global(.task-list-item-checkbox)"),
+				checkbox: ruleDeclarations(css, checkbox),
+				moreContrastBlocks: moreContrast.length - 1,
+				moreContrastAfterCheckbox: moreContrast[0]!.includes(`${checkbox} {`),
+				moreContrastCheckbox: ruleDeclarations(moreContrast.at(-1)!, checkbox),
+				moreContrastChecked: ruleDeclarations(moreContrast.at(-1)!, `${checkbox}:checked`),
 				struck: ruleDeclarations(css, struck),
 				struckAfterItem: ruleStart(css, struck) > ruleStart(css, item),
 				struckInk: ruleDeclarations(
@@ -149,6 +155,28 @@ describe("markdown block layout", () =>
 					"margin-block": "0",
 					"margin-inline": "-1.375em 0.5em",
 					translate: "0 calc(0.5lh - 50%)",
+				},
+				moreContrastBlocks: 1,
+				moreContrastAfterCheckbox: true,
+				moreContrastCheckbox:
+				{
+					appearance: "none",
+					"box-sizing": "border-box",
+					"block-size": "13px",
+					"inline-size": "13px",
+					color: "var(--color-secondary)",
+					opacity: "1",
+					background: "0 0",
+					border: "1px solid",
+					"border-radius": "3px",
+					"margin-block": "0",
+				},
+				moreContrastChecked:
+				{
+					"clip-path":
+						"polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 16% 54%, 27% 43%, 42% 58%, 73% 24%, 84% 35%, 42% 80%, 16% 54%)",
+					background: "currentColor",
+					"border-color": "transparent",
 				},
 				struck:
 				{

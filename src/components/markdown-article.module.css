@@ -156,6 +156,45 @@
 	translate: 0 calc(0.5lh - 50%);
 }
 
+/* Under more contrast upstream draws the box itself: an outline, and once checked a filled box with the tick cut out. */
+@media screen and (prefers-contrast: more) and (forced-colors: none)
+{
+	.markdown li :global(.task-list-item-checkbox)
+	{
+		appearance: none;
+		box-sizing: border-box;
+		block-size: 13px;
+		inline-size: 13px;
+		color: var(--color-secondary);
+		opacity: 1;
+		background: 0 0;
+		border: 1px solid;
+		border-radius: 3px;
+		margin-block: 0;
+	}
+
+	.markdown li :global(.task-list-item-checkbox):checked
+	{
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			100% 0,
+			100% 100%,
+			0 100%,
+			0 0,
+			16% 54%,
+			27% 43%,
+			42% 58%,
+			73% 24%,
+			84% 35%,
+			42% 80%,
+			16% 54%
+		);
+		background: currentColor;
+		border-color: transparent;
+	}
+}
+
 /* Strikethrough text and checked task items share one look: secondary ink under a muted line. The line doesn't
    reach into an inline-block, so a checked item's nested list takes the ink alone. */
 .markdown
