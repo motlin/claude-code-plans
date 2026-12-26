@@ -628,4 +628,90 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 			);
 		});
 	});
+
+	it("shows an Edit past upstream's diff limit as a note, then its removed and added text in separate scrollers", async () =>
+	{
+		const lines = (prefix: string) =>
+			Array.from(
+				{
+					length: 1100,
+				},
+				(_, index) => `${prefix} ${index}`,
+			);
+		const {container} = render(
+			<EditRenderer
+				toolCall={toolCall(
+					"Edit",
+					{
+						file_path: "/test/alice.txt",
+						old_string: lines("old").join("\n"),
+						new_string: lines("new").join("\n"),
+					},
+				)}
+			/>,
+		);
+
+		await waitFor(() =>
+		{
+			const note = container.querySelector("p[data-find-omitted]");
+			expect(
+				{
+					note:
+					{
+						className: note?.className,
+						text: note?.textContent,
+					},
+					sections: [...container.querySelectorAll<HTMLElement>("[role=group] [role=group]")].map((region) =>
+					{
+						const {lines: drawn, diff, sign, excerpt, minHeight} = pureSideMarkup(region);
+						return {
+							visibleLabel: region.previousElementSibling?.textContent,
+							label: region.getAttribute("aria-label"),
+							tabIndex: region.tabIndex,
+							className: region.className,
+							drawn,
+							diff,
+							sign,
+							excerpt,
+							minHeight,
+						};
+					}),
+					diffs: shadowRoots(container).filter((root) => root.querySelector("pre[data-diff]")).length,
+				},
+			).toStrictEqual(
+				{
+					note:
+					{
+						className: "px-md py-xs font-sans text-caption text-secondary",
+						text: "Too many changes to show as a diff. Showing the removed and added text separately.",
+					},
+					sections: [
+						{
+							visibleLabel: "Removed text",
+							label: "Removed text",
+							tabIndex: 0,
+							className: "max-h-[200px] overflow-y-auto",
+							drawn: lines("old"),
+							diff: false,
+							sign: "− ",
+							excerpt: false,
+							minHeight: "400px",
+						},
+						{
+							visibleLabel: "Added text",
+							label: "Added text",
+							tabIndex: 0,
+							className: "max-h-[200px] overflow-y-auto",
+							drawn: lines("new"),
+							diff: false,
+							sign: "+ ",
+							excerpt: false,
+							minHeight: "400px",
+						},
+					],
+					diffs: 0,
+				},
+			);
+		});
+	});
 });

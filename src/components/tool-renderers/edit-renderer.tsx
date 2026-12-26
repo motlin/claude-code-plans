@@ -3,7 +3,7 @@ import {useMemo} from "react";
 import type {ToolRendererProps} from "./types";
 import {InlineDiff} from "./inline-diff";
 import {CopyButton, PolicyDenialReason, TruncatedFilePathHeader} from "./shared";
-import {editDiffEntries} from "../../lib/session-utils";
+import {editDiffEntries, joinedEditSides} from "../../lib/session-utils";
 import
 {
 	TOOL_CODE_REGION,
@@ -19,15 +19,7 @@ export function EditRenderer({toolCall}: ToolRendererProps)
 	const {input, result, isError} = toolCall;
 	const filePath = inputString(input, "file_path") ?? "";
 	const entries = useMemo(() => editDiffEntries(input), [input]);
-	// Upstream's `b`: a MultiEdit is ONE diff, its edits' sides joined by a "…" line.
-	const joined = useMemo(
-		() => (
-		{
-			oldStr: entries.map((entry) => entry.oldStr).join("\n…\n"),
-			newStr: entries.map((entry) => entry.newStr).join("\n…\n"),
-		}),
-		[entries],
-	);
+	const joined = useMemo(() => joinedEditSides(entries), [entries]);
 	const codeScroll = useToolOutputScroll("code");
 	const errorScroll = useToolOutputScroll("error-details");
 

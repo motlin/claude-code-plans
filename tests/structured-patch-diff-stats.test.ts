@@ -424,6 +424,80 @@ describe("diffStatsForCall with structuredPatch stats", () =>
 			},
 		);
 	});
+
+	it("counts every line of both sides when an edit is past upstream's diff limit", () =>
+	{
+		const lines = (prefix: string) =>
+			Array.from(
+				{
+					length: 600,
+				},
+				(_, index) => `${prefix} ${index}\n`,
+			).join("");
+		const oldString = `same\n${lines("old")}`;
+		const newString = `same\n${lines("new")}`;
+		expect(
+			{
+				edit: diffStatsForCall(
+					{
+						name: "Edit",
+						input:
+						{
+							old_string: oldString,
+							new_string: newString,
+						},
+					},
+				),
+				multiEdit: diffStatsForCall(
+					{
+						name: "MultiEdit",
+						input:
+						{
+							edits: [
+								{
+									old_string: oldString,
+									new_string: newString,
+								},
+								{
+									old_string: "x",
+									new_string: "y",
+								},
+							],
+						},
+					},
+				),
+				pureAddition: diffStatsForCall(
+					{
+						name: "Edit",
+						input:
+						{
+							old_string: "",
+							new_string: lines("a") + lines("b"),
+						},
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				edit:
+				{
+					added: 601,
+					removed: 601,
+				},
+				// The first edit's final newline leaves an empty line before the "…" line that joins the edits.
+				multiEdit:
+				{
+					added: 604,
+					removed: 604,
+				},
+				pureAddition:
+				{
+					added: 1201,
+					removed: 0,
+				},
+			},
+		);
+	});
 });
 
 /** The tool calls of a processed transcript, each carrying its result's outcome. */

@@ -496,6 +496,25 @@ export function editDiffEntries(input: Record<string, unknown>): EditDiffEntry[]
 	];
 }
 
+/** Upstream's edit distance, in added plus removed lines, past which it shows an edit's two sides apart. */
+export const MAX_EDIT_LENGTH = 1000;
+
+/** A text's lines, where a final newline ends the last line rather than starting another, as upstream counts them. */
+function lineCount(text: string): number
+{
+	if (text === "") return 0;
+	return text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+}
+
+/** An edit call's two whole sides: a MultiEdit is one diff, its edits joined by a "…" line. */
+export function joinedEditSides(entries: readonly EditDiffEntry[]): EditDiffEntry
+{
+	return {
+		oldStr: entries.map((entry) => entry.oldStr).join("\n…\n"),
+		newStr: entries.map((entry) => entry.newStr).join("\n…\n"),
+	};
+}
+
 export function diffStatsForCall(call: ToolCallLike):
 {
 	added: number;
@@ -511,19 +530,28 @@ export function diffStatsForCall(call: ToolCallLike):
 	}
 	if (call.name === "Write")
 	{
-		const content = asString(input["content"]);
-		// A final newline ends the last line rather than starting another, as upstream counts it.
-		const added = content === "" ? 0 : content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
 		return {
-			added,
+			added: lineCount(asString(input["content"])),
 			removed: 0,
 		};
 	}
 	if (call.name === "Edit" || call.name === "MultiEdit")
 	{
+		const entries = editDiffEntries(input);
+		const {oldStr, newStr} = joinedEditSides(entries);
+		// The lines without a match on the other side are the least any diff changes, so past the limit upstream
+		// draws no diff and counts both sides whole. An edit that only reorders lines can pass it uncounted here.
+		const unmatched = countDiffLines(oldStr, newStr);
+		if (oldStr !== "" && newStr !== "" && unmatched.added + unmatched.removed > MAX_EDIT_LENGTH)
+		{
+			return {
+				added: lineCount(newStr),
+				removed: lineCount(oldStr),
+			};
+		}
 		let added = 0;
 		let removed = 0;
-		for (const entry of editDiffEntries(input))
+		for (const entry of entries)
 		{
 			const stats = countDiffLines(entry.oldStr, entry.newStr);
 			added += stats.added;

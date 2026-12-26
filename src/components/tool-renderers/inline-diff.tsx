@@ -9,6 +9,7 @@ import
 	buildPatchFromHunks,
 	buildUnifiedHunk,
 	diffReserveRows,
+	editTooLarge,
 	type PatchHunk,
 	reservePx,
 	textReserveRows,
@@ -18,6 +19,9 @@ import {DIFFS_HOST_CLASS, INLINE_DIFFS_STYLE_OVERRIDES, diffsInjectedCss} from "
 import {useSettings} from "../settings-context";
 import {useResolvedTheme} from "../theme-context";
 import {type PureSide, PureSideFile} from "./pure-side-diff";
+import {LabelledSection} from "./tool-output-section";
+import {TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {useToolOutputScroll} from "./tool-output-scroll";
 
 type InlineDiffView =
 	|
@@ -31,6 +35,12 @@ type InlineDiffView =
 			kind: "pure";
 			side: PureSide;
 			content: string;
+	  }
+	|
+	  {
+			kind: "tooLarge";
+			removed: string;
+			added: string;
 	  };
 
 /** Upstream's `h()`: the result's hunks as a parsed diff, or null when parsing fails or loses a hunk. */
@@ -60,7 +70,8 @@ function trimFinalNewline(text: string): string
 
 /**
  * Upstream's diff meta `S`: the result's real hunks, numbered, when it reports this call's change; else one
- * side alone when the other is empty; else the input's old → new diff with the numbers off.
+ * side alone when the other is empty; else both sides apart when the edit is too large to diff; else the input's
+ * old → new diff with the numbers off.
  */
 function inlineDiffView(
 	name: string,
@@ -89,6 +100,12 @@ function inlineDiffView(
 			side: "deletions",
 			content: oldStr,
 		};
+	if (editTooLarge(oldStr, newStr))
+		return {
+			kind: "tooLarge",
+			removed: oldStr,
+			added: newStr,
+		};
 	return {
 		kind: "diff",
 		fileDiff: getSingularPatch(buildUnifiedHunk(trimFinalNewline(oldStr), trimFinalNewline(newStr), fileName)),
@@ -103,7 +120,8 @@ function inlineDiffView(
  *
  * With the result's `patch` it draws the real hunks with the file's line
  * numbers; without one it diffs the input's strings with the numbers off, or
- * shows a lone side as upstream's pure-side view (`excerpt` hides its numbers).
+ * shows a lone side as upstream's pure-side view (`excerpt` hides its numbers),
+ * or both sides apart when the edit is too large to diff.
  *
  * Its rows' height is reserved up front, so the transcript doesn't jump when
  * pierre draws them after the row has been measured.
@@ -123,33 +141,100 @@ export function InlineDiff({
 })
 {
 	const view = useMemo(() => inlineDiffView(filePath, oldStr, newStr, patch), [filePath, oldStr, newStr, patch]);
-	const linePx = codeLeadingPx(useSettings().settings.codeFontSize ?? DEFAULT_CODE_FONT_SIZE);
-	const reserveStyle = useMemo<CSSProperties>(() =>
+	if (view.kind === "tooLarge")
 	{
-		const rows =
-			view.kind === "pure" ? textReserveRows(view.content, linePx) : diffReserveRows(view.fileDiff, linePx);
-		return {
-			minHeight: reservePx(rows, linePx),
-		};
-	}, [view, linePx]);
+		return <TooLargeDiff path={filePath} removed={view.removed} added={view.added} />;
+	}
 	if (view.kind === "pure")
 	{
-		return (
-			<PureSideFile
-				path={filePath}
-				content={view.content}
-				side={view.side}
-				excerpt={excerpt}
-				hostStyle={reserveStyle}
-			/>
-		);
+		return <ReservedPureSideFile path={filePath} content={view.content} side={view.side} excerpt={excerpt} />;
 	}
+	return <ReservedFileDiff fileDiff={view.fileDiff} disableLineNumbers={!view.numbered} />;
+}
+
+/** The code leading in px at the user's code font size, which every reserved row is tall. */
+function useCodeLinePx(): number
+{
+	return codeLeadingPx(useSettings().settings.codeFontSize ?? DEFAULT_CODE_FONT_SIZE);
+}
+
+function ReservedFileDiff({fileDiff, disableLineNumbers}: {fileDiff: FileDiffMetadata; disableLineNumbers: boolean})
+{
+	const linePx = useCodeLinePx();
 	// Upstream's `epitaxy-diff` hook class carries Settings ▸ Code font size into the diff; the cds FileDiff
 	// div (`Va`) inside it carries the host style.
 	return (
-		<div className="epitaxy-diff" style={reserveStyle}>
-			<InlineFileDiff fileDiff={view.fileDiff} disableLineNumbers={!view.numbered} />
+		<div
+			className="epitaxy-diff"
+			style={
+			{
+				minHeight: reservePx(diffReserveRows(fileDiff, linePx), linePx),
+			}}
+		>
+			<InlineFileDiff fileDiff={fileDiff} disableLineNumbers={disableLineNumbers} />
 		</div>
+	);
+}
+
+function ReservedPureSideFile({
+	path,
+	content,
+	side,
+	excerpt,
+}: {
+	path: string;
+	content: string;
+	side: PureSide;
+	excerpt: boolean;
+})
+{
+	const linePx = useCodeLinePx();
+	const reserveStyle = useMemo<CSSProperties>(
+		() => (
+		{
+			minHeight: reservePx(textReserveRows(content, linePx), linePx),
+		}),
+		[content, linePx],
+	);
+	return <PureSideFile path={path} content={content} side={side} excerpt={excerpt} hostStyle={reserveStyle} />;
+}
+
+/** Upstream's `oy`: an edit past the diff limit, as a note over its removed and its added text. */
+function TooLargeDiff({path, removed, added}: {path: string; removed: string; added: string})
+{
+	return (
+		<>
+			<p data-find-omitted="" className="px-md py-xs font-sans text-caption text-secondary">
+				Too many changes to show as a diff. Showing the removed and added text separately.
+			</p>
+			<TooLargeSide label="Removed text" slot="removed" path={path} content={removed} side="deletions" />
+			<TooLargeSide label="Added text" slot="added" path={path} content={added} side="additions" />
+		</>
+	);
+}
+
+/** One side of a too-large edit, scrolling on its own under upstream's `ay` clamp. */
+function TooLargeSide({
+	label,
+	slot,
+	path,
+	content,
+	side,
+}: {
+	label: string;
+	slot: string;
+	path: string;
+	content: string;
+	side: PureSide;
+})
+{
+	const scroll = useToolOutputScroll(slot);
+	return (
+		<LabelledSection label={label}>
+			<div {...TOOL_OUTPUT_REGION} {...scroll} aria-label={label} className="max-h-[200px] overflow-y-auto">
+				<ReservedPureSideFile path={path} content={content} side={side} excerpt={false} />
+			</div>
+		</LabelledSection>
 	);
 }
 
