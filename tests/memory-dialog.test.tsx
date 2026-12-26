@@ -2,7 +2,17 @@
 
 import {EditorView} from "@codemirror/view";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import
+{
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	RouterProvider,
+	type RouterHistory,
+} from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import type {ReactElement} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {MemoryDialog, type MemoryDialogLoad} from "../src/components/memory-dialog";
@@ -154,6 +164,32 @@ afterEach(() =>
 	localStorage.clear();
 });
 
+function sessionRouter(history: RouterHistory, page: ReactElement)
+{
+	const rootRoute = createRootRoute();
+	return createRouter(
+		{
+			routeTree: rootRoute.addChildren([
+				createRoute(
+					{
+						getParentRoute: () => rootRoute,
+						path: "/",
+						component: () => <div>Home</div>,
+					},
+				),
+				createRoute(
+					{
+						getParentRoute: () => rootRoute,
+						path: "/session/$id",
+						component: () => page,
+					},
+				),
+			]),
+			history,
+		},
+	) as never;
+}
+
 function renderDialog(
 	options:
 	{
@@ -166,6 +202,8 @@ function renderDialog(
 			| undefined;
 		load: MemoryDialogLoad;
 		paneHost?: PaneHostApi;
+		/** Renders the dialog on the session's page of a router with this history. */
+		history?: RouterHistory;
 	} =
 	{
 		memoryFiles: MEMORY_FILES,
@@ -173,7 +211,7 @@ function renderDialog(
 	},
 )
 {
-	const {memoryFiles, load, paneHost = null} = options;
+	const {memoryFiles, load, paneHost = null, history} = options;
 	const onClose = vi.fn<() => void>();
 	const queryClient = new QueryClient(
 		{
@@ -186,18 +224,14 @@ function renderDialog(
 			},
 		},
 	);
+	const dialog = (
+		<MemoryDialog sessionId="abc" cwd={CWD} home={HOME} memoryFiles={memoryFiles} load={load} onClose={onClose} />
+	);
 	render(
 		<QueryClientProvider client={queryClient}>
 			<ToastProvider>
 				<PaneHostContext.Provider value={paneHost}>
-					<MemoryDialog
-						sessionId="abc"
-						cwd={CWD}
-						home={HOME}
-						memoryFiles={memoryFiles}
-						load={load}
-						onClose={onClose}
-					/>
+					{history === undefined ? dialog : <RouterProvider router={sessionRouter(history, dialog)} />}
 				</PaneHostContext.Provider>
 			</ToastProvider>
 		</QueryClientProvider>,
@@ -646,7 +680,7 @@ describe("MemoryDialog editor", () =>
 		);
 	});
 
-	it("shows the conflict banner after a failed save, whose Discard takes the newer file and ⌘Z brings the draft back, and guards leaving the file", async () =>
+	it("shows the conflict banner after a failed save, whose Discard takes the newer file and ⌘Z brings the draft back, and guards leaving the page or the file", async () =>
 	{
 		const conflict = () =>
 			Response.json(
@@ -659,7 +693,18 @@ describe("MemoryDialog editor", () =>
 				},
 			);
 		putReplies.push(conflict, conflict);
-		const {queryClient} = renderDialog();
+		const history = createMemoryHistory(
+			{
+				initialEntries: ["/session/abc"],
+			},
+		);
+		const {queryClient} = renderDialog(
+			{
+				memoryFiles: MEMORY_FILES,
+				load: "ready",
+				history,
+			},
+		);
 		const view = await editorView();
 		await typeAndAutosave(view, "more\n");
 		files.set(
@@ -703,6 +748,29 @@ describe("MemoryDialog editor", () =>
 			text: alert?.querySelector("span")?.textContent,
 			buttons: [...(alert?.querySelectorAll("button") ?? [])].map((button) => button.textContent),
 		};
+		act(() =>
+		{
+			history.push("/");
+		});
+		const leaving = (await screen.findByRole("alertdialog")).textContent;
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Keep editing",
+				},
+			),
+		);
+		await waitFor(() =>
+		{
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
+		const stayed =
+		{
+			path: history.location.pathname,
+			text: view.state.sliceDoc(),
+			editorShown: view.dom.isConnected,
+		};
 		fireEvent.click(
 			screen.getByRole(
 				"option",
@@ -744,6 +812,8 @@ describe("MemoryDialog editor", () =>
 				redone,
 				puts,
 				banner,
+				leaving,
+				stayed,
 				guarded,
 			},
 		).toStrictEqual(
@@ -768,6 +838,14 @@ describe("MemoryDialog editor", () =>
 				{
 					text: "This file changed on disk since you started editing.",
 					buttons: ["Discard", "Override"],
+				},
+				leaving:
+					"Discard unsaved changes?Your edits to CLAUDE.md have not been saved. Leaving this session discards them.Keep editingDiscard",
+				stayed:
+				{
+					path: "/session/abc",
+					text: "# Theirs\nmore\n",
+					editorShown: true,
 				},
 				guarded:
 				{

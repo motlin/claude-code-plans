@@ -38,6 +38,7 @@ import {LazySourceEditor} from "./files/lazy-source-editor";
 import {SaveErrorBanner} from "./files/save-error-banner";
 import type {SourceEditorHandle} from "./files/source-editor";
 import {useSourceFileSave} from "./files/use-source-file-save";
+import {LeaveSessionGuard} from "./leave-session-guard";
 import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {ToastContext} from "./toast-context";
 import {CdsButton} from "./ui/button";
@@ -314,6 +315,7 @@ export function MemoryDialog({
 		}
 	};
 
+	const viewerRef = useRef<HTMLDivElement>(null);
 	const listRef = useRef<HTMLUListElement>(null);
 	useEffect(() =>
 	{
@@ -446,6 +448,7 @@ export function MemoryDialog({
 										shownPath === undefined ? null : (
 											// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- catches Escape from the editor inside it
 											<div
+												ref={viewerRef}
 												data-memory-file="true"
 												className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border"
 												style={
@@ -516,6 +519,22 @@ export function MemoryDialog({
 							);
 						}}
 					/>
+					{dirtyPath !== undefined && (
+						<LeaveSessionGuard
+							sessionId={sessionId}
+							name={baseName(dirtyPath)}
+							suppressed={guardState.pending !== null}
+							viewerRef={viewerRef}
+							onDiscard={() =>
+							{
+								dispatchGuard(
+									{
+										type: "discard",
+									},
+								);
+							}}
+						/>
+					)}
 				</DialogPopup>
 			</Dialog.Portal>
 		</Dialog.Root>
