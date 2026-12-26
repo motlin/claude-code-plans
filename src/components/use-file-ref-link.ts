@@ -2,11 +2,17 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {type KeyboardEvent, type MouseEvent, useCallback, useContext, useMemo, useSyncExternalStore} from "react";
 
 import {type FileRefStatus, fileRefStatusQueryOptions} from "../lib/api/file-refs";
-import {sessionDiffQueryOptions, sessionDiffScopesQueryOptions, type SessionRepo} from "../lib/api/session-diff";
+import
+{
+	type SessionDiffResponse,
+	sessionDiffQueryOptions,
+	sessionDiffScopesQueryOptions,
+	type SessionRepo,
+} from "../lib/api/session-diff";
 import {changesFileFor, scrollToDiffLine} from "../lib/diff-scroll-target";
 import {type FileRef, type FileRefParser, folderMentionPath, parseFileRefText} from "../lib/file-refs";
 import {markFileRefMissing, missingFileRefs, subscribeMissingFileRefs} from "../lib/missing-file-refs";
-import {changesTileId, loadChangesScope} from "../lib/pane-layout";
+import {changesTileId, type DiffTileId, loadChangesScope} from "../lib/pane-layout";
 import {relativeToCwd} from "./files/mention-path";
 import {useOpenInDefaultApp} from "./use-open-in-default-app";
 import {FileRefsContext, useFileRefsCwd} from "./file-refs-context";
@@ -139,6 +145,47 @@ function repoHolding(path: string, repos: readonly SessionRepo[]): SessionRepo |
 		.toSorted((left, right) => right.root.length - left.root.length)[0];
 }
 
+interface ChangesPlace
+{
+	/** Undefined for the cwd's repository. */
+	repo: string | undefined;
+	tileId: DiffTileId;
+	scope: string;
+}
+
+/** The Changes pane of the repository that holds `path`, the cwd's when none does, and the scope it shows. */
+function changesPlaceFor(sessionId: string, path: string, repos: readonly SessionRepo[]): ChangesPlace
+{
+	const holder = repoHolding(path, repos);
+	const repo = holder?.primary === false ? holder.root : undefined;
+	const tileId = repo === undefined ? "changes" : changesTileId(repo);
+	return {
+		repo,
+		tileId,
+		scope: loadChangesScope(sessionId, tileId),
+	};
+}
+
+/** Whether a Changes scope lists files by their exact path; the others match a unique path ending in it. */
+function isExactScope(scope: string): boolean
+{
+	return scope === "uncommitted";
+}
+
+/** The file of `diff` that `path` names, or null when it lists none. */
+function listedFile(path: string, scope: string, diff: SessionDiffResponse): string | null
+{
+	// The diff's paths are relative to its own root, which is above the cwd of a session in a subfolder.
+	return changesFileFor(
+		path,
+		diff.root,
+		diff.files.map((candidate) => candidate.path),
+		{
+			exact: isExactScope(scope),
+		},
+	);
+}
+
 /**
  * Upstream `Oq`: opens the Changes pane of the file's repository scrolled to the file, when its diff lists it. Returns
  * false, for the caller to open the file itself, when the diff doesn't list it or isn't cached: this never fetches one.
@@ -154,11 +201,7 @@ export function useChangesFileOpener(): (path: string) => boolean
 		{
 			if (sessionId === undefined || openPane === undefined) return false;
 			const repos = queryClient.getQueryData(sessionDiffScopesQueryOptions(sessionId).queryKey)?.repos ?? [];
-			const holder = repoHolding(path, repos);
-			const repo = holder?.primary === false ? holder.root : undefined;
-			const repoTile = repo === undefined ? undefined : changesTileId(repo);
-			const tileId = repoTile ?? "changes";
-			const scope = loadChangesScope(sessionId, tileId);
+			const {repo, tileId, scope} = changesPlaceFor(sessionId, path, repos);
 			const {queryKey} = sessionDiffQueryOptions(
 				sessionId,
 				scope,
@@ -168,24 +211,14 @@ export function useChangesFileOpener(): (path: string) => boolean
 				},
 			);
 			const diff = queryClient.getQueryData(queryKey);
-			if (diff === undefined) return false;
-			const exact = scope === "uncommitted";
-			// The diff's paths are relative to its own root, which is above the cwd of a session in a subfolder.
-			const file = changesFileFor(
-				path,
-				diff.root,
-				diff.files.map((candidate) => candidate.path),
-				{
-					exact,
-				},
-			);
+			const file = diff === undefined ? null : listedFile(path, scope, diff);
 			if (file === null) return false;
 			scrollToDiffLine(
 				sessionId,
 				file,
 				{
-					tileId: repoTile,
-					fuzzy: !exact,
+					tileId: repo === undefined ? undefined : tileId,
+					fuzzy: !isExactScope(scope),
 				},
 			);
 			openPane(tileId);
@@ -193,6 +226,39 @@ export function useChangesFileOpener(): (path: string) => boolean
 		},
 		[sessionId, openPane, hideWhitespace, queryClient],
 	);
+}
+
+/**
+ * Whether {@link useChangesFileOpener} would open `path` (upstream `Oq`'s `probe`), kept current as the session's
+ * repositories and diffs load. It only watches the cache: it never fetches them.
+ */
+export function useOpensInChanges(path: string): boolean
+{
+	const sessionId = useContext(FileRefsContext)?.sessionId ?? NO_SESSION;
+	const canOpenPane = useOptionalPaneHost() !== null;
+	const hideWhitespace = useSettings().settings.diffHideWhitespace;
+	const {data: scopes} = useQuery(
+		{
+			...sessionDiffScopesQueryOptions(sessionId),
+			enabled: false,
+		},
+	);
+	const {repo, scope} = changesPlaceFor(sessionId, path, scopes?.repos ?? []);
+	const {data: listed = false} = useQuery(
+		{
+			...sessionDiffQueryOptions(
+				sessionId,
+				scope,
+				{
+					hideWhitespace,
+					repo,
+				},
+			),
+			enabled: false,
+			select: (diff) => listedFile(path, scope, diff) !== null,
+		},
+	);
+	return canOpenPane && listed;
 }
 
 /** The open handler of the surrounding {@link FileRefsProvider}, if any. */

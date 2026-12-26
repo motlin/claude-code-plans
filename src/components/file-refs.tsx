@@ -22,6 +22,7 @@ import
 	useDefaultAppOpen,
 	useFileRefs,
 	useOpenFileRef,
+	useOpensInChanges,
 } from "./use-file-ref-link";
 
 /**
@@ -76,6 +77,36 @@ export function SessionFileRefs({
 
 type RenderFileRef = (props: FileRefButtonProps | null) => ReactNode;
 
+/**
+ * A tool path outside the file roots, which only the Changes pane can show: a link there once the diff of the
+ * session's repository that holds it lists it, else `blocked`.
+ */
+function OutsideFileRefTarget({
+	fileRef,
+	render,
+	blocked,
+}: {
+	fileRef: FileRef;
+	render: RenderFileRef;
+	blocked: ReactNode;
+}): ReactNode
+{
+	const opensInChanges = useOpensInChanges(fileRef.path);
+	const openInChanges = useChangesFileOpener();
+	const openDefaultApp = useDefaultAppOpen();
+	if (!opensInChanges) return blocked;
+	return render(
+		fileRefButtonProps(
+			fileRef,
+			(target) =>
+			{
+				openInChanges(target.path);
+			},
+			openDefaultApp,
+		),
+	);
+}
+
 function ResolvedFileRefTarget({
 	path,
 	open,
@@ -95,13 +126,22 @@ function ResolvedFileRefTarget({
 	const openDefaultApp = useDefaultAppOpen();
 	const openInChanges = useChangesFileOpener();
 	const focusSlot = useFocusSlot();
-	if (ref?.block !== undefined && wrapBlocked)
-		return (
+	if (ref === undefined) return render(null);
+	if (ref.block !== undefined)
+	{
+		const blocked = wrapBlocked ? (
 			<BlockedFileRef path={ref.path} block={ref.block} focusSlot={focusSlot}>
 				{render(null)}
 			</BlockedFileRef>
+		) : (
+			render(null)
 		);
-	if (ref === undefined || ref.block !== undefined) return render(null);
+		return preferDiff && ref.block === "outside_roots" ? (
+			<OutsideFileRefTarget fileRef={ref} render={render} blocked={blocked} />
+		) : (
+			blocked
+		);
+	}
 	return render(
 		fileRefButtonProps(
 			ref,
@@ -120,7 +160,8 @@ function ResolvedFileRefTarget({
  * confirmed to exist (null until then, for a blocked path, and always null
  * outside a provider). With `wrapBlocked`, a blocked path's fallback sits in
  * upstream's disabled-reason wrapper (`Ia` > `Jr`). With `preferDiff`, a file
- * in the session's diff opens in the Changes pane instead.
+ * in the session's diff opens in the Changes pane instead, even one outside the
+ * file roots that the Files pane can't open.
  */
 export function FileRefTarget({
 	path,

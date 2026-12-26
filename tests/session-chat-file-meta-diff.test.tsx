@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import {mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {cleanup, fireEvent, render, waitFor} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionFileRefs} from "../src/components/file-refs";
 import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionChat} from "../src/components/session-chat";
@@ -14,6 +17,8 @@ import
 } from "../src/lib/api/session-diff";
 import {clearDiffScrollTarget, diffScrollTarget} from "../src/lib/diff-scroll-target";
 import {takePendingFileOpen} from "../src/lib/file-open-requests";
+import {handleFileRefsRequest} from "../src/lib/file-refs-handler";
+import {DISABLED_REASON_ATTR, DISABLED_REASON_WRAPPER_ATTR, FILE_REF_BLOCK_REASONS} from "../src/lib/file-refs";
 import {changesTileId, type DiffTileId, saveChangesScope} from "../src/lib/pane-layout";
 import {processTranscript} from "../src/lib/transcript";
 import {installLocalStorage} from "./fake-storage";
@@ -24,7 +29,32 @@ stubSettings();
 stubClaudeEvents();
 
 const SESSION_ID = "file-meta-diff";
-const FILE_PATH = "/repo/src/cache.ts";
+
+/** Real folders, so the file-refs endpoint places each path itself: only the session's repository is a file root. */
+const FIXTURE = realpathSync(mkdtempSync(join(tmpdir(), "file-meta-diff-")));
+const REPO = join(FIXTURE, "repo");
+const CWD = join(REPO, "src");
+const PEER = join(FIXTURE, "peer");
+const CONFIG_PATH = join(FIXTURE, "config.json");
+const FILE_PATH = join(CWD, "cache.ts");
+const PEER_FILE_PATH = join(PEER, "cache.ts");
+mkdirSync(
+	CWD,
+	{
+		recursive: true,
+	},
+);
+mkdirSync(PEER);
+writeFileSync(FILE_PATH, "");
+writeFileSync(PEER_FILE_PATH, "");
+writeFileSync(
+	CONFIG_PATH,
+	JSON.stringify(
+		{
+			file_roots: [REPO],
+		},
+	),
+);
 
 class FakeResizeObserver
 {
@@ -49,18 +79,20 @@ const HOST =
 
 const fetched: string[] = [];
 
-async function fakeFetch(input: RequestInfo | URL): Promise<Response>
+async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
 {
-	fetched.push(String(input));
-	return Promise.resolve(
-		Response.json(
+	const url = String(input);
+	fetched.push(url);
+	if (url !== "/api/file-refs") throw new Error(`unexpected fetch of ${url}`);
+	return handleFileRefsRequest(
+		new Request(
+			"http://127.0.0.1:7526/api/file-refs",
 			{
-				statuses:
-				{
-					[FILE_PATH]: "exists",
-				},
+				method: "POST",
+				body: String(init?.body),
 			},
 		),
+		CONFIG_PATH,
 	);
 }
 
@@ -80,13 +112,23 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
-const CALLS = [
+afterAll(() =>
+{
+	rmSync(
+		FIXTURE,
+		{
+			recursive: true,
+		},
+	);
+});
+
+const callsOn = (filePath: string) => [
 	{
 		id: "edit-1",
 		name: "Edit",
 		input:
 		{
-			file_path: FILE_PATH,
+			file_path: filePath,
 			old_string: "a",
 			new_string: "b",
 		},
@@ -96,52 +138,56 @@ const CALLS = [
 		name: "Read",
 		input:
 		{
-			file_path: FILE_PATH,
+			file_path: filePath,
 		},
 	},
 ];
 
-const RECORDS = [
-	{
-		type: "user",
-		uuid: "prompt-1",
-		message:
+function recordsOf(filePath: string)
+{
+	const calls = callsOn(filePath);
+	return [
 		{
-			role: "user",
-			content: "Fabricated request",
-		},
-	},
-	{
-		type: "assistant",
-		uuid: "assistant-1",
-		message:
-		{
-			id: "message-1",
-			role: "assistant",
-			content: CALLS.map((call) => (
+			type: "user",
+			uuid: "prompt-1",
+			message:
 			{
-				type: "tool_use",
-				...call,
-			})),
+				role: "user",
+				content: "Fabricated request",
+			},
 		},
-	},
-	...CALLS.map(({id}) => (
-	{
-		type: "user",
-		uuid: `result-${id}`,
-		message:
 		{
-			role: "user",
-			content: [
+			type: "assistant",
+			uuid: "assistant-1",
+			message:
+			{
+				id: "message-1",
+				role: "assistant",
+				content: calls.map((call) => (
 				{
-					type: "tool_result",
-					tool_use_id: id,
-					content: "ok",
-				},
-			],
+					type: "tool_use",
+					...call,
+				})),
+			},
 		},
-	})),
-];
+		...calls.map(({id}) => (
+		{
+			type: "user",
+			uuid: `result-${id}`,
+			message:
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: id,
+						content: "ok",
+					},
+				],
+			},
+		})),
+	];
+}
 
 function diffOf(path: string, scope: string, root: string): SessionDiffResponse
 {
@@ -175,52 +221,59 @@ interface CachedDiff
 	scope?: string;
 	/** Another repository of the session, which holds the edited file; the cwd's when absent. */
 	repo?: string;
+	editedFile?: string;
+	/** The scopes and the diff arrive once the file name is drawn, not before. */
+	late?: boolean;
 }
 
-/** Draws the turn in a session whose cwd is below the repository root, and activates the group header's file link. */
-async function activate({path, scope = "uncommitted", repo}: CachedDiff, act: (link: HTMLElement) => void)
+/** Draws the turn in a session whose cwd is below the repository root. */
+function draw({path, scope = "uncommitted", repo, editedFile = FILE_PATH, late = false}: CachedDiff)
 {
 	openPane.mockClear();
 	const tileId: DiffTileId = repo === undefined ? "changes" : changesTileId(repo);
 	saveChangesScope(SESSION_ID, tileId, scope);
 	const client = new QueryClient();
-	client.setQueryData(
-		sessionDiffQueryOptions(
-			SESSION_ID,
-			scope,
-			{
-				repo,
-			},
-		).queryKey,
-		diffOf(path, scope, repo ?? "/repo"),
-	);
-	client.setQueryData(
-		sessionDiffScopesQueryOptions(SESSION_ID).queryKey,
-		{
-			kind: "no-git",
-			repos: [
+	const cacheDiff = () =>
+	{
+		client.setQueryData(
+			sessionDiffQueryOptions(
+				SESSION_ID,
+				scope,
 				{
-					root: "/repo",
-					primary: true,
+					repo,
 				},
-				...(repo === undefined
-					? []
-					: [
-							{
-								root: repo,
-								primary: false,
-							},
-						]),
-			],
-		},
-	);
-	const {lines, toolResultMap} = processTranscript(RECORDS);
+			).queryKey,
+			diffOf(path, scope, repo ?? REPO),
+		);
+		client.setQueryData(
+			sessionDiffScopesQueryOptions(SESSION_ID).queryKey,
+			{
+				kind: "no-git",
+				repos: [
+					{
+						root: REPO,
+						primary: true,
+					},
+					...(repo === undefined
+						? []
+						: [
+								{
+									root: repo,
+									primary: false,
+								},
+							]),
+				],
+			},
+		);
+	};
+	if (!late) cacheDiff();
+	const {lines, toolResultMap} = processTranscript(recordsOf(editedFile));
 	const {container} = render(
 		<QueryClientProvider client={client}>
 			<PaneHostContext.Provider value={HOST}>
 				<SessionFileRefs
 					sessionId={SESSION_ID}
-					cwd="/repo/src"
+					cwd={CWD}
 					sessionFiles={
 					{
 						files: [],
@@ -250,12 +303,34 @@ async function activate({path, scope = "uncommitted", repo}: CachedDiff, act: (l
 			</PaneHostContext.Provider>
 		</QueryClientProvider>,
 	);
-	const link = await waitFor(() =>
+	return {
+		container,
+		cacheDiff,
+	};
+}
+
+async function findInHeader(container: HTMLElement, selector: string): Promise<HTMLElement>
+{
+	return waitFor(() =>
 	{
-		const found = container.querySelector<HTMLElement>("[id$=-meta] > [data-file-ref]");
-		if (found === null) throw new Error("no file link in the group header");
+		const found = container.querySelector<HTMLElement>(`[id$=-meta] > ${selector}`);
+		if (found === null) throw new Error(`no ${selector} in the group header`);
 		return found;
 	});
+}
+
+const BLOCKED_NAME = `[${DISABLED_REASON_WRAPPER_ATTR}]`;
+
+/** Activates the group header's file link. */
+async function activate(cached: CachedDiff, act: (link: HTMLElement) => void)
+{
+	const {container, cacheDiff} = draw(cached);
+	if (cached.late === true)
+	{
+		await findInHeader(container, BLOCKED_NAME);
+		cacheDiff();
+	}
+	const link = await findInHeader(container, "[data-file-ref]");
 	act(link);
 	const outcome =
 	{
@@ -267,6 +342,22 @@ async function activate({path, scope = "uncommitted", repo}: CachedDiff, act: (l
 	};
 	cleanup();
 	clearDiffScrollTarget(SESSION_ID);
+	return outcome;
+}
+
+/** What the group header shows for a file it can't open. */
+async function blocked(cached: CachedDiff)
+{
+	const {container} = draw(cached);
+	const name = await findInHeader(container, BLOCKED_NAME);
+	const outcome =
+	{
+		name: name.querySelector("bdi")?.textContent,
+		reason: name.querySelector(`[${DISABLED_REASON_ATTR}]`)?.textContent,
+		links: container.querySelectorAll("[id$=-meta] [data-file-ref]").length,
+		diffFetches: fetched.filter((url) => url.includes("/diff")),
+	};
+	cleanup();
 	return outcome;
 }
 
@@ -289,6 +380,26 @@ describe("a group header's edited file name", () =>
 					metaKey: true,
 				},
 			);
+		const inPeerChanges =
+		{
+			name: "cache.ts",
+			opened: [[changesTileId(PEER)]],
+			target:
+			{
+				filePath: "cache.ts",
+				nonce: 1,
+				tileId: changesTileId(PEER),
+			},
+			file: null,
+			diffFetches: [],
+		};
+		const outsideFileRoots =
+		{
+			name: "cache.ts",
+			reason: FILE_REF_BLOCK_REASONS.outside_roots,
+			links: 0,
+			diffFetches: [],
+		};
 		const inChanges =
 		{
 			name: "cache.ts",
@@ -334,19 +445,51 @@ describe("a group header's edited file name", () =>
 					},
 					click,
 				),
-				inPeer: await activate(
+				inNestedRepo: await activate(
 					{
 						path: "cache.ts",
-						repo: "/repo/src",
+						repo: CWD,
 					},
 					click,
 				),
-				unlistedInPeer: await activate(
+				unlistedInNestedRepo: await activate(
 					{
 						path: "other.ts",
-						repo: "/repo/src",
+						repo: CWD,
 					},
 					click,
+				),
+				outsideFileRoots: await activate(
+					{
+						path: "cache.ts",
+						repo: PEER,
+						editedFile: PEER_FILE_PATH,
+					},
+					click,
+				),
+				outsideFileRootsLoadedLate: await activate(
+					{
+						path: "cache.ts",
+						repo: PEER,
+						editedFile: PEER_FILE_PATH,
+						late: true,
+					},
+					click,
+				),
+				unlistedOutsideFileRoots: await blocked(
+					{
+						path: "other.ts",
+						repo: PEER,
+						editedFile: PEER_FILE_PATH,
+					},
+				),
+				unloadedOutsideFileRoots: await blocked(
+					{
+						path: "cache.ts",
+						repo: PEER,
+						editedFile: PEER_FILE_PATH,
+						late: true,
+					},
 				),
 			},
 		).toStrictEqual(
@@ -382,18 +525,18 @@ describe("a group header's edited file name", () =>
 						fuzzy: true,
 					},
 				},
-				inPeer:
+				inNestedRepo:
 				{
 					...inChanges,
-					opened: [[changesTileId("/repo/src")]],
+					opened: [[changesTileId(CWD)]],
 					target:
 					{
 						filePath: "cache.ts",
 						nonce: 1,
-						tileId: changesTileId("/repo/src"),
+						tileId: changesTileId(CWD),
 					},
 				},
-				unlistedInPeer:
+				unlistedInNestedRepo:
 				{
 					name: "cache.ts",
 					opened: [["files"]],
@@ -404,6 +547,10 @@ describe("a group header's edited file name", () =>
 					},
 					diffFetches: [],
 				},
+				outsideFileRoots: inPeerChanges,
+				outsideFileRootsLoadedLate: inPeerChanges,
+				unlistedOutsideFileRoots: outsideFileRoots,
+				unloadedOutsideFileRoots: outsideFileRoots,
 			},
 		);
 	});
