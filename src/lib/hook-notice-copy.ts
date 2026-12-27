@@ -11,6 +11,10 @@ function plural(n: number, one: string, other: string): string
 	return n === 1 ? `1 ${one}` : `${n} ${other}`;
 }
 
+/** Upstream's line for a hook that blocked a prompt without saying why (jGsWBa). */
+export const HOOK_GAVE_NO_REASON =
+	"The hook gave no reason. Check your UserPromptSubmit hooks, or ask whoever set them up.";
+
 export function hookNoticeText(message: HookNoticeMessage): string
 {
 	if (typeof message === "string") return message;
@@ -35,6 +39,8 @@ export function hookNoticeText(message: HookNoticeMessage): string
 					? "A hook stopped a message, so Claude didn’t reply to it. To find out why, check your hook settings or ask your admin."
 					: `A hook stopped a message, so Claude didn’t reply to it: ${message.reason}`,
 			);
+		case "message_blocked":
+			return capDetails(message.reason ?? HOOK_GAVE_NO_REASON);
 		default:
 			return assertNever(message);
 	}

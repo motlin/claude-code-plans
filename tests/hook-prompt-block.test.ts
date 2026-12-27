@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {capDetails, parseHookMessage} from "../src/lib/hook-prompt-block";
+import {capDetails, parseHookMessage, splitHookWords} from "../src/lib/hook-prompt-block";
 
 describe("parseHookMessage", () =>
 {
@@ -183,6 +183,46 @@ describe("parseHookMessage", () =>
 	it("gives null for any other text", () =>
 	{
 		expect(parseHookMessage("hello")).toBeNull();
+	});
+});
+
+describe("splitHookWords", () =>
+{
+	it("takes the last occurrence of the hook's words out of the reason", () =>
+	{
+		expect([
+			splitHookWords(" [no]: no way: no \n\nafter ", " no "),
+			splitHookWords("[cmd] no", "no"),
+			splitHookWords("no", "no"),
+			splitHookWords(" whole ", "absent"),
+			splitHookWords(" whole ", "  "),
+			splitHookWords(" whole ", undefined),
+		]).toStrictEqual([
+			{
+				hint: "no",
+				detail: "no]: no way\nafter",
+			},
+			{
+				hint: "no",
+				detail: "cmd]",
+			},
+			{
+				hint: "no",
+				detail: "",
+			},
+			{
+				hint: "whole",
+				detail: "",
+			},
+			{
+				hint: "whole",
+				detail: "",
+			},
+			{
+				hint: "whole",
+				detail: "",
+			},
+		]);
 	});
 });
 

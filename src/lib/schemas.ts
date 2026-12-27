@@ -2962,7 +2962,9 @@ export const ModelRefusalFallbackScopeSchema = z.enum(["session", "local"]);
 
 /**
  * How a UserPromptSubmit hook ended a prompt (CLI 2.1.319 `promptSubmitEnding`, forwarded to SDK streams as
- * `prompt_submit_outcome`). Validated only; the transcript reads the record's content instead.
+ * `prompt_submit_outcome`). A block's `reason` is the hook's own words, which the prompt-blocked card leads with;
+ * a notice-level block or drop is a `message_blocked` notice. A stop and a missing verdict are validated only:
+ * the transcript reads those from the record's content.
  */
 export const PromptSubmitEndingSchema = z
 	.object(
@@ -2984,6 +2986,14 @@ export const PromptSubmitEndingSchema = z
 							// Where the hook came from, e.g. "plugin:<name>" (CLI 2.1.358). Validated only: upstream
 							// names it in Cowork's notice, never in a Claude Code transcript.
 							hookSource: z.string().optional(),
+						},
+					)
+					.strict(),
+				z
+					.object(
+						{
+							kind: z.literal("dropped_by_hook"),
+							reason: z.string().optional(),
 						},
 					)
 					.strict(),

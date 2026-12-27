@@ -965,7 +965,7 @@ describe("SystemRecordSchema", () =>
 		]);
 	});
 
-	it("parses a no_verdict promptSubmitEnding", () =>
+	it("parses no_verdict and dropped_by_hook promptSubmitEndings", () =>
 	{
 		const record =
 		{
@@ -987,7 +987,22 @@ describe("SystemRecordSchema", () =>
 			timestamp: "t",
 		};
 
-		expect(SystemRecordSchema.parse(record)).toStrictEqual(record);
+		const dropped =
+		{
+			...record,
+			level: "notice",
+			promptSubmitEnding:
+			{
+				ending:
+				{
+					kind: "dropped_by_hook",
+					reason: "test reason",
+				},
+				promptKept: false,
+			},
+		};
+
+		expect([record, dropped].map((item) => SystemRecordSchema.parse(item))).toStrictEqual([record, dropped]);
 	});
 
 	it("rejects an unknown promptSubmitEnding kind", () =>

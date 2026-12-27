@@ -20,8 +20,88 @@ afterEach(() =>
 const buttonNames = () =>
 	screen.queryAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
+const HOOK_REASON = '["/test/hook.sh" "x"]: blocked\n\nThis hook comes from the test plugin.';
+
 describe("HookBlockedPromptCard", () =>
 {
+	it("leads with the hook's words and files the text around them under Hook", async () =>
+	{
+		clipboard.writeClipboardText.mockResolvedValue(true);
+		const {container} = render(
+			<HookBlockedPromptCard
+				entryKey="k-words"
+				reason={HOOK_REASON}
+				hookWords=" blocked "
+				originalPrompt="orig"
+			/>,
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "View details",
+				},
+			),
+		);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Copy details",
+				},
+			),
+		);
+		await Promise.resolve();
+		const section = screen.getByRole(
+			"group",
+			{
+				name: "Hook",
+			},
+		);
+		expect(
+			{
+				hint: container.querySelector("[data-hook-blocked-card]")?.children[1]?.textContent,
+				body: container.querySelector("[data-api-error-details] span")?.textContent,
+				section: [...section.children].map((child) => [child.getAttribute("dir"), child.textContent]),
+				copied: clipboard.writeClipboardText.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				hint: "blocked",
+				body: "orig",
+				section: [
+					[null, "Hook"],
+					["ltr", '"/test/hook.sh" "x"\nThis hook comes from the test plugin.'],
+				],
+				copied: [['orig\n\nHook\n"/test/hook.sh" "x"\nThis hook comes from the test plugin.']],
+			},
+		);
+	});
+
+	it("heads a prompt the user didn't type as the marker does, with no Edit prompt", () =>
+	{
+		const {container} = render(
+			<HookBlockedPromptCard
+				entryKey="k-not-typed"
+				reason="nope"
+				originalPrompt="orig"
+				promptNotTyped
+				onEditPrompt={() => true}
+			/>,
+		);
+		expect(
+			{
+				headline: container.querySelector("[data-hook-blocked-card]")?.firstElementChild?.textContent,
+				buttons: buttonNames(),
+			},
+		).toStrictEqual(
+			{
+				headline: "Prompt blocked by a hook",
+				buttons: ["View details"],
+			},
+		);
+	});
+
 	it("shows upstream's headline with the reason as the hint", () =>
 	{
 		const {container} = render(
@@ -45,7 +125,7 @@ describe("HookBlockedPromptCard", () =>
 	{
 		const {container} = render(<HookBlockedPromptCard entryKey="k-blank" reason="  " />);
 		expect(container.querySelector("[data-hook-blocked-card]")?.children[1]?.textContent).toStrictEqual(
-			"A UserPromptSubmit hook stopped this prompt before it reached Claude.",
+			"The hook gave no reason. Check your UserPromptSubmit hooks, or ask whoever set them up.",
 		);
 	});
 
@@ -194,6 +274,22 @@ describe("HookBlockedPromptMarker", () =>
 				icon: "lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert shrink-0 text-danger",
 				body: "worker unreachable",
 			},
+		);
+	});
+
+	it("puts the hook's words before the text around them", () =>
+	{
+		const {container} = render(<HookBlockedPromptMarker reason={HOOK_REASON} hookWords="blocked" />);
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "View details",
+				},
+			),
+		);
+		expect(container.querySelector("[data-api-error-details] span")?.textContent).toStrictEqual(
+			'blocked\n\n"/test/hook.sh" "x"\nThis hook comes from the test plugin.',
 		);
 	});
 

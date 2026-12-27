@@ -8482,12 +8482,14 @@ function PromptBlockedForLine({
 {
 	const {blockedLine} = useContext(LastErrorLineContext);
 	const composerMounted = useHasComposer(sessionId);
-	if (blockedLine !== line) return <HookBlockedPromptMarker reason={line.reason} />;
+	if (blockedLine !== line) return <HookBlockedPromptMarker reason={line.reason} hookWords={line.hookWords} />;
 	return (
 		<HookBlockedPromptCard
 			entryKey={`${sessionId}:${line.uuid ?? line.lineIndex}`}
 			reason={line.reason}
+			hookWords={line.hookWords}
 			originalPrompt={line.originalPrompt}
+			promptNotTyped={line.promptNotTyped}
 			onEditPrompt={composerMounted ? (text) => prefillComposer(sessionId, text) : undefined}
 		/>
 	);

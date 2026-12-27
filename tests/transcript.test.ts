@@ -4906,6 +4906,32 @@ describe("system record lines", () =>
 					promptAt: 19,
 					contentLength: 21,
 				},
+				promptSubmitEnding:
+				{
+					ending:
+					{
+						kind: "blocked_by_hook",
+						reason: "no",
+					},
+					promptKept: false,
+				},
+			},
+			{
+				type: "system",
+				subtype: "informational",
+				level: "warning",
+				preventContinuation: true,
+				content:
+					"UserPromptSubmit operation blocked by hook:\nnope\n\nOriginal prompt: <task-notification>\n<task-id>t1</task-id>\n</task-notification>",
+				promptSubmitEnding:
+				{
+					ending:
+					{
+						kind: "stopped_by_hook",
+						reason: "ignored",
+					},
+					promptKept: false,
+				},
 			},
 		];
 		expect(processTranscript(records).lines).toStrictEqual([
@@ -4920,8 +4946,144 @@ describe("system record lines", () =>
 			{
 				type: "prompt-blocked",
 				reason: "no",
+				hookWords: "no",
 				originalPrompt: "hi",
 				lineIndex: 1,
+			},
+			{
+				type: "prompt-blocked",
+				reason: "nope",
+				originalPrompt: "<task-notification>\n<task-id>t1</task-id>\n</task-notification>",
+				promptNotTyped: true,
+				lineIndex: 2,
+			},
+		]);
+	});
+
+	it("turns a notice-level hook block or drop into message_blocked notices that merge only with each other", () =>
+	{
+		const record = (content: string, ending: Record<string, string>, fields: Record<string, unknown> = {}) => (
+		{
+			type: "system",
+			subtype: "informational",
+			level: "notice",
+			content,
+			promptSubmitEnding:
+			{
+				ending,
+				promptKept: false,
+			},
+			...fields,
+		});
+		const blockedText = "UserPromptSubmit operation blocked by hook:\n[cmd]: parsed\n\nOriginal prompt: hi";
+		const records = [
+			{
+				type: "system",
+				subtype: "informational",
+				level: "notice",
+				content: "plain",
+			},
+			record(
+				blockedText,
+				{
+					kind: "blocked_by_hook",
+					reason: "told",
+				},
+				{
+					uuid: "mb-1",
+					preventContinuation: true,
+				},
+			),
+			record(
+				blockedText,
+				{
+					kind: "dropped_by_hook",
+				},
+			),
+			record(
+				"unparsed",
+				{
+					kind: "dropped_by_hook",
+				},
+			),
+			record(
+				blockedText,
+				{
+					kind: "blocked_by_hook",
+					reason: "",
+				},
+			),
+			{
+				type: "system",
+				subtype: "informational",
+				level: "notice",
+				content: "after",
+			},
+		];
+		expect(processTranscript(records).lines).toStrictEqual([
+			{
+				type: "hook-notice",
+				notices: [
+					{
+						message: "plain",
+						level: "notice",
+						lineIndex: 0,
+					},
+				],
+				lineIndex: 0,
+			},
+			{
+				type: "hook-notice",
+				notices: [
+					{
+						message:
+						{
+							notice: "message_blocked",
+							reason: "told",
+						},
+						level: "notice",
+						uuid: "mb-1",
+						lineIndex: 1,
+					},
+					{
+						message:
+						{
+							notice: "message_blocked",
+							reason: "[cmd]: parsed",
+						},
+						level: "notice",
+						lineIndex: 2,
+					},
+					{
+						message:
+						{
+							notice: "message_blocked",
+						},
+						level: "notice",
+						lineIndex: 3,
+					},
+					{
+						message:
+						{
+							notice: "message_blocked",
+						},
+						level: "notice",
+						lineIndex: 4,
+					},
+				],
+				uuid: "mb-1",
+				lineIndex: 1,
+			},
+			{
+				type: "hook-notice",
+				notices: [
+					{
+						message: "after",
+						level: "notice",
+						lineIndex: 5,
+					},
+				],
+				lineIndex: 5,
 			},
 		]);
 	});

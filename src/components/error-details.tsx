@@ -1,5 +1,5 @@
 import {Check, Copy} from "lucide-react";
-import {type ReactNode, use, useState} from "react";
+import {type ReactNode, use, useId, useState} from "react";
 
 import {writeClipboardText} from "../lib/clipboard";
 import {ApprovalScrollRegion} from "./approval-scroll-region";
@@ -75,7 +75,8 @@ export function ErrorDetails({
 	scrolls?: boolean;
 })
 {
-	const {body, raw, status, errorType, errorCode, requestId, messageId} = details ?? {};
+	const {body, raw, section, status, errorType, errorCode, requestId, messageId} = details ?? {};
+	const sectionLabelId = useId();
 	const [open, setOpen] = useState(defaultOpen);
 	const headlineId = use(ErrorCardHeadlineIdContext);
 	const facts =
@@ -89,7 +90,9 @@ export function ErrorDetails({
 					...(messageId === undefined ? [] : [`Message ID: ${messageId}`]),
 				];
 	const bodyText = body !== undefined && <span className="whitespace-pre-wrap break-words select-text">{body}</span>;
-	const copyText = raw ?? facts.join("\n");
+	const copyText = [raw ?? facts.join("\n"), ...(section === undefined ? [] : [`${section.label}\n${section.text}`])]
+		.filter((text) => text !== "")
+		.join("\n\n");
 	return (
 		<Collapsible.Root open={open} onOpenChange={setOpen} className="flex flex-col self-stretch">
 			<div
@@ -125,6 +128,19 @@ export function ErrorDetails({
 							) : (
 								bodyText
 							)}
+							{section !== undefined && (
+								<div role="group" aria-labelledby={sectionLabelId} className="flex flex-col gap-0.5">
+									<span id={sectionLabelId} className="text-secondary">
+										{section.label}
+									</span>
+									<span
+										dir="ltr"
+										className="whitespace-pre-wrap break-words select-text font-mono-ui [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]"
+									>
+										{section.text}
+									</span>
+								</div>
+							)}
 							{facts.length > 0 && (
 								<div className="flex flex-col text-secondary break-all select-text">
 									{facts.map((fact) => (
@@ -148,6 +164,12 @@ export interface ErrorDetailsContent
 	body?: string;
 	/** The unparsed error text, which Copy details copies. */
 	raw?: string;
+	/** Reported text under its own label, after the body (upstream's `extraDetails`). */
+	section?:
+	{
+		label: string;
+		text: string;
+	};
 	status?: number | string;
 	/** The record's `apiErrorType`; beyond upstream, shown beside the status. */
 	errorType?: string;

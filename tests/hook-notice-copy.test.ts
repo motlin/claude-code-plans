@@ -76,9 +76,9 @@ describe("hookNoticeText", () =>
 	});
 });
 
-describe("hookNoticeText prompt_stopped", () =>
+describe("hookNoticeText hook endings", () =>
 {
-	it("words a hook stop with or without its reason", () =>
+	it("words a hook stop and a hook block with or without the reason", () =>
 	{
 		expect([
 			hookNoticeText(
@@ -92,9 +92,22 @@ describe("hookNoticeText prompt_stopped", () =>
 					notice: "prompt_stopped",
 				},
 			),
+			hookNoticeText(
+				{
+					notice: "message_blocked",
+					reason: "quota",
+				},
+			),
+			hookNoticeText(
+				{
+					notice: "message_blocked",
+				},
+			),
 		]).toStrictEqual([
 			"A hook stopped a message, so Claude didn’t reply to it: quota",
 			"A hook stopped a message, so Claude didn’t reply to it. To find out why, check your hook settings or ask your admin.",
+			"quota",
+			"The hook gave no reason. Check your UserPromptSubmit hooks, or ask whoever set them up.",
 		]);
 	});
 

@@ -1,12 +1,13 @@
 import {useState} from "react";
 
-import {capDetails} from "../lib/hook-prompt-block";
+import {HOOK_GAVE_NO_REASON} from "../lib/hook-notice-copy";
+import {capDetails, splitHookWords} from "../lib/hook-prompt-block";
 import {MARKER_LABEL_ROW_CLASS, MARKER_ROOT_CLASS, MarkerWarningIcon} from "./api-error-card";
 import {ApprovalActionButton} from "./approval-action-button";
 import {ErrorCardShell} from "./error-card-shell";
-import {ErrorDetails} from "./error-details";
+import {ErrorDetails, type ErrorDetailsContent} from "./error-details";
 
-const HINT_FALLBACK = "A UserPromptSubmit hook stopped this prompt before it reached Claude.";
+const BLOCKED_BY_HOOK = "Prompt blocked by a hook";
 
 /**
  * Entries whose Edit prompt already filled the composer (upstream's module Set
@@ -15,35 +16,49 @@ const HINT_FALLBACK = "A UserPromptSubmit hook stopped this prompt before it rea
 const editedEntries = new Set<string>();
 
 /**
- * Upstream's "A hook blocked your prompt" card (cbb2d9547 `VX`), drawn when the
- * blocked prompt is the transcript's last entry. View details shows the
- * original prompt; Edit prompt hands it to the composer and hides once that
- * worked (`onEditPrompt` returns false when the composer refused it).
+ * Upstream's "A hook blocked your prompt" card (c39f31ec0 `tP`), drawn when the
+ * blocked prompt is the transcript's last entry. The hint is the hook's own words;
+ * View details shows the original prompt, then the rest of the reason under "Hook".
+ * Edit prompt hands a typed prompt to the composer and hides once that worked
+ * (`onEditPrompt` returns false when the composer refused it).
  */
 export function HookBlockedPromptCard({
 	entryKey,
 	reason,
+	hookWords,
 	originalPrompt,
+	promptNotTyped = false,
 	onEditPrompt,
 }: {
 	/** Identifies the entry for the once-per-entry edited memory. */
 	entryKey: string;
 	reason: string;
+	hookWords?: string | undefined;
 	originalPrompt?: string | undefined;
+	/** The user didn't type the blocked prompt, so the headline doesn't call it theirs and it can't be edited. */
+	promptNotTyped?: boolean | undefined;
 	onEditPrompt?: ((text: string) => boolean) | undefined;
 })
 {
 	const [edited, setEdited] = useState(() => editedEntries.has(entryKey));
-	const details =
-		originalPrompt === undefined
-			? undefined
-			:
-				{
-					body: capDetails(originalPrompt),
-					raw: capDetails(originalPrompt),
-				};
+	const {hint, detail} = splitHookWords(reason, hookWords);
+	const details: ErrorDetailsContent = {};
+	if (originalPrompt !== undefined)
+	{
+		details.body = capDetails(originalPrompt);
+		details.raw = details.body;
+	}
+	if (detail !== "")
+	{
+		details.section =
+		{
+			label: "Hook",
+			text: detail,
+		};
+	}
+	const hasDetails = originalPrompt !== undefined || detail !== "";
 	const action =
-		originalPrompt !== undefined && onEditPrompt !== undefined && !edited ? (
+		originalPrompt !== undefined && !promptNotTyped && onEditPrompt !== undefined && !edited ? (
 			<ApprovalActionButton
 				variant="primary"
 				onClick={() =>
@@ -62,36 +77,37 @@ export function HookBlockedPromptCard({
 			{
 				"data-hook-blocked-card": "",
 			}}
-			headline="A hook blocked your prompt"
-			hint={capDetails(reason.trim()) || HINT_FALLBACK}
+			headline={promptNotTyped ? BLOCKED_BY_HOOK : "A hook blocked your prompt"}
+			hint={hint || HOOK_GAVE_NO_REASON}
 			icon="warning"
 		>
-			{(details !== undefined || action !== undefined) && (
-				<ErrorDetails details={details} inCard actions={action} />
+			{(hasDetails || action !== undefined) && (
+				<ErrorDetails details={hasDetails ? details : undefined} inCard actions={action} />
 			)}
 		</ErrorCardShell>
 	);
 }
 
 /**
- * Upstream's "Prompt blocked by a hook" marker (cbb2d9547 `RX`), drawn once
- * anything follows the blocked prompt. View details shows the hook's reason.
+ * Upstream's "Prompt blocked by a hook" marker (c39f31ec0 `XN`), drawn once
+ * anything follows the blocked prompt. View details shows the hook's own words, then the rest of its reason.
  */
-export function HookBlockedPromptMarker({reason}: {reason: string})
+export function HookBlockedPromptMarker({reason, hookWords}: {reason: string; hookWords?: string | undefined})
 {
-	const trimmed = capDetails(reason.trim());
+	const {hint, detail} = splitHookWords(reason, hookWords);
+	const text = `${hint}\n\n${detail}`.trim();
 	return (
 		<div data-hook-blocked-marker="" className={MARKER_ROOT_CLASS}>
 			<div className={MARKER_LABEL_ROW_CLASS}>
 				<MarkerWarningIcon />
-				<span className="min-w-0 text-body text-secondary break-words">Prompt blocked by a hook</span>
+				<span className="min-w-0 text-body text-secondary break-words">{BLOCKED_BY_HOOK}</span>
 			</div>
-			{trimmed !== "" && (
+			{text !== "" && (
 				<ErrorDetails
 					details={
 					{
-						body: trimmed,
-						raw: trimmed,
+						body: text,
+						raw: text,
 					}}
 					inCard={false}
 				/>

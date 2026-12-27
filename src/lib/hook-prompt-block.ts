@@ -91,6 +91,41 @@ export function parseHookMessage(text: string, notice?: PromptHookNotice): HookM
 	return null;
 }
 
+/**
+ * Leads a blocked prompt's reason with the hook's own words (upstream c39f31ec0 `$N`): `hint` is the last
+ * occurrence of `hookWords`, and `detail` the text around it without the `[command]:` brackets. Without
+ * words, or when the reason doesn't hold them, the hint is the whole reason. Both texts are masked and capped.
+ */
+export function splitHookWords(
+	reason: string,
+	hookWords: string | undefined,
+):
+{
+	hint: string;
+	detail: string;
+}
+{
+	const whole = capDetails(reason.trim());
+	const words = capDetails(hookWords?.trim() ?? "");
+	const at = words === "" ? -1 : whole.lastIndexOf(words);
+	if (at === -1)
+	{
+		return {
+			hint: whole,
+			detail: "",
+		};
+	}
+	const before = whole
+		.slice(0, at)
+		.trim()
+		.replace(/^\[|\]?:$/g, "");
+	const after = whole.slice(at + words.length).trim();
+	return {
+		hint: words,
+		detail: `${before}\n${after}`.trim(),
+	};
+}
+
 /** Upstream `AK` on card and marker details: secrets masked, then capped at 262144 chars plus `…`. */
 export function capDetails(text: string): string
 {

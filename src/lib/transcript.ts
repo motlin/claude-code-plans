@@ -28,6 +28,7 @@ import
 	JsonValueSchema,
 	type JsonlRecord,
 	PromptSourceSchema,
+	type PromptSubmitEndingSchema,
 	RenderedRoleSchema,
 	TurnOriginSchema,
 	WakeupSourceSchema,
@@ -473,6 +474,10 @@ const PromptBlockedLineSchema = z.object(
 	{
 		type: z.literal("prompt-blocked"),
 		reason: z.string(),
+		/** The hook's own words, somewhere in `reason`, when the record gives them. */
+		hookWords: z.string().optional(),
+		/** The blocked prompt was a background task's notification, not something the user typed. */
+		promptNotTyped: z.literal(true).optional(),
 		originalPrompt: z.string().optional(),
 		uuid: z.string().optional(),
 		timestamp: z.string().optional(),
@@ -505,6 +510,12 @@ const HookNoticeMessageSchema = z.union([
 		z.object(
 			{
 				notice: z.literal("prompt_stopped"),
+				reason: z.string().optional(),
+			},
+		),
+		z.object(
+			{
+				notice: z.literal("message_blocked"),
 				reason: z.string().optional(),
 			},
 		),
@@ -649,6 +660,8 @@ const LIMIT_KIND_MODEL: Record<
 	model: (params) => params.limit_model,
 };
 
+type PromptSubmitEnding = z.infer<typeof PromptSubmitEndingSchema>["ending"];
+
 function renderedText(
 	content:
 		| string
@@ -673,31 +686,49 @@ function renderedText(
 function promptBlockedLine(
 	content: string,
 	parsed: HookMessage | null,
+	ending: PromptSubmitEnding | undefined,
 	lineIndex: number,
 ): z.infer<typeof PromptBlockedLineSchema>
 {
-	if (parsed?.kind === "blocked")
+	const line: z.infer<typeof PromptBlockedLineSchema> =
 	{
-		return parsed.originalPrompt === undefined
-			?
-				{
-					type: "prompt-blocked",
-					reason: parsed.reason,
-					lineIndex,
-				}
-			:
-				{
-					type: "prompt-blocked",
-					reason: parsed.reason,
-					originalPrompt: parsed.originalPrompt,
-					lineIndex,
-				};
-	}
-	return {
 		type: "prompt-blocked",
-		reason: content,
+		reason: parsed?.kind === "blocked" ? parsed.reason : content,
 		lineIndex,
 	};
+	if (ending?.kind === "blocked_by_hook" && ending.reason !== undefined) line.hookWords = ending.reason;
+	if (parsed?.kind === "blocked" && parsed.originalPrompt !== undefined)
+	{
+		line.originalPrompt = parsed.originalPrompt;
+		// Upstream learns this from cloud-only records; on disk only the blocked prompt's own text tells.
+		if (parsed.originalPrompt.startsWith("<task-notification>")) line.promptNotTyped = true;
+	}
+	return line;
+}
+
+/** A notice-level record of a hook that blocked or dropped a message (upstream cc20d4321 `jo`): a notice, not a card. */
+function messageBlockedNotice(hookWords: string | undefined, parsed: HookMessage | null): HookNotice
+{
+	const reason = hookWords ?? parsed?.reason ?? "";
+	return {
+		message:
+			reason === ""
+				?
+					{
+						notice: "message_blocked",
+					}
+				:
+					{
+						notice: "message_blocked",
+						reason,
+					},
+		level: "notice",
+	};
+}
+
+function isMessageBlocked(notice: HookNotice | undefined): boolean
+{
+	return typeof notice?.message === "object" && notice.message.notice === "message_blocked";
 }
 
 /** A line upstream keeps as a transcript entry: an assistant line, or a user line that is neither meta nor only tool results. */
@@ -1633,10 +1664,11 @@ function* processRecordBatchSteps(
 	// Adjacent notices share one line (upstream `Jd` merges adjacent plugin-less `hook_notice` items).
 	// A turn_duration line between them doesn't split them: upstream's stand-in for it, the `result`
 	// event, adds no item to the entry, so the last item is still the notice.
+	// message_blocked notices merge only with each other.
 	const pushHookNotice = (notice: HookNotice, lineIndex: number, timestamp: string | undefined) =>
 	{
 		const previous = sessionLines.findLast((line) => !(line.type === "system" && line.subtype === "turn_duration"));
-		if (previous?.type === "hook-notice")
+		if (previous?.type === "hook-notice" && isMessageBlocked(previous.notices[0]) === isMessageBlocked(notice))
 		{
 			previous.notices.push(
 				{
@@ -2094,8 +2126,9 @@ function* processRecordBatchSteps(
 		{
 			if (record.subtype === "informational")
 			{
-				// A preventContinuation stop is a prompt_stopped notice; a block or any other preventContinuation
-				// record is a prompt-blocked card; the rest are plain notices.
+				// A notice-level block or drop is a message_blocked notice and a preventContinuation stop a
+				// prompt_stopped notice; a block or any other preventContinuation record is a prompt-blocked
+				// card; the rest are plain notices.
 				const content = record.content;
 				const preventContinuation = record.preventContinuation === true;
 				if (typeof content !== "string" || record.isSidechain === true) continue;
@@ -2115,6 +2148,17 @@ function* processRecordBatchSteps(
 					continue;
 				}
 				const parsedHook = parseHookMessage(text, record.promptHookNotice);
+				const ending = record.promptSubmitEnding?.ending;
+				if (
+					record.level === "notice" &&
+					(ending?.kind === "blocked_by_hook" || ending?.kind === "dropped_by_hook")
+				)
+				{
+					const messageBlocked = messageBlockedNotice(ending.reason, parsedHook);
+					if (uuid !== undefined) messageBlocked.uuid = uuid;
+					pushHookNotice(messageBlocked, lineIndex, record.timestamp);
+					continue;
+				}
 				if (preventContinuation && parsedHook?.kind === "stopped")
 				{
 					if (!repeatsUserText(sessionLines.findLast(isEntryLine), text.trim()))
@@ -2142,7 +2186,7 @@ function* processRecordBatchSteps(
 				}
 				if (preventContinuation || parsedHook?.kind === "blocked")
 				{
-					const blocked = promptBlockedLine(text, parsedHook, lineIndex);
+					const blocked = promptBlockedLine(text, parsedHook, ending, lineIndex);
 					if (uuid !== undefined) blocked.uuid = uuid;
 					if (record.timestamp !== undefined) blocked.timestamp = record.timestamp;
 					sessionLines.push(blocked);

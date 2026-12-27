@@ -732,11 +732,12 @@ const contextUsageOverLimitKindChoices =
 	compaction_window: true,
 } satisfies Record<z.infer<typeof ContextUsageOverLimitKindSchema>, true>;
 
-/** Not consumed — `promptSubmitEnding` is only validated; the transcript reads the record's content instead. */
+/** `blocked_by_hook` and `dropped_by_hook` are read by promptBlockedLine and messageBlockedNotice (src/lib/transcript.ts); the others are only validated, since the transcript reads the record's content instead. */
 const promptSubmitEndingKindChoices =
 {
 	stopped_by_hook: true,
 	blocked_by_hook: true,
+	dropped_by_hook: true,
 	no_verdict: true,
 } satisfies Record<z.infer<typeof PromptSubmitEndingSchema>["ending"]["kind"], true>;
 
@@ -979,6 +980,7 @@ const hookNoticeKindChoices =
 	agents_killed: true,
 	memory_saved: true,
 	prompt_stopped: true,
+	message_blocked: true,
 } satisfies Record<
 	Exclude<
 		Extract<
