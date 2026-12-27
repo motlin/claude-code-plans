@@ -296,14 +296,16 @@ export async function sendHerdrPermissionAllowAuto(
 	return HerdrAllowAutoResponse.parse(json).via;
 }
 
-/** Mirrors `PermissionDialogShape` (`../herdr/permission-screen`): the permission dialog read off a pane. */
+/** Mirrors `PermissionDialogShape` (`../herdr/permission-screen`): the permission dialog of a pane or a headless session. */
 const HerdrPermissionDialogResponse = z.strictObject(
 	{
 		dialog: z.strictObject(
 			{
 				denyFirst: z.boolean(),
+				allowStaysPrimary: z.boolean(),
 				persistent: z.boolean(),
 				auto: z.boolean(),
+				autoWithheld: z.boolean(),
 			},
 		),
 	},

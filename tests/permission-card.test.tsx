@@ -4551,8 +4551,10 @@ describe("PermissionCard", () =>
 					dialog={
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: false,
 						auto: false,
+						autoWithheld: false,
 					}}
 					onDecision={async () =>
 					{
@@ -5081,8 +5083,10 @@ describe("PermissionCard", () =>
 		const DENY_FIRST =
 		{
 			denyFirst: true,
+			allowStaysPrimary: false,
 			persistent: false,
 			auto: false,
+			autoWithheld: false,
 		} as const;
 
 		function actions()
@@ -5158,8 +5162,10 @@ describe("PermissionCard", () =>
 					dialog:
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: false,
 						auto: true,
+						autoWithheld: false,
 					},
 				},
 			);
@@ -5177,8 +5183,10 @@ describe("PermissionCard", () =>
 					dialog:
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: true,
 						auto: false,
+						autoWithheld: false,
 					},
 				},
 			);
@@ -5329,8 +5337,10 @@ describe("PermissionCard", () =>
 						dialog:
 						{
 							denyFirst: false,
+							allowStaysPrimary: false,
 							persistent: true,
 							auto: false,
+							autoWithheld: false,
 						},
 					},
 				);
@@ -8561,8 +8571,10 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 	const SHAPE: PermissionDialogShape =
 	{
 		denyFirst: false,
+		allowStaysPrimary: false,
 		persistent: true,
 		auto: true,
+		autoWithheld: false,
 	};
 
 	beforeEach(() =>

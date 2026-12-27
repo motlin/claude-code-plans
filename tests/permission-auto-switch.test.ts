@@ -20,8 +20,10 @@ const BASE: AutoSwitchOfferInput =
 	dialog:
 	{
 		denyFirst: false,
+		allowStaysPrimary: false,
 		persistent: true,
 		auto: true,
+		autoWithheld: false,
 	},
 };
 
@@ -100,8 +102,10 @@ describe("autoSwitchOffered", () =>
 				dialog:
 				{
 					denyFirst: true,
+					allowStaysPrimary: false,
 					persistent: false,
 					auto: false,
+					autoWithheld: false,
 				},
 			},
 		},
@@ -126,8 +130,10 @@ describe("autoSwitchOffered", () =>
 					dialog:
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: false,
 						auto: true,
+						autoWithheld: false,
 					},
 				},
 			),
@@ -137,8 +143,10 @@ describe("autoSwitchOffered", () =>
 					dialog:
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: false,
 						auto: false,
+						autoWithheld: false,
 					},
 				},
 			),
@@ -150,8 +158,10 @@ describe("autoSwitchOffered", () =>
 					dialog:
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: false,
 						auto: true,
+						autoWithheld: false,
 					},
 				},
 			),
@@ -163,8 +173,10 @@ describe("autoSwitchOffered", () =>
 					dialog:
 					{
 						denyFirst: false,
+						allowStaysPrimary: false,
 						persistent: false,
 						auto: false,
+						autoWithheld: false,
 					},
 				},
 			),

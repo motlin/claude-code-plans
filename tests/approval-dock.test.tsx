@@ -4113,8 +4113,10 @@ describe("the session approval slot", () =>
 						dialog:
 						{
 							denyFirst: true,
+							allowStaysPrimary: false,
 							persistent: false,
 							auto: false,
+							autoWithheld: false,
 						},
 					},
 					planId: null,

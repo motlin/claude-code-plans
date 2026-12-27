@@ -228,6 +228,9 @@ describe("HeadlessSession protocol", () =>
 				},
 				suggestions: null,
 				toolUseId: "toolu_bash",
+				defaultToNo: false,
+				noAutoCheckRaised: false,
+				suppressAlways: false,
 			},
 		]);
 

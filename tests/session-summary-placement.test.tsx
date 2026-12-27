@@ -3521,8 +3521,10 @@ describe("the inline permission card's dialog shape, as upstream's ask flags", (
 							dialog:
 							{
 								denyFirst: true,
+								allowStaysPrimary: false,
 								persistent: false,
 								auto: false,
+								autoWithheld: false,
 							},
 						},
 					),
@@ -3546,8 +3548,10 @@ describe("the inline permission card's dialog shape, as upstream's ask flags", (
 							dialog:
 							{
 								denyFirst: false,
+								allowStaysPrimary: false,
 								persistent: false,
 								auto: false,
+								autoWithheld: false,
 							},
 						},
 					),

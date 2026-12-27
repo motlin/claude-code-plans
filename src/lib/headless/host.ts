@@ -1,6 +1,7 @@
 import {z} from "zod";
 
 import type {HerdrPaneLink} from "../herdr/panes";
+import type {PermissionDialogShape} from "../herdr/permission-screen";
 import {QuestionAnswerSchema, type PendingQuestionItem, type QuestionAnswer} from "../pending-calls";
 import type {TerminalHost} from "../terminal-host";
 import {headlessPaneId, type HeadlessRegistry} from "./registry";
@@ -200,19 +201,29 @@ function payloadString(payload: Record<string, unknown>, key: string): string | 
 	return typeof value === "string" ? value : null;
 }
 
-/** The permission card's dialog shape, from the oldest open ask. */
+/** Whether the ask's flags withhold "Allow and switch to Auto". */
+function autoWithheld(pending: CanUseToolRequest): boolean
+{
+	return pending.defaultToNo || pending.suppressAlways;
+}
+
+/** The permission card's dialog shape, from the oldest open ask and its flags. */
 function permissionDialog(session: HeadlessSession): Response
 {
 	const pending = headPermission(session);
 	if (pending === undefined) return fail(409, "No permission request is pending", "not_pending");
+	const withheld = autoWithheld(pending);
+	const dialog: PermissionDialogShape =
+	{
+		denyFirst: pending.defaultToNo,
+		allowStaysPrimary: pending.noAutoCheckRaised,
+		persistent: !pending.defaultToNo && (pending.suggestions?.length ?? 0) > 0,
+		auto: !withheld,
+		autoWithheld: withheld,
+	};
 	return Response.json(
 		{
-			dialog:
-			{
-				denyFirst: false,
-				persistent: (pending.suggestions?.length ?? 0) > 0,
-				auto: true,
-			},
+			dialog,
 		},
 	);
 }
@@ -319,6 +330,8 @@ const handlers =
 		const {decision} = parsed.data;
 		if (decision === "always" && (pending.suggestions === null || pending.suggestions.length === 0))
 			return fail(409, "This permission request offers no lasting rule", "no_session_grant");
+		if (decision === "allowAuto" && autoWithheld(pending))
+			return fail(409, "This permission request doesn\u2019t offer Auto mode", "dialog_mismatch");
 		try
 		{
 			if (decision === "allowAuto") await session.setPermissionMode("auto");

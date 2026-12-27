@@ -158,6 +158,19 @@ function askTool(cli: FakeCli, requestId: string, request: object): void
 	);
 }
 
+const SUGGESTION =
+{
+	type: "addRules",
+	rules: [
+		{
+			toolName: "Bash",
+			ruleContent: "npm test:*",
+		},
+	],
+	behavior: "allow",
+	destination: "session",
+};
+
 describe("withHeadlessSessions", () =>
 {
 	it("lists a headless session as a headless pane link beside the host's panes", async () =>
@@ -444,7 +457,7 @@ describe("withHeadlessSessions", () =>
 		]);
 	});
 
-	it("allows the oldest open tool ask with its own input and clears the hook store's pending permission", async () =>
+	it("allows the oldest open tool ask, one that defaults to no here, with its own input and clears the hook store's pending permission", async () =>
 	{
 		const {host, cli, cleared} = harness();
 		askTool(
@@ -456,6 +469,7 @@ describe("withHeadlessSessions", () =>
 				{
 					command: "ls",
 				},
+				default_to_no: true,
 			},
 		);
 		askTool(
@@ -549,18 +563,6 @@ describe("withHeadlessSessions", () =>
 	it("always-allows with the ask's own permission suggestions, and reads the dialog shape from them", async () =>
 	{
 		const {host, cli} = harness();
-		const suggestion =
-		{
-			type: "addRules",
-			rules: [
-				{
-					toolName: "Bash",
-					ruleContent: "npm test:*",
-				},
-			],
-			behavior: "allow",
-			destination: "session",
-		};
 		askTool(
 			cli,
 			"cli-perm-1",
@@ -570,7 +572,7 @@ describe("withHeadlessSessions", () =>
 				{
 					command: "npm test",
 				},
-				permission_suggestions: [suggestion],
+				permission_suggestions: [SUGGESTION],
 			},
 		);
 
@@ -589,8 +591,10 @@ describe("withHeadlessSessions", () =>
 				dialog:
 				{
 					denyFirst: false,
+					allowStaysPrimary: false,
 					persistent: true,
 					auto: true,
+					autoWithheld: false,
 				},
 			},
 		);
@@ -608,11 +612,200 @@ describe("withHeadlessSessions", () =>
 						{
 							command: "npm test",
 						},
-						updatedPermissions: [suggestion],
+						updatedPermissions: [SUGGESTION],
 					},
 				},
 			},
 		]);
+	});
+
+	it.each([
+		{
+			name: "no flags",
+			flags: {},
+			dialog:
+			{
+				denyFirst: false,
+				allowStaysPrimary: false,
+				persistent: true,
+				auto: true,
+				autoWithheld: false,
+			},
+		},
+		{
+			name: "a default-to-no ask the auto check handed over",
+			flags:
+			{
+				default_to_no: true,
+				decision_reason_type: "classifier",
+			},
+			dialog:
+			{
+				denyFirst: true,
+				allowStaysPrimary: false,
+				persistent: false,
+				auto: false,
+				autoWithheld: true,
+			},
+		},
+		{
+			name: "a default-to-no ask whose transcript was too long to check",
+			flags:
+			{
+				default_to_no: true,
+				decision_reason_code: "classifier_transcript_too_long",
+			},
+			dialog:
+			{
+				denyFirst: true,
+				allowStaysPrimary: false,
+				persistent: false,
+				auto: false,
+				autoWithheld: true,
+			},
+		},
+		{
+			name: "a default-to-no ask an auto mode check raised",
+			flags:
+			{
+				default_to_no: true,
+				auto_modes_check_raised: true,
+			},
+			dialog:
+			{
+				denyFirst: true,
+				allowStaysPrimary: false,
+				persistent: false,
+				auto: false,
+				autoWithheld: true,
+			},
+		},
+		{
+			name: "a default-to-no ask with another reason",
+			flags:
+			{
+				default_to_no: true,
+				decision_reason_type: "hook",
+			},
+			dialog:
+			{
+				denyFirst: true,
+				allowStaysPrimary: true,
+				persistent: false,
+				auto: false,
+				autoWithheld: true,
+			},
+		},
+		{
+			name: "an ask that must not save a rule",
+			flags:
+			{
+				suppress_always_allow_rule: true,
+			},
+			dialog:
+			{
+				denyFirst: false,
+				allowStaysPrimary: false,
+				persistent: false,
+				auto: false,
+				autoWithheld: true,
+			},
+		},
+	])("reads $name into the card's dialog shape", async ({flags, dialog}) =>
+	{
+		const {host, cli} = harness();
+		askTool(
+			cli,
+			"cli-perm-1",
+			{
+				tool_name: "Bash",
+				input:
+				{
+					command: "npm test",
+				},
+				permission_suggestions: [SUGGESTION],
+				...flags,
+			},
+		);
+
+		const response = await host.readPermissionDialog(get(HEADLESS_ID));
+
+		expect(await response.json()).toStrictEqual(
+			{
+				dialog,
+			},
+		);
+	});
+
+	it.each([
+		{
+			decision: "always",
+			flag: "suppress_always_allow_rule",
+			body:
+			{
+				error: "This permission request offers no lasting rule",
+				code: "no_session_grant",
+			},
+		},
+		{
+			decision: "allowAuto",
+			flag: "suppress_always_allow_rule",
+			body:
+			{
+				error: "This permission request doesn\u2019t offer Auto mode",
+				code: "dialog_mismatch",
+			},
+		},
+		{
+			decision: "allowAuto",
+			flag: "default_to_no",
+			body:
+			{
+				error: "This permission request doesn\u2019t offer Auto mode",
+				code: "dialog_mismatch",
+			},
+		},
+	])("refuses $decision on a $flag ask and sends the CLI nothing", async ({decision, flag, body}) =>
+	{
+		const {host, cli, cleared} = harness();
+		askTool(
+			cli,
+			"cli-perm-1",
+			{
+				tool_name: "Bash",
+				input:
+				{
+					command: "npm test",
+				},
+				permission_suggestions: [SUGGESTION],
+				[flag]: true,
+			},
+		);
+
+		const response = await host.answerPermission(
+			post(
+				{
+					sessionId: HEADLESS_ID,
+					decision,
+				},
+			),
+		);
+
+		expect(
+			{
+				status: response.status,
+				body: await response.json(),
+				stdin: cli.stdin,
+				cleared,
+			},
+		).toStrictEqual(
+			{
+				status: 409,
+				body,
+				stdin: [],
+				cleared: [],
+			},
+		);
 	});
 
 	it("answers 409 not_pending when no tool ask is open", async () =>

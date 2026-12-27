@@ -20,15 +20,19 @@ export interface PermissionDialogRows
 }
 
 /**
- * What the dialog on screen offers, the local analogue of upstream's ask flags:
- * `denyFirst` (No first or hidden digits: the classifier fallback's defaultToNo),
- * and whether the persistent and auto rows are there to press.
+ * What the permission dialog offers, the local analogue of upstream's ask flags. A pane's is read off its screen
+ * and a headless session's off the request: `denyFirst` (defaultToNo; on a screen, No first or hidden digits),
+ * and whether the persistent and auto options are there to press.
  */
 export interface PermissionDialogShape
 {
 	denyFirst: boolean;
+	/** A deny-first ask that auto mode's check didn't hand over, which upstream draws with Allow once filled. */
+	allowStaysPrimary: boolean;
 	persistent: boolean;
 	auto: boolean;
+	/** The ask's flags rule out switching to Auto; `auto: false` alone only means the dialog has no row for it. */
+	autoWithheld: boolean;
 }
 
 const QUESTION_PREFIX = "Do you want to";
@@ -377,7 +381,9 @@ export function permissionDialogShape(dialog: PermissionDialogRows): PermissionD
 {
 	return {
 		denyFirst: dialog.rows[0]?.kind === "no" || !dialog.indexed,
+		allowStaysPrimary: false,
 		persistent: dialog.indexed && dialog.rows.some((row) => row.kind === "persistent"),
 		auto: dialog.indexed && dialog.rows.some((row) => row.kind === "auto"),
+		autoWithheld: false,
 	};
 }

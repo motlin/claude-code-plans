@@ -135,8 +135,10 @@ const NOT_ACCEPTED =
 const NO_PERSISTENT_SHAPE =
 {
 	denyFirst: false,
+	allowStaysPrimary: false,
 	persistent: false,
 	auto: false,
+	autoWithheld: false,
 } as const;
 
 const NOT_PENDING =

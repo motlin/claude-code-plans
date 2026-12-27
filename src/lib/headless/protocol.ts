@@ -96,6 +96,12 @@ const CanUseToolSchema = z.looseObject(
 		input: RecordSchema,
 		permission_suggestions: z.array(z.unknown()).optional(),
 		tool_use_id: z.string().optional(),
+		default_to_no: z.boolean().optional(),
+		suppress_always_allow_rule: z.boolean().optional(),
+		decision_reason_type: z.string().optional(),
+		decision_reason_code: z.string().optional(),
+		// Only its presence counts.
+		auto_modes_check_raised: z.unknown().optional(),
 	},
 );
 
@@ -183,8 +189,15 @@ export interface CanUseToolRequest
 	requestId: string;
 	toolName: string;
 	input: Record<string, unknown>;
+	/** Null when the ask sent none, or must not save a rule. */
 	suggestions: unknown[] | null;
 	toolUseId: string | null;
+	/** The CLI wants the ask declined by default. */
+	defaultToNo: boolean;
+	/** The ask defaults to no, but not because auto mode's check handed it over. */
+	noAutoCheckRaised: boolean;
+	/** The ask must not save a lasting rule. */
+	suppressAlways: boolean;
 }
 
 export interface UserDialogRequest
@@ -246,6 +259,17 @@ export type HeadlessEvent =
 
 const TERMINAL_TASK_STATUSES = new Set(["completed", "failed", "killed"]);
 
+/** Upstream's rule for a default-to-no ask that auto mode's check did not hand over. */
+function noAutoCheckRaised(request: z.infer<typeof CanUseToolSchema>): boolean
+{
+	return (
+		request.default_to_no === true &&
+		request.decision_reason_type !== "classifier" &&
+		request.decision_reason_code !== "classifier_transcript_too_long" &&
+		request.auto_modes_check_raised === undefined
+	);
+}
+
 /** Classify one stdout line; malformed or unknown lines are `ignored`. */
 export function parseHeadlessLine(line: string): HeadlessEvent
 {
@@ -267,14 +291,20 @@ export function parseHeadlessLine(line: string): HeadlessEvent
 		const requestId = incoming.data.request_id;
 		const canUseTool = CanUseToolSchema.safeParse(incoming.data.request);
 		if (canUseTool.success)
+		{
+			const suppressAlways = canUseTool.data.suppress_always_allow_rule === true;
 			return {
 				type: "can_use_tool",
 				requestId,
 				toolName: canUseTool.data.tool_name,
 				input: canUseTool.data.input,
-				suggestions: canUseTool.data.permission_suggestions ?? null,
+				suggestions: suppressAlways ? null : (canUseTool.data.permission_suggestions ?? null),
 				toolUseId: canUseTool.data.tool_use_id ?? null,
+				defaultToNo: canUseTool.data.default_to_no === true,
+				noAutoCheckRaised: noAutoCheckRaised(canUseTool.data),
+				suppressAlways,
 			};
+		}
 		const dialog = UserDialogSchema.safeParse(incoming.data.request);
 		if (dialog.success)
 			return {

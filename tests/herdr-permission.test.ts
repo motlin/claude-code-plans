@@ -1253,8 +1253,10 @@ describe("herdr permission dialog shape", () =>
 			dialog:
 			{
 				denyFirst: false,
+				allowStaysPrimary: false,
 				persistent: true,
 				auto: true,
+				autoWithheld: false,
 			},
 		},
 		{
@@ -1263,8 +1265,10 @@ describe("herdr permission dialog shape", () =>
 			dialog:
 			{
 				denyFirst: true,
+				allowStaysPrimary: false,
 				persistent: false,
 				auto: false,
+				autoWithheld: false,
 			},
 		},
 		{
@@ -1273,8 +1277,10 @@ describe("herdr permission dialog shape", () =>
 			dialog:
 			{
 				denyFirst: false,
+				allowStaysPrimary: false,
 				persistent: false,
 				auto: true,
+				autoWithheld: false,
 			},
 		},
 		{
@@ -1283,8 +1289,10 @@ describe("herdr permission dialog shape", () =>
 			dialog:
 			{
 				denyFirst: false,
+				allowStaysPrimary: false,
 				persistent: false,
 				auto: false,
+				autoWithheld: false,
 			},
 		},
 		{
@@ -1293,8 +1301,10 @@ describe("herdr permission dialog shape", () =>
 			dialog:
 			{
 				denyFirst: false,
+				allowStaysPrimary: false,
 				persistent: true,
 				auto: false,
+				autoWithheld: false,
 			},
 		},
 	])("reads $name as $dialog", async ({screen, dialog}) =>
@@ -1329,8 +1339,10 @@ describe("herdr permission dialog shape", () =>
 						dialog:
 						{
 							denyFirst: false,
+							allowStaysPrimary: false,
 							persistent: false,
 							auto: false,
+							autoWithheld: false,
 						},
 					},
 					status: 200,
