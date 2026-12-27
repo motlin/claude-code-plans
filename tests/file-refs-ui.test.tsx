@@ -1310,6 +1310,7 @@ describe("TruncatedFilePathHeader file refs", () =>
 		fireEvent.click(button);
 		expect(
 			{
+				buttonClass: button.className,
 				calls: open.mock.calls,
 				deletedIsButton:
 					screen.queryByRole(
@@ -1328,6 +1329,8 @@ describe("TruncatedFilePathHeader file refs", () =>
 			},
 		).toStrictEqual(
 			{
+				buttonClass:
+					"flex flex-1 min-w-0 overflow-hidden whitespace-nowrap text-start text-footnote cursor-pointer text-primary focus-visible:outline-hidden focus-visible:shadow-focus hover:underline underline-offset-[3px]",
 				calls: [
 					[
 						{

@@ -140,11 +140,6 @@ export function CloakedAnsiText({content}: {content: string})
 /** Link styling for a tool path that opens in the Files pane. */
 const FILE_REF_CLASSES = "cursor-pointer hover:text-accent-000 hover:underline";
 
-function withFileRefClasses(className: string, linked: boolean): string
-{
-	return linked ? `${className} ${FILE_REF_CLASSES}` : className;
-}
-
 export function FilePath({path}: {path: string})
 {
 	return (
@@ -152,10 +147,7 @@ export function FilePath({path}: {path: string})
 			path={path}
 			render={(refProps) => (
 				<code
-					className={withFileRefClasses(
-						"text-xs font-mono bg-surface-0 px-1.5 py-0.5 rounded truncate",
-						refProps !== null,
-					)}
+					className={`text-xs font-mono bg-surface-0 px-1.5 py-0.5 rounded truncate${refProps === null ? "" : ` ${FILE_REF_CLASSES}`}`}
 					{...refProps}
 				>
 					{path}
@@ -202,6 +194,11 @@ function splitPath(filePath: string):
 	};
 }
 
+const PATH_HEADER_CLASSES = "flex flex-1 min-w-0 overflow-hidden whitespace-nowrap text-start text-footnote";
+/** Upstream's ink for a path that opens: primary, underlined on hover. */
+const PATH_HEADER_LINK_CLASSES =
+	"cursor-pointer text-primary focus-visible:outline-hidden focus-visible:shadow-focus hover:underline underline-offset-[3px]";
+
 /**
  * File-path header for a tool card: the path splits near its midpoint so the
  * leading directories ellipsize first. Both halves are truncatable — upstream
@@ -219,10 +216,7 @@ export function TruncatedFilePathHeader({filePath}: {filePath: string})
 			path={filePath}
 			render={(refProps) => (
 				<span
-					className={withFileRefClasses(
-						"flex flex-1 min-w-0 overflow-hidden whitespace-nowrap text-body text-secondary",
-						refProps !== null,
-					)}
+					className={`${PATH_HEADER_CLASSES} ${refProps === null ? "text-secondary" : PATH_HEADER_LINK_CLASSES}`}
 					title={shown}
 					{...refProps}
 				>
