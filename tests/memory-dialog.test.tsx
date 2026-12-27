@@ -61,6 +61,7 @@ let puts:
 let putReplies: (() => Response)[];
 let opened: string[];
 let wide: boolean;
+let mediaListeners: Set<(event: Event) => void>;
 
 beforeEach(() =>
 {
@@ -84,12 +85,13 @@ beforeEach(() =>
 	putReplies = [];
 	opened = [];
 	wide = true;
+	mediaListeners = new Set();
 	vi.stubGlobal("matchMedia", (query: string) => (
 	{
 		matches: query === "(min-width: 640px)" && wide,
 		media: query,
-		addEventListener: () => undefined,
-		removeEventListener: () => undefined,
+		addEventListener: (_type: string, listener: (event: Event) => void) => mediaListeners.add(listener),
+		removeEventListener: (_type: string, listener: (event: Event) => void) => mediaListeners.delete(listener),
 	}));
 	vi.stubGlobal(
 		"fetch",
@@ -304,6 +306,16 @@ async function flush(): Promise<void>
 		{
 			setTimeout(resolve, 0);
 		});
+	});
+}
+
+/** Narrow the window and tell the media queries, so the dialog renders narrow now instead of at its next stray render. */
+function narrowWindow(): void
+{
+	wide = false;
+	act(() =>
+	{
+		for (const listener of mediaListeners) listener(new Event("change"));
 	});
 }
 
@@ -958,9 +970,9 @@ describe("MemoryDialog editor", () =>
 				: options,
 		);
 		const view = await editorView();
-		// The window narrows under the open editor; the dirty file keeps the detail column shown.
-		wide = false;
 		await typeAndAutosave(view, "more\n");
+		// The window narrows under the open editor; the dirty file keeps the detail column shown.
+		narrowWindow();
 		fireEvent.click(
 			screen.getByRole(
 				"option",
