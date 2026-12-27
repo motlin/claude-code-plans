@@ -22,6 +22,7 @@ import {recentSessionsQueryOptions} from "../src/lib/api/sessions";
 import {SSE_EVENTS} from "../src/lib/hook-events";
 import {findLaunchedSession, startSessionProjects} from "../src/lib/palette-start-session";
 import {__pendingLaunchTesting, launchSettledAt, readPendingLaunches} from "../src/lib/pending-launch-store";
+import {skipDebounce} from "./skip-debounce";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
@@ -381,6 +382,7 @@ describe("⌘K palette: start a new session", () =>
 		vi.stubGlobal("EventSource", TestEventSource);
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", fetchMock);
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class

@@ -6,7 +6,13 @@ import {type ComponentProps, type ComponentType, type ReactNode, useState} from 
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 
 import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-context";
-import {FilesTree, FilesTreeColumn} from "../src/components/files/files-tree";
+import
+{
+	CONTENT_QUERY_DEBOUNCE_MS,
+	FilesTree,
+	FilesTreeColumn,
+	QUERY_DEBOUNCE_MS,
+} from "../src/components/files/files-tree";
 import
 {
 	FILES_TREE_WIDTH_STORAGE_KEY,
@@ -21,6 +27,7 @@ import type {SessionFilesResponse} from "../src/lib/api/session-files";
 import type {AttachContextHandler} from "../src/lib/context-attach";
 import {dropFileContext} from "../src/lib/file-context-drag";
 import {installLocalStorage} from "./fake-storage";
+import {skipDebounce} from "./skip-debounce";
 import {stubColumnLayout} from "./helpers/column-layout";
 
 class FakeObserver
@@ -161,6 +168,7 @@ beforeEach(() =>
 	responses = new Map();
 	requests = [];
 	stubFetch();
+	skipDebounce(CONTENT_QUERY_DEBOUNCE_MS, QUERY_DEBOUNCE_MS);
 	vi.stubGlobal("ResizeObserver", FakeObserver);
 });
 

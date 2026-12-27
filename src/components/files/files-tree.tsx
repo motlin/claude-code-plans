@@ -49,9 +49,9 @@ const ROW_HEIGHT = 24;
 const OVERSCAN_ROWS = 8;
 /** Assumed viewport height until the tree has been measured (and in jsdom, which never lays out). */
 const FALLBACK_VIEWPORT_HEIGHT = 480;
-const QUERY_DEBOUNCE_MS = 120;
+export const QUERY_DEBOUNCE_MS = 120;
 /** Upstream `$T`: a "?" content query waits longer than path filtering. */
-const CONTENT_QUERY_DEBOUNCE_MS = 250;
+export const CONTENT_QUERY_DEBOUNCE_MS = 250;
 const PARTIAL_FOOTER = "Some entries may not be listed. Keep typing to narrow.";
 const IDLE_CONTENT_SEARCH: ContentSearchState =
 {

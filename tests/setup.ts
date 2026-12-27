@@ -154,6 +154,9 @@ afterAll(() =>
 // A passing query still returns as soon as it matches; only a real failure waits the extra seconds.
 if (typeof window !== "undefined")
 {
+	const {loadReactDomWithoutRevealThrottle, skipReactOwnerStacks} = await import("./react-without-waits");
+	skipReactOwnerStacks();
+	loadReactDomWithoutRevealThrottle();
 	const {cleanup, configure} = await import("@testing-library/react");
 	configure(
 		{

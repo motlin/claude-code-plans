@@ -35,8 +35,12 @@ function openActScope(): () => void
 export function captureActScope(): void
 {
 	if (globalThis.ccbCloseActScopes !== undefined) return;
+	Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 	const close = openActScope();
 	close();
+	// Closing leaves the scope's queue in place, and React queues every render there instead of scheduling it, so a
+	// worker's first test would never see a root it renders outside act(). An act() that ends takes the queue away.
+	act(() => {});
 	globalThis.ccbCloseActScopes = close;
 }
 

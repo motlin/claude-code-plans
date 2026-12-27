@@ -13,7 +13,7 @@ import
 import {readFileSync} from "node:fs";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
+import {CommandPalette, PALETTE_RECENT_LIMIT, PALETTE_SEARCH_DEBOUNCE_MS} from "../src/components/command-palette";
 import {clearPanePaletteState, publishPanePaletteState} from "../src/lib/palette-pane-commands-store";
 import {useFileDropTarget} from "../src/components/composer-drop-scrim";
 import {ComposerDropScrim} from "../src/components/composer-drop-scrim-overlay";
@@ -40,6 +40,7 @@ import {paletteLoadingShown, setPaletteLoadingShown} from "../src/lib/palette-lo
 import {customizeHash} from "../src/lib/settings-hash";
 import {byLabel} from "./helpers/palette-label";
 import {hoverTooltip} from "./helpers/tooltip-hover";
+import {skipDebounce} from "./skip-debounce";
 
 // Settings commands warm these chunks; the spies stand in for the downloads.
 vi.mock("../src/components/settings/settings-dialog-loader", async (importOriginal) => (
@@ -355,6 +356,7 @@ describe("CommandPalette shell", () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -6615,6 +6617,7 @@ describe("CommandPalette Recents from the per-tab visit MRU", () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -7076,6 +7079,7 @@ describe("CommandPalette Artifacts and Scheduled tabs", () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -7622,6 +7626,7 @@ describe("CommandPalette Plans, Memories and Files tabs with an empty query", ()
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -8013,6 +8018,7 @@ describe("CommandPalette filter values", () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -9105,6 +9111,7 @@ describe("CommandPalette committed filter chips", () =>
 	{
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -9533,6 +9540,7 @@ describe("CommandPalette pinned Jump to question row", () =>
 		uninstallFocusOrigin = installPaletteFocusOrigin(document);
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", async () => new Promise(() => {}));
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class

@@ -16,7 +16,7 @@ import {readFileSync} from "node:fs";
 import {act, cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {z} from "zod";
-import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
+import {CommandPalette, PALETTE_RECENT_LIMIT, PALETTE_SEARCH_DEBOUNCE_MS} from "../src/components/command-palette";
 import {rowActionsAnchorRect} from "../src/components/palette-row-actions-geometry";
 import {cardFromThumbOffset} from "../src/components/palette-thumb-geometry";
 import {ToastProvider} from "../src/components/toast";
@@ -34,6 +34,7 @@ import {useSessionRenameRequest} from "../src/lib/session-rename-request";
 import {__awaitingAckTesting, ackedAt} from "../src/lib/awaiting-ack-store";
 import {clearAll, hasUnseenWork, isExplicitUnread, markUnseen} from "../src/lib/unread-store";
 import {installLocalStorage} from "./fake-storage";
+import {skipDebounce} from "./skip-debounce";
 
 const renameRequests: string[] = [];
 
@@ -255,6 +256,7 @@ describe("palette row actions card", () =>
 		installLocalStorage();
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", fetchMock);
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class

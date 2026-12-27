@@ -12,12 +12,13 @@ import
 } from "@tanstack/react-router";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
+import {CommandPalette, PALETTE_RECENT_LIMIT, PALETTE_SEARCH_DEBOUNCE_MS} from "../src/components/command-palette";
 import {ToastProvider} from "../src/components/toast";
 import {encodeFilePath} from "../src/lib/api/file";
 import {useCommandPalette} from "../src/hooks/use-command-palette";
 import type {UnifiedSearchItem} from "../src/lib/api/search";
 import {recentSessionsQueryOptions} from "../src/lib/api/sessions";
+import {skipDebounce} from "./skip-debounce";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 const YEAR_MS = 365 * 24 * 60 * 60_000;
@@ -288,6 +289,7 @@ describe("⌘K palette live search", () =>
 		pending = [];
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", fetchMock);
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class
@@ -1553,6 +1555,7 @@ describe("⌘K palette list height", () =>
 		pending = [];
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", fetchMock);
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		// Every observed element reports a 200px-tall content box, as the measured sizer would.
 		vi.stubGlobal(
 			"ResizeObserver",
@@ -1699,6 +1702,7 @@ describe("⌘K palette filters", () =>
 		pending = [];
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", fetchMock);
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class

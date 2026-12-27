@@ -1,5 +1,6 @@
 import {defineConfig} from "vite-plus";
 import {partitionTestFiles} from "./scripts/vitest-isolation";
+import {SlowestProjectFirstSequencer} from "./scripts/vitest-sequencer";
 
 const testFiles = partitionTestFiles(import.meta.dirname, "tests");
 
@@ -37,6 +38,10 @@ export default defineConfig(
 							],
 						],
 			silent: "passed-only",
+			sequence:
+			{
+				sequencer: SlowestProjectFirstSequencer,
+			},
 			projects: [
 				// Plain node tests share each worker's module graph, so common modules load once per worker instead of once per file.
 				{

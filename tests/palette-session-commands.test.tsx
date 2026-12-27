@@ -13,7 +13,7 @@ import
 } from "@tanstack/react-router";
 import {cleanup, fireEvent, render, renderHook, screen, waitFor, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {CommandPalette, PALETTE_RECENT_LIMIT} from "../src/components/command-palette";
+import {CommandPalette, PALETTE_RECENT_LIMIT, PALETTE_SEARCH_DEBOUNCE_MS} from "../src/components/command-palette";
 import {SessionTitleHeading} from "../src/components/session-title-heading";
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {ToastProvider} from "../src/components/toast";
@@ -40,6 +40,7 @@ import {readSidebarState, setFamiliesCollapsed} from "../src/lib/sidebar-store";
 import {installLocalStorage} from "./fake-storage";
 import {seedHiddenSection, seedSidebarWithoutRows} from "./helpers/hidden-section";
 import {byLabel} from "./helpers/palette-label";
+import {skipDebounce} from "./skip-debounce";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
@@ -240,6 +241,7 @@ describe("palette contextual session commands", () =>
 		installLocalStorage();
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
 		vi.stubGlobal("fetch", fetchMock);
+		skipDebounce(PALETTE_SEARCH_DEBOUNCE_MS);
 		vi.stubGlobal(
 			"ResizeObserver",
 			class

@@ -2,7 +2,8 @@
 
 import {AnimationFrame} from "@base-ui/utils/useAnimationFrame";
 import {act, fireEvent, render, waitFor} from "@testing-library/react";
-import {createElement, useEffect, useState} from "react";
+import {createElement, lazy, Suspense, useEffect, useState} from "react";
+import {createRoot} from "react-dom/client";
 import {afterAll, describe, expect, it, vi} from "vite-plus/test";
 
 function Counter()
@@ -25,11 +26,74 @@ function Counter()
 	);
 }
 
+async function timerTurns(count: number): Promise<void>
+{
+	for (let turn = 0; turn < count; turn++)
+	{
+		await new Promise((resolve) =>
+		{
+			setTimeout(resolve, 0);
+		});
+	}
+}
+
 describe("jsdom test setup", () =>
 {
 	it("provides navigator.sendBeacon, which the perf journey tracker's flush timer calls and jsdom lacks", () =>
 	{
 		expect(typeof navigator.sendBeacon).toBe("function");
+	});
+
+	it("lets a worker's first test render outside act(), and reveals what suspended without React's 300ms throttle", async () =>
+	{
+		vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+		const container = document.createElement("div");
+		const root = createRoot(container);
+		interface LazyModule
+		{
+			default: () => string;
+		}
+		let finishDownload!: (module: LazyModule) => void;
+		const download = new Promise<LazyModule>((resolve) =>
+		{
+			finishDownload = resolve;
+		});
+		// oxlint-disable-next-line typescript/promise-function-async -- hands React the download itself
+		const Lazy = lazy(() => download);
+
+		root.render(
+			createElement(
+				Suspense,
+				{
+					fallback: "Loading",
+				},
+				createElement(Lazy),
+			),
+		);
+		await timerTurns(20);
+		const suspended = container.textContent;
+		finishDownload(
+			{
+				default: () => "Loaded",
+			},
+		);
+		// Turns rather than a deadline: a busy machine makes each one longer, but React needs no more of them.
+		await timerTurns(20);
+		const revealed = container.textContent;
+		root.unmount();
+		vi.unstubAllGlobals();
+
+		expect(
+			{
+				suspended,
+				revealed,
+			},
+		).toStrictEqual(
+			{
+				suspended: "Loading",
+				revealed: "Loaded",
+			},
+		);
 	});
 
 	describe("the document selection", () =>

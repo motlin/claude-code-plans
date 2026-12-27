@@ -6,7 +6,13 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {ComponentProps} from "react";
 
 import {FileTypeIconSetContext} from "../src/components/file-type-icon-set-context";
-import {FilesTree, FilesTreeColumn} from "../src/components/files/files-tree";
+import
+{
+	CONTENT_QUERY_DEBOUNCE_MS,
+	FilesTree,
+	FilesTreeColumn,
+	QUERY_DEBOUNCE_MS,
+} from "../src/components/files/files-tree";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
 import type {FileSearchResult} from "../src/lib/api/search";
@@ -26,6 +32,7 @@ import
 	windowSnippet,
 } from "../src/lib/files-content-search";
 import {installLocalStorage} from "./fake-storage";
+import {skipDebounce} from "./skip-debounce";
 
 class FakeObserver
 {
@@ -896,6 +903,7 @@ beforeEach(() =>
 	requests = [];
 	searchResponder = undefined;
 	stubFetch();
+	skipDebounce(CONTENT_QUERY_DEBOUNCE_MS, QUERY_DEBOUNCE_MS);
 	vi.stubGlobal("ResizeObserver", FakeObserver);
 });
 
