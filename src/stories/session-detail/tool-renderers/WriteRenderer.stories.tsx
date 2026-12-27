@@ -66,3 +66,29 @@ export const WriteError: Story =
 		),
 	},
 };
+
+export const EmptyFile: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					file_path: "/tmp/fake.txt",
+					content: "",
+				},
+				param: "/tmp/fake.txt",
+				result: "File created successfully at: /tmp/fake.txt",
+				resultMeta:
+				{
+					writeType: "create",
+					fileNote:
+					{
+						kind: "created-empty",
+					},
+				},
+			},
+		),
+	},
+};

@@ -4,8 +4,9 @@ import {Link} from "@tanstack/react-router";
 import {FileText} from "lucide-react";
 import type {ToolRendererProps} from "./types";
 import {CodeStepBody} from "./code-step-body";
+import {FileNoteBody} from "./file-note-body";
 import {InlineDiff} from "./inline-diff";
-import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
+import {ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
 import {FailedEditNotice} from "./tool-outcome";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
@@ -21,23 +22,25 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 	const planFile = filePath.match(PLAN_RE)?.[1];
 	const copyText = content ?? result ?? filePath;
 	const tileGround = useCodeThemeBackground(CODE_CARD_BG_FALLBACK);
-	const errorScroll = useToolOutputScroll("error-details");
+	const resultScroll = useToolOutputScroll("result");
 
-	if (!content && toolCall.blocked === true)
-	{
-		return <PolicyDenialReason call={toolCall} />;
-	}
 	if (!content)
 	{
+		const note = toolCall.resultMeta?.fileNote;
+		const untold = !isError && toolCall.blocked !== true && note === undefined;
 		return (
-			<pre
-				{...TOOL_OUTPUT_REGION}
-				{...errorScroll}
-				className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
-				style={TOOL_OUTPUT_MASK}
-			>
-				{result}
-			</pre>
+			<FileNoteBody toolCall={toolCall} filePath={filePath} note={note}>
+				{untold && result && (
+					<pre
+						{...TOOL_OUTPUT_REGION}
+						{...resultScroll}
+						className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-secondary`}
+						style={TOOL_OUTPUT_MASK}
+					>
+						{result}
+					</pre>
+				)}
+			</FileNoteBody>
 		);
 	}
 

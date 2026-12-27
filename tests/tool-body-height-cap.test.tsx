@@ -281,7 +281,7 @@ describe("expanded tool bodies cap at 400px", () =>
 		);
 
 		expect(cappedClassNames(container)).toStrictEqual([
-			`${MASKED_CAP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`,
+			`${MASKED_CAP} text-danger whitespace-pre-wrap break-words`,
 		]);
 	});
 

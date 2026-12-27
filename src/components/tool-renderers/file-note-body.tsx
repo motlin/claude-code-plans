@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import {assertNever} from "../../lib/assert-never";
 import {formatDecimalFileSize} from "../../lib/file-preview";
 import type {FileRefusal} from "../../lib/file-refusal";
@@ -50,18 +51,21 @@ function noteLine(note: FileNote): string
 
 /**
  * Upstream `B3`: a file call with no text to show, or one that failed, as its path row over one short line, its
- * outcome or its raw error. Copy is offered only for an error, a typed reply or a denial reason.
+ * outcome or its raw error. Copy is offered only for an error, a typed reply or a denial reason. `children` follow
+ * the path row, for a result none of those tell.
  */
 export function FileNoteBody({
 	toolCall,
 	filePath,
 	note,
 	refusal,
+	children,
 }: {
 	toolCall: ClientToolCall;
 	filePath: string;
 	note?: FileBodyNote | undefined;
 	refusal?: FileRefusal | undefined;
+	children?: ReactNode;
 })
 {
 	const scroll = useToolOutputScroll("error-details");
@@ -100,6 +104,7 @@ export function FileNoteBody({
 					</div>
 				)}
 				{blocked && <PolicyDenialReason call={toolCall} />}
+				{children}
 			</div>
 			{copyText !== undefined && <ToolBodyCopyButton text={maskSecrets(copyText)} />}
 		</div>

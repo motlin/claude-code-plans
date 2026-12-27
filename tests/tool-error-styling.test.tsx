@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {cleanup, render} from "@testing-library/react";
+import type {ReactElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {EditRenderer} from "../src/components/tool-renderers/edit-renderer";
 import {GlobRenderer} from "../src/components/tool-renderers/glob-renderer";
@@ -69,24 +70,10 @@ function noticeInTile(container: HTMLElement)
 	};
 }
 
-/** The body of a failed Read of a fake file, as its wrapper, its column's children and whether Copy sits beside it. */
-function readBody(result: string, extra: Partial<ClientToolCall> = {})
+/** A file call's body, as its wrapper, its column's children and whether Copy sits beside it. */
+function fileBody(element: ReactElement)
 {
-	const {container} = render(
-		<ReadRenderer
-			toolCall={
-			{
-				...failedCall(
-					"Read",
-					{
-						file_path: "/tmp/fake.txt",
-					},
-					result,
-				),
-				...extra,
-			}}
-		/>,
-	);
+	const {container} = render(element);
 	const body = container.firstElementChild;
 	const column = body?.firstElementChild;
 	const summary =
@@ -108,7 +95,48 @@ function readBody(result: string, extra: Partial<ClientToolCall> = {})
 	return summary;
 }
 
-/** What `readBody` gives for the path row and then `line`. */
+/** The body of a failed Read of a fake file. */
+function readBody(result: string, extra: Partial<ClientToolCall> = {})
+{
+	return fileBody(
+		<ReadRenderer
+			toolCall={
+			{
+				...failedCall(
+					"Read",
+					{
+						file_path: "/tmp/fake.txt",
+					},
+					result,
+				),
+				...extra,
+			}}
+		/>,
+	);
+}
+
+/** The body of a failed Write of nothing to a fake file. */
+function emptyWriteBody(result: string, extra: Partial<ClientToolCall> = {})
+{
+	return fileBody(
+		<WriteRenderer
+			toolCall={
+			{
+				...failedCall(
+					"Write",
+					{
+						file_path: "/tmp/fake.txt",
+						content: "",
+					},
+					result,
+				),
+				...extra,
+			}}
+		/>,
+	);
+}
+
+/** What `fileBody` gives for the path row and then `line`. */
 function noteBody(
 	{
 		copy,
@@ -507,6 +535,99 @@ describe("failed tool bodies", () =>
 						text: "Denied: Test reply",
 					},
 				),
+			},
+		);
+	});
+
+	it("draws an empty or failed Write as its path and how it went", () =>
+	{
+		const emptied = "The file /tmp/fake.txt has been updated successfully.";
+
+		expect(
+			{
+				created: emptyWriteBody(
+					"File created successfully at: /tmp/fake.txt",
+					{
+						isError: false,
+						resultMeta:
+						{
+							writeType: "create",
+							fileNote:
+							{
+								kind: "created-empty",
+							},
+						},
+					},
+				),
+				failed: emptyWriteBody("EACCES: permission denied"),
+				blocked: emptyWriteBody(
+					"Permission for this action was denied by the Claude Code auto mode classifier.",
+					{
+						blocked: true,
+						blockedReason: "[Test Reason]",
+					},
+				),
+				emptied: emptyWriteBody(
+					emptied,
+					{
+						isError: false,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				created: noteBody(
+					{
+						copy: false,
+					},
+					{
+						tag: "DIV",
+						role: null,
+						className: "text-secondary",
+						findOmitted: true,
+						text: "Created an empty file",
+					},
+				),
+				failed: noteBody(
+					{
+						copy: true,
+					},
+					{
+						tag: "DIV",
+						role: "group",
+						className: `${MASKED_CAP} text-danger whitespace-pre-wrap break-words`,
+						findOmitted: false,
+						text: "EACCES: permission denied",
+					},
+				),
+				blocked: noteBody(
+					{
+						copy: true,
+					},
+					{
+						tag: "DIV",
+						role: null,
+						className: "flex flex-col items-start gap-xs font-sans text-body text-secondary",
+						findOmitted: false,
+						text: "Blocked by auto mode: [Test Reason]",
+					},
+				),
+				emptied:
+				{
+					...noteBody(
+						{
+							copy: false,
+						},
+						{
+							tag: "PRE",
+							role: "group",
+							className: `${MASKED_CAP} text-code font-mono whitespace-pre-wrap break-all text-secondary`,
+							findOmitted: false,
+							text: emptied,
+						},
+					),
+					code: 1,
+				},
 			},
 		);
 	});
