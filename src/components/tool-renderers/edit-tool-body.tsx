@@ -3,12 +3,13 @@ import type {ClientToolCall} from "./types";
 import {CodeStepBody} from "./code-step-body";
 import {InlineDiff} from "./inline-diff";
 import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
+import {FailedEditNotice} from "./tool-outcome";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 
 /**
- * An edit call's body: its path over the diff of its two sides, then why it was blocked or failed. A call with
- * neither side shows only its result. `language` highlights the code in that language, not the file name's.
+ * An edit call's body: its path over a tile holding why it was blocked or failed, then the diff of its two sides. A
+ * call with neither side shows only its result. `language` highlights the code in that language, not the file name's.
  */
 export function EditToolBody({
 	toolCall,
@@ -48,43 +49,23 @@ export function EditToolBody({
 	}
 
 	return (
-		<>
-			<CodeStepBody
-				header={
-					<>
-						<TruncatedFilePathHeader filePath={filePath} />
-						<ToolBodyCopyButton text={newStr || oldStr} />
-					</>
-				}
-			>
-				<InlineDiff
-					filePath={filePath}
-					oldStr={oldStr}
-					newStr={newStr}
-					patch={toolCall.resultMeta?.patch}
-					language={language}
-					tileGround={tileGround}
-				/>
-			</CodeStepBody>
-
-			{toolCall.blocked === true && (
-				<div className="pt-xs">
-					<PolicyDenialReason call={toolCall} />
-				</div>
-			)}
-			{/* Error result text (shown below the diffs when the edit failed) */}
-			{isError && result && toolCall.blocked !== true && (
-				<div className="pt-xs">
-					<pre
-						{...TOOL_OUTPUT_REGION}
-						{...errorScroll}
-						className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
-						style={TOOL_OUTPUT_MASK}
-					>
-						{result}
-					</pre>
-				</div>
-			)}
-		</>
+		<CodeStepBody
+			header={
+				<>
+					<TruncatedFilePathHeader filePath={filePath} />
+					<ToolBodyCopyButton text={newStr || oldStr} />
+				</>
+			}
+		>
+			<FailedEditNotice toolCall={toolCall} />
+			<InlineDiff
+				filePath={filePath}
+				oldStr={oldStr}
+				newStr={newStr}
+				patch={toolCall.resultMeta?.patch}
+				language={language}
+				tileGround={tileGround}
+			/>
+		</CodeStepBody>
 	);
 }

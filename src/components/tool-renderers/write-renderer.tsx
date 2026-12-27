@@ -6,6 +6,7 @@ import type {ToolRendererProps} from "./types";
 import {CodeStepBody} from "./code-step-body";
 import {InlineDiff} from "./inline-diff";
 import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
+import {FailedEditNotice} from "./tool-outcome";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 import {toMdSlug} from "../../lib/md-slug";
@@ -40,58 +41,38 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 		);
 	}
 
+	// The real diff against the old file when the result carries it, else the new file's lines
 	return (
-		<>
-			{/* The real diff against the old file when the result carries it, else the new file's lines */}
-			<CodeStepBody
-				header={
-					<>
-						<TruncatedFilePathHeader filePath={filePath} />
-						{planFile !== undefined && (
-							<Link
-								to="/plan/$filename"
-								params={
-								{
-									filename: toMdSlug(planFile),
-								}}
-								className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 hover:underline shrink-0"
-							>
-								<FileText size={12} />
-								Plan
-							</Link>
-						)}
-						<ToolBodyCopyButton text={copyText} />
-					</>
-				}
-			>
-				<InlineDiff
-					filePath={filePath}
-					oldStr=""
-					newStr={content}
-					patch={toolCall.resultMeta?.patch}
-					excerpt={false}
-					tileGround={tileGround}
-				/>
-			</CodeStepBody>
-
-			{toolCall.blocked === true && (
-				<div className="pt-xs">
-					<PolicyDenialReason call={toolCall} />
-				</div>
-			)}
-			{/* Error result text (shown below diff when write failed) */}
-			{isError && result && toolCall.blocked !== true && (
-				<div className="pt-xs">
-					<pre
-						{...TOOL_OUTPUT_REGION}
-						{...errorScroll}
-						className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all text-danger-ink`}
-						style={TOOL_OUTPUT_MASK}
-					>
-						{result}
-					</pre>
-				</div>
-			)}
-		</>
+		<CodeStepBody
+			header={
+				<>
+					<TruncatedFilePathHeader filePath={filePath} />
+					{planFile !== undefined && (
+						<Link
+							to="/plan/$filename"
+							params={
+							{
+								filename: toMdSlug(planFile),
+							}}
+							className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 hover:underline shrink-0"
+						>
+							<FileText size={12} />
+							Plan
+						</Link>
+					)}
+					<ToolBodyCopyButton text={copyText} />
+				</>
+			}
+		>
+			<FailedEditNotice toolCall={toolCall} />
+			<InlineDiff
+				filePath={filePath}
+				oldStr=""
+				newStr={content}
+				patch={toolCall.resultMeta?.patch}
+				excerpt={false}
+				tileGround={tileGround}
+			/>
+		</CodeStepBody>
 	);
 }

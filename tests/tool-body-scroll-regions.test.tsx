@@ -465,16 +465,9 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 					{
 						label: "Code",
 						tabIndex: 0,
-						text: "",
+						text: "EACCESNot applied",
 						masked: false,
 						isolated: true,
-					},
-					{
-						label: "Tool output",
-						tabIndex: 0,
-						text: "EACCES",
-						masked: true,
-						isolated: false,
 					},
 				],
 				terminal: [
@@ -490,16 +483,9 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 					{
 						label: "Code",
 						tabIndex: 0,
-						text: "",
+						text: "EACCESNot applied",
 						masked: false,
 						isolated: true,
-					},
-					{
-						label: "Tool output",
-						tabIndex: 0,
-						text: "EACCES",
-						masked: true,
-						isolated: false,
 					},
 				],
 				editNoDiff: [

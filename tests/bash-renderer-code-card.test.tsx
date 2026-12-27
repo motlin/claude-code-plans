@@ -4,7 +4,8 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
-import {BashRenderer, MonitorRenderer, ToolOutcomeRows} from "../src/components/tool-renderers/bash-renderer";
+import {BashRenderer, MonitorRenderer} from "../src/components/tool-renderers/bash-renderer";
+import {ToolOutcomeRows} from "../src/components/tool-renderers/tool-outcome";
 import
 {
 	type BackgroundTasksOpener,

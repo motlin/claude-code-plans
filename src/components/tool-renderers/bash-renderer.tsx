@@ -26,14 +26,14 @@ import
 } from "./shared";
 import {InlineDiff} from "./inline-diff";
 import type {BashEditDiff, BashEditFile} from "../../lib/tool-labels";
-import {parseToolRejection} from "../../lib/tool-rejection";
-import {isInterruptedToolResult, isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {nonEmpty} from "../../lib/non-empty";
 import {maskSecrets} from "../../lib/secret-mask";
 import {useSecretReveal} from "./use-secret-reveal";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 import {SavedFileLink} from "./tool-output-section";
+import {BashStatusLine, ToolOutcomeRows} from "./tool-outcome";
+import {noticeOutcome, typedReply} from "./tool-outcome-kind";
 import {getMcpRenderer} from "./mcp-registry";
 import {FallbackRenderer} from "./fallback-renderer";
 
@@ -137,16 +137,6 @@ function BashOutputRow({copyText, children}: {copyText: string | undefined; chil
 			<div className="flex h-[1lh] shrink-0 items-center pe-md">
 				<ToolBodyCopyButton compact label="Copy output" text={() => copyText} />
 			</div>
-		</div>
-	);
-}
-
-/** Upstream `Ne`: a status line in the output column, in body text rather than the output's mono, and red for a failure. */
-function BashStatusLine({danger = false, children}: {danger?: boolean; children: ReactNode})
-{
-	return (
-		<div data-find-omitted="" className={`font-sans text-body ${danger ? "text-danger" : "text-secondary"}`}>
-			{children}
 		</div>
 	);
 }
@@ -327,79 +317,6 @@ export function BashRenderer({toolCall, nested = false}: ToolRendererProps)
 		return <McpCliBashRenderer toolCall={toolCall} server={mcpServer} tool={mcpTool} />;
 	}
 	return <CommandToolBody toolCall={toolCall} nested={nested} />;
-}
-
-/** Upstream `py`'s outcomes: what a refused or cut-short call's outcome row says. */
-const OUTCOME_LABEL =
-{
-	denied: "Denied",
-	stoppedRunning: "Stopped while running. Some or all of it may have taken effect.",
-	neverBegan: "Stopped before it started",
-	interrupted: "Stopped",
-} as const;
-
-type ToolOutcome = keyof typeof OUTCOME_LABEL;
-
-/** Upstream `Kc`: the reply the user typed when they denied the call. */
-function typedReply(call: ToolRendererProps["toolCall"]): string | undefined
-{
-	return call.denied === true ? call.deniedReply : undefined;
-}
-
-/**
- * Upstream `Ju`: an errored result that is one of Claude Code's own refusal or interruption notices reads as an
- * outcome rather than an error. A refusal is "Denied" unless it cut a running call short; a refusal the user
- * answered with a reply is not a bare notice, so its reply shows instead. A cut-short call with output of its own
- * is no notice either.
- */
-function noticeOutcome(call: ToolRendererProps["toolCall"]): ToolOutcome | undefined
-{
-	const {result} = call;
-	if (call.isError !== true || !result || typedReply(call) !== undefined) return undefined;
-	const refused = call.denied === true || parseToolRejection(result) !== null;
-	if (
-		!refused &&
-		!isInterruptedToolResult(
-			{
-				text: result,
-			},
-		)
-	)
-		return undefined;
-	if (call.interrupted !== true && (call.stopped === true || refused)) return "denied";
-	if (isStoppedWhileRunningNotice(result)) return "stoppedRunning";
-	return call.neverRan === true ? "neverBegan" : "interrupted";
-}
-
-/** How a refused or cut-short Bash or Monitor call ended: the user's typed reply, or an outcome row. */
-export function ToolOutcomeRows({toolCall}: {toolCall: ToolRendererProps["toolCall"]})
-{
-	const scroll = useToolOutputScroll("denied-comment");
-	const reply = typedReply(toolCall);
-	const state = toolCall.bashOutput?.state;
-	const cutShort = state === "stoppedRunning" || state === "interrupted" ? state : undefined;
-	const outcome = noticeOutcome(toolCall) ?? cutShort;
-	return (
-		<>
-			{reply !== undefined && (
-				<div
-					{...TOOL_OUTPUT_REGION}
-					{...scroll}
-					aria-label="Tool call details"
-					className={TOOL_OUTPUT_CLAMP}
-					style={TOOL_OUTPUT_MASK}
-				>
-					<BashStatusLine>
-						Denied:{" "}
-						<bdi data-find-included="" className="whitespace-pre-wrap break-words select-text">
-							{reply}
-						</bdi>
-					</BashStatusLine>
-				</div>
-			)}
-			{outcome !== undefined && <BashStatusLine>{OUTCOME_LABEL[outcome]}</BashStatusLine>}
-		</>
-	);
 }
 
 /** Upstream `Vh`: a Monitor watches its command when it has a non-blank one, else its websocket's url. */
