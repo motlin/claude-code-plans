@@ -11,6 +11,8 @@ import
 	BackgroundTasksOpenerProvider,
 } from "../src/components/background-tasks-opener-context";
 import {FileRefsProvider} from "../src/components/file-refs-context";
+import {ToolAwaitingResultContext} from "../src/components/tool-renderers/tool-awaiting-result-context";
+import {TurnWorkingContext} from "../src/components/turn-working-context";
 import type {FileRef} from "../src/lib/file-refs";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import type {FileStubOptions} from "./helpers/rendered-file-stub";
@@ -87,6 +89,7 @@ vi.mock("../src/components/tool-renderers/inline-diff", () => (
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
@@ -277,6 +280,108 @@ describe("BashRenderer code card", () =>
 				writes: [["git status"], ["git status"], ["git status"], ["echo [U+202E]red[U+0007]\ngit status"]],
 				runningWrapper: "flex shrink-0",
 				finishedVisible: false,
+			},
+		);
+	});
+
+	it("ends an open body with a Running row, timed from 10s by the call's own start, only while the call runs", () =>
+	{
+		vi.useFakeTimers(
+			{
+				now: new Date("2020-01-01T00:01:00Z"),
+			},
+		);
+		const {result: _result, ...unanswered} = CALL;
+		const startedAgo = (seconds: number): ClientToolCall => (
+		{
+			...unanswered,
+			startedAt: new Date(Date.now() - seconds * 1000).toISOString(),
+		});
+		const open = (
+			call: ClientToolCall,
+			{
+				awaiting = true,
+				turn = 0,
+				nested = false,
+			}:
+			{
+				awaiting?: boolean;
+				turn?: number | null;
+				nested?: boolean;
+			} = {},
+		) =>
+		{
+			cleanup();
+			const {container} = render(
+				<TurnWorkingContext.Provider value={turn}>
+					<ToolAwaitingResultContext value={awaiting}>
+						<BashRenderer toolCall={call} nested={nested} />
+					</ToolAwaitingResultContext>
+				</TurnWorkingContext.Provider>,
+			);
+			return () =>
+			{
+				const last = container.querySelector(".epitaxy-code-card")?.parentElement?.lastElementChild;
+				return last?.matches(".epitaxy-code-card, .contents") === true ? null : last?.outerHTML;
+			};
+		};
+		const row = (time: string) =>
+			`<div data-find-omitted="" class="flex min-h-control flex-wrap items-center gap-x-1.25 font-sans text-body text-secondary"><span class="flex items-center gap-1 whitespace-nowrap leading-none"><span>Running</span>${time}</span></div>`;
+
+		const ticking = open(startedAgo(9));
+		const atNine = ticking();
+		act(() =>
+		{
+			vi.advanceTimersByTime(1000);
+		});
+		expect(
+			{
+				atNine,
+				atTen: ticking(),
+				pastAMinute: open(startedAgo(65))(),
+				noStart: open(unanswered)(),
+				nested: open(
+					startedAgo(5),
+					{
+						nested: true,
+					},
+				)(),
+				heldByPermission: open(
+					startedAgo(65),
+					{
+						awaiting: false,
+					},
+				)(),
+				turnNotWorking: open(
+					startedAgo(65),
+					{
+						turn: null,
+					},
+				)(),
+				finished: open(
+					{
+						...startedAgo(65),
+						result: "",
+					},
+				)(),
+				blocked: open(
+					{
+						...startedAgo(65),
+						blocked: true,
+					},
+				)(),
+			},
+		).toStrictEqual(
+			{
+				atNine: row(""),
+				atTen: row('<span class="tabular-nums">· 10s</span>'),
+				pastAMinute: row('<span class="tabular-nums">· 1m 5s</span>'),
+				noStart: row(""),
+				nested: row(""),
+				heldByPermission: null,
+				turnNotWorking: null,
+				finished: null,
+				blocked: null,
 			},
 		);
 	});

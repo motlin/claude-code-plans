@@ -1,6 +1,8 @@
 import type {Meta, StoryObj} from "@storybook/react-vite";
 import {BashRenderer} from "../../../components/tool-renderers/bash-renderer";
+import {ToolAwaitingResultContext} from "../../../components/tool-renderers/tool-awaiting-result-context";
 import type {ClientToolCall} from "../../../components/tool-renderers/types";
+import {TurnWorkingContext} from "../../../components/turn-working-context";
 
 function makeToolCall(
 	overrides: Partial<ClientToolCall> &
@@ -108,6 +110,32 @@ export const NoOutput: Story =
 			},
 		),
 	},
+};
+
+export const Running: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					command: "sleep 100",
+				},
+				param: "sleep 100",
+				startedAt: new Date(Date.now() - 65_000).toISOString(),
+			},
+		),
+	},
+	decorators: [
+		(StoryComponent) => (
+			<TurnWorkingContext.Provider value={0}>
+				<ToolAwaitingResultContext value>
+					<StoryComponent />
+				</ToolAwaitingResultContext>
+			</TurnWorkingContext.Provider>
+		),
+	],
 };
 
 export const Background: Story =

@@ -1,6 +1,8 @@
 import {inputString} from "../../lib/tool-utils";
+import {useContext} from "react";
 import type {ReactNode} from "react";
 import type {ThemedToken} from "@shikijs/core";
+import {useElapsedSeconds} from "../../hooks/use-elapsed-seconds";
 import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
 import {stripAnsi} from "../../lib/ansi-codes";
@@ -10,7 +12,10 @@ import {FileRefTarget} from "../file-refs";
 import {Tooltip} from "../ui/tooltip";
 import {revealControlChars, revealSpoofing, visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
+import {formatElapsed} from "../../lib/elapsed-format";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
+import {TurnWorkingContext} from "../turn-working-context";
+import {ToolAwaitingResultContext} from "./tool-awaiting-result-context";
 import
 {
 	CloakedAnsiText,
@@ -590,6 +595,28 @@ function BashEditDiffs({diff}: {diff: BashEditDiff})
 	);
 }
 
+/** Upstream's running row shows its clock only from 10s. */
+const RUNNING_ROW_CLOCK_MIN_SECONDS = 10;
+
+/** Upstream `hf`: an open body's last line while its command runs, timed from the call's own start. */
+function BashRunningRow({startedAt}: {startedAt: string | undefined})
+{
+	const seconds = useElapsedSeconds(startedAt);
+	return (
+		<div
+			data-find-omitted=""
+			className="flex min-h-control flex-wrap items-center gap-x-1.25 font-sans text-body text-secondary"
+		>
+			<span className="flex items-center gap-1 whitespace-nowrap leading-none">
+				<span>Running</span>
+				{seconds !== null && seconds >= RUNNING_ROW_CLOCK_MIN_SECONDS && (
+					<span className="tabular-nums">{`· ${formatElapsed(seconds)}`}</span>
+				)}
+			</span>
+		</div>
+	);
+}
+
 function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolCall"]; nested: boolean})
 {
 	const command = inputString(toolCall.input, "command") ?? "";
@@ -619,6 +646,9 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	const outputCopyText = copiedOutput ? stripAnsi(maskSecrets(copiedOutput)) : "";
 	// Upstream Bash passes `alwaysVisible: tool.status === "running"`: a call whose result has not arrived yet.
 	const running = !blocked && toolCall.resultUuid === undefined && toolCall.result === undefined && isError !== true;
+	// Upstream `mh`: no Running row while a permission prompt holds the call, or once its turn is no longer live.
+	const awaitingResult = useContext(ToolAwaitingResultContext);
+	const turnWorking = useContext(TurnWorkingContext) !== null;
 
 	// Upstream `tl`: the command in the shared code tile, with the Copy command (after the local secrets Reveal) in the
 	// tile's first-line action column; a long command scrolls in the 10.5-line Command frame.
@@ -668,6 +698,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 			{toolCall.resultMeta?.bashEditDiff !== undefined && (
 				<BashEditDiffs diff={toolCall.resultMeta.bashEditDiff} />
 			)}
+			{running && awaitingResult && turnWorking && <BashRunningRow startedAt={toolCall.startedAt} />}
 		</>
 	);
 
