@@ -5,7 +5,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {BashRenderer} from "../src/components/tool-renderers/bash-renderer";
 import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
-import {CopyButton, KeyValueCard, TerminalOutput} from "../src/components/tool-renderers/shared";
+import {CopyButton, KeyValueCard} from "../src/components/tool-renderers/shared";
 import {EditRenderer} from "../src/components/tool-renderers/edit-renderer";
 import {WriteRenderer} from "../src/components/tool-renderers/write-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
@@ -256,7 +256,7 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 		});
 	});
 
-	it("names the Bash and terminal output scrollers 'Tool output' and the Read, Write and Edit code cards 'Code'", () =>
+	it("names the Bash output scroller 'Tool output' and the Read, Write and Edit code cards 'Code'", () =>
 	{
 		const bash = regions(
 			render(
@@ -351,8 +351,6 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 			).container,
 		);
 		cleanup();
-		const terminal = regions(render(<TerminalOutput slot="stdout" content="hello" />).container);
-		cleanup();
 		const edit = regions(
 			render(
 				<EditRenderer
@@ -410,7 +408,6 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 				write,
 				writeNoContent,
 				writeError,
-				terminal,
 				edit,
 				editNoDiff,
 				failedDetails,
@@ -469,15 +466,6 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 						text: "EACCESNot applied",
 						masked: false,
 						isolated: true,
-					},
-				],
-				terminal: [
-					{
-						label: "Tool output",
-						tabIndex: 0,
-						text: "hello",
-						masked: true,
-						isolated: false,
 					},
 				],
 				edit: [

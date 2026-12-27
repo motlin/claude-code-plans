@@ -4,7 +4,7 @@ import {maskSecrets, maskUrlSecrets, secretToggleLabel} from "../../lib/secret-m
 import {paramValueText} from "../../lib/param-value-text";
 import {pageIsRtl} from "../../lib/page-direction";
 import {revealSpoofing} from "../../lib/visible-text";
-import {type SecretReveal, useSecretReveal} from "./use-secret-reveal";
+import type {SecretReveal} from "./use-secret-reveal";
 import {formatDuration} from "../../lib/format-duration";
 import {CHECK_ICON_PATH, COPY_ICON_PATH} from "../../lib/icon-paths";
 import {TOUCH_REVEAL} from "../../lib/touch-reveal";
@@ -17,7 +17,7 @@ import {CdsButton} from "../ui/button";
 import * as Collapsible from "../ui/collapsible";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
-import {TOOL_CALL_INPUT_CLAMP, TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOOL_CALL_INPUT_CLAMP, TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 import {BlockedCallContext, type PolicyDenial} from "./blocked-call-context";
 import {ToolAwaitingResultContext} from "./tool-awaiting-result-context";
@@ -81,11 +81,10 @@ export function NavigateUrl({url}: {url: string})
 	);
 }
 
-/** Draws ANSI-styled output; secrets are masked unless `masked` is false (revealed). */
-export function AnsiText({content, masked = true}: {content: string; masked?: boolean})
+/** Draws ANSI-styled output with its secrets masked. */
+export function AnsiText({content}: {content: string})
 {
-	const parsed = parseAnsiCodes(content);
-	const parts = masked ? maskAnsiParts(parsed) : parsed;
+	const parts = maskAnsiParts(parseAnsiCodes(content));
 
 	return (
 		<>
@@ -213,45 +212,6 @@ export function ErrorBorder({isError, children}: {isError?: boolean | undefined;
 {
 	if (!isError) return <>{children}</>;
 	return <div className="text-danger-ink">{children}</div>;
-}
-
-/**
- * Output of a local `!command`. Upstream has no badge and no filled code slab:
- * failure reads as danger-red body text, so the exit code renders as one more line of
- * the same mono `text-code` type and the output takes the Bash card's body
- * treatment — wrapped, and capped at 400px with its own scroller, whose offsets are kept under `slot`.
- */
-export function TerminalOutput({content, slot}: {content: string; slot: "stdout" | "stderr"})
-{
-	// Extract exit code if present at the start of the content
-	const exitCodeMatch = content.match(/^Exit code (\d+)\n?/);
-	const exitCode = exitCodeMatch?.[1] ? parseInt(exitCodeMatch[1], 10) : null;
-	const contentWithoutExitCode = exitCodeMatch ? content.replace(/^Exit code \d+\n?/, "") : content;
-	const inkClass = exitCode !== null && exitCode !== 0 ? "text-danger-ink" : "text-secondary";
-	const secrets = useSecretReveal([contentWithoutExitCode]);
-	const scroll = useToolOutputScroll(slot);
-	const exitLine = exitCode !== null && <div className={inkClass}>Exit code {exitCode}</div>;
-
-	return (
-		<div className="text-code font-mono">
-			{secrets.count > 0 ? (
-				<div className="flex items-start justify-between gap-g3">
-					{exitLine || <span />}
-					<SecretRevealButton {...secrets} />
-				</div>
-			) : (
-				exitLine
-			)}
-			<pre
-				{...TOOL_OUTPUT_REGION}
-				{...scroll}
-				className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-all ${inkClass}`}
-				style={TOOL_OUTPUT_MASK}
-			>
-				<AnsiText content={contentWithoutExitCode} masked={!secrets.revealed} />
-			</pre>
-		</div>
-	);
 }
 
 /** Upstream cb557955f `A`: a revealed toggle takes the control fill and primary ink in place of the accent. */

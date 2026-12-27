@@ -2,8 +2,8 @@
 
 import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, expect, it} from "vite-plus/test";
+import {BashRunEntry} from "../src/components/bash-run-entry";
 import {CommandFrame} from "../src/components/code-tile";
-import {TerminalOutput} from "../src/components/tool-renderers/shared";
 import
 {
 	ToolCallIdContext,
@@ -92,19 +92,18 @@ it("remembers a region's scroll offsets per call and slot, and forgets them at t
 	expect(Object.fromEntries(store)).toStrictEqual({});
 });
 
-it("keeps the command frame and each terminal output under its own slot", () =>
+it("keeps the command frame and a `!` command's one output box under their own slots", () =>
 {
 	const store = new Map<string, number>();
 	const {container} = render(
 		<ToolOutputScrollStoreContext value={store}>
 			<ToolCallIdContext value="t1">
 				<CommandFrame>example-command</CommandFrame>
-				<TerminalOutput slot="stdout" content="example output" />
-				<TerminalOutput slot="stderr" content="example error" />
+				<BashRunEntry command="" output={"example output\nexample error"} />
 			</ToolCallIdContext>
 		</ToolOutputScrollStoreContext>,
 	);
-	[...container.querySelectorAll('[role="group"]')].forEach((region, index) =>
+	[...container.querySelectorAll('[role="group"], .epitaxy-card-outline-overlay')].forEach((region, index) =>
 	{
 		scrollTo(region, 120 + index, 0);
 	});
@@ -112,7 +111,6 @@ it("keeps the command frame and each terminal output under its own slot", () =>
 		{
 			"t1.bash-command.top": 120,
 			"t1.stdout.top": 121,
-			"t1.stderr.top": 122,
 		},
 	);
 });

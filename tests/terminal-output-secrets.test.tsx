@@ -4,7 +4,7 @@ import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {BashRenderer} from "../src/components/tool-renderers/bash-renderer";
 import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
-import {AnsiText, TerminalOutput} from "../src/components/tool-renderers/shared";
+import {AnsiText} from "../src/components/tool-renderers/shared";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 
 /** The code tile's lazily loaded pierre File, as a bare `diffs-container` holding its code. */
@@ -41,63 +41,11 @@ function toggleState(container: HTMLElement)
 			};
 }
 
-describe("TerminalOutput secrets", () =>
-{
-	it("masks a token and reveals it with the toggle", () =>
-	{
-		const {container} = render(<TerminalOutput slot="stdout" content={`Exit code 0\nexport GH=${FAKE_GH}`} />);
-		const masked =
-		{
-			text: container.querySelector("pre")!.textContent,
-			toggle: toggleState(container),
-		};
-		fireEvent.click(container.querySelector("button[data-reveal-secrets]")!);
-		const revealed =
-		{
-			text: container.querySelector("pre")!.textContent,
-			toggle: toggleState(container),
-		};
-		expect(
-			{
-				masked,
-				revealed,
-			},
-		).toStrictEqual(
-			{
-				masked:
-				{
-					text: `export GH=${MASKED_GH}`,
-					toggle:
-					{
-						label: "Reveal secret",
-						pressed: "false",
-					},
-				},
-				revealed:
-				{
-					text: `export GH=${FAKE_GH}`,
-					toggle:
-					{
-						label: "Reveal secret",
-						pressed: "true",
-					},
-				},
-			},
-		);
-	});
-
-	it("has no toggle without secrets", () =>
-	{
-		const {container} = render(<TerminalOutput slot="stdout" content="all fine" />);
-		expect(toggleState(container)).toBe(null);
-	});
-});
-
 describe("AnsiText secrets", () =>
 {
 	it("keeps ANSI styling while masking across parts", () =>
 	{
-		const {container} = render(<AnsiText content={`\x1b[31mkey ghp_AAAA\x1b[0m${"A".repeat(32)} ok`} masked />);
+		const {container} = render(<AnsiText content={`\x1b[31mkey ghp_AAAA\x1b[0m${"A".repeat(32)} ok`} />);
 		expect(
 			[...container.querySelectorAll("span")].map((span) => (
 			{
