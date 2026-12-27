@@ -4,7 +4,7 @@ import type {ThemedToken} from "@shikijs/core";
 import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
 import {stripAnsi} from "../../lib/ansi-codes";
-import {visibleMultiline} from "../../lib/visible-text";
+import {revealControlChars, revealSpoofing, visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
 import
@@ -141,6 +141,24 @@ function BashStatusLine({danger = false, children}: {danger?: boolean; children:
 	);
 }
 
+/** A command as its tile draws it: a policy-blocked one shows its invisible and control characters (upstream `SO`). */
+function commandTileText(shown: string, blocked: boolean): string
+{
+	return blocked ? visibleMultiline(shown) : shown;
+}
+
+/**
+ * Upstream `bp`: what Copy command writes for the shown (masked or revealed) command. A policy-blocked one copies as
+ * its tile draws it; any other has its CRLFs normalised and its control and spoofing characters shown as `[U+XXXX]`.
+ */
+function commandCopyText(shown: string, blocked: boolean): string
+{
+	const visible = blocked
+		? commandTileText(shown, blocked)
+		: revealSpoofing(revealControlChars(shown.replaceAll("\r\n", "\n")));
+	return visible.trimEnd();
+}
+
 export function BashRenderer({toolCall, nested = false}: ToolRendererProps)
 {
 	const command = inputString(toolCall.input, "command") ?? "";
@@ -254,7 +272,7 @@ function MonitorBody({
 			</span>
 		) : (
 			<CommandCodeTile
-				command={secrets.show(command)}
+				command={commandTileText(secrets.show(command), blocked)}
 				lang="bash"
 				action={
 					<>
@@ -262,7 +280,7 @@ function MonitorBody({
 						<ToolBodyCopyButton
 							compact
 							label="Copy command"
-							text={() => secrets.show(command).replaceAll("\r\n", "\n").trimEnd()}
+							text={() => commandCopyText(secrets.show(command), blocked)}
 						/>
 					</>
 				}
@@ -413,11 +431,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	const secrets = useSecretReveal([command]);
 	const outputScroll = useToolOutputScroll("bash");
 
-	// Upstream `Cm`: a policy-blocked command shows its invisible and control characters (`SO`).
-	const maskedCommand = secrets.show(command);
-	const shownCommand = blocked ? visibleMultiline(maskedCommand) : maskedCommand;
-	// Upstream `gg`: only the command (escapes shown when blocked, else CRLF normalised), without trailing space.
-	const commandCopyText = (blocked ? shownCommand : maskedCommand.replaceAll("\r\n", "\n")).trimEnd();
+	const shownCommand = commandTileText(secrets.show(command), blocked);
 	// The output's Copy (beside the body when there is no command) copies it without ANSI codes.
 	// With an exit code it copies the whole result, that line included.
 	const copiedOutput = exitCode === undefined ? outputText : resultContent;
@@ -440,7 +454,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 								compact
 								label="Copy command"
 								alwaysVisible={running}
-								text={() => commandCopyText}
+								text={() => commandCopyText(secrets.show(command), blocked)}
 							/>
 						</>
 					}

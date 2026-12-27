@@ -221,6 +221,15 @@ describe("BashRenderer code card", () =>
 				result: "$ git status\n\u001b[31mred\u001b[0m",
 			},
 		);
+		await copy(
+			{
+				...CALL,
+				input:
+				{
+					command: "echo \u202Ered\u0007\r\ngit status \r\n",
+				},
+			},
+		);
 		expect(
 			{
 				writes: writeText.mock.calls,
@@ -229,7 +238,7 @@ describe("BashRenderer code card", () =>
 			},
 		).toStrictEqual(
 			{
-				writes: [["git status"], ["git status"], ["git status"]],
+				writes: [["git status"], ["git status"], ["git status"], ["echo [U+202E]red[U+0007]\ngit status"]],
 				runningWrapper: "flex shrink-0",
 				finishedVisible: false,
 			},
@@ -490,7 +499,7 @@ describe("BashRenderer code card", () =>
 			name: "Monitor",
 			input:
 			{
-				command: "tail -f log.txt\r\n",
+				command: "echo \u202Ered\u0007\r\ntail -f log.txt \r\n",
 				description: "Watch the log",
 			},
 			param: "tail -f log.txt",
@@ -500,7 +509,29 @@ describe("BashRenderer code card", () =>
 		const button = container.querySelector<HTMLElement>("button[aria-label='Copy command']")!;
 		const wrapper = button.closest(".epitaxy-code-card > .gap-1 > div")?.className;
 		const before = layout(container);
+		const outer = container.firstElementChild?.className;
+		const header = container.textContent.includes("Bash");
 		fireEvent.click(button);
+		await act(async () =>
+		{
+			await Promise.resolve();
+		});
+		cleanup();
+		const blocked = render(
+			<MonitorRenderer
+				toolCall={
+				{
+					...monitor,
+					input:
+					{
+						command: "tail\u200B -f log.txt ",
+					},
+					blocked: true,
+				}}
+			/>,
+		);
+		const blockedText = blocked.container.querySelector(".epitaxy-code-card > .min-w-0")?.textContent;
+		fireEvent.click(blocked.container.querySelector<HTMLElement>("button[aria-label='Copy command']")!);
 		await act(async () =>
 		{
 			await Promise.resolve();
@@ -508,8 +539,9 @@ describe("BashRenderer code card", () =>
 		expect(
 			{
 				...before,
-				outer: container.firstElementChild?.className,
-				header: container.textContent.includes("Bash"),
+				outer,
+				header,
+				blockedText,
 				alwaysVisible: wrapper === "flex shrink-0",
 				writes: writeText.mock.calls,
 			},
@@ -518,14 +550,15 @@ describe("BashRenderer code card", () =>
 				body: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
 				outer: "relative flex w-full px-md py-sm",
 				card: CARD,
-				cardText: "$\u{a0}tail -f log.txt",
+				cardText: "$\u{a0}echo \u202Ered\u0007\r\ntail -f log.txt ",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
 				copyInAction: true,
 				output: undefined,
 				outputText: undefined,
 				header: false,
+				blockedText: "tail[U+200B] -f log.txt ",
 				alwaysVisible: false,
-				writes: [["tail -f log.txt"]],
+				writes: [["echo [U+202E]red[U+0007]\ntail -f log.txt"], ["tail[U+200B] -f log.txt"]],
 			},
 		);
 	});
