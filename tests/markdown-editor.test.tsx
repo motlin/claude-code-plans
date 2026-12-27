@@ -11,6 +11,7 @@ import {MARKDOWN_ROOT_CLASS} from "../src/components/markdown-article";
 import {MarkdownEditor} from "../src/components/markdown-editor";
 import {DEFAULTS, SettingsContext, type SettingsContextValue} from "../src/components/settings-context";
 import type {CodeThemeDark} from "../src/lib/code-themes";
+import {withFormatOf} from "../src/lib/line-endings";
 import * as richMarkdown from "../src/lib/rich-markdown";
 import {blockEnd, ruleStart} from "./css-rule";
 import {compileAll} from "./helpers/tailwind-design-system";
@@ -497,7 +498,7 @@ describe("markdown editor", () =>
 				},
 				sameBlocks: [true, true],
 				text: "let z;\nconst a = 1; // note",
-				saved: "```ts\nlet z;\nconst a = 1; // note\n```\n\n```nope\nplain\n```",
+				saved: "```ts\nlet z;\nconst a = 1; // note\n```\n\n```nope\nplain\n```\n",
 			},
 		);
 	});
@@ -686,7 +687,7 @@ describe("markdown editor", () =>
 		);
 	});
 
-	it("hides a leading frontmatter block and puts it back byte for byte, leaving other files as they were", async () =>
+	it("hides a leading frontmatter block and puts it back byte for byte, with the line breaks the file ended in", async () =>
 	{
 		const files =
 		{
@@ -701,6 +702,9 @@ describe("markdown editor", () =>
 			unclosed: "---\nname: x\n",
 			plainRules: "---\n\nBody\n\n---\n",
 			none: "Body\n",
+			noLastBreak: "Body",
+			severalLastBreaks: "Body\r\n\r\n\r\n",
+			empty: "",
 		};
 		const results: Record<string, unknown> = {};
 		for (const [name, markdown] of Object.entries(files)) results[name] = await addParagraph(markdown);
@@ -710,32 +714,32 @@ describe("markdown editor", () =>
 				frontmatter:
 				{
 					shown: ["P Body"],
-					saved: ["---\nname:   x\ndescription: 'a * b'\n---\n\nBody\n\nZ"],
+					saved: ["---\nname:   x\ndescription: 'a * b'\n---\n\nBody\n\nZ\n"],
 				},
 				byteOrderMarkAndCrlf:
 				{
 					shown: ["P Body"],
-					saved: ["\uFEFF---\r\nname: x\r\n---\r\n\r\nBody\r\n\r\nZ"],
+					saved: ["\uFEFF---\r\nname: x\r\n---\r\n\r\nBody\r\n\r\nZ\r\n"],
 				},
 				emptyBlock:
 				{
 					shown: ["P Body"],
-					saved: ["---\n---\nBody\n\nZ"],
+					saved: ["---\n---\nBody\n\nZ\n"],
 				},
 				blankLineInside:
 				{
 					shown: ["P Body"],
-					saved: ["--- \nname: x\n\nother: y\n---\t\nBody\n\nZ"],
+					saved: ["--- \nname: x\n\nother: y\n---\t\nBody\n\nZ\n"],
 				},
 				mixedLineBreaks:
 				{
 					shown: ["P Body"],
-					saved: ["---\r\nname: x\n---\nBody\n\nZ"],
+					saved: ["---\r\nname: x\n---\nBody\n\nZ\n"],
 				},
 				onlyFrontmatter:
 				{
 					shown: ["P "],
-					saved: ["---\nname: x\n---\nZ"],
+					saved: ["---\nname: x\n---\nZ\n"],
 				},
 				onlyFrontmatterUnterminated:
 				{
@@ -745,23 +749,54 @@ describe("markdown editor", () =>
 				laterRule:
 				{
 					shown: ["P Body", "HR ", "P End"],
-					saved: ["---\nname: x\n---\nBody\n\n***\n\nEnd\n\nZ"],
+					saved: ["---\nname: x\n---\nBody\n\n***\n\nEnd\n\nZ\n"],
 				},
 				unclosed:
 				{
 					shown: ["HR ", "P name: x"],
-					saved: ["***\n\nname: x\n\nZ"],
+					saved: ["***\n\nname: x\n\nZ\n"],
 				},
 				plainRules:
 				{
 					shown: ["HR ", "P Body", "HR ", "P "],
-					saved: ["***\n\nBody\n\n***\n\nZ"],
+					saved: ["***\n\nBody\n\n***\n\nZ\n"],
 				},
 				none:
 				{
 					shown: ["P Body"],
+					saved: ["Body\n\nZ\n"],
+				},
+				noLastBreak:
+				{
+					shown: ["P Body"],
 					saved: ["Body\n\nZ"],
 				},
+				severalLastBreaks:
+				{
+					shown: ["P Body"],
+					saved: ["Body\r\n\r\nZ\r\n\r\n\r\n"],
+				},
+				empty:
+				{
+					shown: ["P "],
+					saved: ["Z"],
+				},
+			},
+		);
+
+		expect(
+			{
+				emptied: withFormatOf("Body\n", ""),
+				emptiedAfterFrontmatter: withFormatOf("---\nname: x\n---\nBody\n\n", ""),
+				undone: withFormatOf("a\r\nb\n\n", "a\nb"),
+				ownLastBreaks: withFormatOf("a\n", "b\n\n"),
+			},
+		).toStrictEqual(
+			{
+				emptied: "",
+				emptiedAfterFrontmatter: "---\nname: x\n---\n",
+				undone: "a\r\nb\n\n",
+				ownLastBreaks: "b\n",
 			},
 		);
 	});

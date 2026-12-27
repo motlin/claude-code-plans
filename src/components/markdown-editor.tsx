@@ -88,8 +88,8 @@ function MarkdownSourceEditor({markdown, onChange}: Props)
 }
 
 /**
- * MDXEditor writes LF and no byte order mark, and takes a frontmatter block for a rule and a heading. It gets only the
- * text after the block; `onChange` gets the whole text, with those of `markdown` put back.
+ * MDXEditor writes LF, no byte order mark and no last line break, and takes a frontmatter block for a rule and a
+ * heading. It gets only the text after the block; `onChange` gets the whole text, with those of `markdown` put back.
  */
 function RichMarkdownEditor({
 	markdown,

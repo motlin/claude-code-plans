@@ -751,9 +751,9 @@ describe("markdown edit pages", () =>
 						unloadAsks: false,
 					},
 					puts: [
-						[url, CHANGED_ETAG, "\uFEFFmine"],
-						[url, SAVED_ETAG, "\uFEFFmine again"],
-						[url, null, "mine"],
+						[url, CHANGED_ETAG, "\uFEFFmine\r\n"],
+						[url, SAVED_ETAG, "\uFEFFmine again\r\n"],
+						[url, null, "mine\n"],
 					],
 				},
 			);

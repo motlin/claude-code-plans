@@ -76,7 +76,10 @@ export const Route = createFileRoute("/api/settings/$filename")(
 						const loaded = await readSettingsJson(filePath);
 						if (loaded.kind === "invalid") return invalidSettingsResponse(loaded.message);
 						const disk = loaded.kind === "loaded" ? loaded.text : null;
-						const text = withFormatOf(disk ?? content, JSON.stringify(parsed, null, 2) + "\n");
+						const text = withFormatOf(
+							disk ?? `${content.trimEnd()}\n`,
+							JSON.stringify(parsed, null, 2) + "\n",
+						);
 
 						await mkdir(
 							claudeHome,

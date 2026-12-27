@@ -46,7 +46,7 @@ async function backupSettings(settingsPath: string, raw: string | undefined): Pr
 	return backupPath;
 }
 
-/** Back up `original`, then replace it with `settings`, keeping its byte order mark and line endings. */
+/** Back up `original`, then replace it with `settings`, keeping its byte order mark, line endings and last line breaks. */
 async function saveSettings(
 	settingsPath: string,
 	original: string | undefined,

@@ -67,18 +67,28 @@ export function splitFrontmatter(markdown: string):
 	};
 }
 
+/** `text` without the line breaks it ends in. */
+function withoutLastBreaks(text: string): string
+{
+	return text.replace(/[\r\n]+$/, "");
+}
+
 /**
- * `edited`, the new text of the body of `original`, with the head and line break of `original`, for an editor that is
- * given only the body and writes LF. A text that differs from that body only in its line breaks gives `original` itself,
- * so it does not count as an edit.
+ * `edited`, the new text of the body of `original`, with the head and line break of `original` and the line breaks it
+ * ends in, for an editor that is given only the body, writes LF and may drop or add last line breaks. An emptied body
+ * stays empty. A text that differs from that body only in its line breaks, or in how many it ends in, gives `original`
+ * itself, so it does not count as an edit.
  */
 export function withFormatOf(original: string, edited: string): string
 {
 	const {head, body} = splitFrontmatter(original);
-	if (sameExceptLineBreaks(edited, body)) return original;
+	const text = withoutLastBreaks(edited);
+	if (sameExceptLineBreaks(text, withoutLastBreaks(body))) return original;
+	if (text === "") return head;
 	const lineBreak = lineBreakOf(original);
 	const separator = /[^\uFEFF\r\n]$/.test(head) ? lineBreak : "";
-	return head + separator + withLineBreak(edited, lineBreak);
+	const lastBreaks = original.slice(withoutLastBreaks(original).length);
+	return head + separator + withLineBreak(text + lastBreaks, lineBreak);
 }
 
 /** Upstream `Gp` and `dD`. */
