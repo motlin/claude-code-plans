@@ -42,6 +42,7 @@ import
 	STACKED_TOOLTIP_CLASS,
 	START_SIDE_CLASS,
 	TOOLTIP_CLASS,
+	TOOLTIP_DARK_SCOPE,
 } from "./tooltip-classes";
 import {placeTooltip, type TooltipAlign, type TooltipPlacement} from "./tooltip-placement";
 import {TooltipGroupContext, type TooltipGroupValue} from "./tooltip-group-context";
@@ -517,8 +518,7 @@ export function Tooltip({
 			className={`${tooltipClass}${balanceClass} ${sideClass}`}
 			style={trackedTop === undefined ? shiftStyle(placement) : trackedStyle(trackedTop, placement)}
 		>
-			{/* Upstream's `div.cds-dark-scope.contents`; a span here because the tip can sit inside a paragraph. */}
-			<span className="contents" data-dark-scope="">
+			<span {...TOOLTIP_DARK_SCOPE}>
 				{singleLine ? (
 					<TooltipLabel content={text} shortcut={shortcut} shortcutClass="self-start" />
 				) : description === undefined ? (

@@ -771,7 +771,13 @@ describe("Composer slash commands", () =>
 					"duration-150",
 					"motion-reduce:transition-none",
 				].filter((cls) => !tooltip.classList.contains(cls)),
-				wrapper: clamp?.parentElement?.className,
+				scopes: [...tooltip.children].map((scope) => (
+				{
+					tag: scope.tagName,
+					className: scope.className,
+					darkScope: scope.getAttribute("data-dark-scope"),
+					content: [...scope.children].map((child) => [child.tagName, child.className]),
+				})),
 				maxWidth: clamp?.style.maxWidth,
 				text: tooltip.textContent,
 			},
@@ -788,7 +794,14 @@ describe("Composer slash commands", () =>
 					top: "28px",
 				},
 				classes: [],
-				wrapper: "min-w-0 break-words",
+				scopes: [
+					{
+						tag: "SPAN",
+						className: "contents",
+						darkScope: "",
+						content: [["SPAN", "min-w-0 break-words"]],
+					},
+				],
 				// jsdom normalizes `max(9rem, calc(100vw - 344px - 1rem))` into this sum.
 				maxWidth: "max(9rem, -344px - 1rem + 100vw)",
 				text: "Switch to plan mode",

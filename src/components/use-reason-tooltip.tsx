@@ -11,7 +11,7 @@ import
 import {DISABLED_REASON_ATTR, DISABLED_REASON_WRAPPER_ATTR} from "../lib/file-refs";
 import {useShrinkwrap} from "../hooks/use-shrinkwrap";
 import {TooltipLine} from "./ui/tooltip";
-import {OPEN_DELAY_MS, REASON_TOOLTIP_CLASS, SIDE_CLASS} from "./ui/tooltip-classes";
+import {OPEN_DELAY_MS, REASON_TOOLTIP_CLASS, SIDE_CLASS, TOOLTIP_DARK_SCOPE} from "./ui/tooltip-classes";
 import {ViewportPortal} from "./viewport-portal";
 import {useLayerClass} from "./ui/layer-depth";
 
@@ -121,7 +121,9 @@ export function useReasonTooltip(content?: ReactNode)
 						data-side="top"
 						className={`${REASON_TOOLTIP_CLASS} text-balance ${SIDE_CLASS.top}`}
 					>
-						<TooltipLine content={content ?? reason.text} />
+						<span {...TOOLTIP_DARK_SCOPE}>
+							<TooltipLine content={content ?? reason.text} />
+						</span>
 					</span>
 				</span>
 			</ViewportPortal>

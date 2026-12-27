@@ -15,7 +15,7 @@ import {useLazyShrinkwrap} from "../hooks/use-lazy-shrinkwrap";
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
 import {popupClass, POPUP_SURFACE_CLASS, SLASH_CLASSES} from "./slash-command-menu-classes";
 import {SlashLoadingBars} from "./slash-command-menu-frame";
-import {TOOLTIP_CLASS} from "./ui/tooltip-classes";
+import {TOOLTIP_CLASS, TOOLTIP_DARK_SCOPE} from "./ui/tooltip-classes";
 import {placeRowTooltip} from "./ui/tooltip-placement";
 import {Icon} from "./ui/icon";
 import {LAYER_CLASS} from "../lib/overlay-layers";
@@ -582,16 +582,22 @@ export function SlashCommandMenu({
 			)}
 			{tip !== undefined && (
 				<div ref={tooltipCallbackRef} role="tooltip" className={ROW_TOOLTIP_CLASS}>
-					<span className="min-w-0 break-words">
-						{/* With no description, upstream shows the plugin line as the tooltip's content. */}
-						<span ref={clampRef} className="line-clamp-[10]">
-							{tip.description === "" ? tip.detail : <Highlighted text={tip.description} query={query} />}
-						</span>
-						{tip.description !== "" && tip.detail !== undefined && (
-							<span ref={detailRef} data-slash-tooltip-detail="" className={TOOLTIP_DETAIL_CLASS}>
-								{tip.detail}
+					<span {...TOOLTIP_DARK_SCOPE}>
+						<span className="min-w-0 break-words">
+							{/* With no description, upstream shows the plugin line as the tooltip's content. */}
+							<span ref={clampRef} className="line-clamp-[10]">
+								{tip.description === "" ? (
+									tip.detail
+								) : (
+									<Highlighted text={tip.description} query={query} />
+								)}
 							</span>
-						)}
+							{tip.description !== "" && tip.detail !== undefined && (
+								<span ref={detailRef} data-slash-tooltip-detail="" className={TOOLTIP_DETAIL_CLASS}>
+									{tip.detail}
+								</span>
+							)}
+						</span>
 					</span>
 				</div>
 			)}

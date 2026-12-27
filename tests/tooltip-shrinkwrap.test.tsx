@@ -270,7 +270,7 @@ describe("hand-rolled tooltip popups shrinkwrap", () =>
 			},
 		).toStrictEqual(
 			{
-				html: '<span class="inline-flex min-w-0 items-center gap-2"><span class="min-w-0 break-words">Outside this session’s folders</span></span>',
+				html: '<span class="contents" data-dark-scope=""><span class="inline-flex min-w-0 items-center gap-2"><span class="min-w-0 break-words">Outside this session’s folders</span></span></span>',
 				width: "150px",
 			},
 		);
