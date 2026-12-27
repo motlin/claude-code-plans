@@ -70,6 +70,7 @@ import
 	tileTab,
 	untileTab,
 } from "../src/lib/side-panel-tabs";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {hoverTooltip} from "./helpers/tooltip-hover";
 
@@ -1080,6 +1081,10 @@ function stripTabs(): Array<[string, boolean]>
 }
 
 /** The strip's ARIA shape: the tablist's children, each tab's focus stop and set position, and each X. */
+/** Upstream's `view-tab-close`, a plain button and not a cds Button, laid out beside the tab instead of over it. */
+const TAB_CLOSE_CLASS =
+	"relative me-1.25 grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
+
 function stripStructure(): unknown
 {
 	const tablist = screen.getByRole("tablist");
@@ -1099,6 +1104,8 @@ function stripStructure(): unknown
 				close?.getAttribute("aria-label"),
 				close?.getAttribute("aria-hidden"),
 				close?.getAttribute("tabindex"),
+				close?.className,
+				close?.querySelector("svg")?.style.fontSize,
 			],
 		};
 	});
@@ -1526,6 +1533,7 @@ describe("SessionPaneControls", () =>
 		const picked =
 		{
 			expanded: sidePanelToggle().getAttribute("aria-expanded"),
+			toggle: cdsButtonAnatomy(sidePanelToggle()),
 			regions: regions(),
 			tabs: stripTabs(),
 			body: screen.queryByText("links pane body") !== null,
@@ -1791,6 +1799,7 @@ describe("SessionPaneControls", () =>
 				picked:
 				{
 					expanded: "true",
+					toggle: restingCdsButton("ghost", "", "default", undefined, true),
 					regions: ["Side panel"],
 					tabs: [["links", true]],
 					body: true,
@@ -1808,7 +1817,13 @@ describe("SessionPaneControls", () =>
 						{
 							box: ["presentation", "links"],
 							tab: ["0", "1", "1", "Press Delete or Backspace to close the tab."],
-							close: ["Close links", "true", "-1"],
+							close: [
+								"Close links",
+								"true",
+								"-1",
+								TAB_CLOSE_CLASS,
+								"calc(1rem * var(--cds-rem-scale, 1))",
+							],
 						},
 					],
 				},

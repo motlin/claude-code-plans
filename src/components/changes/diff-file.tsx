@@ -343,11 +343,11 @@ const VIEWED_UNAVAILABLE = "This file can’t be marked as viewed. Later changes
 const VIEWED_STALE = "Changed since you viewed it";
 
 /**
- * Upstream's `pressedVariant="selected"` ink (`Y7`, `stacks:` only), then `Fs` (was `lo`) verbatim: a pressed check
- * draws no selected paint, only the filled glyph, and keeps the ghost hover.
+ * Upstream's `Fs` (was `lo`) verbatim, over its `pressedVariant="selected"`: a pressed check keeps the selected ink
+ * but draws no selected paint, only the filled glyph, and keeps the ghost hover.
  */
 const VIEWED_PRESSED_CLASS =
-	"stacks:aria-pressed:text-primary aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
+	"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
 
 /** Upstream `Mo`: the header's Viewed check, with the Pulse indicator and a hidden description when stale. */
 function ViewedButton({mark}: {mark: DiffFileMark})
@@ -377,6 +377,7 @@ function ViewedButton({mark}: {mark: DiffFileMark})
 						aria-label="Viewed"
 						aria-describedby={stale ? staleId : undefined}
 						pressed={marked}
+						pressedVariant="selected"
 						disabled={!mark.canMark}
 						onClick={() =>
 						{

@@ -50,7 +50,6 @@ import {PanePagesContext, type PanePagesApi, type PublishedPages} from "./panes/
 import {UnderTabStripContext} from "./panes/under-tab-strip-context";
 import {SessionRailToggle} from "./session-rail/session-rail-slot";
 import {sidePanelItems, type SidePanelFacts, SidePanelFactsSchema, type SidePanelItem} from "./side-panel-items";
-import {TITLEBAR_ICON_BUTTON_CLASS} from "./titlebar-classes";
 import {CdsButton} from "./ui/button";
 import {DisabledReason} from "./ui/disabled-reason";
 import {Icon} from "./ui/icon";
@@ -295,6 +294,13 @@ const NEW_TAB_LABEL = "New tab";
 
 const TAB_CLASS =
 	"flex grow h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
+
+/**
+ * Upstream's `view-tab-close`: a plain button, not a cds Button. A 22px square 5px in from the tab's end, 2px less
+ * round than the tab, in primary ink with a 16px X. Upstream lays it over the tab; ours sits beside it.
+ */
+const TAB_CLOSE_CLASS =
+	"relative me-1.25 grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
 
 const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 
@@ -1447,9 +1453,9 @@ function SidePanelStrip({
 										aria-hidden="true"
 										aria-label={`Close ${label}`}
 										onClick={close}
-										className={PANE_HEADER_ICON_BUTTON_CLASS}
+										className={TAB_CLOSE_CLASS}
 									>
-										<X aria-hidden="true" className="size-3.5" />
+										<Icon name="X" size="sm" />
 									</button>
 								)}
 							</StripTabBox>
@@ -1836,8 +1842,10 @@ function SidePanelToggle({inTrail = false}: {inTrail?: boolean})
 	if (inTrail && expanded) return null;
 	const button = (
 		<Tooltip content="Side panel" side="bottom">
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name="SidebarRight" size="auto" />}
 				aria-label="Side panel"
 				aria-expanded={expanded}
 				data-testid="side-panel-toggle"
@@ -1858,10 +1866,7 @@ function SidePanelToggle({inTrail = false}: {inTrail?: boolean})
 						);
 					});
 				}}
-				className={inTrail ? TITLEBAR_ICON_BUTTON_CLASS : PANE_HEADER_ICON_BUTTON_CLASS}
-			>
-				<Icon name="SidebarRight" size="auto" />
-			</button>
+			/>
 		</Tooltip>
 	);
 	return inTrail ? <div className="flex shrink-0 gap-1">{button}</div> : button;

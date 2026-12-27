@@ -14,7 +14,7 @@ import {OCCURRENCE_HIGHLIGHT, useDiffOccurrenceHighlight} from "../src/component
 import {DEFAULTS, SettingsContext} from "../src/components/settings-context";
 import {preloadFileTypeIcons} from "../src/components/file-type-icons-loader";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
-import {compileAll, loadDesignSystem} from "./helpers/tailwind-design-system";
+import {compileAll} from "./helpers/tailwind-design-system";
 
 /** Counts `Menu` root renders: Base UI renders nothing for a closed root, so the DOM can't show the lazy mount. */
 const menuRoots = vi.hoisted(() => (
@@ -1705,9 +1705,9 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 {
 	const FILE = "src/greet.ts";
 	const UNAVAILABLE = "This file can’t be marked as viewed. Later changes to it wouldn’t be detected.";
-	// Upstream's selected ghost ink (`Y7`, fizzy colour only), then `Fs`, which keeps the paint span clear when pressed.
+	// Upstream's `Fs`, which keeps the paint span clear when pressed.
 	const VIEWED_CLASS =
-		"stacks:aria-pressed:text-primary aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
+		"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none";
 	const OPEN_FILE_CLASS = "text-secondary hover:text-primary focus-visible:text-primary aria-expanded:text-primary";
 
 	function renderMarked(
@@ -1869,7 +1869,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 			{
 				pressed: "true",
 				glyph: "filled",
-				anatomy: restingCdsButton("ghost", "", "xs", VIEWED_CLASS, true, true),
+				anatomy: restingCdsButton("ghost", "", "xs", VIEWED_CLASS, true, true, true),
 				tip:
 				{
 					text: "Mark as not viewed",
@@ -1880,28 +1880,28 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		);
 	});
 
-	it("beats the pressed ghost's accent ink and paint in the compiled CSS", async () =>
+	it("beats the pressed ghost's accent and selected paints in the compiled CSS", async () =>
 	{
-		const order = (await loadDesignSystem()).getClassOrder([
-			"stacks:aria-pressed:text-primary",
-			"aria-pressed:text-upstream-accent",
-		]);
-		const [selectedInk, accentInk] = order.map(([, position]) => position);
-		expect(selectedInk! > accentInk!).toBe(true);
 		// The caller's selectors carry one more attribute than the paint span's own, so they win at any rule order.
 		expect(
 			await compileAll([
 				"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent",
 				"group-aria-pressed/btn:bg-upstream-accent-pressed",
 				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none",
-				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer",
+				"stacks:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover",
+				"stacks:group-hover/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover",
+				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-fill-button-layer",
 			]),
 		).toStrictEqual(
 			{
 				"aria-pressed:[&_[data-cds-part=paint]]:bg-transparent": String.raw`.aria-pressed\:\[\&_\[data-cds-part\=paint\]\]\:bg-transparent[aria-pressed="true"] [data-cds-part=paint] { background-color: transparent; }`,
 				"group-aria-pressed/btn:bg-upstream-accent-pressed": String.raw`:is(:where(.group\/btn)[aria-pressed="true"] .group-aria-pressed\/btn\:bg-upstream-accent-pressed) { background-color: var(--upstream-accent-pressed); }`,
 				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-none": String.raw`@media (hover: hover) { .aria-pressed\:hover\:\[\&_\[data-cds-part\=paint\]\]\:bg-none[aria-pressed="true"]:hover [data-cds-part=paint] { background-image: none; } }`,
-				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-upstream-accent-layer": String.raw`@media (forced-colors: none) { @media (hover: hover) { :is(:where(.group\/btn)[aria-pressed="true"] :is(:where(.group\/btn):hover .stacks\:group-hover\/btn\:group-aria-pressed\/btn\:layers-1-upstream-accent-layer:not(:where([data-cds-theme], [data-cds-theme] *)))) { background-image: linear-gradient(var(--color-upstream-accent-layer) 0 0); } } }`,
+				"stacks:group-aria-pressed/btn:bg-fill-button-ghost-hover": String.raw`@media (forced-colors: none) { :is(:where(.group\/btn)[aria-pressed="true"] .stacks\:group-aria-pressed\/btn\:bg-fill-button-ghost-hover:not(:where([data-cds-theme], [data-cds-theme] *))) { background-color: var(--upstream-fill-button-ghost-hover); } }`,
+				"aria-pressed:hover:[&_[data-cds-part=paint]]:bg-fill-ghost-hover": String.raw`@media (hover: hover) { .aria-pressed\:hover\:\[\&_\[data-cds-part\=paint\]\]\:bg-fill-ghost-hover[aria-pressed="true"]:hover [data-cds-part=paint] { background-color: var(--upstream-fill-ghost-hover); } }`,
+				"stacks:group-hover/btn:group-aria-pressed/btn:bg-fill-button-ghost-hover": String.raw`@media (forced-colors: none) { @media (hover: hover) { :is(:where(.group\/btn)[aria-pressed="true"] :is(:where(.group\/btn):hover .stacks\:group-hover\/btn\:group-aria-pressed\/btn\:bg-fill-button-ghost-hover:not(:where([data-cds-theme], [data-cds-theme] *)))) { background-color: var(--upstream-fill-button-ghost-hover); } } }`,
+				"stacks:group-hover/btn:group-aria-pressed/btn:layers-1-fill-button-layer": String.raw`@media (forced-colors: none) { @media (hover: hover) { :is(:where(.group\/btn)[aria-pressed="true"] :is(:where(.group\/btn):hover .stacks\:group-hover\/btn\:group-aria-pressed\/btn\:layers-1-fill-button-layer:not(:where([data-cds-theme], [data-cds-theme] *)))) { background-image: linear-gradient(var(--color-fill-button-layer) 0 0); } } }`,
 			},
 		);
 	});

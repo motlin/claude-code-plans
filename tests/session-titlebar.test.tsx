@@ -26,6 +26,7 @@ import {sessionOpenInQueryOptions, type SessionDetailData} from "../src/lib/api/
 import type {RemoteControl} from "../src/lib/session-environment";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {ruleDeclarations} from "./markdown-css";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {hoverTooltip} from "./helpers/tooltip-hover";
 
 const SESSION_ID = "8f0c2c7e-1111-4222-8333-944445555666";
@@ -1930,6 +1931,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 					toggle.hasAttribute("data-side-panel-toggle"),
 					toggle.parentElement?.className,
 				],
+				anatomy: cdsButtonAnatomy(toggle),
 			};
 			fireEvent.click(toggle);
 			const launcher = screen.getByRole(
@@ -1972,6 +1974,7 @@ describe("titlebar icon button (upstream ghost icon-only cds Button)", () =>
 					{
 						buttons: ["Activity panel", "Side panel"],
 						toggle: ["false", "side-panel-toggle", true, "flex shrink-0 gap-1"],
+						anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 					},
 					open:
 					{
