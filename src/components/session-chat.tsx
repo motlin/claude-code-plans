@@ -8866,6 +8866,21 @@ const RENDERER_HANDLES_PARAM = new Set([
 const META_ONLY_TOOLS = new Set(["ToolSearch", ...TASK_STOPPERS]);
 
 /**
+ * Tools whose subject is prose, which upstream (c89b8d3e9 `t`) joins to the verb by a word space in one label. A file,
+ * command, pattern, query or id (`metaIsCode`) stays a span of its own, a row gap from the verb.
+ */
+const PROSE_SUBJECT_TOOLS = new Set([
+	"CronCreate",
+	"ExitPlanMode",
+	"Monitor",
+	"ScheduleWakeup",
+	"SendMessage",
+	"TaskCreate",
+	"TaskGet",
+	"TaskUpdate",
+]);
+
+/**
  * Tools whose body is a header over a code tile, stacked in a column. Every other body is a row of its content
  * column and the Copy beside it, as is Bash's in a run or a group, where upstream drops its header.
  */
@@ -9527,16 +9542,26 @@ function ToolCallRow({
 				? (toolRowLabel.doneLabel ?? null)
 				: (running.label ?? null));
 	// Upstream's `Iv`: a row's label and param are masked and stripped of display controls.
-	const liveLabel = stripControlsAndMask(
-		phrase ??
-			(benignError ? toolRowLabel.failedVerb : undefined) ??
-			(failed && !verbStands ? runningToolLabel(labelCall).verb : undefined) ??
-			running?.verb ??
-			toolRowLabel.verb,
-	);
+	const verb =
+		(benignError ? toolRowLabel.failedVerb : undefined) ??
+		(failed && !verbStands ? runningToolLabel(labelCall).verb : undefined) ??
+		running?.verb ??
+		toolRowLabel.verb;
+	const subject =
+		RENDERER_HANDLES_PARAM.has(call.name) || phrase !== null || benignError
+			? ""
+			: META_ONLY_TOOLS.has(call.name) || isMonitor
+				? (toolRowLabel.meta ?? "")
+				: isFileParam
+					? (call.param.split("/").pop() ?? call.param)
+					: (toolRowLabel.meta ?? call.param);
+	// A failed workflow's name joins its verb too; a launched one's is the link of its own step.
+	const joinsSubject =
+		subject !== "" && (PROSE_SUBJECT_TOOLS.has(call.name) || (isWorkflow && call.isError === true));
+	const liveLabel = stripControlsAndMask(phrase ?? (joinsSubject ? `${verb} ${subject}` : verb));
 	// A label that is a whole phrase owns the row and truncates; a bare verb
 	// keeps its width so the param beside it truncates instead.
-	const isPhraseLabel = phrase !== null;
+	const isPhraseLabel = phrase !== null || joinsSubject;
 	// Upstream's row state, which keys the label's MorphSlot with its text.
 	// Upstream's Code transcript supplies no approvals, so the row a docked card waits on stays busy, never blocked.
 	const rowState: TurnStatusState = busy
@@ -9550,14 +9575,7 @@ function ToolCallRow({
 					: "stopped";
 	const labelSwapKey = turnStatusSwapKey(rowState, liveLabel);
 
-	const rawParam =
-		RENDERER_HANDLES_PARAM.has(call.name) || isPhraseLabel || benignError
-			? ""
-			: META_ONLY_TOOLS.has(call.name) || isMonitor
-				? (toolRowLabel.meta ?? "")
-				: isFileParam
-					? (call.param.split("/").pop() ?? call.param)
-					: (toolRowLabel.meta ?? call.param);
+	const rawParam = joinsSubject ? "" : subject;
 	const liveDisplayParam = stripControlsAndMask(rawParam);
 	// A meta link whose text held a secret is not linked.
 	const liveParamHref =

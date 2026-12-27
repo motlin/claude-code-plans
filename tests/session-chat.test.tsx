@@ -2575,11 +2575,11 @@ describe("SessionChat failed tool row label", () =>
 			},
 		).toStrictEqual(
 			{
-				denied: ["Proposed plan", "Plan: Water a pretend plant", "Not approved", ""],
-				stopped: ["Proposed plan", "Plan: Water a pretend plant", "Not approved", ""],
-				unansweredEnded: ["Proposed plan", "Plan: Water a pretend plant", "Not approved", ""],
-				unansweredLive: ["", "Proposing plan", "Plan: Water a pretend plant", "running", ""],
-				unansweredUnknown: ["", "Proposing plan", "Plan: Water a pretend plant", "running", ""],
+				denied: ["Proposed plan Plan: Water a pretend plant", "Not approved", ""],
+				stopped: ["Proposed plan Plan: Water a pretend plant", "Not approved", ""],
+				unansweredEnded: ["Proposed plan Plan: Water a pretend plant", "Not approved", ""],
+				unansweredLive: ["", "Proposing plan Plan: Water a pretend plant", "running", ""],
+				unansweredUnknown: ["", "Proposing plan Plan: Water a pretend plant", "running", ""],
 			},
 		);
 	});
@@ -2668,12 +2668,8 @@ describe("SessionChat failed tool row label", () =>
 			),
 		).toStrictEqual([
 			{
-				text: "Messaging @slotter",
-				className: `shrink-0 ${MUTED_LABEL}`,
-			},
-			{
-				text: "hi",
-				className: "truncate min-w-0 text-body text-primary",
+				text: "Messaging @slotter hi",
+				className: `truncate min-w-0 ${MUTED_LABEL}`,
 			},
 			FAILED_SUFFIX,
 			ROW_CHEVRON,
@@ -4068,14 +4064,8 @@ describe("SessionChat tool row verbs", () =>
 				],
 				todoWrite: [[SECONDARY, "Updated todos"]],
 				enterPlanMode: [[SECONDARY, "Started planning"]],
-				exitPlanMode: [
-					[SECONDARY, "Proposed plan"],
-					[SECONDARY_PARAM, "Plan"],
-				],
-				cronCreate: [
-					[SECONDARY, "Started loop"],
-					[SECONDARY_PARAM, "Review the weekly metrics"],
-				],
+				exitPlanMode: [[SECONDARY_PARAM, "Proposed plan Plan"]],
+				cronCreate: [[SECONDARY_PARAM, "Started loop Review the weekly metrics"]],
 				toolSearch: [
 					[SECONDARY, "Loaded tools"],
 					["truncate min-w-0 text-body text-primary", "Read file, Edit file"],
@@ -4163,7 +4153,7 @@ describe("SessionChat tool row verbs", () =>
 				todoWrite: ["Updating todos", "Failed"],
 				enterPlanMode: ["Making a plan", "Failed"],
 				exitPlanMode: ["Proposing plan", "Failed"],
-				cronCreate: ["Starting loop", "p", "Failed"],
+				cronCreate: ["Starting loop p", "Failed"],
 				toolSearch: ["Loading tools", "Read file", "Failed"],
 			},
 		);
@@ -4385,10 +4375,7 @@ describe("SessionChat tool rows labelled from the tool result", () =>
 					),
 				),
 			),
-		).toStrictEqual([
-			[SECONDARY, "Completed task"],
-			[SECONDARY_PARAM, "#3"],
-		]);
+		).toStrictEqual([[SECONDARY_PARAM, "Completed task #3"]]);
 	});
 });
 

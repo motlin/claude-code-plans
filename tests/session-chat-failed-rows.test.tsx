@@ -364,8 +364,8 @@ describe("failed transcript rows read the running shape", () =>
 		);
 		expect(failedRow(workflow, false)).toStrictEqual(
 			{
-				label: "Running workflow",
-				meta: "wf",
+				label: "Running workflow wf",
+				meta: undefined,
 				outcome: "Failed",
 				outcomeClass: DANGER,
 			},
@@ -410,11 +410,11 @@ describe("failed transcript rows read the running shape", () =>
 			{
 				done:
 				{
-					label: "Started watching",
-					meta: "Say ok once",
+					label: "Started watching Say ok once",
+					meta: undefined,
 					outcome: undefined,
 					outcomeClass: undefined,
-					metaClass: "truncate min-w-0 text-body text-secondary",
+					metaClass: undefined,
 				},
 				doneUndescribed:
 				{
@@ -426,11 +426,11 @@ describe("failed transcript rows read the running shape", () =>
 				},
 				failed:
 				{
-					label: "Watching",
-					meta: "Say ok once",
+					label: "Watching Say ok once",
+					meta: undefined,
 					outcome: "Failed",
 					outcomeClass: DANGER,
-					metaClass: "truncate min-w-0 text-body text-primary",
+					metaClass: undefined,
 				},
 				failedGrouped:
 				{
@@ -438,7 +438,7 @@ describe("failed transcript rows read the running shape", () =>
 					meta: undefined,
 					outcome: "Failed",
 					outcomeClass: DANGER,
-					metaClass: "text-primary",
+					metaClass: undefined,
 				},
 				failedUndescribed:
 				{
@@ -450,6 +450,104 @@ describe("failed transcript rows read the running shape", () =>
 				},
 			},
 		);
+	});
+
+	it("joins a prose subject to a lone row's verb by a word space, and sets a file, command or pattern a row gap off", () =>
+	{
+		const shape = (name: string, input: Record<string, unknown>) =>
+			readFailedRow(
+				{
+					id: "lone",
+					name,
+					input,
+					result: "ok",
+				},
+				false,
+				(row) =>
+				{
+					const face = row?.querySelector("[data-morph-key]");
+					return {
+						key: face?.getAttribute("data-morph-key"),
+						labelClass: face?.firstElementChild?.className,
+						meta: row?.querySelector('[id$="-meta"]')?.textContent,
+						named: row
+							?.querySelector("[aria-labelledby]")
+							?.getAttribute("aria-labelledby")
+							?.split(" ")
+							.map((id) => id.slice(id.lastIndexOf("-"))),
+					};
+				},
+			);
+		const joined = (key: string) => (
+		{
+			key,
+			labelClass: "truncate min-w-0 text-body text-secondary",
+			meta: undefined,
+			named: ["-label"],
+		});
+		const apart = (key: string, meta: string) => (
+		{
+			key,
+			labelClass: "shrink-0 text-body text-secondary",
+			meta,
+			named: ["-label", "-meta"],
+		});
+		expect([
+			shape(
+				"SendMessage",
+				{
+					to: "researcher",
+					message: "Fabricated message",
+				},
+			),
+			shape(
+				"ScheduleWakeup",
+				{
+					reason: "Fabricated reason",
+				},
+			),
+			shape(
+				"CronCreate",
+				{
+					cron: "0 0 * * *",
+					prompt: "Fabricated prompt",
+				},
+			),
+			shape(
+				"TaskCreate",
+				{
+					subject: "Fabricated subject",
+				},
+			),
+			shape(
+				"Edit",
+				{
+					file_path: "/fabricated/a.ts",
+					old_string: "a",
+					new_string: "b",
+				},
+			),
+			shape(
+				"Grep",
+				{
+					pattern: "fabricated",
+				},
+			),
+			shape(
+				"mcp__fabricated__find",
+				{
+					query: "fabricated",
+				},
+			),
+		]).toStrictEqual([
+			joined("done|Messaged @researcher Fabricated message"),
+			joined("done|Scheduled check-in Fabricated reason"),
+			joined("done|Started loop Fabricated prompt"),
+			joined("done|Added task Fabricated subject"),
+			apart("done|Edited", "a.ts"),
+			apart("done|Searched", "fabricated"),
+			apart("done|Used fabricated: find", "fabricated"),
+		]);
 	});
 
 	it("draws a failed MCP call with Using", () =>

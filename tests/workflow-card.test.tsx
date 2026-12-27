@@ -956,7 +956,7 @@ describe("errored Workflow call", () =>
 				[],
 			),
 		);
-		await screen.findByText("Running workflow");
+		await screen.findByText(`Running workflow ${NAME}`);
 		const row = [...container.querySelectorAll<HTMLElement>("[data-tool-row]")].find((element) =>
 			element.textContent.startsWith("Running workflow"),
 		);
@@ -976,8 +976,8 @@ describe("errored Workflow call", () =>
 		).toStrictEqual(
 			{
 				cards: 0,
-				label: "Running workflow",
-				meta: NAME,
+				label: `Running workflow ${NAME}`,
+				meta: undefined,
 				outcome: "Failed",
 			},
 		);

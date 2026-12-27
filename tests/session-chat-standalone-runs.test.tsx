@@ -266,7 +266,7 @@ describe("standalone calls end a tool run", () =>
 		const expected = [
 			human,
 			tool(["Editedfabricated-plan.md+1−11 added, 1 removed"]),
-			tool(["Proposed planFabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
 		];
 		expect(observed).toStrictEqual(
 			{
@@ -294,7 +294,7 @@ describe("standalone calls end a tool run", () =>
 			),
 			...call(exitPlan("plan", REJECTED)),
 		];
-		const expected = [human, tool(["Loaded toolsFabricated"]), tool(["Proposed planFabricated planNot approved"])];
+		const expected = [human, tool(["Loaded toolsFabricated"]), tool(["Proposed plan Fabricated planNot approved"])];
 		expect(bothModes(records)).toStrictEqual(
 			{
 				normal: expected,
@@ -335,8 +335,8 @@ describe("standalone calls end a tool run", () =>
 		const records = [prompt, ...call(exitPlan("first", REJECTED)), ...call(exitPlan("second", REJECTED))];
 		const expected = [
 			human,
-			tool(["Proposed planFabricated planNot approved"]),
-			tool(["Proposed planFabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
 		];
 		expect(bothModes(records)).toStrictEqual(
 			{
@@ -450,7 +450,7 @@ describe("standalone calls end a tool run", () =>
 		const expected = [
 			human,
 			tool(["Editedfabricated-plan.md+1−11 added, 1 removed"]),
-			tool(["Proposing planFabricated planrunning"]),
+			tool(["Proposing plan Fabricated planrunning"]),
 		];
 		expect(bothModes(records)).toStrictEqual(
 			{
@@ -490,7 +490,7 @@ describe("notices next to a standalone", () =>
 		expect(rows(records)).toStrictEqual([
 			human,
 			tool(["Ran a command, finished a background command"]),
-			tool(["Proposed planFabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
 		]);
 	});
 
@@ -505,8 +505,8 @@ describe("notices next to a standalone", () =>
 		];
 		expect(rows(records)).toStrictEqual([
 			human,
-			tool(["Proposed planFabricated planNot approved"]),
-			tool(["Proposed planFabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
 			tool(["Ran a command, finished a background command"]),
 		]);
 	});
@@ -522,15 +522,15 @@ describe("notices next to a standalone", () =>
 		expect(rows(records)).toStrictEqual([
 			human,
 			tool(["Ran a command, finished a background command"]),
-			tool(["Proposed planFabricated planNot approved"]),
-			tool(["Proposed planFabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
+			tool(["Proposed plan Fabricated planNot approved"]),
 		]);
 	});
 
 	it("keeps a task notification as its own row when the span has no default run", () =>
 	{
 		const records = [prompt, taskNotice, ...call(exitPlan("plan", REJECTED))];
-		expect(rows(records)).toStrictEqual([human, tool([]), tool(["Proposed planFabricated planNot approved"])]);
+		expect(rows(records)).toStrictEqual([human, tool([]), tool(["Proposed plan Fabricated planNot approved"])]);
 	});
 });
 
@@ -753,7 +753,7 @@ describe("an errored Workflow call", () =>
 			{
 				toggle: "false",
 				danger: ["Failed"],
-				label: "Running workflowmissing-scriptFailed",
+				label: "Running workflow missing-scriptFailed",
 				body: null,
 			},
 			{
@@ -771,7 +771,7 @@ describe("an errored Workflow call", () =>
 			{
 				toggle: "true",
 				danger: ["Failed"],
-				label: "Running workflowmissing-scriptFailed",
+				label: "Running workflow missing-scriptFailed",
 				body: `${scriptError}InputScript path/fabricated/missing-script.js`,
 			},
 		);
