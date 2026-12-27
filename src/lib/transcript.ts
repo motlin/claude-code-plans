@@ -1241,6 +1241,7 @@ function addBashOutput(info: ToolResultInfo, resultText: string, toolUseResult: 
 			text: resultText,
 			toolUseResult,
 			isError: info.isError,
+			interrupted: info.interrupted === true,
 		},
 	);
 	if (view.text === resultText && view.exitCode === undefined && view.state === undefined) return;

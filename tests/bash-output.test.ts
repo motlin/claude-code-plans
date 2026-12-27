@@ -13,15 +13,17 @@ const succeeded = (text: string, toolUseResult?: unknown) =>
 			text,
 			toolUseResult,
 			isError: false,
+			interrupted: false,
 		},
 	);
 
-const failed = (text: string, toolUseResult: unknown = `Error: ${text}`) =>
+const failed = (text: string, toolUseResult: unknown = `Error: ${text}`, interrupted = false) =>
 	bashOutputView(
 		{
 			text,
 			toolUseResult,
 			isError: true,
+			interrupted,
 		},
 	);
 
@@ -76,6 +78,62 @@ describe("bashOutputView", () =>
 				objectResult:
 				{
 					text: "Exit code 3\nbefore",
+				},
+			},
+		);
+	});
+
+	it("reads a cut-short command as stopped, without its error line or its exit code 137", () =>
+	{
+		const cutShort = (text: string, stdout: string) =>
+			succeeded(
+				text,
+				{
+					stdout,
+					stderr: "",
+					interrupted: true,
+				},
+			);
+		expect(
+			{
+				printed: cutShort("before\n<error>Command was aborted before completion</error>", "before"),
+				silent: cutShort("<error>Command was aborted before completion</error>", ""),
+				errorNotLast: cutShort("<error>x</error>\nbefore", "before"),
+				killed: failed("Exit code 137\nbefore", undefined, true),
+				killedByAnother: failed("Exit code 137\nbefore"),
+				otherExitCode: failed("Exit code 1\nbefore", undefined, true),
+			},
+		).toStrictEqual(
+			{
+				printed:
+				{
+					text: "before",
+					state: "stoppedRunning",
+				},
+				silent:
+				{
+					text: "",
+					state: "interrupted",
+				},
+				errorNotLast:
+				{
+					text: "<error>x</error>\nbefore",
+					state: "stoppedRunning",
+				},
+				killed:
+				{
+					text: "before",
+					state: "stoppedRunning",
+				},
+				killedByAnother:
+				{
+					text: "before",
+					exitCode: 137,
+				},
+				otherExitCode:
+				{
+					text: "before",
+					exitCode: 1,
 				},
 			},
 		);

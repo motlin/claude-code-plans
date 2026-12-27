@@ -3,7 +3,7 @@
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {createElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
-import {BashRenderer, MonitorRenderer} from "../src/components/tool-renderers/bash-renderer";
+import {BashRenderer, MonitorRenderer, ToolOutcomeRows} from "../src/components/tool-renderers/bash-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import type {FileStubOptions} from "./helpers/rendered-file-stub";
 
@@ -90,6 +90,29 @@ const CALL: ClientToolCall =
 	param: "git status",
 	result: "$ git status\nnothing to commit",
 	sourceUuid: "uuid-1",
+};
+
+const REJECTED_NOTICE =
+	"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
+const REJECTED = `${REJECTED_NOTICE} STOP what you are doing and wait for the user to tell you how to proceed.`;
+const STOPPED_WHILE_RUNNING = `${REJECTED} Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
+
+/** A call the user turned down with a typed reply, as the transcript builds it. */
+const DENIED_WITH_REPLY =
+{
+	result: `${REJECTED_NOTICE} To tell you how to proceed, the user said:\nwatch the other log`,
+	isError: true,
+	denied: true,
+	neverRan: true,
+	deniedReply: "watch the other log",
+};
+
+const REJECTED_CALL =
+{
+	result: REJECTED,
+	isError: true,
+	stopped: true,
+	neverRan: true,
 };
 
 function layout(container: HTMLElement)
@@ -335,7 +358,7 @@ describe("BashRenderer code card", () =>
 		]);
 	});
 
-	it("puts the exit code and an empty output on their own line, and reddens only output without an exit code", () =>
+	it("puts the exit code, an empty output and how the call ended on their own line, and reddens only output without one", () =>
 	{
 		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
 		Object.defineProperty(
@@ -442,6 +465,21 @@ describe("BashRenderer code card", () =>
 						isError: true,
 					},
 				),
+				rejected: column(REJECTED_CALL),
+				deniedWithReply: column(DENIED_WITH_REPLY),
+				killed: column(
+					{
+						result: "Exit code 137\nbefore",
+						isError: true,
+						stopped: true,
+						interrupted: true,
+						bashOutput:
+						{
+							text: "before",
+							state: "stoppedRunning",
+						},
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -474,6 +512,34 @@ describe("BashRenderer code card", () =>
 					className: "flex min-w-0 items-start gap-xs",
 					rows: [output("boom", "text-danger")],
 					copied: ["boom"],
+				},
+				rejected:
+				{
+					className: "contents",
+					rows: [line("Denied", "text-secondary")],
+					copied: [],
+				},
+				deniedWithReply:
+				{
+					className: "flex min-w-0 items-start gap-xs",
+					rows: [
+						{
+							className: MASKED_CAP,
+							text: "Denied: watch the other log",
+							output: false,
+							findOmitted: false,
+						},
+					],
+					copied: ["watch the other log"],
+				},
+				killed:
+				{
+					className: "flex min-w-0 items-start gap-xs",
+					rows: [
+						output("before", "text-secondary"),
+						line("Stopped while running. Some or all of it may have taken effect.", "text-secondary"),
+					],
+					copied: ["before"],
 				},
 			},
 		);
@@ -563,6 +629,75 @@ describe("BashRenderer code card", () =>
 		);
 	});
 
+	it("says how a refused or cut-short call ended, and nothing for one that failed on its own", () =>
+	{
+		const rows = (extra: Partial<ClientToolCall>) =>
+		{
+			const {container} = render(
+				<ToolOutcomeRows
+					toolCall={
+					{
+						...CALL,
+						isError: true,
+						...extra,
+					}}
+				/>,
+			);
+			const texts = [...container.children].map((child) => child.textContent);
+			cleanup();
+			return texts;
+		};
+		const cutShort = (result: string): Partial<ClientToolCall> => (
+		{
+			result,
+			stopped: true,
+			interrupted: true,
+		});
+		expect(
+			{
+				denied: rows(REJECTED_CALL),
+				deniedWithReply: rows(DENIED_WITH_REPLY),
+				stoppedRunning: rows(cutShort(STOPPED_WHILE_RUNNING)),
+				neverBegan: rows(
+					{
+						result: "[Tool call skipped: the turn ended to deliver the message that follows before this call ran. Nothing refused it; re-run it if still needed.]",
+						neverRan: true,
+						interrupted: true,
+					},
+				),
+				interrupted: rows(cutShort("[Request interrupted by user for tool use]")),
+				interruptedWithoutOutput: rows(
+					{
+						result: "<error>x</error>",
+						isError: false,
+						bashOutput:
+						{
+							text: "",
+							state: "interrupted",
+						},
+					},
+				),
+				cutShortWithItsOwnError: rows(cutShort("Exit code 1\nbefore")),
+				failed: rows(
+					{
+						result: "boom",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				denied: ["Denied"],
+				deniedWithReply: ["Denied: watch the other log"],
+				stoppedRunning: ["Stopped while running. Some or all of it may have taken effect."],
+				neverBegan: ["Stopped before it started"],
+				interrupted: ["Stopped"],
+				interruptedWithoutOutput: ["Stopped"],
+				cutShortWithItsOwnError: [],
+				failed: [],
+			},
+		);
+	});
+
 	it("draws each Monitor outcome as upstream `Py`'s output column: the error with its secrets cloaked, a denial's reply, or an outcome row", () =>
 	{
 		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
@@ -577,9 +712,6 @@ describe("BashRenderer code card", () =>
 				configurable: true,
 			},
 		);
-		const rejected =
-			"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
-		const stoppedRunning = `${rejected.replace(/ STOP.*$/, "")} STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
 		const column = (extra: Partial<ClientToolCall>) =>
 		{
 			const {container} = render(
@@ -627,46 +759,8 @@ describe("BashRenderer code card", () =>
 						isError: true,
 					},
 				),
-				denied: column(
-					{
-						result: `${rejected.replace(/ STOP.*$/, "")} To tell you how to proceed, the user said:\nwatch the other log`,
-						isError: true,
-						denied: true,
-						deniedReply: "watch the other log",
-					},
-				),
-				rejected: column(
-					{
-						result: rejected,
-						isError: true,
-						stopped: true,
-						neverRan: true,
-					},
-				),
-				stoppedRunning: column(
-					{
-						result: stoppedRunning,
-						isError: true,
-						stopped: true,
-						interrupted: true,
-					},
-				),
-				neverBegan: column(
-					{
-						result: "[Tool call skipped: the turn ended to deliver the message that follows before this call ran. Nothing refused it; re-run it if still needed.]",
-						isError: true,
-						neverRan: true,
-						interrupted: true,
-					},
-				),
-				interrupted: column(
-					{
-						result: "[Request interrupted by user for tool use]",
-						isError: true,
-						stopped: true,
-						interrupted: true,
-					},
-				),
+				denied: column(DENIED_WITH_REPLY),
+				rejected: column(REJECTED_CALL),
 			},
 		).toStrictEqual(
 			{
@@ -703,36 +797,6 @@ describe("BashRenderer code card", () =>
 						{
 							className: "font-sans text-body text-secondary",
 							text: "Denied",
-						},
-					],
-					copied: [],
-				},
-				stoppedRunning:
-				{
-					rows: [
-						{
-							className: "font-sans text-body text-secondary",
-							text: "Stopped while running. Some or all of it may have taken effect.",
-						},
-					],
-					copied: [],
-				},
-				neverBegan:
-				{
-					rows: [
-						{
-							className: "font-sans text-body text-secondary",
-							text: "Stopped before it started",
-						},
-					],
-					copied: [],
-				},
-				interrupted:
-				{
-					rows: [
-						{
-							className: "font-sans text-body text-secondary",
-							text: "Stopped",
 						},
 					],
 					copied: [],

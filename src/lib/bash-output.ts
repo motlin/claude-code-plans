@@ -9,7 +9,8 @@ export interface BashOutputView
 	text: string;
 	/** A failed command's exit code, whose "Exit code N" line is no longer in `text`. */
 	exitCode?: number;
-	state?: "no-output";
+	/** `stoppedRunning` and `interrupted` are commands cut short, with and without a sign that they had begun. */
+	state?: "no-output" | "stoppedRunning" | "interrupted";
 }
 
 export interface BashOutputInput
@@ -17,6 +18,8 @@ export interface BashOutputInput
 	text: string;
 	toolUseResult: unknown;
 	isError: boolean;
+	/** The call failed because it was cut short; see `isInterruptedToolResult`. */
+	interrupted: boolean;
 }
 
 /** Upstream `U`: the `toolUseResult` fields holding a hint the CLI appended to the output for Claude. */
@@ -30,6 +33,10 @@ const HINT_FIELDS = [
 
 const NO_OUTPUT_RE = /^\(\w+ completed with no output\)$/;
 const EXIT_CODE_RE = /^Exit code ([1-9]\d*)(?:\n|$)/;
+/** The line the CLI ends a cut-short command's output with. */
+const ABORT_ERROR_RE = /(?:^|\r?\n)<error>[^\n]*<\/error>$/;
+/** The exit code of a command killed by SIGKILL, which is how the CLI stops one. */
+const KILLED_EXIT_CODE = 137;
 
 /** Upstream `Io`: the text without a hint that ends it on its own line, or undefined when it doesn't. */
 function withoutTrailingHint(text: string, hint: string): string | undefined
@@ -39,7 +46,7 @@ function withoutTrailingHint(text: string, hint: string): string | undefined
 }
 
 /** One function, as it runs once per Bash result on the transcript's hot path. */
-export function bashOutputView({text, toolUseResult, isError}: BashOutputInput): BashOutputView
+export function bashOutputView({text, toolUseResult, isError, interrupted}: BashOutputInput): BashOutputView
 {
 	const result = isRecord(toolUseResult) ? toolUseResult : undefined;
 	let output = text;
@@ -66,12 +73,28 @@ export function bashOutputView({text, toolUseResult, isError}: BashOutputInput):
 			state: "no-output",
 		};
 	}
+	if (result?.["interrupted"] === true)
+	{
+		return {
+			text: [output.replace(ABORT_ERROR_RE, ""), memoryLimitNote].filter(Boolean).join("\n"),
+			state: result["stdout"] ? "stoppedRunning" : "interrupted",
+		};
+	}
 	const exitCodeLine = isError && result === undefined ? EXIT_CODE_RE.exec(output) : null;
 	if (exitCodeLine !== null)
 	{
+		const exitCode = Number(exitCodeLine[1]);
+		const rest = output.slice(exitCodeLine[0].length);
+		if (interrupted && exitCode === KILLED_EXIT_CODE)
+		{
+			return {
+				text: rest,
+				state: "stoppedRunning",
+			};
+		}
 		return {
-			text: output.slice(exitCodeLine[0].length),
-			exitCode: Number(exitCodeLine[1]),
+			text: rest,
+			exitCode,
 		};
 	}
 	return {

@@ -572,6 +572,13 @@ describe("processTranscript", () =>
 				isError: true,
 				toolUseResult: "Error: Exit code 3\nbefore",
 			},
+			{
+				id: "t-killed",
+				name: "Bash",
+				content: "Exit code 137\nbefore",
+				isError: true,
+				toolUseResult: "User rejected tool use",
+			},
 		];
 		const records = [
 			assistantRecord(
@@ -642,6 +649,14 @@ describe("processTranscript", () =>
 			{
 				result: "Exit code 3\nbefore",
 				bashOutput: undefined,
+			},
+			{
+				result: "Exit code 137\nbefore",
+				bashOutput:
+				{
+					text: "before",
+					state: "stoppedRunning",
+				},
 			},
 		]);
 	});

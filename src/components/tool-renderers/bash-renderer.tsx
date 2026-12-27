@@ -18,7 +18,7 @@ import
 import {InlineDiff} from "./inline-diff";
 import type {BashEditDiff, BashEditFile} from "../../lib/tool-labels";
 import {parseToolRejection} from "../../lib/tool-rejection";
-import {isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
+import {isInterruptedToolResult, isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {nonEmpty} from "../../lib/non-empty";
 import {maskSecrets} from "../../lib/secret-mask";
 import {useSecretReveal} from "./use-secret-reveal";
@@ -181,21 +181,65 @@ const OUTCOME_LABEL =
 
 type ToolOutcome = keyof typeof OUTCOME_LABEL;
 
-/**
- * Upstream `mg`: an errored result that is one of Claude Code's own refusal or interruption notices reads as an
- * outcome rather than an error. A refusal is "Denied" unless it cut a running call short; a refusal the user
- * answered with a reply is not a bare notice, so its reply shows instead.
- */
-function toolOutcome(call: ToolRendererProps["toolCall"]): ToolOutcome | undefined
+/** Upstream `Kc`: the reply the user typed when they denied the call. */
+function typedReply(call: ToolRendererProps["toolCall"]): string | undefined
 {
-	if (call.isError !== true || !call.result) return undefined;
-	const interrupted = call.interrupted === true;
-	const notice = call.stopped === true || call.neverRan === true || interrupted;
-	if (!notice) return undefined;
-	if (!interrupted && (call.stopped === true || call.denied === true || parseToolRejection(call.result) !== null))
-		return "denied";
-	if (isStoppedWhileRunningNotice(call.result)) return "stoppedRunning";
+	return call.denied === true ? call.deniedReply : undefined;
+}
+
+/**
+ * Upstream `Ju`: an errored result that is one of Claude Code's own refusal or interruption notices reads as an
+ * outcome rather than an error. A refusal is "Denied" unless it cut a running call short; a refusal the user
+ * answered with a reply is not a bare notice, so its reply shows instead. A cut-short call with output of its own
+ * is no notice either.
+ */
+function noticeOutcome(call: ToolRendererProps["toolCall"]): ToolOutcome | undefined
+{
+	const {result} = call;
+	if (call.isError !== true || !result || typedReply(call) !== undefined) return undefined;
+	const refused = call.denied === true || parseToolRejection(result) !== null;
+	if (
+		!refused &&
+		!isInterruptedToolResult(
+			{
+				text: result,
+			},
+		)
+	)
+		return undefined;
+	if (call.interrupted !== true && (call.stopped === true || refused)) return "denied";
+	if (isStoppedWhileRunningNotice(result)) return "stoppedRunning";
 	return call.neverRan === true ? "neverBegan" : "interrupted";
+}
+
+/** How a refused or cut-short Bash or Monitor call ended: the user's typed reply, or an outcome row. */
+export function ToolOutcomeRows({toolCall}: {toolCall: ToolRendererProps["toolCall"]})
+{
+	const scroll = useToolOutputScroll("denied-comment");
+	const reply = typedReply(toolCall);
+	const state = toolCall.bashOutput?.state;
+	const outcome = noticeOutcome(toolCall) ?? (state === "no-output" ? undefined : state);
+	return (
+		<>
+			{reply !== undefined && (
+				<div
+					{...TOOL_OUTPUT_REGION}
+					{...scroll}
+					aria-label="Tool call details"
+					className={TOOL_OUTPUT_CLAMP}
+					style={TOOL_OUTPUT_MASK}
+				>
+					<BashStatusLine>
+						Denied:{" "}
+						<bdi data-find-included="" className="whitespace-pre-wrap break-words select-text">
+							{reply}
+						</bdi>
+					</BashStatusLine>
+				</div>
+			)}
+			{outcome !== undefined && <BashStatusLine>{OUTCOME_LABEL[outcome]}</BashStatusLine>}
+		</>
+	);
 }
 
 /** Upstream `Vh`: a Monitor watches its command when it has a non-blank one, else its websocket's url. */
@@ -250,12 +294,10 @@ function MonitorBody({
 	const secrets = useSecretReveal(command === undefined ? [] : [command]);
 	const outputScroll = useToolOutputScroll("bash");
 	const blocked = toolCall.blocked === true;
-	const outcome = toolOutcome(toolCall);
-	// Upstream `Kc`: the reply the user typed when they denied the call.
-	const reply = toolCall.denied === true ? toolCall.deniedReply : undefined;
+	const reply = typedReply(toolCall);
 	// Upstream `_g`: an error is the raw result only when no outcome, policy reason or reply explains it.
 	const error =
-		toolCall.isError === true && outcome === undefined && !blocked && reply === undefined
+		toolCall.isError === true && noticeOutcome(toolCall) === undefined && !blocked && reply === undefined
 			? nonEmpty(toolCall.result)
 			: undefined;
 	// Upstream's copied output: the error, else the reply, else the policy reason, without ANSI codes or secrets.
@@ -302,27 +344,7 @@ function MonitorBody({
 						<CloakedAnsiText content={error} />
 					</div>
 				)}
-				{reply !== undefined && (
-					<div
-						{...TOOL_OUTPUT_REGION}
-						{...outputScroll}
-						aria-label="Tool call details"
-						className={TOOL_OUTPUT_CLAMP}
-						style={TOOL_OUTPUT_MASK}
-					>
-						<div data-find-omitted="" className="font-sans text-body text-secondary">
-							Denied:{" "}
-							<bdi data-find-included="" className="whitespace-pre-wrap break-words select-text">
-								{reply}
-							</bdi>
-						</div>
-					</div>
-				)}
-				{outcome !== undefined && (
-					<div data-find-omitted="" className="font-sans text-body text-secondary">
-						{OUTCOME_LABEL[outcome]}
-					</div>
-				)}
+				<ToolOutcomeRows toolCall={toolCall} />
 				{blocked && <PolicyDenialReason call={toolCall} />}
 			</BashOutputRow>
 		</div>
@@ -419,12 +441,16 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	const {isError} = toolCall;
 	// A blocked call never ran, so upstream shows why in place of its raw denial text.
 	const blocked = toolCall.blocked === true;
-	const result = blocked ? undefined : toolCall.result;
+	const reply = typedReply(toolCall);
+	// Upstream `eu`: the CLI's refusal or interruption text is no output either; an outcome row says it instead.
+	const explained = blocked || reply !== undefined || noticeOutcome(toolCall) !== undefined;
+	const result = explained ? undefined : toolCall.result;
 	const resultContent = result ? stripCommandPrefix(result, command) : null;
 	// Upstream `ug`: the exit code and "No output" on their own line, above the output left without them.
-	const view = blocked ? undefined : toolCall.bashOutput;
+	const view = explained ? undefined : toolCall.bashOutput;
 	const outputText = view === undefined ? resultContent : view.text;
 	const exitCode = view?.exitCode;
+	const cutShort = view?.state === "stoppedRunning" || view?.state === "interrupted";
 
 	// Upstream's command strip masks the command's secrets until its Reveal toggle is pressed, and Copy command
 	// copies what shows; the output cloaks each of its secrets on its own.
@@ -433,8 +459,8 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 
 	const shownCommand = commandTileText(secrets.show(command), blocked);
 	// The output's Copy (beside the body when there is no command) copies it without ANSI codes.
-	// With an exit code it copies the whole result, that line included.
-	const copiedOutput = exitCode === undefined ? outputText : resultContent;
+	// With an exit code it copies the whole result, that line included; a denial copies its reply.
+	const copiedOutput = reply ?? (exitCode === undefined ? outputText : resultContent);
 	const outputCopyText = copiedOutput ? stripAnsi(maskSecrets(copiedOutput)) : "";
 	// Upstream Bash passes `alwaysVisible: tool.status === "running"`: a call whose result has not arrived yet.
 	const running = !blocked && toolCall.resultUuid === undefined && toolCall.result === undefined && isError !== true;
@@ -471,12 +497,13 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 						data-bash-output=""
 						{...TOOL_OUTPUT_REGION}
 						{...outputScroll}
-						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] ${isError && exitCode === undefined ? "text-danger" : "text-secondary"}`}
+						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] ${isError && exitCode === undefined && !cutShort ? "text-danger" : "text-secondary"}`}
 						style={TOOL_OUTPUT_MASK}
 					>
 						<CloakedAnsiText content={outputText} />
 					</div>
 				)}
+				<ToolOutcomeRows toolCall={toolCall} />
 				{blocked && <PolicyDenialReason call={toolCall} />}
 			</BashOutputRow>
 			{toolCall.resultMeta?.bashEditDiff !== undefined && (
