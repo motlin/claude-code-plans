@@ -126,6 +126,7 @@ import
 } from "./message-actions";
 import
 {
+	STEP_CARD_SCOPE_CLASS,
 	TURN_STATUS_CELLS_CLASS,
 	TURN_STATUS_CLASS,
 	TURN_STATUS_ROW_CHEVRON_ANCHOR,
@@ -9470,13 +9471,13 @@ function ToolCallRow({
 	const diffStats = useEditDiffStats(members);
 	const isCardStyle = CARD_STYLE_TOOLS.has(call.name) && !nested;
 	const isCodeCard = CODE_CARD_TOOLS.has(call.name);
-	// Renderers that draw nothing leave no padded gap. Every tool body carries upstream's
+	// A lone body whose renderer is still loading leaves no padded gap. Every tool body carries upstream's
 	// `epitaxy-code-size` hook, so its code text follows Settings ▸ Code font size.
 	const bodyClass =
-		// Upstream opens a grouped row's body 10px below its header line.
+		// Upstream `Q()`: a grouped step's body adds pad-xs to the pad-sm of the scope around it.
 		(nested && ROW_BODY_TOOLS.has(call.name)
-			? "epitaxy-code-size group/body relative flex w-full pt-2.5"
-			: `epitaxy-code-size group/body relative flex w-full flex-col ${nested ? "pt-2.5" : "pt-p3"}`) +
+			? "epitaxy-code-size group/body relative flex w-full pt-xs"
+			: `epitaxy-code-size group/body relative flex w-full flex-col ${nested ? "pt-xs" : "pt-p3"}`) +
 		" empty:hidden";
 	// Upstream draws the row secondary, collapsed or open.
 	const ink = "text-secondary";
@@ -10021,6 +10022,19 @@ function ToolCallRow({
 				: member;
 		// Upstream `xu`: in flight and not held by the permission prompt.
 		const awaitingResult = isPendingToolCall(member) && permissionWaitId !== member.id;
+		const rendered = (
+			<div className="contents" data-tool-body="" {...findIncluded}>
+				<BlockedCallContext value={blockedCall}>
+					<ToolAwaitingResultContext value={awaitingResult}>
+						<ToolCallIdContext value={member.id}>
+							<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
+						</ToolCallIdContext>
+					</ToolAwaitingResultContext>
+				</BlockedCallContext>
+			</div>
+		);
+		// A grouped step's scope holds the Suspense, so its padding waits for the renderer too.
+		if (nested) return <div className={bodyClass}>{rendered}</div>;
 		return isCardStyle ? (
 			<TurnStatusBodyPanel
 				marked={markedRow}
@@ -10030,38 +10044,18 @@ function ToolCallRow({
 			>
 				{/* The renderer pads its own header and body, so its one cell adds no padding of its own. */}
 				<div className="relative flex min-w-0 flex-col">
-					<Suspense fallback={null}>
-						<div className="contents" {...findIncluded}>
-							<BlockedCallContext value={blockedCall}>
-								<ToolAwaitingResultContext value={awaitingResult}>
-									<ToolCallIdContext value={member.id}>
-										<MemberRenderer toolCall={rendererCall} verbose={verbose} />
-									</ToolCallIdContext>
-								</ToolAwaitingResultContext>
-							</BlockedCallContext>
-						</div>
-					</Suspense>
+					<Suspense fallback={null}>{rendered}</Suspense>
 					<DebugLink sessionId={sessionId} uuid={member.sourceUuid} className="absolute top-1 right-1" />
 				</div>
 			</TurnStatusBodyPanel>
 		) : (
 			<div className={bodyClass}>
-				<Suspense fallback={null}>
-					<div className="contents" {...findIncluded}>
-						<BlockedCallContext value={blockedCall}>
-							<ToolAwaitingResultContext value={awaitingResult}>
-								<ToolCallIdContext value={member.id}>
-									<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
-								</ToolCallIdContext>
-							</ToolAwaitingResultContext>
-						</BlockedCallContext>
-					</div>
-				</Suspense>
+				<Suspense fallback={null}>{rendered}</Suspense>
 			</div>
 		);
 	};
 	// Upstream's run step stacks every call's body, with no header of its own (`sg`).
-	const body = hasBody ? (
+	const memberBodies = hasBody ? (
 		members.length === 1 ? (
 			memberBody(call)
 		) : (
@@ -10074,6 +10068,18 @@ function ToolCallRow({
 			</div>
 		)
 	) : null;
+	// Upstream wraps a grouped step's whole body, one call's or a run's stack, in one scope. Local: the scope hides
+	// while its renderers draw nothing, so an empty body leaves no padded gap.
+	const body =
+		nested && hasBody ? (
+			<Suspense fallback={null}>
+				<div className={`${STEP_CARD_SCOPE_CLASS} not-has-[[data-tool-body]:not(:empty)]:hidden`}>
+					<div className="min-w-0 flex-1">{memberBodies}</div>
+				</div>
+			</Suspense>
+		) : (
+			memberBodies
+		);
 	// Upstream's run lists every call it stands for, so find and jump land on the one row.
 	const toolAnchor = members.length > 1 ? members.map((member) => member.id).join(" ") : undefined;
 

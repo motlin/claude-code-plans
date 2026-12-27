@@ -218,6 +218,7 @@ async function bodiesLoaded(root: Element | null | undefined): Promise<void>
 	await waitFor(() =>
 	{
 		const steps = [...(root?.querySelectorAll("[data-step-key]") ?? [])];
+		expect(steps).not.toHaveLength(0);
 		expect(steps.every((step) => (step.firstElementChild?.querySelector("*") ?? null) !== null)).toBe(true);
 	});
 }
@@ -451,12 +452,21 @@ describe("same-target run row", () =>
 				editSteps: [...(editRow?.querySelectorAll("[data-step-key]") ?? [])].map((step) =>
 					step.getAttribute("data-step-key"),
 				),
+				editScopes: [...(editRow?.querySelectorAll("div") ?? [])].filter((element) =>
+					element.className.includes("pt-sm pb-[calc("),
+				).length,
+				editBodies: [...(editRow?.querySelectorAll(".group\\/body") ?? [])].map((element) => element.className),
 			},
 		).toStrictEqual(
 			{
 				labels: ["ls", "Edited a.ts", "Read b.ts"],
 				editStats: "Edited a.ts+5−25 added, 2 removed",
 				editSteps: ["e1", "e2"],
+				editScopes: 1,
+				editBodies: [
+					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
+					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
+				],
 			},
 		);
 	});

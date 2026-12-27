@@ -67,3 +67,11 @@ export const TURN_STATUS_CARD_CLASS =
  */
 export const TURN_STATUS_CELLS_CLASS =
 	"[&>*]:[--cds-row-radius:calc(var(--upstream-radius)_-_0.125rem)] [&>*]:min-w-0 [&>*]:px-[var(--cds-turn-status-card-pad-x,var(--cds-pad-md))] [&>*]:py-sm [&>*]:[--cds-assistant-message-text-inset:0px] [&>*]:[--cds-assistant-message-text-stop:0px]";
+
+/** Upstream `HS`'s body scope; spacing "line" (in place) adds nothing, "row" (below) adds `pt-xs`. */
+export const STEP_SCOPE_BASE =
+	"flex min-w-0 items-start gap-xs font-sans text-body font-normal text-secondary not-italic";
+export const STEP_SCOPE_RESET = "[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px]";
+
+/** Upstream `bn` with spacing "under": the scope around a card step's whole body, once per step. */
+export const STEP_CARD_SCOPE_CLASS = `${STEP_SCOPE_BASE} pt-sm pb-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] ${STEP_SCOPE_RESET}`;

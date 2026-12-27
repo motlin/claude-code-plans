@@ -898,6 +898,20 @@ describe("SessionChat tool card chrome", () =>
 	});
 });
 
+/** A grouped step's body scope, which hides itself while its renderers draw nothing. */
+const GROUPED_SCOPE =
+	"flex min-w-0 items-start gap-xs font-sans text-body font-normal text-secondary not-italic pt-sm pb-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] [--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px] not-has-[[data-tool-body]:not(:empty)]:hidden";
+
+/** Each grouped body's scope class, and whether its renderer drew anything into the element the scope's guard reads. */
+function toolBodyScopes(container: HTMLElement)
+{
+	return [...container.querySelectorAll(".group\\/body")].map((element) => (
+	{
+		scope: element.parentElement?.parentElement?.className,
+		drawn: [...element.querySelectorAll("[data-tool-body]")].map((body) => body.childNodes.length > 0),
+	}));
+}
+
 /** Class list of every expanding-body wrapper (`group/body ...`), in document order. */
 function toolBodyClassNames(container: HTMLElement): string[]
 {
@@ -961,6 +975,25 @@ describe("SessionChat nested tool rows", () =>
 			]),
 		);
 
+		// A call in flight with no input: its renderer draws nothing.
+		const groupedEmpty = renderTranscriptElement(
+			toolCallRecords([
+				{
+					id: "t1",
+					name: "Bash",
+					input:
+					{
+						command: "git status",
+					},
+				},
+				{
+					id: "t2",
+					name: "mcp__example__ping",
+					input: {},
+				},
+			]).slice(0, -1),
+		);
+
 		const collapsedBodies =
 		{
 			groupedBash: toolBodyClassNames(groupedBash),
@@ -969,12 +1002,16 @@ describe("SessionChat nested tool rows", () =>
 		};
 		expandGroupSummary(groupedBash);
 		expandGroupSummary(groupedRead);
+		expandGroupSummary(groupedEmpty);
+		for (const control of disclosureControls(groupedEmpty)) fireEvent.click(control);
 		for (const control of disclosureControls(groupedBash)) fireEvent.click(control);
 		for (const control of disclosureControls(groupedRead)) fireEvent.click(control);
 		await expandSingleToolRow(singleBash);
 		await waitFor(() =>
 		{
-			if (toolBodyClassNames(groupedBash).length !== 2 || toolBodyClassNames(groupedRead).length !== 2)
+			if (
+				[groupedBash, groupedRead, groupedEmpty].some((container) => toolBodyClassNames(container).length !== 2)
+			)
 				throw new Error("Expected each nested renderer body to mount.");
 		});
 
@@ -983,8 +1020,11 @@ describe("SessionChat nested tool rows", () =>
 				collapsedBodies,
 				groupedBashCards: toolCardClassNames(groupedBash),
 				groupedBashBodies: toolBodyClassNames(groupedBash),
+				groupedBashScopes: toolBodyScopes(groupedBash),
 				groupedReadCards: toolCardClassNames(groupedRead),
 				groupedReadBodies: toolBodyClassNames(groupedRead),
+				groupedReadScopes: toolBodyScopes(groupedRead),
+				groupedEmptyScopes: toolBodyScopes(groupedEmpty),
 				singleBashCards: toolCardClassNames(singleBash),
 				singleBashBodies: toolBodyClassNames(singleBash),
 			},
@@ -998,13 +1038,43 @@ describe("SessionChat nested tool rows", () =>
 				},
 				groupedBashCards: [GROUP_CARD],
 				groupedBashBodies: [
-					"epitaxy-code-size group/body relative flex w-full pt-2.5 empty:hidden",
-					"epitaxy-code-size group/body relative flex w-full pt-2.5 empty:hidden",
+					"epitaxy-code-size group/body relative flex w-full pt-xs empty:hidden",
+					"epitaxy-code-size group/body relative flex w-full pt-xs empty:hidden",
+				],
+				groupedBashScopes: [
+					{
+						scope: GROUPED_SCOPE,
+						drawn: [true],
+					},
+					{
+						scope: GROUPED_SCOPE,
+						drawn: [true],
+					},
 				],
 				groupedReadCards: [GROUP_CARD],
 				groupedReadBodies: [
-					"epitaxy-code-size group/body relative flex w-full flex-col pt-2.5 empty:hidden",
-					"epitaxy-code-size group/body relative flex w-full flex-col pt-2.5 empty:hidden",
+					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
+					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
+				],
+				groupedReadScopes: [
+					{
+						scope: GROUPED_SCOPE,
+						drawn: [true],
+					},
+					{
+						scope: GROUPED_SCOPE,
+						drawn: [true],
+					},
+				],
+				groupedEmptyScopes: [
+					{
+						scope: GROUPED_SCOPE,
+						drawn: [true],
+					},
+					{
+						scope: GROUPED_SCOPE,
+						drawn: [false],
+					},
 				],
 				singleBashCards: [TURN_STATUS_CARD_CLASS],
 				singleBashBodies: ["epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0"],

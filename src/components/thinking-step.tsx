@@ -8,7 +8,7 @@ import {turnStatusSwapKey} from "../lib/working-marker";
 import {ProseMarkdown} from "./file-refs";
 import {StepActions} from "./message-actions";
 import {ShimmerText} from "./shimmer-text";
-import {TURN_STATUS_ROW_GEOMETRY} from "./turn-status-row-geometry";
+import {STEP_SCOPE_BASE, STEP_SCOPE_RESET, TURN_STATUS_ROW_GEOMETRY} from "./turn-status-row-geometry";
 import {DisclosureCaret} from "./ui/disclosure-caret";
 import {MorphSlot} from "./ui/morph-slot";
 
@@ -38,10 +38,6 @@ export const TOGGLE_UNSTRETCHED = `${TOGGLE_BASE} min-w-[1lh] justify-end rounde
 
 const PANEL_CLASS =
 	"break-words ease-[cubic-bezier(0.165,0.84,0.44,1)] motion-reduce:transition-none data-[starting-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[ending-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[animating]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[starting-style]:contain-layout data-[ending-style]:contain-layout data-[animating]:contain-layout [--cds-disclosure-panel-height:var(--collapsible-panel-height)] h-auto overflow-visible transition-none duration-0 data-[ending-style]:h-auto data-[starting-style]:h-auto";
-
-/** Upstream `HS`'s body scope; spacing "line" (in place) adds nothing, "row" (below) adds `pt-xs`. */
-const SCOPE_BASE = "flex min-w-0 items-start gap-xs font-sans text-body font-normal text-secondary not-italic";
-const SCOPE_RESET = "[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px]";
 
 export interface ThinkingStepProps
 {
@@ -106,7 +102,7 @@ export function ThinkingStep({text, open, onOpenChange, live = false, title, act
 						{
 							"data-cds-actions-scope": "",
 						})}
-				className={`${SCOPE_BASE}${inPlace ? "" : " pt-xs"} ${SCOPE_RESET}`}
+				className={`${STEP_SCOPE_BASE}${inPlace ? "" : " pt-xs"} ${STEP_SCOPE_RESET}`}
 			>
 				<div className="min-w-0 flex-1" data-prose-size="inherit">
 					<ProseMarkdown markdown={text} />
