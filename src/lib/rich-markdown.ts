@@ -35,11 +35,13 @@ import type Token from "markdown-it/lib/token.mjs";
 
 import {previewTokens} from "./client-markdown";
 import {defined} from "./defined";
+import {bracketsPlugin} from "./rich-markdown-brackets";
 
 /** The plugins that decide which markdown the rich text editor can hold; `codeMirrorExtensions` go to its code blocks. */
 export function contentPlugins(codeMirrorExtensions: Extension[] = []): RealmPlugin[]
 {
 	return [
+		bracketsPlugin(),
 		headingsPlugin(),
 		listsPlugin(),
 		quotePlugin(),

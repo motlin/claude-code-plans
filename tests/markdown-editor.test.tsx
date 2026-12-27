@@ -2,6 +2,7 @@
 
 import {readFileSync} from "node:fs";
 import {EditorView} from "@codemirror/view";
+import {lexical} from "@mdxeditor/editor";
 import {act, cleanup, fireEvent, render, waitFor, within} from "@testing-library/react";
 import {Suspense} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
@@ -139,6 +140,55 @@ async function addParagraph(markdown: string): Promise<
 		shown,
 		saved,
 	};
+}
+
+/** The text `onChange` last gets once `typed` is typed, a character at a time, right after the first `after`. */
+async function typeAfter(markdown: string, after: string, typed: string): Promise<string | undefined>
+{
+	const saved: string[] = [];
+	const {container, unmount} = render(<MarkdownEditor markdown={markdown} onChange={(next) => saved.push(next)} />);
+	await act(async () => Promise.resolve());
+	const editor = container.querySelector<
+		Element &
+		{
+			__lexicalEditor: lexical.LexicalEditor;
+		}
+	>("[contenteditable]")!.__lexicalEditor;
+	const update = (change: () => void) =>
+	{
+		act(() =>
+		{
+			editor.update(
+				change,
+				{
+					discrete: true,
+				},
+			);
+		});
+	};
+	update(() =>
+	{
+		let end = lexical.$getRoot().getTextContent().indexOf(after) + after.length;
+		for (const node of lexical.$getRoot().getAllTextNodes())
+		{
+			const size = node.getTextContentSize();
+			if (end <= size)
+			{
+				node.select(end, end);
+				return;
+			}
+			end -= size;
+		}
+	});
+	for (const character of typed)
+	{
+		update(() =>
+		{
+			editor.dispatchCommand(lexical.CONTROLLED_TEXT_INSERTION_COMMAND, character);
+		});
+	}
+	unmount();
+	return saved.at(-1);
 }
 
 /** Opens `markdown` as source, and gives its text and every text `onChange` gets as `Z` is typed at its end and undone. */
@@ -391,7 +441,19 @@ describe("markdown editor", () =>
 		});
 
 		const opened = blocks();
-		const light = colors();
+		// CodeMirror parses for a few milliseconds at a time, so on a busy machine the end of the line is colored later.
+		await waitFor(() =>
+		{
+			expect(colors()).toStrictEqual(
+				{
+					block: ["rgb(46, 52, 64)", "rgb(255, 255, 255)"],
+					gutter: ["rgb(46, 52, 64)", "rgba(0, 0, 0, 0)"],
+					keyword: "rgb(119, 0, 136)",
+					comment: "rgb(153, 68, 0)",
+					unknownLanguage: "rgb(46, 52, 64)",
+				},
+			);
+		});
 		act(() =>
 		{
 			EditorView.findFromDOM(opened[0]!)!.dispatch(
@@ -407,7 +469,7 @@ describe("markdown editor", () =>
 		document.documentElement.classList.add("dark");
 		await waitFor(() =>
 		{
-			expect(colors().keyword).toBe("rgb(204, 123, 244)");
+			expect([colors().keyword, colors().comment]).toStrictEqual(["rgb(204, 123, 244)", "rgb(129, 136, 152)"]);
 		});
 		const dark = colors();
 		rerender(editor(darkCodeTheme("github-dark")));
@@ -418,7 +480,6 @@ describe("markdown editor", () =>
 
 		expect(
 			{
-				light,
 				dark,
 				sameBlocks: blocks().map((block, index) => block === opened[index]),
 				text: EditorView.findFromDOM(blocks()[0]!)!.state.sliceDoc(),
@@ -426,14 +487,6 @@ describe("markdown editor", () =>
 			},
 		).toStrictEqual(
 			{
-				light:
-				{
-					block: ["rgb(46, 52, 64)", "rgb(255, 255, 255)"],
-					gutter: ["rgb(46, 52, 64)", "rgba(0, 0, 0, 0)"],
-					keyword: "rgb(119, 0, 136)",
-					comment: "rgb(153, 68, 0)",
-					unknownLanguage: "rgb(46, 52, 64)",
-				},
 				dark:
 				{
 					block: ["rgba(255, 255, 255, 0.93)", "rgb(25, 25, 25)"],
@@ -726,6 +779,7 @@ describe("markdown editor", () =>
 			formats: "<u>a</u> <sup>b</sup> ~~c~~",
 			punctuation: "a * b_c {d} [e] ~5 &amp; \\*f\\* https://example.com/a_b",
 			lineBreaks: "a\r\nb\r\n\r\n```\r\nc\r\nd\r\n```\r\n",
+			memoryLink: "See [[other-memory]].",
 		};
 		const refused =
 		{
@@ -741,7 +795,6 @@ describe("markdown editor", () =>
 			commentInCell: "| a |\n|--|\n| b <!-- c --> |",
 			footnote: "Text[^1]\n\n[^1]: Note",
 			definition: "a\n\n[b]: https://example.com",
-			memoryLink: "See [[other-memory]].",
 			hardBreak: "a  \nb",
 			indentedCode: "a\n\n    b",
 			mixedTasks: "- [x] a\n- b",
@@ -764,6 +817,55 @@ describe("markdown editor", () =>
 			{
 				held: all(held, true),
 				refused: all(refused, false),
+			},
+		);
+	});
+
+	it("writes memory links and alerts as the file had them, and what was escaped or code as it was", async () =>
+	{
+		const kept =
+		{
+			link: "See [[other-memory]] and [[snake_case_name]], [[Big Plan#Part 2|the plan]].",
+			linkAtStart: "[[a]]: one [[b]]\\(c) ![[d]]",
+			linkInMarks: "# [[a]]\n\n* **[[b]]** and *x [[c]]*",
+			linkInCell: "| [[a]] | \\[\\[b]] |\n| ----- | ------- |\n| x     | [[c]]   |",
+			escapedLink: "\\[\\[a]] and [[b]] and **\\[\\[c]]**",
+			escapedInSpacedItem: "* a\n\n  \\[\\[b]] [[c]]",
+			code: "`[[a]]` `\\[\\[b]]`\n\n```\n[[c]] \\[\\[d]]\n> [!NOTE]\n```",
+			alert: "> [!NOTE]\n> See [[a]].",
+			alertAlone: "> [!WARNING]\n>\n> Body",
+			callout: "> [!my-kind]- Title",
+			escapedAlert: "> \\[!NOTE]\n> Body",
+			alertElsewhere: "\\[!NOTE]\n\n> a\n> \\[!NOTE]\n>\n> \\[!TIP]",
+		};
+		const saved: Record<string, unknown> = {};
+		for (const [name, markdown] of Object.entries(kept)) saved[name] = (await addParagraph(markdown)).saved;
+
+		expect(
+			{
+				saved,
+				typed:
+				{
+					afterLink: await typeAfter("See [[a]] now", "[[a]]", "s, [[b]]"),
+					inLink: await typeAfter("See [[a]] now", "[[a", "-b"),
+					newLink: await typeAfter("See", "See", " [[new-link]]"),
+					afterEscape: await typeAfter("\\[draft\\]", "[draft]", " [[a]]"),
+					beforeEscape: await typeAfter("\\[\\[a]]", "", "[[b]] "),
+					newAlert: await typeAfter("> x", "", "[!TIP] "),
+				},
+			},
+		).toStrictEqual(
+			{
+				saved: Object.fromEntries(Object.entries(kept).map(([name, markdown]) => [name, [`${markdown}\n\nZ`]])),
+				typed:
+				{
+					afterLink: "See [[a]]s, [[b]] now",
+					inLink: "See [[a-b]] now",
+					newLink: "See [[new-link]]",
+					afterEscape: "\\[draft] [[a]]",
+					beforeEscape: "[[b]] \\[\\[a]]",
+					newAlert: "> [!TIP] x",
+				},
 			},
 		);
 	});
