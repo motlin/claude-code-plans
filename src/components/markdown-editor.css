@@ -1,0 +1,47 @@
+/*
+ * MDXEditor's dark theme: its color variables, pointed at the app's tokens. The library's stylesheet sets them on the
+ * editor and on the popup container it adds to `body`, always to its light palette. Selecting on the root's `.dark`
+ * leaves the light look alone and lets the theme change under an open editor. The surfaces under text are opaque: the
+ * toolbar is sticky and the popups float over the content.
+ *
+ * Code blocks keep the light panel that the library's CodeMirror theme fixes, so its popups stay light too.
+ */
+.dark :is(.mdxeditor, .mdxeditor-popup-container)
+{
+	--basePageBg: var(--upstream-surface-2);
+	--baseBase: var(--upstream-surface-0);
+	--baseBgSubtle: var(--upstream-surface-1);
+	--baseBg: var(--upstream-surface-popover);
+	--baseBgHover: var(--upstream-fill-ghost-hover);
+	--baseBgActive: var(--upstream-fill-secondary);
+	--baseLine: var(--upstream-border-line);
+	--baseBorder: var(--upstream-border-strong);
+	--baseBorderHover: var(--upstream-text-muted);
+	--baseSolid: var(--upstream-text-secondary);
+	--baseSolidHover: var(--cds-solid-secondary);
+	--baseText: var(--cds-solid-secondary);
+	--baseTextContrast: var(--upstream-text-primary);
+
+	--accentBg: var(--accent-900);
+	--accentBgActive: var(--accent-900);
+	--accentLine: var(--accent-900);
+	--accentBorder: var(--upstream-accent);
+	--accentSolid: var(--upstream-accent);
+	--accentSolidHover: var(--accent-000);
+	--accentText: var(--upstream-accent);
+
+	--error-color: var(--danger-000);
+}
+
+/* Popups sit on the app's popover surface, so their highlights are a wash over it. */
+.dark .mdxeditor-popup-container
+{
+	--basePageBg: var(--upstream-surface-popover);
+	--baseBgSubtle: var(--upstream-surface-popover);
+	--baseBg: var(--upstream-fill-ghost-selected);
+}
+
+.dark .mdxeditor .cm-editor
+{
+	--baseBgSubtle: #fff;
+}

@@ -20,6 +20,7 @@ import
 	CodeToggle,
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
+import "./markdown-editor.css";
 import {withFormatOf} from "../lib/line-endings";
 import {MARKDOWN_ROOT_CLASS} from "./markdown-article";
 
@@ -50,7 +51,7 @@ const EDITOR_MARKS_CLASS = [
 export function MarkdownEditor({markdown, onChange}: Props)
 {
 	return (
-		<div className="mdx-editor-wrapper [&_.mdxeditor]:bg-surface-2 [&_.mdxeditor]:text-primary [&_.mdxeditor-toolbar]:bg-surface-0 [&_.mdxeditor-toolbar]:border-border">
+		<div className="mdx-editor-wrapper [&_.mdxeditor]:bg-surface-2">
 			<MDXEditor
 				contentEditableClassName={`${MARKDOWN_ROOT_CLASS} ${EDITOR_MARKS_CLASS}`}
 				markdown={markdown}
