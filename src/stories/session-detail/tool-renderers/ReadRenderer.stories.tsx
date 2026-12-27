@@ -112,3 +112,71 @@ export const FileNotFound: Story =
 		),
 	},
 };
+
+export const OtherError: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					file_path: "/tmp/fake.txt",
+				},
+				param: "/tmp/fake.txt",
+				result: "File content (300KB) exceeds maximum allowed size (256KB).",
+				isError: true,
+			},
+		),
+	},
+};
+
+export const EmptyFile: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					file_path: "/tmp/fake.txt",
+				},
+				param: "/tmp/fake.txt",
+				result: "",
+				resultMeta:
+				{
+					fileNote:
+					{
+						kind: "empty",
+					},
+				},
+			},
+		),
+	},
+};
+
+export const PdfPages: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					file_path: "/tmp/fake.pdf",
+				},
+				param: "/tmp/fake.pdf",
+				result: "PDF pages extracted: 3 page(s) from /tmp/fake.pdf",
+				resultMeta:
+				{
+					fileNote:
+					{
+						kind: "pdf",
+						bytes: 577,
+						pages: 3,
+					},
+				},
+			},
+		),
+	},
+};

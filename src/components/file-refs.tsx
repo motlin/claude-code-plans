@@ -76,7 +76,7 @@ export function SessionFileRefs({
 	return <FileRefsProvider value={value}>{children}</FileRefsProvider>;
 }
 
-type RenderFileRef = (props: FileRefButtonProps | null) => ReactNode;
+export type RenderFileRef = (props: FileRefButtonProps | null) => ReactNode;
 
 /**
  * A tool path outside the file roots, which only the Changes pane can show: a link there when the session's

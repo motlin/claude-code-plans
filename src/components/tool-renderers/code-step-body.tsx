@@ -5,10 +5,9 @@ import {useToolOutputScroll} from "./tool-output-scroll";
 
 /**
  * Upstream `ct` in a card: a Read, Edit, Write or NotebookEdit body, its path row flush over a bordered code tile on
- * the code theme's background. The tile fades only its bottom edge, with a strip in its own background. No children
- * draws the row alone.
+ * the code theme's background. The tile fades only its bottom edge, with a strip in its own background.
  */
-export function CodeStepBody({header, children}: {header: ReactNode; children?: ReactNode})
+export function CodeStepBody({header, children}: {header: ReactNode; children: ReactNode})
 {
 	const scroll = useToolOutputScroll("code");
 	const themeVars = useCodeThemeVars();
@@ -24,12 +23,10 @@ export function CodeStepBody({header, children}: {header: ReactNode; children?: 
 			<div data-find-omitted="" className="flex items-center gap-1 pb-xs">
 				{header}
 			</div>
-			{children !== undefined && (
-				<div {...TOOL_CODE_REGION} {...scroll} className={CODE_TILE_CLASS} style={tileStyle}>
-					{children}
-					<div aria-hidden="true" className="scroll-fade-strip-bottom scroll-fade-size-10 print:hidden" />
-				</div>
-			)}
+			<div {...TOOL_CODE_REGION} {...scroll} className={CODE_TILE_CLASS} style={tileStyle}>
+				{children}
+				<div aria-hidden="true" className="scroll-fade-strip-bottom scroll-fade-size-10 print:hidden" />
+			</div>
 		</>
 	);
 }

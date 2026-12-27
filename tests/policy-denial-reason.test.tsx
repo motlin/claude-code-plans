@@ -254,7 +254,7 @@ describe("blocked tool bodies", () =>
 		};
 		const {container} = render(<ReadRenderer toolCall={call} />);
 		expect([container.textContent, container.querySelector(".text-danger-ink")]).toStrictEqual([
-			"This did not run because auto mode’s check had no usable answer.",
+			"/r/.envThis did not run because auto mode’s check had no usable answer.",
 			null,
 		]);
 	});

@@ -4,6 +4,7 @@ import {cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
 import {TOOL_OUTPUT_CLAMP} from "../src/components/tool-renderers/tool-output-region";
+import {ToolAwaitingResultContext} from "../src/components/tool-renderers/tool-awaiting-result-context";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 
 const useHighlightedLines = vi.hoisted(() => vi.fn<(code: string, language: string | null) => null>(() => null));
@@ -77,6 +78,74 @@ describe("Read body follows the active theme", () =>
 		render(<ReadRenderer toolCall={readToolCall} />);
 
 		expect(useHighlightedLines.mock.calls).toStrictEqual([["const alice = 100;", "typescript"]]);
+	});
+});
+
+describe("Read body with no text yet", () =>
+{
+	it("says Reading… only while the call is in flight, and is the path alone for a held call or an image", () =>
+	{
+		const body = (awaitingResult: boolean, extra: Partial<ClientToolCall>) =>
+		{
+			const {container} = render(
+				<ToolAwaitingResultContext value={awaitingResult}>
+					<ReadRenderer
+						toolCall={
+						{
+							...readToolCall,
+							result: undefined,
+							...extra,
+						}}
+					/>
+				</ToolAwaitingResultContext>,
+			);
+			const [path, ...lines] = container.firstElementChild?.firstElementChild?.children ?? [];
+			const summary =
+			{
+				path: path?.textContent,
+				lines: lines.map((line) => line.outerHTML),
+				buttons: container.querySelectorAll("button").length,
+			};
+			cleanup();
+			return summary;
+		};
+		const pathAlone =
+		{
+			path: "/test/alice.ts",
+			lines: [],
+			buttons: 0,
+		};
+
+		expect(
+			{
+				reading: body(true, {}),
+				held: body(false, {}),
+				image: body(
+					false,
+					{
+						result: "",
+						outputImages: [
+							{
+								mimeType: "image/png",
+								data: "ZmFrZQ==",
+							},
+						],
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				reading:
+				{
+					...pathAlone,
+					lines: [
+						'<div data-find-omitted="" class="text-secondary"><div class="animate-placeholder-reveal">Reading…</div></div>',
+					],
+				},
+				held: pathAlone,
+				image: pathAlone,
+			},
+		);
 	});
 });
 

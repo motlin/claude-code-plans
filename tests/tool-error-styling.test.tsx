@@ -8,6 +8,7 @@ import {GrepRenderer} from "../src/components/tool-renderers/grep-renderer";
 import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
 import {ErrorBorder, KeyValueCard} from "../src/components/tool-renderers/shared";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
+import type {FileNote} from "../src/lib/tool-labels";
 import {WriteRenderer} from "../src/components/tool-renderers/write-renderer";
 
 vi.mock("../src/hooks/use-shiki", () => (
@@ -65,6 +66,74 @@ function noticeInTile(container: HTMLElement)
 			text: child.textContent,
 		})),
 		afterTile: tile?.nextElementSibling ?? null,
+	};
+}
+
+/** The body of a failed Read of a fake file, as its wrapper, its column's children and whether Copy sits beside it. */
+function readBody(result: string, extra: Partial<ClientToolCall> = {})
+{
+	const {container} = render(
+		<ReadRenderer
+			toolCall={
+			{
+				...failedCall(
+					"Read",
+					{
+						file_path: "/tmp/fake.txt",
+					},
+					result,
+				),
+				...extra,
+			}}
+		/>,
+	);
+	const body = container.firstElementChild;
+	const column = body?.firstElementChild;
+	const summary =
+	{
+		bodyClass: body?.className,
+		columnClass: column?.className,
+		children: [...(column?.children ?? [])].map((child) => (
+		{
+			tag: child.tagName,
+			role: child.getAttribute("role"),
+			className: child.className,
+			findOmitted: child.hasAttribute("data-find-omitted"),
+			text: child.textContent,
+		})),
+		copyButtons: [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+		code: container.querySelectorAll("pre, [data-gutter]").length,
+	};
+	cleanup();
+	return summary;
+}
+
+/** What `readBody` gives for the path row and then `line`. */
+function noteBody(
+	{
+		copy,
+	}:
+	{
+		copy: boolean;
+	},
+	line: object,
+)
+{
+	return {
+		bodyClass: "relative flex w-full",
+		columnClass: "flex-1 min-w-0 flex flex-col justify-center gap-xs text-body",
+		children: [
+			{
+				tag: "DIV",
+				role: null,
+				className: "flex min-w-0",
+				findOmitted: true,
+				text: "/tmp/fake.txt",
+			},
+			line,
+		],
+		copyButtons: copy ? ["Copy"] : [],
+		code: 0,
 	};
 }
 
@@ -259,34 +328,185 @@ describe("failed tool bodies", () =>
 		);
 	});
 
-	it("swaps the Read code card for a plain danger-red body when the read failed", () =>
+	it("swaps the Read code card for the path and the raw error when the read failed", () =>
 	{
-		const {container} = render(
-			<ReadRenderer
-				toolCall={failedCall(
-					"Read",
-					{
-						file_path: "/test/alice.ts",
-					},
-					"File does not exist.",
-				)}
-			/>,
+		expect(readBody("File does not exist.")).toStrictEqual(
+			noteBody(
+				{
+					copy: true,
+				},
+				{
+					tag: "DIV",
+					role: "group",
+					className: `${MASKED_CAP} text-danger whitespace-pre-wrap break-words`,
+					findOmitted: false,
+					text: "File does not exist.",
+				},
+			),
 		);
-		const body = firstCapped(container);
+	});
+
+	it("draws a Read with nothing to show as its path and one line", () =>
+	{
+		const refusals: [result: string, line: string][] = [
+			["File does not exist. Note: your current working directory is /tmp.", "File not found"],
+			["EISDIR: illegal operation on a directory, read '/tmp'", "Can’t read a folder as a file"],
+			[
+				"This tool cannot read binary files. The file appears to be a binary .bin file.",
+				"Can’t read a binary file as text",
+			],
+		];
+		const notes: [fileNote: FileNote, line: string][] = [
+			[
+				{
+					kind: "empty",
+				},
+				"This file is empty",
+			],
+			[
+				{
+					kind: "past-end",
+				},
+				"Past the end of the file",
+			],
+			[
+				{
+					kind: "unchanged",
+				},
+				"File unchanged",
+			],
+			[
+				{
+					kind: "pdf",
+					bytes: 577,
+				},
+				"PDF, 577 bytes",
+			],
+			[
+				{
+					kind: "pdf",
+				},
+				"PDF",
+			],
+			[
+				{
+					kind: "pdf",
+					bytes: 577,
+					pages: 1,
+				},
+				"1 page of a PDF",
+			],
+			[
+				{
+					kind: "pdf",
+					pages: 3,
+				},
+				"3 pages of a PDF",
+			],
+		];
+		const line = (className: string, text: string) =>
+			noteBody(
+				{
+					copy: false,
+				},
+				{
+					tag: "DIV",
+					role: null,
+					className,
+					findOmitted: true,
+					text,
+				},
+			);
 
 		expect(
 			{
-				bodyClass: body?.className,
-				text: body?.textContent,
-				gutters: container.querySelectorAll("[data-gutter]").length,
-				rails: railCount(container),
+				refusals: refusals.map(([result]) => readBody(result)),
+				notes: notes.map(([fileNote]) =>
+					readBody(
+						"PDF file read: /tmp/fake.txt",
+						{
+							isError: false,
+							resultMeta:
+							{
+								fileNote,
+							},
+						},
+					),
+				),
 			},
 		).toStrictEqual(
 			{
-				bodyClass: `${MASKED_CAP} text-code font-mono whitespace-pre-wrap break-all ${DANGER}`,
-				text: "File does not exist.",
-				gutters: 0,
-				rails: 0,
+				refusals: refusals.map(([, text]) => line("text-danger", text)),
+				notes: notes.map(([, text]) => line("text-secondary", text)),
+			},
+		);
+	});
+
+	it("keeps a blocked, denied or answered Read's path above how it ended", () =>
+	{
+		const notice = "The user doesn't want to proceed with this tool use.";
+		const denied =
+		{
+			stopped: true,
+			denied: true,
+		};
+
+		expect(
+			{
+				blocked: readBody(
+					"Permission for this action was denied by the Claude Code auto mode classifier.",
+					{
+						blocked: true,
+						blockedReason: "[Test Reason]",
+					},
+				),
+				denied: readBody(notice, denied),
+				answered: readBody(
+					notice,
+					{
+						...denied,
+						deniedReply: "Test reply",
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				blocked: noteBody(
+					{
+						copy: true,
+					},
+					{
+						tag: "DIV",
+						role: null,
+						className: "flex flex-col items-start gap-xs font-sans text-body text-secondary",
+						findOmitted: false,
+						text: "Blocked by auto mode: [Test Reason]",
+					},
+				),
+				denied: noteBody(
+					{
+						copy: false,
+					},
+					{
+						tag: "DIV",
+						role: null,
+						className: "font-sans text-body text-secondary",
+						findOmitted: true,
+						text: "Denied",
+					},
+				),
+				answered: noteBody(
+					{
+						copy: true,
+					},
+					{
+						tag: "DIV",
+						role: "group",
+						className: MASKED_CAP,
+						findOmitted: false,
+						text: "Denied: Test reply",
+					},
+				),
 			},
 		);
 	});

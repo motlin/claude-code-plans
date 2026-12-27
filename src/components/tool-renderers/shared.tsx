@@ -9,7 +9,7 @@ import {formatDuration} from "../../lib/format-duration";
 import {CHECK_ICON_PATH, COPY_ICON_PATH} from "../../lib/icon-paths";
 import {TOUCH_REVEAL} from "../../lib/touch-reveal";
 import {useTimedFlag} from "../../hooks/use-timed-flag";
-import {FileRefTarget} from "../file-refs";
+import {FileRefTarget, type RenderFileRef} from "../file-refs";
 import {FILE_LINK_CLASS} from "./file-link-class";
 import {linkifyToolText} from "../linkify-plain";
 import {PlainText} from "./plain-text";
@@ -164,29 +164,25 @@ const PATH_HEADER_LINK_CLASSES =
  * File-path header for a tool card: the path splits near its midpoint so the
  * leading directories ellipsize first. Both halves are truncatable — upstream
  * lets the tail ellipsize too, so a long final segment shrinks instead of
- * pushing the copy button out of the card.
+ * pushing the copy button out of the card. `plain` never links it, for a file known to be missing.
  */
-export function TruncatedFilePathHeader({filePath}: {filePath: string})
+export function TruncatedFilePathHeader({filePath, plain = false}: {filePath: string; plain?: boolean}): ReactNode
 {
 	// The link target stays raw; only what the reader sees and hovers is masked.
 	const shown = maskSecrets(filePath);
 	const {prefix, suffix} = splitPath(shown);
 
-	return (
-		<FileRefTarget
-			path={filePath}
-			render={(refProps) => (
-				<span
-					className={`${PATH_HEADER_CLASSES} ${refProps === null ? "text-secondary" : PATH_HEADER_LINK_CLASSES}`}
-					title={shown}
-					{...refProps}
-				>
-					<span className="min-w-0 truncate">{prefix}</span>
-					<span className="max-w-full shrink-0 truncate">{suffix}</span>
-				</span>
-			)}
-		/>
+	const render: RenderFileRef = (refProps) => (
+		<span
+			className={`${PATH_HEADER_CLASSES} ${refProps === null ? "text-secondary" : PATH_HEADER_LINK_CLASSES}`}
+			title={shown}
+			{...refProps}
+		>
+			<span className="min-w-0 truncate">{prefix}</span>
+			<span className="max-w-full shrink-0 truncate">{suffix}</span>
+		</span>
 	);
+	return plain ? render(null) : <FileRefTarget path={filePath} render={render} />;
 }
 
 /**

@@ -12,6 +12,7 @@ import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
+import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
 import {KeyValueCard, TruncatedFilePathHeader} from "../src/components/tool-renderers/shared";
 import {ToolOutputSection} from "../src/components/tool-renderers/tool-output-section";
 import type {FileRef} from "../src/lib/file-refs";
@@ -1297,6 +1298,21 @@ describe("TruncatedFilePathHeader file refs", () =>
 					<TruncatedFilePathHeader filePath="/repo/src/app.ts" />
 					<TruncatedFilePathHeader filePath="/repo/deleted.ts" />
 					<TruncatedFilePathHeader filePath="/tmp/outside/notes.txt" />
+					<ReadRenderer
+						toolCall={
+						{
+							id: "tool-read-missing",
+							name: "Read",
+							input:
+							{
+								file_path: "/repo/src/app.ts",
+							},
+							param: "/repo/src/app.ts",
+							result: "File does not exist. Note: your current working directory is /repo.",
+							isError: true,
+							sourceUuid: "source-read-missing",
+						}}
+					/>
 				</FileRefsProvider>,
 			),
 		);
@@ -1312,6 +1328,7 @@ describe("TruncatedFilePathHeader file refs", () =>
 			{
 				buttonClass: button.className,
 				calls: open.mock.calls,
+				missingRead: screen.getByText("File not found").previousElementSibling?.querySelector("button, [role]"),
 				deletedIsButton:
 					screen.queryByRole(
 						"button",
@@ -1338,6 +1355,7 @@ describe("TruncatedFilePathHeader file refs", () =>
 						},
 					],
 				],
+				missingRead: null,
 				deletedIsButton: false,
 				outsideIsButton: false,
 			},

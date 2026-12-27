@@ -1,3 +1,4 @@
+import {nonEmpty} from "../../lib/non-empty";
 import {isInterruptedToolResult, isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {parseToolRejection} from "../../lib/tool-rejection";
 import type {ClientToolCall} from "./types";
@@ -42,4 +43,11 @@ export function noticeOutcome(call: ClientToolCall): ToolOutcome | undefined
 	if (call.interrupted !== true && (call.stopped === true || refused)) return "denied";
 	if (isStoppedWhileRunningNotice(result)) return "stoppedRunning";
 	return call.neverRan === true ? "neverBegan" : "interrupted";
+}
+
+/** A failed call's own error text, unless how it ended is already told by an outcome, a typed reply or a block reason. */
+export function rawError(call: ClientToolCall): string | undefined
+{
+	if (call.isError !== true || call.blocked === true) return undefined;
+	return noticeOutcome(call) === undefined && typedReply(call) === undefined ? nonEmpty(call.result) : undefined;
 }

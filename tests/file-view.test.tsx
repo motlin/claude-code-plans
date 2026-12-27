@@ -11,7 +11,7 @@ import {FileView} from "../src/components/files/file-view";
 import {ToastProvider} from "../src/components/toast";
 import {decodeFilePath, encodeFilePath} from "../src/lib/api/file";
 import {writeClipboardText} from "../src/lib/clipboard";
-import {formatFileSize} from "../src/lib/file-preview";
+import {formatDecimalFileSize, formatFileSize} from "../src/lib/file-preview";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {recordDownloads} from "./helpers/record-downloads";
 import {installWidthObservers} from "./helpers/width-observer";
@@ -1580,6 +1580,12 @@ describe("non-previewable files", () =>
 			"1.5 KB",
 			"6.0 MB",
 			"3.0 GB",
+		]);
+		expect([1, 577, 1234, 999950].map(formatDecimalFileSize)).toStrictEqual([
+			"1 byte",
+			"577 bytes",
+			"1.2 kB",
+			"1 MB",
 		]);
 	});
 });

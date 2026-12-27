@@ -56,6 +56,29 @@ export function formatFileSize(bytes: number): string
 	return `${value.toFixed(1)} ${SIZE_UNITS[unit]}`;
 }
 
+const DECIMAL_SIZE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"] as const;
+
+/** Upstream `ub`: a size in steps of 1000, whole bytes spelled out, then at most one decimal with a short unit. */
+export function formatDecimalFileSize(bytes: number): string
+{
+	let value = bytes;
+	let unit = 0;
+	while (value >= 999.95 && unit < DECIMAL_SIZE_UNITS.length - 1)
+	{
+		value /= 1000;
+		unit += 1;
+	}
+	return new Intl.NumberFormat(
+		"en",
+		{
+			style: "unit",
+			unit: DECIMAL_SIZE_UNITS[unit],
+			unitDisplay: unit === 0 ? "long" : "short",
+			maximumFractionDigits: unit === 0 ? 0 : 1,
+		},
+	).format(value);
+}
+
 export const FILE_TAB_SIZES = [2, 4, 8] as const;
 export type FileTabSize = (typeof FILE_TAB_SIZES)[number];
 

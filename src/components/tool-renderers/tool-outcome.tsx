@@ -1,8 +1,7 @@
 import type {ReactNode} from "react";
-import {nonEmpty} from "../../lib/non-empty";
 import {PlainText} from "./plain-text";
 import {PolicyDenialReason} from "./shared";
-import {noticeOutcome, OUTCOME_LABEL, typedReply} from "./tool-outcome-kind";
+import {noticeOutcome, OUTCOME_LABEL, rawError, typedReply} from "./tool-outcome-kind";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 import type {ToolRendererProps} from "./types";
@@ -58,8 +57,7 @@ export function FailedEditNotice({toolCall}: ToolRendererProps)
 	const blocked = toolCall.blocked === true;
 	if (toolCall.isError !== true && !blocked) return null;
 	const outcome = noticeOutcome(toolCall);
-	const error =
-		outcome === undefined && !blocked && typedReply(toolCall) === undefined ? nonEmpty(toolCall.result) : undefined;
+	const error = rawError(toolCall);
 	const notApplied =
 		outcome !== "neverBegan" &&
 		outcome !== "stoppedRunning" &&
