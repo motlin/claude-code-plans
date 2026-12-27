@@ -1176,12 +1176,15 @@
 }
 
 /* Upstream's prose `h1 strong,h1 b,…{font-weight:inherit;…}`: bold in a heading looks like the heading. A strong or
-   b with a font-* utility keeps the utility's weight. */
+   b with a font-* utility keeps the utility's weight. Inline code inside drops the held bold axis and shows the
+   heading's weight: upstream's `:where(h1) strong{--_prose-code-axes:var(--_prose-held) var(--_prose-head-axis)
+   "GRAD" 0}` needs the Windows-only `--cds-reply-weight-floor`, so elsewhere it is invalid and code stays normal. */
 .markdown :is(h1, h2, h3, h4, h5, h6) :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"])))
 {
 	font-weight: inherit;
 	--cds-font-axis-wght: inherit;
 	font-variation-settings: inherit;
+	--_prose-code-axes: initial;
 }
 
 .markdown th

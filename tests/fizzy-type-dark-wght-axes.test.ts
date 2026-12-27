@@ -324,6 +324,7 @@ describe("markdown prose axes (T3)", () =>
 					"font-weight": "inherit",
 					"--cds-font-axis-wght": "inherit",
 					"font-variation-settings": "inherit",
+					"--_prose-code-axes": "initial",
 				},
 				held:
 				{

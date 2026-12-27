@@ -60,7 +60,7 @@ describe("flat reply prose inline code and weights (cds-type-experiment-gate T6)
 				`@media screen and (forced-colors: none) { ${S} code:not(pre code) { background: var(--upstream-fill-ghost-hover); color: var(--upstream-text-primary); border: 0; border-radius: 4px; padding: 1px 4px; } }`,
 				`${S} :is(h1, h2, h3, h4, h5, h6) { font-weight: 580; }`,
 				`${S} th { font-weight: 600; }`,
-				'.markdown :is(h1, h2, h3, h4, h5, h6) :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"]))) { font-weight: inherit; --cds-font-axis-wght: inherit; font-variation-settings: inherit; }',
+				'.markdown :is(h1, h2, h3, h4, h5, h6) :is(strong:where(:not([class*="font"])), b:where(:not([class*="font"]))) { font-weight: inherit; --cds-font-axis-wght: inherit; font-variation-settings: inherit; --_prose-code-axes: initial; }',
 				`${S} :is(code, kbd):not([class]) { font-weight: inherit; }`,
 			]),
 		).toStrictEqual([]);
