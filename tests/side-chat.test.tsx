@@ -39,6 +39,7 @@ import
 } from "../src/lib/side-chat-store";
 import {sessionUndoNotice, showUndoPlace, undoSessions} from "../src/lib/session-undo";
 import {getContextChips, registerComposer, removeContextChip} from "../src/lib/context-attach";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {openTooltip} from "./helpers/tooltip-hover";
 import {installWidthObservers} from "./helpers/width-observer";
 
@@ -1184,6 +1185,12 @@ describe("SideChat", () =>
 				name: "Clear side chat",
 			},
 		);
+		expect(
+			[clear, screen.getByLabelText("Close side chat")].map((button) => cdsButtonAnatomy(button)),
+		).toStrictEqual([
+			restingCdsButton("ghost", "", "default", undefined, true),
+			restingCdsButton("ghost", "", "default", undefined, true),
+		]);
 		clear.focus();
 		fireEvent.click(clear);
 		expect(document.activeElement?.getAttribute("aria-label")).toBe("Side chat prompt");

@@ -1,4 +1,3 @@
-import {ExternalLink, PanelRight, Trash2, X} from "lucide-react";
 import
 {
 	type KeyboardEvent,
@@ -39,11 +38,10 @@ import type {PaneChrome} from "./panes/pane-registry";
 import {SideChatComposer} from "./side-chat-composer";
 import {SIDE_CHAT_LABEL, SideChatDockItems, type SideChatStatus, SideChatTabStrip} from "./side-chat-tab-strip";
 import {SideChatTurn, SideChatWorkingLine} from "./side-chat-turn";
+import {CdsButton} from "./ui/button";
+import {Icon, type IconName} from "./ui/icon";
 import {Shortcut} from "./ui/shortcut";
 import {Tooltip} from "./ui/tooltip";
-
-const ICON_BUTTON_CLASS =
-	"flex size-6 shrink-0 items-center justify-center rounded-r5 text-t6 transition-colors hover:bg-fill-ghost-hover hover:text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40";
 
 export type SideChatVariant = "floating" | "docked" | "popout";
 
@@ -501,48 +499,44 @@ export function SideChatPanel({
 				{variant === "floating" && entries.length > 0 && (
 					<HeaderButton
 						label="Clear side chat"
+						icon="Trash"
 						onClick={() =>
 						{
 							clearSideChat(sessionId);
 							// The pressed button goes with the thread; focus stays in the side chat.
 							inputRef.current?.focus();
 						}}
-					>
-						<Trash2 className="size-3.5" aria-hidden="true" />
-					</HeaderButton>
+					/>
 				)}
 				{variant === "floating" && canDock && (
 					<HeaderButton
 						label="Dock side chat"
+						icon="SidebarRight"
 						onClick={() =>
 						{
 							setSideChatMode(sessionId, "docked");
 						}}
-					>
-						<PanelRight className="size-3.5" aria-hidden="true" />
-					</HeaderButton>
+					/>
 				)}
 				{variant === "floating" && (
 					<HeaderButton
 						label="Open in new window"
+						icon="ArrowOutSquare"
 						onClick={() =>
 						{
 							setSideChatMode(sessionId, "popout");
 						}}
-					>
-						<ExternalLink className="size-3.5" aria-hidden="true" />
-					</HeaderButton>
+					/>
 				)}
 				<HeaderButton
 					label="Close side chat"
+					icon="X"
 					ariaKeyShortcuts={variant === "popout" ? undefined : shortcut.ariaKeyShortcuts}
 					onClick={() =>
 					{
 						requestClose();
 					}}
-				>
-					<X className="size-4" aria-hidden="true" />
-				</HeaderButton>
+				/>
 			</header>
 			<p className="border-b-[0.5px] border-strong px-3 py-1.5 text-caption text-t6">
 				Sees {messageCount} messages from main chat · read-only
@@ -556,27 +550,26 @@ export function SideChatPanel({
 
 function HeaderButton({
 	label,
+	icon,
 	ariaKeyShortcuts,
 	onClick,
-	children,
 }: {
 	label: string;
+	icon: IconName;
 	ariaKeyShortcuts?: string | undefined;
 	onClick: () => void;
-	children: ReactNode;
 })
 {
 	return (
 		<Tooltip content={label} side="bottom">
-			<button
-				type="button"
+			<CdsButton
+				variant="ghost"
+				iconOnly
+				icon={<Icon name={icon} size="auto" />}
 				aria-label={label}
 				aria-keyshortcuts={ariaKeyShortcuts}
-				className={ICON_BUTTON_CLASS}
 				onClick={onClick}
-			>
-				{children}
-			</button>
+			/>
 		</Tooltip>
 	);
 }

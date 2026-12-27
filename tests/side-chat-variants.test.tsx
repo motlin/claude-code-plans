@@ -26,6 +26,7 @@ import
 	type SideChatMode,
 } from "../src/lib/side-chat-store";
 import {viewOf} from "../src/lib/view-of";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installWidthObservers} from "./helpers/width-observer";
 
 // The deferred chunks these tests render, loaded up front as the page warms them before first use.
@@ -479,15 +480,17 @@ describe("SideChat variants", () =>
 		});
 		await askOneQuestion();
 		const floating = snapshot();
-
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Dock side chat",
-				},
-			),
+		const dock = screen.getByRole(
+			"button",
+			{
+				name: "Dock side chat",
+			},
 		);
+		const headerButtons = [dock, screen.getByLabelText("Open in new window")].map((button) =>
+			cdsButtonAnatomy(button),
+		);
+
+		fireEvent.click(dock);
 		const docked = snapshot();
 		const dockedTitle = dockedPane()?.querySelector("[data-vtb-label]")?.textContent;
 		const dockedMarked = dockedPane()?.querySelector('[data-side-session-pane=""]') !== null;
@@ -508,6 +511,7 @@ describe("SideChat variants", () =>
 
 		expect(
 			{
+				headerButtons,
 				floating,
 				docked,
 				dockedTitle,
@@ -515,8 +519,12 @@ describe("SideChat variants", () =>
 				refloated,
 				floatingMarked,
 			},
-		).toEqual(
+		).toStrictEqual(
 			{
+				headerButtons: [
+					restingCdsButton("ghost", "", "default", undefined, true),
+					restingCdsButton("ghost", "", "default", undefined, true),
+				],
 				floating:
 				{
 					mode: "floating",
