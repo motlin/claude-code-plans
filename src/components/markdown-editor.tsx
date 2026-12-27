@@ -6,6 +6,7 @@ import
 	BoldItalicUnderlineToggles,
 	BlockTypeSelect,
 	CreateLink,
+	linkDialogPlugin,
 	ListsToggle,
 	InsertTable,
 	InsertThematicBreak,
@@ -110,6 +111,7 @@ function RichMarkdownEditor({
 				onError={onError}
 				plugins={[
 					...contentPlugins(),
+					linkDialogPlugin(),
 					markdownShortcutPlugin(),
 					toolbarPlugin(
 						{

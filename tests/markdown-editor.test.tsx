@@ -2,7 +2,7 @@
 
 import {readFileSync} from "node:fs";
 import {EditorView} from "@codemirror/view";
-import {act, cleanup, fireEvent, render} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, waitFor, within} from "@testing-library/react";
 import {Suspense} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -200,6 +200,7 @@ afterEach(() =>
 	cleanup();
 	style?.remove();
 	document.documentElement.classList.remove("dark");
+	Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
 });
 
 describe("markdown editor", () =>
@@ -329,6 +330,190 @@ describe("markdown editor", () =>
 					popupItem: ["rgb(194, 194, 194)", "rgba(255, 255, 255, 0.15)"],
 				},
 				sameContent: true,
+			},
+		);
+	});
+
+	it("adds, edits and removes a link in the toolbar's dialog, drawn in the dark theme's colors", async () =>
+	{
+		// jsdom lays nothing out: the dialog asks where the selection is, and Radix watches its size.
+		Range.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 40, 14);
+		vi.stubGlobal(
+			"ResizeObserver",
+			class
+			{
+				observe()
+				{
+				}
+				unobserve()
+				{
+				}
+				disconnect()
+				{
+				}
+			},
+		);
+		document.documentElement.classList.add("dark");
+		const saved: string[] = [];
+		const {container} = render(<MarkdownEditor markdown="Read the docs" onChange={(next) => saved.push(next)} />);
+		await act(async () => Promise.resolve());
+		const content = container.querySelector<HTMLElement>("[contenteditable]")!;
+		style = await addStyles(content);
+		/** Selects as a click or a drag does: focuses the editor, then selects in the document, which the editor reads. */
+		const select = async (text: string, from: number, to: number) =>
+		{
+			await act(async () =>
+			{
+				content.focus();
+				await Promise.resolve();
+			});
+			await act(async () =>
+			{
+				const node = [...content.querySelectorAll("span")].find(
+					(span) => span.textContent === text,
+				)!.firstChild!;
+				getSelection()!.setBaseAndExtent(node, from, node, to);
+				await Promise.resolve();
+			});
+		};
+		const popup = () => document.querySelector<HTMLElement>(".mdxeditor-popup-container [role=dialog]");
+		const press = (name: string) =>
+			fireEvent.click(
+				within(popup()!).getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+		const fields = () => Object.fromEntries(new FormData(popup()!.querySelector("form")!));
+		const fill = (values: Record<string, string>) =>
+		{
+			for (const [name, value] of Object.entries(values))
+			{
+				fireEvent.input(
+					popup()!.querySelector(`[name=${name}]`)!,
+					{
+						target:
+						{
+							value,
+						},
+					},
+				);
+			}
+		};
+		const colors = (selectors: Record<string, string>) =>
+			Object.fromEntries(
+				Object.entries(selectors).map(([name, selector]) =>
+				{
+					const {color, backgroundColor} = getComputedStyle(popup()!.parentElement!.querySelector(selector)!);
+					return [name, [color, backgroundColor]];
+				}),
+			);
+
+		await select("Read the docs", 9, 13);
+		fireEvent.click(container.querySelector("[aria-label='Create link']")!);
+		await waitFor(() =>
+		{
+			expect(popup()?.querySelector("form")).toBeTruthy();
+		});
+		const created = fields();
+		const formColors = colors(
+			{
+				popup: "[role=dialog]",
+				label: "label",
+				input: "input",
+				save: "[type=submit]",
+				cancel: "[type=reset]",
+			},
+		);
+		fill(
+			{
+				url: "https://example.com/a",
+			},
+		);
+		press("Set URL");
+		await waitFor(() =>
+		{
+			expect(content.querySelector("a")).toBeTruthy();
+		});
+
+		await select("docs", 2, 2);
+		await waitFor(() =>
+		{
+			expect(popup()?.querySelector("a")).toBeTruthy();
+		});
+		const previewColors = colors(
+			{
+				link: "a",
+				edit: "[aria-label='Edit link URL']",
+				remove: "[aria-label='Remove link']",
+			},
+		);
+		press("Edit link URL");
+		await waitFor(() =>
+		{
+			expect(popup()?.querySelector("form")).toBeTruthy();
+		});
+		const edited = fields();
+		fill(
+			{
+				url: "https://example.com/b",
+				text: "manual",
+				title: "Guide",
+			},
+		);
+		press("Set URL");
+		await waitFor(() =>
+		{
+			expect(popup()?.querySelector("a")?.textContent).toBe("https://example.com/b");
+		});
+		press("Remove link");
+		await waitFor(() =>
+		{
+			expect(content.querySelector("a")).toBeNull();
+		});
+
+		expect(
+			{
+				created,
+				edited,
+				saved,
+				formColors,
+				previewColors,
+			},
+		).toStrictEqual(
+			{
+				created:
+				{
+					url: "",
+					title: "",
+				},
+				edited:
+				{
+					url: "https://example.com/a",
+					text: "docs",
+					title: "",
+				},
+				saved: [
+					"Read the [docs](https://example.com/a)",
+					'Read the [manual](https://example.com/b "Guide")',
+					"Read the manual",
+				],
+				formColors:
+				{
+					popup: ["rgb(194, 194, 194)", "rgb(48, 48, 48)"],
+					label: ["rgb(194, 194, 194)", "rgba(0, 0, 0, 0)"],
+					input: ["rgb(194, 194, 194)", "rgb(11, 11, 11)"],
+					save: ["rgb(11, 11, 11)", "rgb(116, 171, 226)"],
+					cancel: ["rgb(11, 11, 11)", "rgb(194, 194, 194)"],
+				},
+				previewColors:
+				{
+					link: ["rgb(106, 171, 241)", "rgba(0, 0, 0, 0)"],
+					edit: ["rgba(255, 255, 255, 0.93)", "rgba(0, 0, 0, 0)"],
+					remove: ["rgba(255, 255, 255, 0.93)", "rgba(0, 0, 0, 0)"],
+				},
 			},
 		);
 	});

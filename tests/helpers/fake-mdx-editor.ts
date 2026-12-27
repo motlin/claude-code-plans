@@ -25,6 +25,7 @@ export function MDXEditor({
 	);
 }
 
+export const linkDialogPlugin = () => ({});
 export const markdownShortcutPlugin = () => ({});
 export const toolbarPlugin = () => ({});
 
