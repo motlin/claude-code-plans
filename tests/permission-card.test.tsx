@@ -3026,6 +3026,8 @@ function renderCard({
 	presentation = "card",
 	answerKey,
 	painted = true,
+	description = "Remove the build output",
+	rows = null,
 }:
 {
 	canAnswer?: boolean;
@@ -3036,6 +3038,8 @@ function renderCard({
 	answerKey?: string;
 	/** False leaves the first paint to the test. */
 	painted?: boolean;
+	description?: string | null;
+	rows?: ComponentProps<typeof PermissionCard>["rows"];
 } = {})
 {
 	const onDecision = vi.fn<ComponentProps<typeof PermissionCard>["onDecision"]>(async () => {});
@@ -3067,7 +3071,8 @@ function renderCard({
 				detail="rm -rf dist"
 				detailLang="bash"
 				clampTitle
-				description="Remove the build output"
+				description={description}
+				rows={rows}
 				canAnswer={canAnswer}
 				persistentAllow={ask.persistentAllow}
 				persistentAllowSaves={saves}
@@ -3712,7 +3717,7 @@ describe("PermissionCard", () =>
 		vi.unstubAllGlobals();
 	});
 
-	it("makes the description and title band upstream's 'Description' and 'Request' scroll clamps, focusable only while they overflow", () =>
+	it("makes the description, reason and title band upstream's 'Description', 'Reason' and 'Request' scroll clamps, focusable only while they overflow", () =>
 	{
 		const callbacks: ResizeObserverCallback[] = [];
 		vi.stubGlobal(
@@ -3734,8 +3739,27 @@ describe("PermissionCard", () =>
 				}
 			},
 		);
-		const {container} = renderCard();
+		const {container} = renderCard(
+			{
+				rows: [
+					{
+						label: "Test label",
+						value: "Test value",
+					},
+				],
+				dialog:
+				{
+					denyFirst: false,
+					allowStaysPrimary: false,
+					persistent: false,
+					auto: false,
+					autoWithheld: false,
+					reason: "Test reason",
+				},
+			},
+		);
 		const description = screen.getByText("Remove the build output");
+		const reason = screen.getByText("Test reason");
 		const region = container.querySelector<HTMLElement>("[data-testid=approval-title-region]")!;
 		const attributes = (element: Element) => (
 		{
@@ -3744,8 +3768,8 @@ describe("PermissionCard", () =>
 			"aria-label": element.getAttribute("aria-label"),
 			"data-fixed-code-size": element.getAttribute("data-fixed-code-size"),
 		});
-		const fits = [attributes(description), attributes(region)];
-		for (const element of [description, region])
+		const fits = [attributes(description), attributes(reason), attributes(region)];
+		for (const element of [description, reason, region])
 		{
 			vi.spyOn(element, "scrollHeight", "get").mockReturnValue(160);
 			vi.spyOn(element, "clientHeight", "get").mockReturnValue(57);
@@ -3757,7 +3781,7 @@ describe("PermissionCard", () =>
 		expect(
 			{
 				fits,
-				overflows: [attributes(description), attributes(region)],
+				overflows: [attributes(description), attributes(reason), attributes(region)],
 				groups: [
 					screen.getByRole(
 						"group",
@@ -3768,14 +3792,29 @@ describe("PermissionCard", () =>
 					screen.getByRole(
 						"group",
 						{
+							name: "Reason",
+						},
+					) === reason,
+					screen.getByRole(
+						"group",
+						{
 							name: "Request",
 						},
 					) === region,
 				],
+				reasonClass: reason.getAttribute("class"),
+				followsDescription: description.nextElementSibling === reason,
+				precedesRows: reason.nextElementSibling?.contains(screen.getByText("Test value")),
 			},
 		).toStrictEqual(
 			{
 				fits: [
+					{
+						tabindex: null,
+						role: null,
+						"aria-label": null,
+						"data-fixed-code-size": "",
+					},
 					{
 						tabindex: null,
 						role: null,
@@ -3799,14 +3838,94 @@ describe("PermissionCard", () =>
 					{
 						tabindex: "0",
 						role: "group",
+						"aria-label": "Reason",
+						"data-fixed-code-size": "",
+					},
+					{
+						tabindex: "0",
+						role: "group",
 						"aria-label": "Request",
 						"data-fixed-code-size": "",
 					},
 				],
-				groups: [true, true],
+				groups: [true, true, true],
+				reasonClass:
+					"epitaxy-scroll-clamp scroll-fade-y focus-visible:outline-hidden focus-visible:shadow-focus text-body text-secondary select-text break-words max-h-[calc(3*var(--text-body--line-height))] overflow-y-auto scroll-fade-size-[calc(1*var(--text-body--line-height))] [unicode-bidi:plaintext]",
+				followsDescription: true,
+				precedesRows: true,
 			},
 		);
 		vi.unstubAllGlobals();
+	});
+
+	it("draws the dialog's reason in place of a description that repeats it, and nothing without one", () =>
+	{
+		const shape: PermissionDialogShape =
+		{
+			denyFirst: false,
+			allowStaysPrimary: false,
+			persistent: false,
+			auto: false,
+			autoWithheld: false,
+			reason: null,
+		};
+		const drawn = (overrides: Parameters<typeof renderCard>[0]) =>
+		{
+			const {container, unmount} = renderCard(
+				{
+					description: "Test description",
+					...overrides,
+				},
+			);
+			const texts = [
+				...container.querySelectorAll("[data-approval-card-body] .epitaxy-scroll-clamp.text-body"),
+			].map((element) => element.textContent);
+			unmount();
+			return texts;
+		};
+		expect(
+			{
+				repeated: drawn(
+					{
+						description: " Test\n reason ",
+						dialog:
+						{
+							...shape,
+							reason: "Test  reason",
+						},
+					},
+				),
+				noDescription: drawn(
+					{
+						description: null,
+						dialog:
+						{
+							...shape,
+							reason: "Test reason",
+						},
+					},
+				),
+				noReason: drawn(
+					{
+						dialog: shape,
+					},
+				),
+				unknown: drawn(
+					{
+						dialog: "unknown",
+					},
+				),
+				noDialog: drawn({}),
+			},
+		).toStrictEqual(
+			{
+				repeated: ["Test  reason"],
+				noDescription: ["Test reason"],
+				noReason: ["Test description"],
+				unknown: ["Test description"],
+				noDialog: ["Test description"],
+			},
+		);
 	});
 
 	it("draws a Bash command's description and time-limit note under the title band", () =>

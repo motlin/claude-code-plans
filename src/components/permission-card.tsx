@@ -153,7 +153,7 @@ interface PaintedLead
  * or one whose shape is still unknown (upstream's askFlagsUnknown), draws upstream's defaultToNo card
  * (Deny the Enter target, no allow keys, no persistent option). Deny is also the filled button, unless the shape is
  * unknown or has `allowStaysPrimary`: then Allow once is. A dialog with no persistent row drops the hook's
- * persistent option.
+ * persistent option. The dialog's reason, why Claude is asking, follows the description.
  * A persistent option that arrives after the inline card painted without one goes in the menu, whatever the lead.
  * With `autoSwitch` offered, "More allow options" ends with upstream's "Allow and switch to Auto" row; with no
  * persistent option it makes Allow once a split button holding that row alone. The row is latched as the card
@@ -284,6 +284,12 @@ export function PermissionCard({
 	// Upstream's `W && !re`: whether Deny is the filled button too.
 	const denyLeads = dialog !== "unknown" && dialog?.denyFirst === true && !dialog.allowStaysPrimary;
 	const persistentAllow = denyFirst || perUseOnly || dialog?.persistent === false ? null : hookPersistentAllow;
+	const reason = typeof dialog === "object" ? dialog.reason : null;
+	// Upstream's `sP`: a description that only repeats the reason gives way to it.
+	const shownDescription =
+		description !== null && reason !== null && collapseWhitespace(description) === collapseWhitespace(reason)
+			? null
+			: description;
 
 	const decideWith = useCallback(
 		async (answer: SentAnswer, send: () => Promise<void>) =>
@@ -736,7 +742,7 @@ export function PermissionCard({
 				<>
 					<div className="flex flex-col gap-[12px] empty:hidden">
 						{detailFirst && detailBlock}
-						{description !== null && (
+						{shownDescription !== null && (
 							<ApprovalScrollRegion
 								label="Description"
 								className={
@@ -745,7 +751,12 @@ export function PermissionCard({
 										: DESCRIPTION_CLASS
 								}
 							>
-								{description}
+								{shownDescription}
+							</ApprovalScrollRegion>
+						)}
+						{reason !== null && (
+							<ApprovalScrollRegion label="Reason" className={DESCRIPTION_CLASS}>
+								{reason}
 							</ApprovalScrollRegion>
 						)}
 						{!rowsTrail && hasRows && <PermissionRowsList rows={rows} />}
@@ -1298,6 +1309,7 @@ const TOO_LARGE_CLASS = "text-body text-secondary select-text break-words";
 const DETAIL_NOTE_CLASS = "text-footnote text-muted-as-secondary select-text break-words [unicode-bidi:plaintext]";
 const DESCRIPTION_CLASS =
 	"text-body text-secondary select-text break-words max-h-[calc(3*var(--text-body--line-height))] overflow-y-auto scroll-fade-size-[calc(1*var(--text-body--line-height))] [unicode-bidi:plaintext]";
+const collapseWhitespace = (text: string) => text.replace(/\s+/g, " ").trim();
 /** Upstream's `vC`: beside an in-flow card's read-gated detail, the description drops the three-line clamp for 12 lines. */
 const DESCRIPTION_READ_GATED_CLASS =
 	"text-body text-secondary select-text break-words [unicode-bidi:plaintext] max-h-[12lh] overflow-y-auto";
