@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import {cleanup, fireEvent, render, waitFor} from "@testing-library/react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
+import {MAX_EDIT_LENGTH} from "../src/lib/session-utils";
 import {processTranscript} from "../src/lib/transcript";
 import {stubSettings} from "./helpers/fake-settings";
 import {stubClaudeEvents} from "./helpers/fake-claude-events";
@@ -29,7 +30,11 @@ class NoopResizeObserver
 
 globalThis.ResizeObserver = NoopResizeObserver;
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.restoreAllMocks();
+});
 
 const USER_PROMPT =
 {
@@ -101,7 +106,26 @@ const ADDED_HUNK =
 	lines: ["+example line"],
 };
 
-/** One Bash call long enough for the command frame, with its output and the two files it changed. */
+/** More than half the edit limit, so replacing this many lines is too large to diff. */
+const OVERSIZED_LINES = MAX_EDIT_LENGTH / 2 + 1;
+
+/** A replacement too large to diff, as a file's reported hunk. */
+const OVERSIZED_HUNK =
+{
+	oldStart: 1,
+	oldLines: OVERSIZED_LINES,
+	newStart: 1,
+	newLines: OVERSIZED_LINES,
+	lines: [
+		...Array<string>(OVERSIZED_LINES).fill("-example old line"),
+		...Array<string>(OVERSIZED_LINES).fill("+example new line"),
+	],
+};
+
+/** File names whose second line reads as a commit header, so `@pierre/diffs` splits their patch and can't draw it. */
+const UNDRAWABLE_FILES = ["/example/c.txt\nFrom abc example", "/example/d.txt\nFrom abc example"];
+
+/** One Bash call long enough for the command frame, with its output and the four files it changed. */
 function bashCallRecords(): unknown[]
 {
 	return [
@@ -147,12 +171,19 @@ function bashCallRecords(): unknown[]
 				interrupted: false,
 				bashEditDiff:
 				{
-					files: ["/example/a.txt", "/example/b.txt"].map((filePath) => (
-					{
-						filePath,
-						hunks: [ADDED_HUNK],
-						created: true,
-					})),
+					files: [
+						...["/example/a.txt", "/example/b.txt"].map((filePath) => (
+						{
+							filePath,
+							hunks: [ADDED_HUNK],
+							created: true,
+						})),
+						...UNDRAWABLE_FILES.map((filePath) => (
+						{
+							filePath,
+							hunks: [OVERSIZED_HUNK],
+						})),
+					],
 					moreFiles: 0,
 				},
 			},
@@ -259,12 +290,14 @@ describe("SessionChat tool row expansion across remounts", () =>
 
 	it("keeps a Bash body's scroll positions after its row unmounts and remounts, within its session", async () =>
 	{
+		// The diff library logs each patch it can't parse.
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const tools = [USER_PROMPT, ...bashCallRecords()];
 		const {container, rerender} = render(chat("s1", tools));
 		const toggle = () => container.querySelector('[role="button"][aria-expanded]')!;
 		const regions = () => [
 			...container.querySelectorAll(
-				'[aria-label="Command"], [data-bash-output], [data-bash-edit-file] > :last-child',
+				'[aria-label="Command"], [data-bash-output], [data-bash-edit-file] > :last-child, [aria-label="Removed text"], [aria-label="Added text"]',
 			),
 		];
 		const offsets = () => regions().map((region) => region.scrollTop);
@@ -272,7 +305,7 @@ describe("SessionChat tool row expansion across remounts", () =>
 		// The Bash renderer is a lazy chunk.
 		await waitFor(() =>
 		{
-			expect(regions()).toHaveLength(4);
+			expect(regions()).toHaveLength(10);
 		});
 		regions().forEach((region, index) =>
 		{
@@ -300,10 +333,10 @@ describe("SessionChat tool row expansion across remounts", () =>
 		).toStrictEqual(
 			{
 				unmounted: [],
-				remounted: [120, 121, 122, 123],
+				remounted: [120, 121, 122, 123, 124, 125, 126, 127, 128, 129],
 				collapsed: [],
-				reopened: [120, 121, 122, 123],
-				otherSession: [0, 0, 0, 0],
+				reopened: [120, 121, 122, 123, 124, 125, 126, 127, 128, 129],
+				otherSession: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 			},
 		);
 	});

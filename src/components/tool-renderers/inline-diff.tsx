@@ -231,7 +231,10 @@ function ReservedPureSideFile({
 	);
 }
 
-/** Upstream's `oy`: an edit past the diff limit, as a note over its removed and its added text. */
+/**
+ * Upstream's `oy`: an edit past the diff limit, as a note over its removed and its added text. Their scroll slots
+ * carry the path, since one Bash call can show several files.
+ */
 function TooLargeDiff({
 	path,
 	removed,
@@ -251,7 +254,7 @@ function TooLargeDiff({
 			</p>
 			<TooLargeSide
 				label="Removed text"
-				slot="removed"
+				slot={`inline-diff.removed.${path}`}
 				path={path}
 				content={removed}
 				side="deletions"
@@ -259,7 +262,7 @@ function TooLargeDiff({
 			/>
 			<TooLargeSide
 				label="Added text"
-				slot="added"
+				slot={`inline-diff.added.${path}`}
 				path={path}
 				content={added}
 				side="additions"
