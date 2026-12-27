@@ -1,4 +1,4 @@
-import {type ReactNode, useMemo} from "react";
+import {useMemo} from "react";
 
 import {taskChecklist} from "../../lib/task-checklist";
 import {MarkdownInline} from "../markdown-view";
@@ -81,8 +81,6 @@ export interface TodoChecklistVariant
 	spinnerClassName?: string;
 	/** Upstream `unpadded`: no block padding around the list. */
 	unpadded?: boolean;
-	/** Upstream `detail`: extra content under an item's markdown. */
-	detail?: (item: TodoChecklistItem) => ReactNode;
 }
 
 /**
@@ -96,7 +94,6 @@ export function TodoChecklist({
 	spin = true,
 	spinnerClassName,
 	unpadded = false,
-	detail,
 }:
 {
 	items: readonly TodoChecklistItem[];
@@ -127,7 +124,6 @@ export function TodoChecklist({
 						className={`epitaxy-step-words min-w-0 flex-1${!mutedDone && item.status === "completed" ? " line-through decoration-1" : ""}`}
 					>
 						<MarkdownInline markdown={item.content} />
-						{detail?.(item)}
 					</div>
 				</li>
 			))}

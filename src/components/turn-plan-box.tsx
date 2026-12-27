@@ -8,9 +8,7 @@ import {type ReactNode, useEffect, useMemo, useRef} from "react";
 
 import type {PlanTodo} from "../lib/session-plan-model";
 import {planWindow} from "../lib/turn-plan-box";
-import {useOptionalPaneHost} from "./panes/pane-host-context";
 import {TodoChecklist, type TodoChecklistItem} from "./tool-renderers/task-checklist-renderer";
-import {CdsButton} from "./ui/button";
 
 /** Upstream `Wx`: the plan box's spinner turns once every 1.6s. */
 const PLAN_SPINNER_CLASS = "motion-safe:[&>span:last-child]:animate-[spin_1.6s_linear_infinite]";
@@ -83,27 +81,6 @@ function TurnBoxShell({
 	);
 }
 
-/** Upstream `YF`: the running background tasks, as a ghost button that opens their pane. */
-function RunningTasksDetail({count}: {count: number})
-{
-	const host = useOptionalPaneHost();
-	const label = count === 1 ? "1 running task" : `${count} running tasks`;
-	if (host === null) return <span className="mt-0.5 flex items-center text-caption text-secondary">{label}</span>;
-	return (
-		<CdsButton
-			variant="ghost"
-			size="xs"
-			onClick={() =>
-			{
-				host.openPane("background-tasks");
-			}}
-			className="mt-0.5 max-w-full text-secondary"
-		>
-			{label}
-		</CdsButton>
-	);
-}
-
 function earlierSteps(count: number): string
 {
 	return count === 1 ? "1 earlier step" : `${count} earlier steps`;
@@ -115,13 +92,11 @@ function PlanBody({
 	stale,
 	working,
 	parked,
-	agentsRunning,
 }: {
 	todos: readonly PlanTodo[];
 	stale: false | "prompt";
 	working: boolean;
 	parked: boolean;
-	agentsRunning: number;
 })
 {
 	const window = useMemo(() => planWindow(todos), [todos]);
@@ -135,8 +110,6 @@ function PlanBody({
 			})),
 		[window],
 	);
-	const detailId =
-		agentsRunning > 0 ? (items.find((item) => item.status === "in_progress") ?? items.at(-1))?.id : undefined;
 	return (
 		<div className="flex flex-col gap-md px-3 py-4">
 			<div className="flex flex-col gap-xs">
@@ -152,7 +125,6 @@ function PlanBody({
 					spin={stale === false && working && !parked}
 					spinnerClassName={PLAN_SPINNER_CLASS}
 					unpadded
-					detail={(item) => (item.id === detailId ? <RunningTasksDetail count={agentsRunning} /> : null)}
 				/>
 				{window.openAfter > 0 && (
 					<p className="ps-6 text-caption text-secondary">{`${window.openAfter} more to go`}</p>
@@ -173,7 +145,6 @@ export function TurnPlanBoxCard({
 	stale,
 	working,
 	parked,
-	agentsRunning,
 	isResponding = working,
 	nextStep,
 }: {
@@ -185,8 +156,6 @@ export function TurnPlanBoxCard({
 	working: boolean;
 	/** Upstream `parked`: compacting stops the spinner. */
 	parked: boolean;
-	/** Background calls launched this turn; shown only once the turn stops working. */
-	agentsRunning: number;
 	isResponding?: boolean;
 	nextStep?: ReactNode;
 })
@@ -199,13 +168,7 @@ export function TurnPlanBoxCard({
 					className={`${closing ? "epitaxy-plan-exit grid grid-rows-[1fr] overflow-clip" : ""} [&:has(+[data-turn-next]_button:not([hidden]_button):not([data-turn-dismiss]_button))]:hidden [&:has(+[data-turn-next]_p:not([hidden]_p))]:hidden`}
 				>
 					<div className="min-h-0 min-w-0">
-						<PlanBody
-							todos={todos}
-							stale={stale}
-							working={working}
-							parked={parked}
-							agentsRunning={working ? 0 : agentsRunning}
-						/>
+						<PlanBody todos={todos} stale={stale} working={working} parked={parked} />
 					</div>
 				</div>
 			)}

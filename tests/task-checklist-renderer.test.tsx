@@ -55,7 +55,7 @@ describe("TaskChecklistRenderer", () =>
 			{
 				role: list?.getAttribute("role"),
 				list: list?.className,
-				spinners: container.querySelectorAll(".running-spinner, [data-spinner]").length,
+				spinners: container.querySelectorAll("[data-spinner]").length,
 				items: [...(list?.children ?? [])].map((item) => (
 				{
 					className: item.className,

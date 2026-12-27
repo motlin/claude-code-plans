@@ -4300,7 +4300,6 @@ function SessionView({
 															stale={planBox?.stale ?? false}
 															working={planBox?.working ?? false}
 															parked={compactInFlight}
-															agentsRunning={planState.agentsRunning}
 															isResponding={turnResponding || promptSending}
 															nextStep={
 																<SessionNextActions

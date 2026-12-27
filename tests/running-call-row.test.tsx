@@ -121,7 +121,7 @@ describe("an in-flight call's row", () =>
 		expect(
 			{
 				rows: rows.length,
-				spinner: row?.querySelector(".running-spinner") ?? null,
+				spinner: row?.querySelector("[data-spinner]") ?? null,
 				mark: row?.querySelector('[data-cds="WorkingMark"]')?.getAttribute("data-activity"),
 				markClass: row?.querySelector('[data-cds="WorkingMark"]')?.getAttribute("class"),
 				slotClass: row?.querySelector("[data-cds-row-mark]")?.getAttribute("class"),

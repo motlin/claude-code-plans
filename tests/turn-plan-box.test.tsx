@@ -8,7 +8,6 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {NextActionChips} from "../src/components/next-action-chips";
 import {ToastContext, type ToastOptions} from "../src/components/toast-context";
-import {PaneHostContext, type PaneHostApi} from "../src/components/panes/pane-host-context";
 import {SessionNextActions} from "../src/components/session-next-actions";
 import {TurnPlanBoxCard} from "../src/components/turn-plan-box";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
@@ -69,12 +68,6 @@ function steps(count: number, active: number): PlanTodo[]
 	);
 }
 
-const openPane = vi.fn<(kind: string) => void>();
-const HOST =
-{
-	openPane,
-} as unknown as PaneHostApi;
-
 const BASE =
 {
 	sessionId: "s1",
@@ -83,7 +76,6 @@ const BASE =
 	stale: false,
 	working: true,
 	parked: false,
-	agentsRunning: 0,
 } as const;
 
 describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
@@ -110,7 +102,6 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 					items[1]?.querySelector("[data-spinner]")?.className,
 					items[1]?.querySelector<HTMLElement>("[data-spinner]")?.style.width,
 				],
-				dotGrid: container.querySelectorAll(".running-spinner").length,
 				pendingGlyph: items[2]?.querySelector("svg")?.getAttribute("class")?.includes("text-secondary"),
 				text: items.map((item) => item.textContent),
 				content: items[0]?.lastElementChild?.className,
@@ -139,7 +130,6 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 					"relative inline-block shrink-0 align-middle text-primary motion-safe:[&>span:last-child]:animate-[spin_1.6s_linear_infinite]",
 					"0.75rem",
 				],
-				dotGrid: 0,
 				pendingGlyph: true,
 				text: ["doneRead the config", "in progressFix the loader", "not doneRun the tests"],
 				content: "epitaxy-step-words min-w-0 flex-1",
@@ -225,29 +215,20 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 		const {container} = render(<TurnPlanBoxCard {...BASE} parked />);
 		expect(container.querySelectorAll("[data-spinner]").length).toBe(0);
 	});
-	it("offers the running tasks on the active item once the turn ends with agents running", () =>
+	it("keeps only its rows once the turn stops working: no running tasks button and nothing spinning", () =>
 	{
-		const {container} = render(
-			<PaneHostContext.Provider value={HOST}>
-				<TurnPlanBoxCard {...BASE} working={false} agentsRunning={2} />
-			</PaneHostContext.Provider>,
-		);
-		const button = container.querySelector("button");
-		act(() =>
-		{
-			if (button !== null) fireEvent.click(button);
-		});
+		const {container} = render(<TurnPlanBoxCard {...BASE} working={false} />);
 		expect(
 			{
-				button: button === null ? null : cdsButtonAnatomy(button),
-				inActiveItem: button?.closest("li") === container.querySelectorAll("li")[1],
-				opened: openPane.mock.calls,
+				rows: [...container.querySelectorAll("li")].map((item) => item.textContent),
+				buttons: container.querySelectorAll("button").length,
+				spinners: container.querySelectorAll("[data-spinner]").length,
 			},
 		).toStrictEqual(
 			{
-				button: restingCdsButton("ghost", "2 running tasks", "xs", "mt-0.5 max-w-full text-secondary"),
-				inActiveItem: true,
-				opened: [["background-tasks"]],
+				rows: ["doneRead the config", "in progressFix the loader", "not doneRun the tests"],
+				buttons: 0,
+				spinners: 0,
 			},
 		);
 	});
