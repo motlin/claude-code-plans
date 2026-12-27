@@ -1,7 +1,6 @@
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {eq} from "drizzle-orm";
 import {createHash} from "node:crypto";
-import {closeSync} from "node:fs";
 import * as schema from "./db/schema";
 import {getSubagentById} from "./db/queries";
 import type {AbandonedCut} from "./transcript-chain";
@@ -9,9 +8,8 @@ import
 {
 	lineEnd,
 	lineStart,
-	openTranscriptFile,
+	readTranscriptFile,
 	readTranscriptLines,
-	type OpenTranscriptFile,
 	type TranscriptFileIndex,
 } from "./transcript-file-index";
 import type {TranscriptCut} from "./api/sessions";
@@ -217,56 +215,55 @@ async function readWindow(
 	const maxBytes = options.maxBytes ?? TRANSCRIPT_WINDOW_MAX_BYTES;
 	const maxRecords = options.maxRecords ?? TRANSCRIPT_WINDOW_MAX_RECORDS;
 
-	let file: OpenTranscriptFile | undefined;
 	try
 	{
 		// The chain is computed over the whole file, so a branch whose fork point
 		// or replacement lies outside this window is still known. The file index
 		// caches it, so only the window's lines are parsed here.
-		file = await openTranscriptFile(filePath);
-		const {index} = file;
-		const end = resolveEnd(index);
-		if (end === undefined) return undefined;
-		const startIndex = findWindowStart(index, end, maxBytes, maxRecords);
-
-		const records = readTranscriptLines(file, startIndex, end);
-		const hiddenUuids: string[] = [];
-		const windowUuids = new Set<string>();
-		for (const [offset, record] of records.entries())
+		return await readTranscriptFile(filePath, (file) =>
 		{
-			const uuid = uuidOf(record);
-			if (uuid === undefined) continue;
-			windowUuids.add(uuid);
-			if (index.hidden[startIndex + offset] === true) hiddenUuids.push(uuid);
-		}
-		const cuts: TranscriptCut[] = index.abandoned.cuts
-			.filter((cut) => windowUuids.has(cut.replacementUuid))
-			.map(({parentUuid, replacementUuid, at, count}) => (
-			{
-				parentUuid,
-				replacementUuid,
-				at,
-				count,
-			}));
+			const {index} = file;
+			const end = resolveEnd(index);
+			if (end === undefined) return undefined;
+			const startIndex = findWindowStart(index, end, maxBytes, maxRecords);
 
-		return {
-			records,
-			byteOffset: readByteOffset(index),
-			startIndex,
-			precedingMessageCount: index.countableBefore[startIndex] ?? 0,
-			hiddenUuids,
-			cuts,
-			chainVersion: transcriptChainVersion(index.abandoned.cuts, index.abandoned.retracted),
-			chapters: index.chapters.filter((chapter) => index.hidden[chapter.recordIndex] !== true),
-			goalRows: index.goalRows.filter(({recordIndex}) => index.hidden[recordIndex] !== true).map(({row}) => row),
-		};
+			const records = readTranscriptLines(file, startIndex, end);
+			const hiddenUuids: string[] = [];
+			const windowUuids = new Set<string>();
+			for (const [offset, record] of records.entries())
+			{
+				const uuid = uuidOf(record);
+				if (uuid === undefined) continue;
+				windowUuids.add(uuid);
+				if (index.hidden[startIndex + offset] === true) hiddenUuids.push(uuid);
+			}
+			const cuts: TranscriptCut[] = index.abandoned.cuts
+				.filter((cut) => windowUuids.has(cut.replacementUuid))
+				.map(({parentUuid, replacementUuid, at, count}) => (
+				{
+					parentUuid,
+					replacementUuid,
+					at,
+					count,
+				}));
+
+			return {
+				records,
+				byteOffset: readByteOffset(index),
+				startIndex,
+				precedingMessageCount: index.countableBefore[startIndex] ?? 0,
+				hiddenUuids,
+				cuts,
+				chainVersion: transcriptChainVersion(index.abandoned.cuts, index.abandoned.retracted),
+				chapters: index.chapters.filter((chapter) => index.hidden[chapter.recordIndex] !== true),
+				goalRows: index.goalRows
+					.filter(({recordIndex}) => index.hidden[recordIndex] !== true)
+					.map(({row}) => row),
+			};
+		});
 	}
 	catch
 	{
 		return undefined;
-	}
-	finally
-	{
-		if (file !== undefined) closeSync(file.fd);
 	}
 }

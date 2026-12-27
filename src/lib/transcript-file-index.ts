@@ -1,12 +1,12 @@
 import {closeSync, fstatSync, openSync, type Stats} from "node:fs";
-import {yieldToEventLoop} from "./cooperative-queue";
+import {runInSteps, yieldToEventLoop} from "./cooperative-queue";
 import {KeyedMutex} from "./keyed-mutex";
 import {trackedReadChunk, trackedReadRange} from "./perf/tracked-fs";
 import {isCountableMessageRecord} from "./message-count";
 import {asRecord} from "./narrow";
 import {defined} from "./defined";
 import {SIGNATURE_BYTES} from "./incremental-jsonl";
-import {chainSkeleton, computeAbandoned, type AbandonedBranches} from "./transcript-chain";
+import {abandonedInSteps, chainSkeleton, RECORDS_PER_STEP, type AbandonedBranches} from "./transcript-chain";
 import {collectClaudeChapters, type ClaudeChapterEntry} from "./session-chapters";
 import {goalStatusRow, type GoalStatusRow} from "./session-goal";
 
@@ -81,7 +81,7 @@ export interface OpenTranscriptFile extends IndexedFile
 
 const CACHE_LIMIT = 8;
 const cache = new Map<string, TranscriptFileIndex>();
-const openings = new KeyedMutex();
+const readings = new KeyedMutex();
 
 /** Drop every cached index. For tests and benchmarks that need a cold read. */
 export function clearTranscriptFileIndexCache(): void
@@ -139,22 +139,35 @@ function appendLines(index: TranscriptFileIndex, buffer: Buffer, base: number): 
 	}
 }
 
-function refreshChain(index: TranscriptFileIndex): void
+/** Work out the chain over every line in `index`, pausing after every `RECORDS_PER_STEP` lines. */
+function* chainInSteps(index: TranscriptFileIndex): Generator<void, void>
 {
-	index.abandoned = computeAbandoned(index.skeletons);
-	index.hidden = index.skeletons.map((skeleton) =>
-	{
-		const uuid = skeleton["uuid"];
-		return typeof uuid === "string" && index.abandoned.hidden.has(uuid);
-	});
-	// A fork can hide lines anywhere in the file, so the prefix sums restart from zero.
+	index.abandoned = yield* abandonedInSteps(index.skeletons);
+	// A fork can hide lines anywhere in the file, so the marks and prefix sums restart from zero.
 	let count = 0;
+	index.hidden = [];
 	index.countableBefore = [0];
-	for (const [i, countable] of index.countable.entries())
+	for (const [i, skeleton] of index.skeletons.entries())
 	{
-		if (countable && index.hidden[i] !== true) count += 1;
+		if ((i + 1) % RECORDS_PER_STEP === 0) yield;
+		const uuid = skeleton["uuid"];
+		const isHidden = typeof uuid === "string" && index.abandoned.hidden.has(uuid);
+		index.hidden.push(isHidden);
+		if (index.countable[i] === true && !isHidden) count += 1;
 		index.countableBefore.push(count);
 	}
+}
+
+/**
+ * Refresh the chain of `index`, yielding to the event loop along the way. Bytes appended meanwhile are left for the
+ * next read to extend with. Returns false when the file changed during a pause and no longer holds the indexed bytes.
+ */
+async function refreshChain(fd: number, index: TranscriptFileIndex): Promise<boolean>
+{
+	await runInSteps(chainInSteps(index));
+	if (fstatSync(fd).mtimeMs === index.mtimeMs) return true;
+	const {consumed, signature, size} = index;
+	return trackedReadRange(fd, consumed - signature.length, consumed, size).equals(signature);
 }
 
 /** The up to `SIGNATURE_BYTES` bytes before `consumed`, from `buffer`, which starts at file offset `base`. */
@@ -172,7 +185,7 @@ const BUILD_CHUNK_BYTES = 1024 * 1024;
 
 /**
  * Index the whole file a chunk at a time, yielding to the event loop between chunks. Bytes appended meanwhile are left
- * for the next open to extend with. Returns undefined when the file no longer holds the bytes already indexed: each
+ * for the next read to extend with. Returns undefined when the file no longer holds the bytes already indexed: each
  * chunk re-reads the bytes before it, which shift when the CLI removes an earlier line in place.
  */
 async function build(fd: number, {size, mtimeMs, ino}: Stats, chunkBytes: number): Promise<IndexedFile | undefined>
@@ -225,7 +238,7 @@ async function build(fd: number, {size, mtimeMs, ino}: Stats, chunkBytes: number
 		appendLines(index, buffer.subarray(index.consumed - base, linesEnd), index.consumed);
 	}
 	index.signature = signatureBefore(buffer, base, index.consumed);
-	refreshChain(index);
+	if (!(await refreshChain(fd, index))) return undefined;
 	return {
 		index,
 		tail:
@@ -240,9 +253,10 @@ async function build(fd: number, {size, mtimeMs, ino}: Stats, chunkBytes: number
  * Extend `index` in place with the bytes appended since it was built. Returns
  * false when the file may no longer start with the indexed bytes: a different
  * inode, or the bytes before `consumed` differ from the stored signature (the
- * CLI removed a line in place, shifting every later byte).
+ * CLI removed a line in place, shifting every later byte). `index` is then half
+ * updated and must be dropped.
  */
-function extend(fd: number, index: TranscriptFileIndex, size: number, mtimeMs: number, ino: number): boolean
+async function extend(fd: number, index: TranscriptFileIndex, {size, mtimeMs, ino}: Stats): Promise<boolean>
 {
 	if (ino !== index.ino) return false;
 	const from = index.consumed - index.signature.length;
@@ -262,21 +276,24 @@ function extend(fd: number, index: TranscriptFileIndex, size: number, mtimeMs: n
 	}
 	appendLines(index, appended.subarray(index.consumed - from), index.consumed);
 	index.signature = signatureBefore(appended, from, index.consumed);
-	refreshChain(index);
 	index.size = size;
 	index.mtimeMs = mtimeMs;
-	return true;
+	return refreshChain(fd, index);
 }
 
 /**
- * Open `filePath` and return its index, reusing the cached one while the file's
- * size and mtime are unchanged and extending it when the file only grew. Opens
- * of one file take turns, so an open that arrives during a cold build waits for
- * it and reuses its index. The caller closes `fd`.
+ * Open `filePath` and return what `read` makes of it, reusing the cached index while the file's size and mtime are
+ * unchanged and extending it when the file only grew. Reads of one file take turns, so a read that arrives during a
+ * cold build waits for it and reuses its index. `read` runs inside its turn and must not keep the file or its index:
+ * the next read extends the index in place.
  */
-export async function openTranscriptFile(filePath: string, chunkBytes = BUILD_CHUNK_BYTES): Promise<OpenTranscriptFile>
+export async function readTranscriptFile<T>(
+	filePath: string,
+	read: (file: OpenTranscriptFile) => T,
+	chunkBytes = BUILD_CHUNK_BYTES,
+): Promise<T>
 {
-	return openings.run(filePath, async () =>
+	return readings.run(filePath, async () =>
 	{
 		const fd = openSync(filePath, "r");
 		try
@@ -288,15 +305,15 @@ export async function openTranscriptFile(filePath: string, chunkBytes = BUILD_CH
 			const isCurrent =
 				cached !== undefined &&
 				((cached.size === size && cached.mtimeMs === mtimeMs && cached.ino === ino) ||
-					(size > cached.size && extend(fd, cached, size, mtimeMs, ino)));
+					(size > cached.size && (await extend(fd, cached, stats))));
 			let result: IndexedFile | undefined = isCurrent
 				?
 					{
 						index: cached,
 						tail: undefined,
 					}
-				: await build(fd, stats, chunkBytes);
-			// A build whose file was rewritten under it indexed bytes that are gone, so index what the file holds now.
+				: undefined;
+			// An extend or a build whose file was rewritten under it indexed bytes that are gone, so index what the file holds now.
 			while (result === undefined) result = await build(fd, fstatSync(fd), chunkBytes);
 			cache.set(filePath, result.index);
 			for (const key of cache.keys())
@@ -304,15 +321,16 @@ export async function openTranscriptFile(filePath: string, chunkBytes = BUILD_CH
 				if (cache.size <= CACHE_LIMIT) break;
 				cache.delete(key);
 			}
-			return {
-				fd,
-				...result,
-			};
+			return read(
+				{
+					fd,
+					...result,
+				},
+			);
 		}
-		catch (error)
+		finally
 		{
 			closeSync(fd);
-			throw error;
 		}
 	});
 }

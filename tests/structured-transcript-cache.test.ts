@@ -1,17 +1,17 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {appendFileSync, closeSync, mkdtempSync, renameSync, rmSync, statSync, utimesSync, writeFileSync} from "node:fs";
+import {appendFileSync, mkdtempSync, renameSync, rmSync, statSync, utimesSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
 import {currentPerfCounters, withPerfScope} from "../src/lib/perf/server-scope";
 import {readStructuredTranscript} from "../src/lib/structured-transcript";
-import {computeAbandoned} from "../src/lib/transcript-chain";
+import {abandonedInSteps, RECORDS_PER_STEP} from "../src/lib/transcript-chain";
 import {yieldToEventLoop} from "../src/lib/cooperative-queue";
 import
 {
 	clearTranscriptFileIndexCache,
-	openTranscriptFile,
+	readTranscriptFile,
 	type TranscriptFileIndex,
 } from "../src/lib/transcript-file-index";
 
@@ -26,7 +26,7 @@ vi.mock("../src/lib/transcript-chain", async (importOriginal) =>
 	const actual = await importOriginal<typeof import("../src/lib/transcript-chain")>();
 	return {
 		...actual,
-		computeAbandoned: vi.fn<typeof actual.computeAbandoned>(actual.computeAbandoned),
+		abandonedInSteps: vi.fn<typeof actual.abandonedInSteps>(actual.abandonedInSteps),
 	};
 });
 
@@ -54,7 +54,7 @@ beforeEach(() =>
 			},
 		)
 		.run();
-	vi.mocked(computeAbandoned).mockClear();
+	vi.mocked(abandonedInSteps).mockClear();
 });
 
 afterEach(() =>
@@ -146,14 +146,13 @@ function touchLater(): void
 	utimesSync(filePath, later, later);
 }
 
-/** A snapshot of the file's index built cold with this chunk size, and how many event-loop turns passed meanwhile. */
-async function coldBuild(chunkBytes?: number): Promise<
+/** A snapshot of the file's index as one read sees it, and how many event-loop turns passed meanwhile. */
+async function readIndex(chunkBytes?: number): Promise<
 {
 	index: TranscriptFileIndex;
 	turns: number;
 }>
 {
-	clearTranscriptFileIndexCache();
 	let turns = 0;
 	let building = true;
 	const countTurn = (): void =>
@@ -162,16 +161,22 @@ async function coldBuild(chunkBytes?: number): Promise<
 		if (building) setImmediate(countTurn);
 	};
 	setImmediate(countTurn);
-	const {fd, index} = await openTranscriptFile(filePath, chunkBytes);
+	const index = await readTranscriptFile(filePath, (file) => structuredClone(file.index), chunkBytes);
 	building = false;
-	closeSync(fd);
 	return {
-		index: structuredClone(index),
+		index,
 		turns,
 	};
 }
 
-describe("openTranscriptFile cold build", () =>
+/** `readIndex` with nothing cached, so it builds the index cold with this chunk size. */
+async function coldBuild(chunkBytes?: number): ReturnType<typeof readIndex>
+{
+	clearTranscriptFileIndexCache();
+	return readIndex(chunkBytes);
+}
+
+describe("readTranscriptFile cold build", () =>
 {
 	it("yields between chunks and gives the index one whole-file chunk gives, lines and characters split across chunks", async () =>
 	{
@@ -209,19 +214,21 @@ describe("openTranscriptFile cold build", () =>
 		}
 	});
 
-	it("shares one build between two opens of the same file at once", async () =>
+	it("shares one build between two reads of the same file at once", async () =>
 	{
 		clearTranscriptFileIndexCache();
 		writeFileSync(filePath, toJsonl(linear(10)));
 
 		const {result, fullScans} = await jsonlCounters(async () =>
-			Promise.all([openTranscriptFile(filePath, 100), openTranscriptFile(filePath, 100)]),
+			Promise.all([
+				readTranscriptFile(filePath, ({index}) => index, 100),
+				readTranscriptFile(filePath, ({index}) => index, 100),
+			]),
 		);
-		for (const {fd} of result) closeSync(fd);
 
-		expect(result[1].index).toBe(result[0].index);
+		expect(result[1]).toBe(result[0]);
 		expect(fullScans).toBe(1);
-		expect(vi.mocked(computeAbandoned)).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(abandonedInSteps)).toHaveBeenCalledTimes(1);
 	});
 
 	it("starts over when a line it already read is removed in place during the build", async () =>
@@ -230,15 +237,80 @@ describe("openTranscriptFile cold build", () =>
 		const records = linear(10);
 		writeFileSync(filePath, toJsonl(records));
 
-		const opening = openTranscriptFile(filePath, 300);
+		const reading = readIndex(300);
 		await yieldToEventLoop();
 		const rewritten = [...records.slice(1), ...linear(14).slice(10)];
 		writeFileSync(filePath, toJsonl(rewritten));
-		const {fd, index} = await opening;
-		closeSync(fd);
+		const {index} = await reading;
 
-		expect(structuredClone(index)).toStrictEqual((await coldBuild()).index);
+		expect(index).toStrictEqual((await coldBuild()).index);
 		expect([...index.uuidLines.keys()]).toStrictEqual(rewritten.map((record) => record["uuid"]));
+	});
+});
+
+describe("readTranscriptFile chain steps", () =>
+{
+	const records = linear(RECORDS_PER_STEP + 2);
+	const lastUuid = `u-${records.length - 1}`;
+	const first = [user("a-0", lastUuid, "abandoned"), user("r-0", lastUuid, "replacement")];
+	const second = [user("r-1", lastUuid, "second replacement")];
+
+	/** Reads `records` once, so the next read extends the cached index, and appends `first`. */
+	async function cacheThenAppend(): Promise<void>
+	{
+		writeFileSync(filePath, toJsonl(records));
+		await coldBuild();
+		appendFileSync(filePath, toJsonl(first));
+	}
+
+	it("pauses while it works out a long file's chain after an append, and not at all when the file is unchanged", async () =>
+	{
+		await cacheThenAppend();
+		const chainPauses = [...abandonedInSteps([...records, ...first])].length;
+
+		const appended = await readIndex();
+		const unchanged = await readIndex();
+
+		// One more pause for the pass that marks each line hidden or counted.
+		expect(appended.turns).toBe(chainPauses + 1);
+		expect(unchanged).toStrictEqual(
+			{
+				index: appended.index,
+				turns: 0,
+			},
+		);
+		expect(appended.index).toStrictEqual((await coldBuild()).index);
+	});
+
+	it("gives overlapping reads each a whole answer when the file grows during a pause", async () =>
+	{
+		await cacheThenAppend();
+
+		const readings = Promise.all([readIndex(), readIndex()]);
+		await yieldToEventLoop();
+		appendFileSync(filePath, toJsonl(second));
+		const [before, after] = await readings;
+
+		expect(after.index).toStrictEqual((await coldBuild()).index);
+		writeFileSync(filePath, toJsonl([...records, ...first]));
+		expect(before.index).toStrictEqual(
+			{
+				...(await coldBuild()).index,
+				mtimeMs: before.index.mtimeMs,
+			},
+		);
+	});
+
+	it("starts over when a line is removed in place during a pause", async () =>
+	{
+		await cacheThenAppend();
+
+		const reading = readIndex();
+		await yieldToEventLoop();
+		writeFileSync(filePath, toJsonl([...records.slice(1), ...first, ...second]));
+		const {index} = await reading;
+
+		expect(index).toStrictEqual((await coldBuild()).index);
 	});
 });
 
@@ -264,7 +336,7 @@ describe("readStructuredTranscript chain cache", () =>
 			},
 		);
 
-		expect(vi.mocked(computeAbandoned)).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(abandonedInSteps)).toHaveBeenCalledTimes(1);
 		expect(tail.records).toStrictEqual(linear(10).slice(7));
 		expect(page.records).toStrictEqual(linear(10).slice(4, 7));
 		expect(page.startIndex).toBe(4);
@@ -412,7 +484,7 @@ describe("readStructuredTranscript chain cache", () =>
 		const transcript = await readStructuredTranscript(db.index, SESSION_ID);
 
 		expect(transcript.records).toStrictEqual(rewritten);
-		expect(vi.mocked(computeAbandoned)).toHaveBeenCalledTimes(2);
+		expect(vi.mocked(abandonedInSteps)).toHaveBeenCalledTimes(2);
 	});
 
 	it("rebuilds when the file shrinks", async () =>
@@ -455,7 +527,7 @@ describe("readStructuredTranscript chain cache", () =>
 				startIndex: 4,
 			},
 		);
-		expect(vi.mocked(computeAbandoned)).toHaveBeenCalledTimes(2);
+		expect(vi.mocked(abandonedInSteps)).toHaveBeenCalledTimes(2);
 	});
 
 	it("rebuilds when a different, larger file is renamed over the transcript", async () =>
@@ -469,6 +541,6 @@ describe("readStructuredTranscript chain cache", () =>
 		const transcript = await readStructuredTranscript(db.index, SESSION_ID);
 
 		expect(transcript.records).toStrictEqual(linear(6));
-		expect(vi.mocked(computeAbandoned)).toHaveBeenCalledTimes(2);
+		expect(vi.mocked(abandonedInSteps)).toHaveBeenCalledTimes(2);
 	});
 });

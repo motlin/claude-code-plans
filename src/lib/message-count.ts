@@ -1,5 +1,5 @@
 import {isRecord} from "./narrow";
-import {yieldToEventLoop} from "./cooperative-queue";
+import {runInSteps} from "./cooperative-queue";
 import {abandonedInSteps, chainSkeleton} from "./transcript-chain";
 
 /**
@@ -112,14 +112,7 @@ export class ActiveChainMessageCounter
 
 	async count(): Promise<number>
 	{
-		const steps = abandonedInSteps(this.skeletons);
-		let step = steps.next();
-		while (step.done !== true)
-		{
-			await yieldToEventLoop();
-			step = steps.next();
-		}
-		const {hidden} = step.value;
+		const {hidden} = await runInSteps(abandonedInSteps(this.skeletons));
 		if (hidden.size === 0) return this.countable.length;
 		return this.countable.filter((uuid) => uuid === undefined || !hidden.has(uuid)).length;
 	}

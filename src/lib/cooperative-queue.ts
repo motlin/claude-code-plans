@@ -17,6 +17,18 @@ export async function yieldToEventLoop(): Promise<void>
 	});
 }
 
+/** Runs `steps` to its result, handing the event loop back at each of its pauses. */
+export async function runInSteps<T>(steps: Generator<void, T>): Promise<T>
+{
+	let step = steps.next();
+	while (step.done !== true)
+	{
+		await yieldToEventLoop();
+		step = steps.next();
+	}
+	return step.value;
+}
+
 /**
  * Runs keyed async jobs one at a time, handing the event loop back to timers, requests and SSE streams whenever a
  * slice has run for `sliceMs`. Firing a burst of jobs concurrently instead lets every finished read run its
