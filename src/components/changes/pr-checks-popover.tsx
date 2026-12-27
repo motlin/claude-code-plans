@@ -1,12 +1,15 @@
+import {noop, useQueryClient} from "@tanstack/react-query";
 import {type ReactNode, useRef, useState} from "react";
 
-import {type PrCheckCounts, prCiSummary} from "../../lib/pr-ci-status";
-import type {PrCheckRuns, PrStatusWithCheckRuns} from "../../lib/pr-status";
+import {refreshGhStatus} from "../../lib/api/sessions";
+import {type PrCheckCounts, prCiSummary, type PrCiStatus} from "../../lib/pr-ci-status";
+import type {GhStatus, PrCheckRuns, PrStatusWithCheckRuns} from "../../lib/pr-status";
 import {openablePrUrl} from "../../lib/pr-url";
 import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
 import {OverflowTooltip} from "../ui/overflow-tooltip";
 import {PopoverContent, PopoverRoot, PopoverTitle, PopoverTrigger} from "../ui/popover";
+import {Spinner} from "../ui/spinner";
 import {Tooltip} from "../ui/tooltip";
 import {CiGlyph} from "./ci-glyph";
 
@@ -141,11 +144,67 @@ function FailedList({
 	);
 }
 
-/** Upstream `ti`: the panel under its header. */
-function ChecksBody({pr, counts, checksUrl}: {pr: PrStatusWithCheckRuns; counts: PrCheckCounts; checksUrl: string})
+/** Upstream `Xr`: what to do about a `gh` that can't answer. */
+const GH_HINTS =
 {
-	if (pr.checkRuns === undefined && pr.checks === undefined)
+	missing: (
+		<>
+			GitHub CLI (<code className="cds-inline-code">gh</code>) isn’t installed on this computer. Get it at{" "}
+			<a
+				href="https://cli.github.com"
+				target="_blank"
+				rel="noopener noreferrer"
+				className="cds-reset text-link inline"
+			>
+				cli.github.com
+			</a>
+			.
+		</>
+	),
+	auth: (
+		<>
+			Run <code className="cds-inline-code">gh auth login</code> to authenticate.
+		</>
+	),
+} as const satisfies Record<Exclude<GhStatus, "ok">, ReactNode>;
+
+/** No check data at all: why, when `gh` itself is the reason. */
+function ChecksUnavailable({ghStatus}: {ghStatus: GhStatus | undefined})
+{
+	if (ghStatus === undefined || ghStatus === "ok")
 		return <div className={`max-w-56 ${NOTE_CLASS}`}>CI checks unavailable.</div>;
+	return (
+		<div className={`max-w-56 ${NOTE_CLASS}`}>
+			<div className="flex flex-col gap-0.75">
+				<span className="text-body font-normal font-control text-primary">CI checks unavailable</span>
+				<span className="break-words text-footnote text-secondary">{GH_HINTS[ghStatus]}</span>
+			</div>
+		</div>
+	);
+}
+
+/** Upstream `ti`: the panel under its header. */
+function ChecksBody({
+	pr,
+	status,
+	counts,
+	checksUrl,
+	ghStatus,
+}: {
+	pr: PrStatusWithCheckRuns;
+	status: PrCiStatus;
+	counts: PrCheckCounts;
+	checksUrl: string;
+	ghStatus: GhStatus | undefined;
+})
+{
+	if (status === "loading")
+		return (
+			<div className="flex min-h-control items-center gap-sm px-2.5">
+				<Spinner size="sm" />
+			</div>
+		);
+	if (pr.checkRuns === undefined && pr.checks === undefined) return <ChecksUnavailable ghStatus={ghStatus} />;
 	if (counts.total === 0) return <div className={NOTE_CLASS}>No checks reported yet.</div>;
 	if (counts.cancelled === counts.total) return <div className={NOTE_CLASS}>Checks cancelled.</div>;
 	const failed = pr.checkRuns?.runs.filter(({bucket, name}) => bucket === "fail" && name.trim() !== "") ?? [];
@@ -170,13 +229,33 @@ function ChecksBody({pr, counts, checksUrl}: {pr: PrStatusWithCheckRuns; counts:
  * merge and auto-archive switches have no local counterpart, so the panel ends after the checks, as upstream's does
  * without them.
  */
-export function PrChecksPopover({pr, checksUrl}: {pr: PrStatusWithCheckRuns; checksUrl: string})
+export function PrChecksPopover({
+	sessionId,
+	pr,
+	checksUrl,
+	ghStatus,
+}: {
+	sessionId: string;
+	pr: PrStatusWithCheckRuns;
+	checksUrl: string;
+	ghStatus: GhStatus | undefined;
+})
 {
+	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const popupRef = useRef<HTMLDivElement>(null);
 	const {status, counts, label, text} = prCiSummary(pr);
 	return (
-		<PopoverRoot open={open} onOpenChange={setOpen}>
+		<PopoverRoot
+			open={open}
+			onOpenChange={(next) =>
+			{
+				setOpen(next);
+				// A failed check leaves the last known status showing; the next open asks again.
+				if (next && (ghStatus === "missing" || ghStatus === "auth"))
+					void refreshGhStatus(queryClient, sessionId).catch(noop);
+			}}
+		>
 			<Tooltip content={label} closed={open}>
 				{/* Upstream's header is a roving toolbar, so its buttons sit out of the tab order. */}
 				<PopoverTrigger
@@ -211,7 +290,7 @@ export function PrChecksPopover({pr, checksUrl}: {pr: PrStatusWithCheckRuns; che
 							}}
 						/>
 					</div>
-					<ChecksBody pr={pr} counts={counts} checksUrl={checksUrl} />
+					<ChecksBody pr={pr} status={status} counts={counts} checksUrl={checksUrl} ghStatus={ghStatus} />
 					{counts.partial && (
 						<div className={`max-w-56 ${NOTE_CLASS}`}>
 							Some checks aren’t shown. Open on GitHub for the full list.

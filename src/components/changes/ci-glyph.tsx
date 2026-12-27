@@ -21,6 +21,7 @@ export function CiGlyph({status}: {status: PrCiStatus})
 				</span>
 			);
 		case "pending":
+		case "loading":
 			return <Pulse animate={false} color="var(--cds-text-secondary)" className="df-tab-dot-running" />;
 		case "skipped":
 		case "unavailable":

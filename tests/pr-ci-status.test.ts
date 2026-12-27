@@ -155,6 +155,22 @@ describe("prCiSummary", () =>
 			} as const,
 			["unavailable", "CI: status unavailable", null, [0, 0, 0, 0, 0, 0, false]],
 		],
+		[
+			"no check data while gh is being asked",
+			{
+				...prWithCounts(0, 0, 0),
+				checkRunsPending: true,
+			} as const,
+			["loading", "CI: checks in progress", null, [0, 0, 0, 0, 0, 0, false]],
+		],
+		[
+			"counts while gh is being asked for the list",
+			{
+				...prWithCounts(1, 0, 0),
+				checkRunsPending: true,
+			} as const,
+			["passed", "CI: all checks passed", null, [1, 1, 0, 0, 0, 0, false]],
+		],
 	] as const)("sums up %s", (_name, pr, [status, label, text, counts]) =>
 	{
 		const [total, passed, failed, pending, skipped, cancelled, partial] = counts;

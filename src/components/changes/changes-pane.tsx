@@ -78,6 +78,7 @@ import {asRecord} from "../../lib/narrow";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 import {olderCommitsNote} from "../../lib/older-commits";
 import {changesTileId, type DiffTileId, loadChangesScope, saveChangesScope} from "../../lib/pane-layout";
+import type {GhStatus} from "../../lib/pr-status";
 import {changesPaneTitle} from "./changes-pane-title";
 import {RepoTileContext} from "./repo-tile-context";
 import type {ReviewFindingStatus} from "../../lib/report-findings";
@@ -1485,6 +1486,7 @@ export interface ChangesPaneViewProps
 	loadFileSides?: (file: SessionDiffFile, patch: string) => Promise<FileSides>;
 	/** The session's PR, for the header chip after the scope label. */
 	pullRequest?: PullRequestSummary | null;
+	ghStatus?: GhStatus | undefined;
 }
 
 /**
@@ -1519,6 +1521,7 @@ export function ChangesPaneView({
 	cwd,
 	loadFileSides,
 	pullRequest = null,
+	ghStatus,
 }: ChangesPaneViewProps)
 {
 	const repoTile = repoTileOf(repo);
@@ -2428,7 +2431,12 @@ export function ChangesPaneView({
 							)}
 							{hasListNotes && <ListNoteBadges partial={partial} large={largeNote} />}
 							{sessionId !== undefined && (
-								<ChangesHeaderPrChip sessionId={sessionId} pr={pullRequest} afterBadge={hasListNotes} />
+								<ChangesHeaderPrChip
+									sessionId={sessionId}
+									pr={pullRequest}
+									ghStatus={ghStatus}
+									afterBadge={hasListNotes}
+								/>
 							)}
 						</div>
 					}
@@ -2884,6 +2892,7 @@ export function ChangesPane({
 			cwd={cwd}
 			// The session's pull request is of the cwd's branch.
 			pullRequest={detail == null || repo !== undefined ? null : pullRequestSummary(detail)}
+			ghStatus={detail?.ghStatus}
 			onOpenFile={(path, line) =>
 			{
 				const root = diffQuery.data?.root;

@@ -1,7 +1,7 @@
 import {assertNever} from "./assert-never";
 import type {PrCheckRuns, PrStatusWithCheckRuns} from "./pr-status";
 
-export type PrCiStatus = "passed" | "failed" | "pending" | "skipped" | "unavailable";
+export type PrCiStatus = "passed" | "failed" | "pending" | "skipped" | "loading" | "unavailable";
 
 export interface PrCheckCounts
 {
@@ -30,6 +30,7 @@ export const PR_CI_LABELS =
 {
 	failed: "CI: checks failing",
 	pending: "CI: checks in progress",
+	loading: "CI: checks in progress",
 	passed: "CI: all checks passed",
 	skipped: "CI: all checks skipped",
 	unavailable: "CI: status unavailable",
@@ -79,9 +80,9 @@ function checkCounts({checkRuns, checks}: PrStatusWithCheckRuns): PrCheckCounts
 }
 
 /** Upstream `mi`. */
-function ciStatus(counts: PrCheckCounts): PrCiStatus
+function ciStatus(counts: PrCheckCounts, asking: boolean): PrCiStatus
 {
-	if (counts.total === 0) return "unavailable";
+	if (counts.total === 0) return asking ? "loading" : "unavailable";
 	if (counts.failed > 0) return "failed";
 	if (counts.pending > 0) return "pending";
 	// A cut list can't vouch for the checks it leaves out.
@@ -107,6 +108,7 @@ function ciLabel(status: PrCiStatus, {failed, skipped, cancelled}: PrCheckCounts
 				: `CI: ${cancelled} ${checksWord(cancelled)} cancelled`;
 		case "passed":
 		case "pending":
+		case "loading":
 		case "unavailable":
 			return PR_CI_LABELS[status];
 		default:
@@ -124,7 +126,7 @@ function ciText(status: PrCiStatus, {total, failed, pending, partial}: PrCheckCo
 export function prCiSummary(pr: PrStatusWithCheckRuns): PrCiSummary
 {
 	const counts = checkCounts(pr);
-	const status = ciStatus(counts);
+	const status = ciStatus(counts, pr.checkRunsPending === true);
 	return {
 		status,
 		counts,

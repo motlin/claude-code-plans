@@ -1102,6 +1102,64 @@ describe("createPrStatusService", () =>
 		]);
 	});
 
+	it("says a PR's checks are being asked for until gh first answers or fails", async () =>
+	{
+		const cacheText = JSON.stringify(
+			{
+				[PR_LINK.url]:
+				{
+					number: 42,
+					title: "Add widgets",
+					state: "OPEN",
+					checks:
+					{
+						passed: 0,
+						failed: 0,
+						pending: 0,
+					},
+					review: null,
+					additions: 12,
+					deletions: 3,
+				},
+			},
+		);
+		const failures = [
+			new Error("offline"),
+			new Error("offline"),
+			new Error("please run:  gh auth login"),
+			new Error("please run:  gh auth login"),
+		];
+		const {service, onCheckRunsChange, advance} = setup(async () => Promise.reject(failures.shift()!), cacheText);
+		const linked =
+		{
+			...target,
+			prLink: PR_LINK,
+		};
+		service.lookupWithCheckRuns(linked);
+		await service.idle();
+		const steps: unknown[] = [];
+		while (failures.length > 0)
+		{
+			const asked = service.lookupWithCheckRuns(linked)?.checkRunsPending;
+			await service.idle();
+			steps.push([
+				asked,
+				service.lookupWithCheckRuns(linked)?.checkRunsPending,
+				service.ghStatus(),
+				onCheckRunsChange.mock.calls.length,
+			]);
+			advance(60 * MINUTE);
+		}
+
+		expect(steps).toStrictEqual([
+			[true, undefined, null, 1],
+			[true, undefined, null, 2],
+			[true, undefined, "auth", 3],
+			// Signed out is the reason to show, though a scheduled lookup is asking again.
+			[undefined, undefined, "auth", 4],
+		]);
+	});
+
 	it("does not take a deleted working directory for a missing gh", async () =>
 	{
 		await expect(runGhCommand(["--version"], "/nonexistent/worktree")).rejects.toStrictEqual(

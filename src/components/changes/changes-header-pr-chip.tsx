@@ -1,7 +1,7 @@
 import {useRef} from "react";
 
 import {PR_CI_LABELS, prCiSummary} from "../../lib/pr-ci-status";
-import {prGlyph, type PrStatusWithCheckRuns} from "../../lib/pr-status";
+import {type GhStatus, prGlyph, type PrStatusWithCheckRuns} from "../../lib/pr-status";
 import type {PullRequestSummary} from "../branch-strip-model";
 import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
@@ -17,11 +17,22 @@ import {CHIP_ROOM_CLASS, usePrChipRoom} from "./pr-chip-room";
  * Upstream `Zp`: the checks button of an open or draft PR, or a bare CI mark when the forge's PR pages aren't
  * GitHub's. A merged or closed PR shows neither.
  */
-function ChipCi({status, url}: {status: PrStatusWithCheckRuns | undefined; url: string})
+function ChipCi({
+	sessionId,
+	status,
+	url,
+	ghStatus,
+}: {
+	sessionId: string;
+	status: PrStatusWithCheckRuns | undefined;
+	url: string;
+	ghStatus: GhStatus | undefined;
+})
 {
 	if (status === undefined || status.state === "merged" || status.state === "closed") return null;
 	const checksUrl = prChecksUrl(url);
-	if (checksUrl !== undefined) return <PrChecksPopover pr={status} checksUrl={checksUrl} />;
+	if (checksUrl !== undefined)
+		return <PrChecksPopover sessionId={sessionId} pr={status} checksUrl={checksUrl} ghStatus={ghStatus} />;
 	if (status.checks === undefined) return null;
 	const ci = prCiSummary(status).status;
 	return (
@@ -35,7 +46,19 @@ function ChipCi({status, url}: {status: PrStatusWithCheckRuns | undefined; url: 
 	);
 }
 
-function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; afterBadge: boolean})
+function ChipParts({
+	sessionId,
+	pr,
+	url,
+	ghStatus,
+	afterBadge,
+}: {
+	sessionId: string;
+	pr: PullRequestSummary;
+	url: string;
+	ghStatus: GhStatus | undefined;
+	afterBadge: boolean;
+})
 {
 	const chipRef = useRef<HTMLSpanElement>(null);
 	const partsRef = useRef<HTMLSpanElement>(null);
@@ -84,7 +107,7 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 						</span>
 					</a>
 				</PrLinkContextMenu>
-				<ChipCi status={status} url={url} />
+				<ChipCi sessionId={sessionId} status={status} url={url} ghStatus={ghStatus} />
 			</span>
 		</span>
 	);
@@ -98,15 +121,27 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 export function ChangesHeaderPrChip({
 	sessionId,
 	pr,
+	ghStatus,
 	afterBadge = false,
 }: {
 	sessionId: string;
 	pr: PullRequestSummary | null;
+	/** Whether the server's `gh` works; undefined before it has shown that. */
+	ghStatus: GhStatus | undefined;
 	/** A list note badge sits before the chip (changes-header-list-note-badges). */
 	afterBadge?: boolean;
 })
 {
 	const url = openablePrUrl(pr?.url);
 	if (pr === null || url === undefined) return null;
-	return <ChipParts key={`${sessionId}:${pr.number}`} pr={pr} url={url} afterBadge={afterBadge} />;
+	return (
+		<ChipParts
+			key={`${sessionId}:${pr.number}`}
+			sessionId={sessionId}
+			pr={pr}
+			url={url}
+			ghStatus={ghStatus}
+			afterBadge={afterBadge}
+		/>
+	);
 }

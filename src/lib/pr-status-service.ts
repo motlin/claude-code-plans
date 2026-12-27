@@ -40,7 +40,7 @@ export interface PrStatusService
 {
 	/** The best known PR status right now; never waits on `gh` or the disk. */
 	lookup(target: PrStatusTarget): PrStatus | null;
-	/** `lookup` plus each check of an open or draft PR, once the details fetch has listed them. */
+	/** `lookup` plus each check of an open or draft PR, or that the first details fetch is still to list them. */
 	lookupWithCheckRuns(target: PrStatusTarget): PrStatusWithCheckRuns | null;
 	/** What the last telling `gh` call showed; null until one has. */
 	ghStatus(): GhStatus | null;
@@ -123,7 +123,7 @@ function ghStatusOfFailure(error: unknown): GhStatus | null
  * backoff on failure). An open or draft PR with a GitHub url also gets its head branch, failing
  * check names, unresolved review threads and merge conflicts from `gh api graphql`, on the same schedule. Lookups answer from memory and queue refreshes in the background;
  * `onChange` fires with the project ids of the sessions whose answers changed, once per batch of refreshes, and
- * `onCheckRunsChange` with the url of a PR whose check runs changed.
+ * `onCheckRunsChange` with the url of a PR whose check runs changed, or could not be read while none are known.
  */
 export function createPrStatusService({
 	runGh,
@@ -281,9 +281,9 @@ export function createPrStatusService({
 
 	async function refreshDetails(entry: GhEntry<PrDetails | null>, url: string, args: string[])
 	{
+		if (signal.aborted) return;
 		try
 		{
-			if (signal.aborted) return;
 			const stdout = await runGh(args, undefined, signal);
 			noteGhWorks();
 			const {details, checkRuns, verdict} = parseGhPrDetails(stdout);
@@ -300,6 +300,7 @@ export function createPrStatusService({
 				entry.value = value;
 				noteChanged(entry.projects);
 			}
+			entry.pending = false;
 			if (!isDeepStrictEqual(checkRunsByUrl.get(url), checkRuns))
 			{
 				checkRunsByUrl.set(url, checkRuns);
@@ -309,10 +310,9 @@ export function createPrStatusService({
 		catch (error)
 		{
 			backOff(entry, error);
-		}
-		finally
-		{
 			entry.pending = false;
+			// Whoever was told the list is on its way hears that it isn't.
+			if (!checkRunsByUrl.has(url)) onCheckRunsChange(url);
 		}
 	}
 
@@ -419,14 +419,26 @@ export function createPrStatusService({
 	{
 		const status = lookup(target);
 		const url = unfinishedPrUrl(status);
-		const checkRuns = url === undefined ? undefined : checkRunsByUrl.get(url);
-		return status === null || checkRuns === undefined
-			? status
-			:
+		if (status === null || url === undefined) return status;
+		const checkRuns = checkRunsByUrl.get(url);
+		if (checkRuns !== undefined)
+			return {
+				...status,
+				checkRuns,
+			};
+		const request = ghPrDetailsLookup(url);
+		// A gh known to be missing or signed out explains the gap better than the lookup that will fail.
+		const asking =
+			request !== null &&
+			detailEntries.get(request.key)?.pending === true &&
+			(ghStatus === null || ghStatus === "ok");
+		return asking
+			?
 				{
 					...status,
-					checkRuns,
-				};
+					checkRunsPending: true,
+				}
+			: status;
 	}
 
 	async function idle(): Promise<void>

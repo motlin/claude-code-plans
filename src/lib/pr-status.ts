@@ -77,6 +77,8 @@ export type PrCheckRuns = z.infer<typeof PrCheckRunsSchema>;
 export const PrStatusWithCheckRunsSchema = PrStatusSchema.extend(
 	{
 		checkRuns: PrCheckRunsSchema.optional(),
+		/** `gh` is being asked for a list it has not given yet, so nothing is known about the checks either way. */
+		checkRunsPending: z.literal(true).optional(),
 	},
 );
 export type PrStatusWithCheckRuns = z.infer<typeof PrStatusWithCheckRunsSchema>;

@@ -35,7 +35,7 @@ import {onFileOpenRequest} from "../src/lib/file-open-requests";
 import {registerComposer, takeContextChips} from "../src/lib/context-attach";
 import {installLocalStorage} from "./fake-storage";
 import {sessionDetailQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
-import type {PrStatus, PrStatusWithCheckRuns} from "../src/lib/pr-status";
+import type {GhStatus, PrStatus, PrStatusWithCheckRuns} from "../src/lib/pr-status";
 import {type DiffMarkScope, fileMarkStatus, setFileMarked} from "../src/lib/diff-file-marks";
 import {clearDiffComments, openDiffCommentDraft, saveDiffComment} from "../src/lib/diff-comments";
 import {clearDiffScrollTarget, diffScrollTarget, scrollToDiffLine} from "../src/lib/diff-scroll-target";
@@ -5116,7 +5116,7 @@ describe("ChangesPane PR chip", () =>
 
 	const URL_56 = "https://github.com/o/r/pull/56";
 
-	function detailWith(prStatus: PrStatusWithCheckRuns | undefined): SessionDetailData
+	function detailWith(prStatus: PrStatusWithCheckRuns | undefined, ghStatus?: GhStatus): SessionDetailData
 	{
 		return {
 			title: "PR chip",
@@ -5149,10 +5149,20 @@ describe("ChangesPane PR chip", () =>
 					{
 						prStatus,
 					}),
+			...(ghStatus === undefined
+				? {}
+				:
+					{
+						ghStatus,
+					}),
 		};
 	}
 
-	function renderWithPr(prStatus: PrStatusWithCheckRuns | undefined, file: SessionDiffFile = GREET_FILE)
+	function renderWithPr(
+		prStatus: PrStatusWithCheckRuns | undefined,
+		file: SessionDiffFile = GREET_FILE,
+		ghStatus?: GhStatus,
+	)
 	{
 		const queryClient = new QueryClient(
 			{
@@ -5176,7 +5186,7 @@ describe("ChangesPane PR chip", () =>
 			diffOf([file]),
 		);
 		queryClient.setQueryData(sessionDiffScopesQueryOptions(SESSION).queryKey, SCOPES);
-		queryClient.setQueryData(sessionDetailQueryOptions(SESSION).queryKey, detailWith(prStatus));
+		queryClient.setQueryData(sessionDetailQueryOptions(SESSION).queryKey, detailWith(prStatus, ghStatus));
 		return render(
 			<QueryClientProvider client={queryClient}>
 				<SettingsProvider>
@@ -5442,9 +5452,9 @@ describe("ChangesPane PR chip", () =>
 	}
 
 	/** Opens the checks popover and reads its lines under the header, a link as `[text, href]`. */
-	async function openChecks(pr: PrStatusWithCheckRuns)
+	async function openChecks(pr: PrStatusWithCheckRuns, ghStatus?: GhStatus)
 	{
-		const view = renderWithPr(pr);
+		const view = renderWithPr(pr, GREET_FILE, ghStatus);
 		fireEvent.click(view.container.querySelector('[aria-label^="CI:"]')!);
 		const popup = await screen.findByRole(
 			"dialog",
@@ -5458,7 +5468,7 @@ describe("ChangesPane PR chip", () =>
 			.map((line) =>
 			{
 				const link = line.querySelector("a");
-				return link === null ? line.textContent : [link.textContent, link.getAttribute("href")];
+				return link === null ? line.textContent : [line.textContent, link.getAttribute("href")];
 			});
 		return {
 			view,
@@ -5532,6 +5542,69 @@ describe("ChangesPane PR chip", () =>
 			["Passed2", "Some checks aren’t shown. Open on GitHub for the full list."],
 			["Failed2", "Passed1"],
 			["CI checks unavailable."],
+		]);
+	});
+
+	it("says why the checks are unavailable, and asks gh again on open while it is missing or signed out", async () =>
+	{
+		const {checks: _checks, ...unchecked} = DRAFT_56;
+		const fetchMock = vi.fn<typeof fetch>(async () =>
+			Promise.resolve(
+				Response.json(
+					detailWith(
+						{
+							...unchecked,
+							checkRunsPending: true,
+						},
+						"ok",
+					),
+				),
+			),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+		const opened: unknown[] = [];
+		for (const ghStatus of ["missing", "auth", "ok", undefined] as const)
+		{
+			fetchMock.mockClear();
+			const {view, popup, lines} = await openChecks(unchecked, ghStatus);
+			const requests = () =>
+				fetchMock.mock.calls.map(([input]) => input).filter((input) => String(input).includes("refreshGh"));
+			const asked = requests();
+			if (asked.length > 0)
+			{
+				// The answer finds gh working and the checks asked for, so the reason gives way to the loading row.
+				await waitFor(() =>
+				{
+					expect(popup.querySelector("[data-spinner]")).not.toBeNull();
+				});
+			}
+			opened.push([
+				lines,
+				asked,
+				[...popup.firstElementChild!.children]
+					.slice(1)
+					.map(({className, textContent}) => [className, textContent]),
+			]);
+			view.unmount();
+		}
+
+		const request = `/api/sessions/${SESSION}?refreshGh=1`;
+		const loading = ["flex min-h-control items-center gap-sm px-2.5", ""];
+		const unknown = ["max-w-56 px-2.5 py-0.75 text-footnote text-secondary", "CI checks unavailable."];
+		expect(opened).toStrictEqual([
+			[
+				[
+					[
+						"CI checks unavailableGitHub CLI (gh) isn’t installed on this computer. Get it at cli.github.com.",
+						"https://cli.github.com",
+					],
+				],
+				[request],
+				[loading],
+			],
+			[["CI checks unavailableRun gh auth login to authenticate."], [request], [loading]],
+			[["CI checks unavailable."], [], [unknown]],
+			[["CI checks unavailable."], [], [unknown]],
 		]);
 	});
 
