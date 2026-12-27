@@ -631,6 +631,10 @@ describe("session page active chain", () =>
 		const collapsed =
 		{
 			expanded: disclosure.getAttribute("aria-expanded"),
+			// Upstream's TurnStatus row gap, and the margin that pulls its toggle back toward the label.
+			spacing: [disclosure, disclosure.lastElementChild].map((element) =>
+				[...(element?.classList ?? [])].filter((name) => /^(?:gap-|-ms-)/.test(name)),
+			),
 			chapter2: screen.queryAllByText("Fabricated prompt: do chapter 2").length,
 			chapter3Index: promptRecordIndex("Fabricated prompt: do chapter 3"),
 		};
@@ -654,6 +658,7 @@ describe("session page active chain", () =>
 				collapsed:
 				{
 					expanded: "false",
+					spacing: [["gap-xs"], ["-ms-1"]],
 					chapter2: 0,
 					chapter3Index: "451",
 				},

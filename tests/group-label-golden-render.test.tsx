@@ -345,11 +345,20 @@ describe("compaction marker", () =>
 			/>,
 		).container;
 		expect(
-			Array.from(
-				container.querySelectorAll("[data-turn-status] [aria-expanded]"),
-				(button) => button.textContent,
-			),
-		).toStrictEqual(["Compacted session · saved 260.8K tokens"]);
+			Array.from(container.querySelectorAll("[data-turn-status] [aria-expanded]"), (button) => (
+			{
+				label: button.textContent,
+				// Upstream's TurnStatus row gap, and the margin that pulls its toggle back toward the label.
+				spacing: [button, button.lastElementChild].map((element) =>
+					[...(element?.classList ?? [])].filter((name) => /^(?:gap-|-ms-)/.test(name)),
+				),
+			})),
+		).toStrictEqual([
+			{
+				label: "Compacted session · saved 260.8K tokens",
+				spacing: [["gap-xs"], ["-ms-1"]],
+			},
+		]);
 	});
 });
 

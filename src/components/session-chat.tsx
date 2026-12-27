@@ -7485,12 +7485,12 @@ function CompactedSessionStatus({
 						setExpanded(!expanded);
 					}}
 					data-cds-row=""
-					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
+					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
 					<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 						{label}
 					</span>
-					<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+					<span className={`shrink-0 -ms-1 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
 				</button>
@@ -7550,12 +7550,12 @@ function RewindMarker({
 						onToggle(placement.replacementUuid);
 					}}
 					data-cds-row=""
-					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g1 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
+					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
 					<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 						{placement.label}
 					</span>
-					<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+					<span className={`shrink-0 -ms-1 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
 				</button>
