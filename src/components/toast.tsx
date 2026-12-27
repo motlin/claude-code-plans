@@ -1,6 +1,7 @@
 import {Info} from "lucide-react";
 import
 {
+	type ComponentProps,
 	type CSSProperties,
 	type ReactNode,
 	type RefObject,
@@ -682,12 +683,20 @@ function ToastActionButton(props: Pick<CdsButtonProps, "shortcut" | "onClick" | 
 	return <CdsButton data-size="sm" {...props} />;
 }
 
-function DismissGlyph()
+/** Upstream's toast Close, which is not a cds Button: 24px around a 16px X, its margins keeping it out of the row's height. */
+function DismissButton(props: Omit<ComponentProps<"button">, "type" | "className" | "aria-label" | "children">)
 {
 	return (
-		<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none">
-			<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-		</svg>
+		<button
+			type="button"
+			aria-label="Dismiss"
+			className="cds-reset -mx-1 -mb-1 -mt-0.5 shrink-0 rounded p-1 outline-none focus-visible:outline-hidden transition duration-fast hover:bg-fill-ghost-hover focus-visible:shadow-focus"
+			{...props}
+		>
+			<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+				<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+			</svg>
+		</button>
 	);
 }
 
@@ -778,17 +787,12 @@ function PinnedNoticeCard({
 				)}
 			</div>
 			{dismissible && (
-				<button
-					type="button"
-					aria-label="Dismiss"
-					className="flex size-5 shrink-0 items-center justify-center rounded-lg p-1 text-secondary hover:bg-fill-ghost-hover hover:text-primary"
+				<DismissButton
 					onClick={() =>
 					{
 						onDismiss(id);
 					}}
-				>
-					<DismissGlyph />
-				</button>
+				/>
 			)}
 		</div>
 	);
@@ -961,12 +965,9 @@ function ToastItem({
 						)}
 					</div>
 				</div>
-				<button
-					type="button"
-					aria-label="Dismiss"
+				<DismissButton
 					aria-hidden={!expanded && !closeFocused ? true : undefined}
 					data-type={variant}
-					className="flex size-5 shrink-0 items-center justify-center rounded-lg p-1 text-secondary hover:bg-fill-ghost-hover hover:text-primary"
 					onFocus={() =>
 					{
 						setCloseFocused(true);
@@ -976,9 +977,7 @@ function ToastItem({
 						setCloseFocused(false);
 					}}
 					onClick={userClose}
-				>
-					<DismissGlyph />
-				</button>
+				/>
 			</div>
 		</div>
 	);

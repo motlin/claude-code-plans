@@ -58,6 +58,23 @@ function notifications(): HTMLElement
 	);
 }
 
+/** Upstream's Dismiss is a plain 24px button around a 16px X; its negative margins keep it out of the row's height. */
+const DISMISS_LOOK =
+{
+	className:
+		"cds-reset -mx-1 -mb-1 -mt-0.5 shrink-0 rounded p-1 outline-none focus-visible:outline-hidden transition duration-fast hover:bg-fill-ghost-hover focus-visible:shadow-focus",
+	icon: ["16", "16"],
+};
+
+function dismissLook(button: Element | null | undefined)
+{
+	const icon = button?.querySelector("svg");
+	return {
+		className: button?.className,
+		icon: [icon?.getAttribute("width"), icon?.getAttribute("height")],
+	};
+}
+
 /** Dismiss is aria-hidden until the deck is hovered or focused, so it has no accessible name at rest. */
 function dismissButton(): HTMLButtonElement
 {
@@ -1811,6 +1828,7 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 		);
 		press("health pin 0");
 		const pinned = pinnedSlot();
+		const look = dismissLook(pinnedCard()?.querySelector('button[aria-label="Dismiss"]'));
 		act(() =>
 		{
 			opener.focus();
@@ -1829,6 +1847,7 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 		expect(
 			{
 				pinned,
+				look,
 				dismissed,
 				refocused,
 				stored,
@@ -1838,6 +1857,7 @@ describe("ToastProvider region (upstream cds Toast viewport)", () =>
 		).toStrictEqual(
 			{
 				pinned: LOST_CONNECTION_SLOT,
+				look: DISMISS_LOOK,
 				dismissed: EMPTY_SLOT,
 				refocused: true,
 				stored: '["x"]',
@@ -2572,6 +2592,7 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 	it("hides Dismiss from assistive tech at rest and exposes it while the deck is hovered or focused", () =>
 	{
 		renderDeckWithOutsideButton();
+		const looks = [...notifications().querySelectorAll('button[aria-label="Dismiss"]')].map(dismissLook);
 		const state = () => (
 		{
 			dismissHidden: [...notifications().querySelectorAll('button[aria-label="Dismiss"]')].map((b) =>
@@ -2593,12 +2614,14 @@ describe("ToastProvider keyboard (Base UI Toast)", () =>
 
 		expect(
 			{
+				looks,
 				rest,
 				hovered,
 				focused,
 			},
 		).toStrictEqual(
 			{
+				looks: [DISMISS_LOOK, DISMISS_LOOK, DISMISS_LOOK, DISMISS_LOOK],
 				rest:
 				{
 					dismissHidden: ["true", "true", "true", "true"],
