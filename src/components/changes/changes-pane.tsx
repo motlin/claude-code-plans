@@ -16,6 +16,7 @@ import
 	useState,
 } from "react";
 
+import {useDiffAutoRefresh} from "../../hooks/use-diff-auto-refresh";
 import {useDiffFetchScheduler} from "../../hooks/use-diff-fetch-scheduler";
 import {useInView} from "../../hooks/use-in-view";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
@@ -2775,6 +2776,7 @@ export function ChangesPane({
 	const scheduler = useDiffFetchScheduler(sessionId);
 	const review = useReviewFindings(sessionId, scope, diffQuery.data, repo);
 	const responding = useContext(SessionRespondingContext);
+	useDiffAutoRefresh(sessionId, responding);
 	const streamDown = useEventStreamStatus() !== null;
 	const failure =
 		diffQuery.data === undefined && diffQuery.isError

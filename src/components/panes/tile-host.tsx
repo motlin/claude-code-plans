@@ -161,6 +161,7 @@ import
 	type SidePanelApi,
 } from "./pane-host-context";
 import {type PaneDefinition, type PaneDefinitions, usePaneDefinitions} from "./pane-registry";
+import {TileHiddenContext} from "./tile-hidden-context";
 import {TileRowEndContext} from "./tile-row-end-context";
 import type {StripDrop} from "./strip-drop";
 import {useTabTearOut} from "./use-tab-tear-out";
@@ -2266,14 +2267,16 @@ function TileContent({
 		<div style={CONTENTS_STYLE} inert={parked}>
 			{isPane(tileId) && definition !== undefined ? (
 				<TileRowEndContext value={host.expanded !== tileId && host.rowEnd.has(tileId)}>
-					<SidePanelTileContext value={front === undefined ? "launcher" : tileId}>
-						<PaneSurface
-							kind={tileId}
-							surface={front === undefined ? tileId : "launcher"}
-							definition={definition}
-							host={host}
-						/>
-					</SidePanelTileContext>
+					<TileHiddenContext value={parked || host.hidden.has(tileId)}>
+						<SidePanelTileContext value={front === undefined ? "launcher" : tileId}>
+							<PaneSurface
+								kind={tileId}
+								surface={front === undefined ? tileId : "launcher"}
+								definition={definition}
+								host={host}
+							/>
+						</SidePanelTileContext>
+					</TileHiddenContext>
 				</TileRowEndContext>
 			) : (
 				<ChatTileContent host={host} chat={chat} />

@@ -57,6 +57,7 @@ export function useSourceFileSave({
 	editorRef,
 	onEditStart,
 	onDirtyChange,
+	onSaved,
 	write = saveFileText,
 }: {
 	path: string;
@@ -67,6 +68,8 @@ export function useSourceFileSave({
 	editorRef: RefObject<SourceEditorHandle | null>;
 	onEditStart: (() => void) | undefined;
 	onDirtyChange: ((dirty: boolean) => void) | undefined;
+	/** Runs after each write that reached the disk. */
+	onSaved?: () => void;
 	/** Where a save goes; the Files viewer's `PUT /api/file/$` unless the caller has its own route. */
 	write?: (path: string, text: string, etag: string | null) => Promise<string | null>;
 })
@@ -108,6 +111,7 @@ export function useSourceFileSave({
 			file,
 			onEditStart,
 			onDirtyChange,
+			onSaved,
 			write,
 		},
 	);
@@ -120,6 +124,7 @@ export function useSourceFileSave({
 			file,
 			onEditStart,
 			onDirtyChange,
+			onSaved,
 			write,
 		};
 	});
@@ -166,6 +171,7 @@ export function useSourceFileSave({
 										}
 									: old,
 							);
+							latest.current.onSaved?.();
 						}
 						catch (failure)
 						{

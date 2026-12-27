@@ -18,6 +18,7 @@ import
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import type {ReactElement} from "react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
+import {watchVisibleDiff} from "../src/lib/diff-auto-refresh";
 
 import {FileView} from "../src/components/files/file-view";
 import {requestFilesFocus} from "../src/components/panes/files-filter-focus";
@@ -1958,9 +1959,12 @@ describe("FileView source editing", () =>
 		const downloads = recordDownloads();
 		const onDirtyChange = vi.fn<(dirty: boolean) => void>();
 		const onEditStart = vi.fn<() => void>();
+		const refreshDiff = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+		onTestFinished(watchVisibleDiff("session-edit", refreshDiff));
 		renderView(
 			{
 				path: SOURCE_PATH,
+				sessionId: "session-edit",
 				onDirtyChange,
 				onEditStart,
 			},
@@ -2022,6 +2026,7 @@ describe("FileView source editing", () =>
 			vi.advanceTimersByTime(999);
 		});
 		const putsBeforeIdle = puts.length;
+		const diffReadsBeforeIdle = refreshDiff.mock.calls.length;
 		await idle(1);
 		unloadAsked.push(unloadAsks());
 
@@ -2034,6 +2039,7 @@ describe("FileView source editing", () =>
 				putsWhileDownloading,
 				putsBeforeIdle,
 				puts,
+				diffReads: [diffReadsBeforeIdle, refreshDiff.mock.calls.length],
 				editStarts: onEditStart.mock.calls.length,
 				dirty: onDirtyChange.mock.calls.map(([dirty]) => dirty),
 				unloadAsked,
@@ -2071,6 +2077,7 @@ describe("FileView source editing", () =>
 						body: "export const a = 1;\n// one\n// two\n",
 					},
 				],
+				diffReads: [0, 1],
 				editStarts: 1,
 				dirty: [],
 				unloadAsked: [false, false, false],

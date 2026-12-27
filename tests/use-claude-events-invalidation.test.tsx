@@ -2,7 +2,7 @@
 
 import {QueryClient, QueryClientProvider, useQuery} from "@tanstack/react-query";
 import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {useEffect, type ReactNode} from "react";
 import {ClientHealthSource} from "../src/components/client-health-source";
 import {HookSchemaDriftBanner} from "../src/components/hook-schema-drift-banner";
@@ -12,6 +12,7 @@ import {ClaudeEventsProvider} from "../src/components/claude-events-provider";
 import {ToastProvider} from "../src/components/toast";
 import {sessionQueryKeys, transcriptQueryOptions, type TranscriptData} from "../src/lib/api/sessions";
 import {herdrConnectionQueryOptions} from "../src/lib/api/herdr-connection";
+import {watchVisibleDiff} from "../src/lib/diff-auto-refresh";
 import {DOMAIN_EVENTS, HERDR_EVENTS, SSE_EVENTS, type SessionSummaryPayload} from "../src/lib/hook-events";
 
 class TestEventSource extends EventTarget
@@ -909,6 +910,45 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 				],
 			].map(invalidatedAfter),
 		).toStrictEqual([false, false, true]);
+	});
+
+	it("rereads a visible Changes pane's diff when an edit's result is appended to its own session", () =>
+	{
+		const {eventSource} = renderProvider();
+		const refreshed: string[] = [];
+		for (const sessionId of ["session-a", "session-b"])
+		{
+			onTestFinished(
+				watchVisibleDiff(sessionId, async () =>
+				{
+					refreshed.push(sessionId);
+					return Promise.resolve();
+				}),
+			);
+		}
+
+		act(() =>
+		{
+			eventSource.emit(
+				DOMAIN_EVENTS.SESSION_LINES_APPENDED,
+				{
+					sessionId: "session-b",
+					startByteOffset: 0,
+					nextByteOffset: 100,
+					lines: [
+						{
+							type: "user",
+							toolUseResult:
+							{
+								filePath: "/repo/src/a.ts",
+							},
+						},
+					],
+				},
+			);
+		});
+
+		expect(refreshed).toStrictEqual(["session-b"]);
 	});
 
 	it("moves an already active session to the top with a fresh activity time instead of refetching", () =>

@@ -12,6 +12,8 @@ import {GoToFile} from "../src/components/changes/go-to-file";
 import {isLargeDiff} from "../src/components/changes/large-diff";
 import {PaneFilesContext, createPaneFiles} from "../src/components/panes/pane-host-context";
 import {PanePagesContext} from "../src/components/panes/pane-pages-context";
+import {TileHiddenContext} from "../src/components/panes/tile-hidden-context";
+import {SessionRespondingContext} from "../src/components/session-responding-context";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {DEFAULTS} from "../src/components/settings-context";
 import {ToastProvider} from "../src/components/toast";
@@ -25,6 +27,7 @@ import
 	type SessionDiffResponse,
 	type SessionDiffScopesResponse,
 } from "../src/lib/api/session-diff";
+import {noteDiffLines} from "../src/lib/diff-auto-refresh";
 import {type FetchSchedulerView, createFetchScheduler} from "../src/lib/diff-fetch-scheduler";
 import type {FileRef} from "../src/lib/file-refs";
 import {onFileOpenRequest} from "../src/lib/file-open-requests";
@@ -4138,46 +4141,185 @@ index 1111111..2222222 100644
 		);
 	});
 
-	it("refetches the lazy patches on Refresh: visible files at once, the rest when next seen, drawing the old patch meanwhile", async () =>
+	const EDIT_RESULT =
 	{
-		const files = ["visible", "hidden", "collapsed"].map((name) => fileAt(`src/${name}.ts`));
-		let edited = "LINE 21";
-		let held: Promise<void> = Promise.resolve();
-		let fetched: string[] = [];
+		type: "user",
+		toolUseResult:
+		{
+			filePath: "/repo/src/visible.ts",
+		},
+	};
+
+	it.each([
+		{
+			trigger: "Refresh",
+			refresh: async () =>
+			{
+				await openSettings();
+				fireEvent.click(
+					screen.getByRole(
+						"menuitem",
+						{
+							name: "Refresh",
+						},
+					),
+				);
+			},
+		},
+		{
+			trigger: "an edit's result",
+			refresh: async () =>
+			{
+				noteDiffLines(SESSION, [EDIT_RESULT]);
+				return Promise.resolve();
+			},
+		},
+	])(
+		"refetches the lazy patches on $trigger: visible files at once, the rest when next seen, drawing the old patch meanwhile",
+		async ({refresh}) =>
+		{
+			const files = ["visible", "hidden", "collapsed"].map((name) => fileAt(`src/${name}.ts`));
+			let edited = "LINE 21";
+			let held: Promise<void> = Promise.resolve();
+			let fetched: string[] = [];
+			vi.stubGlobal("fetch", async (input: string) =>
+			{
+				const url = new URL(input, "http://localhost");
+				const path = url.searchParams.get("file");
+				fetched.push(path ?? url.pathname);
+				if (url.pathname.endsWith("/scopes")) return Response.json(SCOPES);
+				if (path === null)
+				{
+					return Response.json(diffOf(withLazyPatches(files)));
+				}
+				await held;
+				return Response.json(
+					{
+						scope: "branch",
+						root: "/repo",
+						file:
+						{
+							...fileAt(path),
+							patch: patchFor(path).replace("LINE 21", edited),
+						},
+					},
+				);
+			});
+			const drawn = (path: string) =>
+				document
+					.querySelector(`[data-diff-file-header="${path}"]`)
+					?.closest("diffs-container")
+					?.shadowRoot?.textContent.match(/(?:LINE|EDITED) 21/)?.[0];
+			const takeFetched = () =>
+			{
+				const taken = fetched.toSorted();
+				fetched = [];
+				return taken;
+			};
+			const queryClient = new QueryClient();
+			queryClient.setQueryData(sessionDetailQueryOptions(SESSION).queryKey, null);
+			queryClient.setQueryDefaults(
+				sessionDetailQueryOptions(SESSION).queryKey,
+				{
+					staleTime: Infinity,
+				},
+			);
+			render(
+				<QueryClientProvider client={queryClient}>
+					<SettingsProvider>
+						<ToastProvider>
+							<ChangesPane
+								sessionId={SESSION}
+								cwd="/repo"
+								chrome={
+								{
+									moveHandle: null,
+									controls: null,
+								}}
+							/>
+						</ToastProvider>
+					</SettingsProvider>
+				</QueryClientProvider>,
+			);
+			await waitFor(() =>
+			{
+				expect(document.querySelectorAll("[data-diff-file-path]")).toHaveLength(4);
+			});
+			for (const file of files) intersectFile(file.path, true);
+			await waitFor(() =>
+			{
+				expect(files.map((file) => drawn(file.path))).toStrictEqual(["LINE 21", "LINE 21", "LINE 21"]);
+			});
+			intersectFile("src/hidden.ts", false);
+			fireEvent.click(headerButton("src/collapsed.ts"));
+			const onOpen = takeFetched();
+
+			edited = "EDITED 21";
+			let release: () => void = () =>
+			{
+			};
+			held = new Promise((resolve) =>
+			{
+				release = resolve;
+			});
+			await refresh();
+			await waitFor(() =>
+			{
+				expect(fetched).toContain("src/visible.ts");
+			});
+			const whileRefetching = drawn("src/visible.ts");
+			release();
+			await waitFor(() =>
+			{
+				expect(drawn("src/visible.ts")).toBe("EDITED 21");
+			});
+			const onRefresh = takeFetched();
+			const hiddenAfterRefresh = drawn("src/hidden.ts");
+
+			intersectFile("src/hidden.ts", true);
+			fireEvent.click(headerButton("src/collapsed.ts"));
+			await waitFor(() =>
+			{
+				expect(["src/hidden.ts", "src/collapsed.ts"].map((path) => drawn(path))).toStrictEqual([
+					"EDITED 21",
+					"EDITED 21",
+				]);
+			});
+
+			const diffPath = `/api/sessions/${SESSION}/diff`;
+			expect(
+				{
+					onOpen,
+					whileRefetching,
+					onRefresh,
+					hiddenAfterRefresh,
+					whenSeen: takeFetched(),
+				},
+			).toStrictEqual(
+				{
+					onOpen: [diffPath, `${diffPath}/scopes`, "src/collapsed.ts", "src/hidden.ts", "src/visible.ts"],
+					whileRefetching: "LINE 21",
+					onRefresh: [diffPath, `${diffPath}/scopes`, "src/visible.ts"],
+					hiddenAfterRefresh: "LINE 21",
+					whenSeen: ["src/collapsed.ts", "src/hidden.ts"],
+				},
+			);
+		},
+	);
+
+	it("rereads the diff by itself when a turn ends and when the pane or the app is shown again, never while out of sight", async () =>
+	{
+		vi.useFakeTimers();
+		let visibility: DocumentVisibilityState = "visible";
+		vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+		let reads = 0;
 		vi.stubGlobal("fetch", async (input: string) =>
 		{
 			const url = new URL(input, "http://localhost");
-			const path = url.searchParams.get("file");
-			fetched.push(path ?? url.pathname);
-			if (url.pathname.endsWith("/scopes")) return Response.json(SCOPES);
-			if (path === null)
-			{
-				return Response.json(diffOf(withLazyPatches(files)));
-			}
-			await held;
-			return Response.json(
-				{
-					scope: "branch",
-					root: "/repo",
-					file:
-					{
-						...fileAt(path),
-						patch: patchFor(path).replace("LINE 21", edited),
-					},
-				},
-			);
+			if (url.pathname.endsWith("/scopes")) return Promise.resolve(Response.json(SCOPES));
+			reads += 1;
+			return Promise.resolve(Response.json(diffOf([A])));
 		});
-		const drawn = (path: string) =>
-			document
-				.querySelector(`[data-diff-file-header="${path}"]`)
-				?.closest("diffs-container")
-				?.shadowRoot?.textContent.match(/(?:LINE|EDITED) 21/)?.[0];
-		const takeFetched = () =>
-		{
-			const taken = fetched.toSorted();
-			fetched = [];
-			return taken;
-		};
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(sessionDetailQueryOptions(SESSION).queryKey, null);
 		queryClient.setQueryDefaults(
@@ -4186,92 +4328,116 @@ index 1111111..2222222 100644
 				staleTime: Infinity,
 			},
 		);
-		render(
+		const pane = ({responding = false, tileHidden = false, panelHidden = false}) => (
 			<QueryClientProvider client={queryClient}>
 				<SettingsProvider>
 					<ToastProvider>
-						<ChangesPane
-							sessionId={SESSION}
-							cwd="/repo"
-							chrome={
-							{
-								moveHandle: null,
-								controls: null,
-							}}
-						/>
+						<SessionRespondingContext value={responding}>
+							<TileHiddenContext value={tileHidden}>
+								<PanePagesContext
+									value={
+									{
+										register: () => undefined,
+										shown: !panelHidden,
+										panelHidden,
+									}}
+								>
+									<ChangesPane
+										sessionId={SESSION}
+										cwd="/repo"
+										chrome={
+										{
+											moveHandle: null,
+											controls: null,
+										}}
+									/>
+								</PanePagesContext>
+							</TileHiddenContext>
+						</SessionRespondingContext>
 					</ToastProvider>
 				</SettingsProvider>
-			</QueryClientProvider>,
+			</QueryClientProvider>
 		);
-		await waitFor(() =>
+		const readsAfter = async (milliseconds: number, change: () => void) =>
 		{
-			expect(document.querySelectorAll("[data-diff-file-path]")).toHaveLength(4);
-		});
-		for (const file of files) intersectFile(file.path, true);
-		await waitFor(() =>
-		{
-			expect(files.map((file) => drawn(file.path))).toStrictEqual(["LINE 21", "LINE 21", "LINE 21"]);
-		});
-		intersectFile("src/hidden.ts", false);
-		fireEvent.click(headerButton("src/collapsed.ts"));
-		const onOpen = takeFetched();
-
-		edited = "EDITED 21";
-		let release: () => void = () =>
-		{
+			reads = 0;
+			act(change);
+			await act(async () =>
+			{
+				await vi.advanceTimersByTimeAsync(milliseconds);
+			});
+			return reads;
 		};
-		held = new Promise((resolve) =>
+		const setVisibility = (next: DocumentVisibilityState) => () =>
 		{
-			release = resolve;
-		});
-		await openSettings();
-		fireEvent.click(
-			screen.getByRole(
-				"menuitem",
-				{
-					name: "Refresh",
-				},
-			),
-		);
-		await waitFor(() =>
+			visibility = next;
+			document.dispatchEvent(new Event("visibilitychange"));
+		};
+		const editFile = () =>
 		{
-			expect(fetched).toContain("src/visible.ts");
-		});
-		const whileRefetching = drawn("src/visible.ts");
-		release();
-		await waitFor(() =>
+			noteDiffLines(SESSION, [EDIT_RESULT]);
+		};
+		let view: ReturnType<typeof render> | undefined;
+		const show = (props: Parameters<typeof pane>[0]) => () =>
 		{
-			expect(drawn("src/visible.ts")).toBe("EDITED 21");
-		});
-		const onRefresh = takeFetched();
-		const hiddenAfterRefresh = drawn("src/hidden.ts");
+			view?.rerender(pane(props));
+		};
 
-		intersectFile("src/hidden.ts", true);
-		fireEvent.click(headerButton("src/collapsed.ts"));
-		await waitFor(() =>
-		{
-			expect(["src/hidden.ts", "src/collapsed.ts"].map((path) => drawn(path))).toStrictEqual([
-				"EDITED 21",
-				"EDITED 21",
-			]);
-		});
-
-		const diffPath = `/api/sessions/${SESSION}/diff`;
 		expect(
 			{
-				onOpen,
-				whileRefetching,
-				onRefresh,
-				hiddenAfterRefresh,
-				whenSeen: takeFetched(),
+				opened: await readsAfter(100, () =>
+				{
+					view = render(pane({}));
+				}),
+				turnStarted: await readsAfter(
+					100,
+					show(
+						{
+							responding: true,
+						},
+					),
+				),
+				turnEnded: await readsAfter(100, show({})),
+				tileHidden: await readsAfter(
+					100,
+					show(
+						{
+							tileHidden: true,
+						},
+					),
+				),
+				editedWhileTileHidden: await readsAfter(100, editFile),
+				tileShown: await readsAfter(100, show({})),
+				panelHidden: await readsAfter(
+					100,
+					show(
+						{
+							panelHidden: true,
+						},
+					),
+				),
+				editedWhilePanelHidden: await readsAfter(100, editFile),
+				panelShown: await readsAfter(100, show({})),
+				appHidden: await readsAfter(100, setVisibility("hidden")),
+				editedWhileAppHidden: await readsAfter(100, editFile),
+				appShown: await readsAfter(499, setVisibility("visible")),
+				halfASecondLater: await readsAfter(1, () => undefined),
 			},
 		).toStrictEqual(
 			{
-				onOpen: [diffPath, `${diffPath}/scopes`, "src/collapsed.ts", "src/hidden.ts", "src/visible.ts"],
-				whileRefetching: "LINE 21",
-				onRefresh: [diffPath, `${diffPath}/scopes`, "src/visible.ts"],
-				hiddenAfterRefresh: "LINE 21",
-				whenSeen: ["src/collapsed.ts", "src/hidden.ts"],
+				opened: 1,
+				turnStarted: 0,
+				turnEnded: 1,
+				tileHidden: 0,
+				editedWhileTileHidden: 0,
+				tileShown: 1,
+				panelHidden: 0,
+				editedWhilePanelHidden: 0,
+				panelShown: 1,
+				appHidden: 0,
+				editedWhileAppHidden: 0,
+				appShown: 0,
+				halfASecondLater: 1,
 			},
 		);
 	});

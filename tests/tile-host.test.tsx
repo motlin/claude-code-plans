@@ -20,6 +20,7 @@ import
 	usePaneHost,
 } from "../src/components/panes/pane-host-context";
 import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
+import {TileHiddenContext} from "../src/components/panes/tile-hidden-context";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
 import {hookStatusQueryOptions} from "../src/lib/api/hooks";
@@ -1565,13 +1566,18 @@ describe("TileHost", () =>
 		);
 	});
 
+	function HiddenProbe()
+	{
+		return <p data-testid="files-hidden">{String(useContext(TileHiddenContext))}</p>;
+	}
+
 	it("grows the column stack holding the expanded pane to flex 1 1 0px, and gives hidden wraps their stored weight until Collapse", () =>
 	{
 		const unregisterFiles = registerPane(
 			"files",
 			{
 				title: "Files",
-				render: () => <p>Files body</p>,
+				render: () => <HiddenProbe />,
 			},
 		);
 		const unregisterTasks = registerPane(
@@ -1643,6 +1649,7 @@ describe("TileHost", () =>
 			chat: document.querySelector<HTMLElement>("[data-tile-slot=chat]")?.style.flex,
 			files: document.querySelector<HTMLElement>("[data-tile-slot=files]")?.style.flex,
 			stack: hiddenColumn?.parentElement?.style.flex,
+			toldHidden: screen.getByTestId("files-hidden").textContent,
 		});
 		const toggle = (name: "Expand" | "Show session") =>
 			fireEvent.click(
@@ -1689,6 +1696,7 @@ describe("TileHost", () =>
 						chat: "2 1 0px",
 						files: "3 1 0px",
 						stack: "2 1 0px",
+						toldHidden: "true",
 					},
 					slot:
 					{
@@ -1706,6 +1714,7 @@ describe("TileHost", () =>
 					chat: "0.801001 1 0px",
 					files: "1.199 1 0px",
 					stack: "0.800667 1 0px",
+					toldHidden: "false",
 				},
 			},
 		);

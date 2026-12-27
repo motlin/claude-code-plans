@@ -23,6 +23,7 @@ import type {AttachContextHandler, ContextAttachment} from "../../lib/context-at
 import {formatFileSize, imageContentType, isMarkdownPath, normalizeFileTabSize} from "../../lib/file-preview";
 import {editableMarkdownTarget} from "../../lib/file-edit";
 import {fileRefTexts} from "../../lib/client-markdown";
+import {requestDiffRefresh} from "../../lib/diff-auto-refresh";
 import {splitByteOrderMark} from "../../lib/line-endings";
 import {fromMdSlug} from "../../lib/md-slug";
 import {sourceEditorMemoryKey} from "../../lib/source-editor-memory";
@@ -453,6 +454,10 @@ export function FileView({
 			editorRef,
 			onEditStart,
 			onDirtyChange,
+			onSaved: () =>
+			{
+				if (sessionId !== undefined) requestDiffRefresh(sessionId, "file_saved");
+			},
 		},
 	);
 	const edit = useMarkdownEdit(
