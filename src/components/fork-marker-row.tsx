@@ -21,7 +21,7 @@ function LineageRow({testId, children}: {testId: string; children: ReactNode})
 				<div
 					data-turn-status-marker=""
 					data-cds-row=""
-					className={`flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs`}
+					className={`flex ${TURN_STATUS_ROW_LAYOUT} items-center`}
 				>
 					{children}
 				</div>

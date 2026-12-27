@@ -137,10 +137,7 @@ describe("hand-rolled focus rings", () =>
 					"src/components/turn-status-row-geometry.ts",
 					"in-focus-visible:[anchor-name:--cds-row-control]",
 				),
-				toolCallRowChevron: has(
-					"src/components/session-chat.tsx",
-					"shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}",
-				),
+				toolCallRowChevron: has("src/components/session-chat.tsx", "${TURN_STATUS_ROW_CHEVRON} ${ink}"),
 				// The outer ring + glow recipe must not come back on a TurnStatus row.
 				oldTurnStatusRing: sources("src/components").filter((path) =>
 					readFileSync(path, "utf8")

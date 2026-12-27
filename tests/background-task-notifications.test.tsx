@@ -1276,6 +1276,7 @@ describe("task notifications in the transcript", () =>
 					children: step?.children.length,
 				},
 				geometry: button?.className.includes(TURN_STATUS_ROW_GEOMETRY),
+				gap: button?.className.split(" ").filter((name) => name.startsWith("gap-")),
 				radius: button?.className.split(" ").includes("rounded-[var(--cds-row-radius,var(--cds-radius))]"),
 				style: button?.getAttribute("style"),
 				buttonNavigates: button?.getAttribute("data-transcript-step-navigates"),
@@ -1300,6 +1301,7 @@ describe("task notifications in the transcript", () =>
 					children: 1,
 				},
 				geometry: true,
+				gap: ["gap-xs"],
 				radius: true,
 				style: null,
 				buttonNavigates: null,
@@ -1538,7 +1540,7 @@ describe("background launch row status", () =>
 	const CHEVRON =
 	{
 		text: "",
-		className: "shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control]",
+		className: "shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary",
 	};
 	const expandedLaunchRow = (status: string, summary: string, label: string) =>
 	{

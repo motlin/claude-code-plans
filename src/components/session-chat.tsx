@@ -135,6 +135,7 @@ import
 	STEP_CARD_SCOPE_CLASS,
 	TURN_STATUS_CELLS_CLASS,
 	TURN_STATUS_CLASS,
+	TURN_STATUS_ROW_CHEVRON,
 	TURN_STATUS_ROW_CHEVRON_ANCHOR,
 	TURN_STATUS_ROW_FOCUS_RING,
 	TURN_STATUS_ROW_GEOMETRY,
@@ -2755,7 +2756,7 @@ function BackgroundNoticeRow({
 					data-record-index={notice.lineIndex}
 					data-background-notice=""
 					{...rowTitle}
-					className={`group/tool flex min-w-0 items-center gap-1.5 text-body text-start cursor-pointer ${TURN_STATUS_ROW_GEOMETRY} py-0 ${TURN_STATUS_STEP_ROW_FOCUS}`}
+					className={`group/tool flex min-w-0 items-center gap-xs text-body text-start cursor-pointer ${TURN_STATUS_ROW_GEOMETRY} py-0 ${TURN_STATUS_STEP_ROW_FOCUS}`}
 					onClick={() =>
 					{
 						opener.open(
@@ -2783,7 +2784,7 @@ function BackgroundNoticeRow({
 				data-record-index={notice.lineIndex}
 				data-background-notice=""
 				{...rowTitle}
-				className="flex min-w-0 items-center gap-1.5 text-body"
+				className="flex min-w-0 items-center gap-xs text-body"
 			>
 				{children}
 			</div>
@@ -5340,7 +5341,7 @@ function FocusFoldRow({
 						render={<button type="button" />}
 						data-cds-row=""
 						data-cds-row-toggle=""
-						className={`relative group/tool flex items-center ${TURN_STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
+						className={`relative group/tool flex items-center ${TURN_STATUS_ROW_LAYOUT} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
 					>
 						<span className={`inline-flex items-center min-w-0 ${ink}`}>
 							<CountedLine
@@ -5361,9 +5362,7 @@ function FocusFoldRow({
 								}
 							/>
 						</span>
-						<span
-							className={`shrink-0 -ms-1 ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
-						>
+						<span className={`${TURN_STATUS_ROW_CHEVRON} ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS}`}>
 							<ChevronIcon expanded={expanded} size={12} />
 						</span>
 					</Collapsible.Trigger>
@@ -7245,12 +7244,12 @@ function ClaudeCodeNoticeStep({notice}: {notice: ClaudeCodeNotice["notices"][num
 			<Collapsible.Trigger
 				hideCaret
 				data-cds-row=""
-				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
+				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 			>
 				<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 					{CLAUDE_CODE_NOTICE_LABEL}
 				</span>
-				<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+				<span className={`${TURN_STATUS_ROW_CHEVRON} text-secondary`}>
 					<ChevronIcon expanded={expanded} size={12} />
 				</span>
 			</Collapsible.Trigger>
@@ -7281,12 +7280,12 @@ function StopHookMarker({line}: {line: MessageSessionLine})
 					setExpanded(!expanded);
 				}}
 				data-cds-row=""
-				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-g2 text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
+				className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 			>
 				<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 					{STOP_HOOK_LABEL}
 				</span>
-				<span className={`shrink-0 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+				<span className={`${TURN_STATUS_ROW_CHEVRON} text-secondary`}>
 					<ChevronIcon expanded={expanded} size={12} />
 				</span>
 			</button>
@@ -7485,12 +7484,12 @@ function CompactedSessionStatus({
 						setExpanded(!expanded);
 					}}
 					data-cds-row=""
-					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
+					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
 					<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 						{label}
 					</span>
-					<span className={`shrink-0 -ms-1 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+					<span className={`${TURN_STATUS_ROW_CHEVRON} text-secondary`}>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
 				</button>
@@ -7550,12 +7549,12 @@ function RewindMarker({
 						onToggle(placement.replacementUuid);
 					}}
 					data-cds-row=""
-					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
+					className={`group/tool flex ${TURN_STATUS_ROW_LAYOUT} items-center text-left ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
 					<span ref={rowCut} className="text-body min-w-0 truncate text-secondary">
 						{placement.label}
 					</span>
-					<span className={`shrink-0 -ms-1 text-secondary ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+					<span className={`${TURN_STATUS_ROW_CHEVRON} text-secondary`}>
 						<ChevronIcon expanded={expanded} size={14} />
 					</span>
 				</button>
@@ -9498,7 +9497,7 @@ function ToolCallRow({
 	// Upstream draws every standalone status row in one 24px padded layout, whether it
 	// completed, failed, or is still running.
 	const isTurnStatus = !isAgent && !nested;
-	const disclosureLayout = isTurnStatus ? TURN_STATUS_ROW_LAYOUT : "max-w-full self-start py-0";
+	const disclosureLayout = isTurnStatus ? TURN_STATUS_ROW_LAYOUT : "max-w-full self-start py-0 gap-xs";
 	const paramClass =
 		isSkill || isCompletedPaneAgent
 			? "text-primary"
@@ -9507,11 +9506,9 @@ function ToolCallRow({
 				: liveLabelClass;
 	// A subagent row's chevron sits in the flat `t6` token upstream gives it,
 	// rather than the hover-reactive ink every other tool row uses.
-	// Upstream's 6px row gap less the chevron's -4px start margin leaves its 12px
-	// svg 2px from the status.
 	const chevronClass = isAgent
-		? `shrink-0 -ms-1 self-center text-t6 ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`
-		: `shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_SIZE_CLASS}` : ""}`;
+		? `${TURN_STATUS_ROW_CHEVRON} self-center text-t6`
+		: `${TURN_STATUS_ROW_CHEVRON} ${ink}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_SIZE_CLASS}` : ""}`;
 	// A failed call whose param is its own description keeps that description as
 	// written ("Rebase and push X"); upstream past-tenses it only on success.
 	// A workflow keeps its name instead, and a Monitor its verb: "Watching <description>".
@@ -10055,7 +10052,7 @@ function ToolCallRow({
 							open();
 						}
 					}}
-					className={`relative group/tool flex items-center ${isCompletedPaneAgent && !nested ? `${TURN_STATUS_ROW_LAYOUT} gap-1.5` : "max-w-full self-start py-0 gap-g5"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
+					className={`relative group/tool flex items-center ${isCompletedPaneAgent && !nested ? TURN_STATUS_ROW_LAYOUT : "max-w-full self-start py-0 gap-xs"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
 				>
 					{rowLabel}
 				</div>
@@ -10137,7 +10134,7 @@ function ToolCallRow({
 										},
 							);
 						}}
-						className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center gap-xs text-start font-sans text-body font-normal cursor-pointer select-none border-0 bg-transparent ${TURN_STATUS_ROW_FOCUS_RING}`}
+						className={`group/step flex ${TURN_STATUS_ROW_LAYOUT} items-center text-start font-sans text-body font-normal cursor-pointer select-none border-0 bg-transparent ${TURN_STATUS_ROW_FOCUS_RING}`}
 					>
 						{rowLabel}
 					</button>
@@ -10165,7 +10162,7 @@ function ToolCallRow({
 					className={
 						settledWorkflowRow
 							? `relative flex self-start max-w-full ${rowAlign} py-0 gap-0.75 text-start rounded-sm${rowIsolate}`
-							: `relative group/tool flex self-start max-w-full ${rowAlign} py-0 gap-g5 text-left${rowIsolate}`
+							: `relative group/tool flex self-start max-w-full ${rowAlign} py-0 gap-xs text-left${rowIsolate}`
 					}
 				>
 					{rowLabel}
@@ -10228,7 +10225,7 @@ function ToolCallRow({
 						toggleExpanded();
 					}
 				}}
-				className={`relative group/tool flex items-center ${disclosureLayout} ${isTurnStatus ? "gap-g6" : "gap-g5"} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
+				className={`relative group/tool flex items-center ${disclosureLayout} text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
 			>
 				{rowLabel}
 				<span className={chevronClass}>
@@ -10537,7 +10534,7 @@ function ToolCallSummary({
 	// while its toggle has keyboard focus, as upstream's stretched toggle `::after` does.
 	const rowFocus = split ? SPLIT_ROW_FOCUS : TURN_STATUS_ROW_FOCUS_RING;
 	// Upstream spaces the label, stat and toggle by gap-xs, and the toggle's -4px start margin draws the chevron closer.
-	const rowClass = `relative group/tool flex items-center ${hasGroupMedia ? "max-w-full min-w-0" : summaryLayout} gap-xs text-left cursor-pointer ${rowFocus}`;
+	const rowClass = `relative group/tool flex items-center ${hasGroupMedia ? "max-w-full min-w-0 gap-xs" : summaryLayout} text-left cursor-pointer ${rowFocus}`;
 	let labelledBy = `${statusId}-label`;
 	if (busy)
 		labelledBy =
@@ -10616,7 +10613,7 @@ function ToolCallSummary({
 			{!split && labelSpan}
 			{!split && stat}
 			<span
-				className={`shrink-0 ${split ? "" : "-ms-1 "}${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
+				className={`${split ? `shrink-0 ${TURN_STATUS_ROW_CHEVRON_ANCHOR}` : TURN_STATUS_ROW_CHEVRON} ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS}`}
 			>
 				<ChevronIcon expanded={expanded} size={12} />
 			</span>
@@ -10672,7 +10669,7 @@ function ToolCallSummary({
 				<>
 					{hasGroupMedia ? (
 						// The thumbnails are buttons of their own, so they sit beside the toggle in the row, as upstream's do.
-						<div className={`flex items-center gap-xs ${summaryLayout}`}>
+						<div className={`flex items-center ${summaryLayout}`}>
 							{header}
 							<RowMedia calls={calls} />
 						</div>

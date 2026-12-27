@@ -1886,7 +1886,7 @@ const STOPPED_SUFFIX =
 const ROW_CHEVRON =
 {
 	text: "",
-	className: "shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&_svg]:size-4",
+	className: "shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary [&_svg]:size-4",
 };
 
 describe("SessionChat tool row permission decision", () =>
@@ -2251,7 +2251,7 @@ describe("SessionChat failed tool row label", () =>
 		);
 	});
 
-	it('names a stopped multi-question AskUserQuestion row "Asked 2 questions" as one text run, with a 12px chevron 2px after the status', () =>
+	it('names a stopped multi-question AskUserQuestion row "Asked 2 questions" as one text run, with its chevron 4px after the status', () =>
 	{
 		const records = toolResultRecords(
 			{
@@ -2751,7 +2751,7 @@ describe("SessionChat Skill row label", () =>
 				spans: [
 					"shrink-0 text-body text-secondary",
 					"truncate min-w-0 text-body text-primary",
-					"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+					"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary [&amp;_svg]:size-4",
 				],
 				name: true,
 			},
@@ -2788,7 +2788,7 @@ describe("SessionChat Skill row label", () =>
 					"shrink-0 text-body text-secondary",
 					"truncate min-w-0 text-body text-secondary",
 					"shrink-0 text-body text-danger",
-					"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+					"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary [&amp;_svg]:size-4",
 				],
 				code: false,
 				oldLabel: false,
@@ -3206,7 +3206,7 @@ describe("SessionChat Agent row label", () =>
 		expect(rowHeaderSpanClasses(renderTranscript(agentRecords))).toStrictEqual([
 			VERB,
 			DESCRIPTION,
-			"shrink-0 -ms-1 self-center text-t6 in-focus-visible:[anchor-name:--cds-row-control]",
+			"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] self-center text-t6",
 		]);
 	});
 
@@ -3217,7 +3217,7 @@ describe("SessionChat Agent row label", () =>
 			DESCRIPTION,
 			"inline-flex h-[1lh] min-w-0 shrink-0 items-center overflow-visible text-secondary tabular-nums",
 			"truncate",
-			"shrink-0 -ms-1 self-center text-t6 in-focus-visible:[anchor-name:--cds-row-control]",
+			"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] self-center text-t6",
 		]);
 	});
 
@@ -3340,6 +3340,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 				],
 				tabIndex: row.getAttribute("tabindex"),
 				ariaExpanded: row.getAttribute("aria-expanded"),
+				gap: [...row.classList].filter((name) => name.startsWith("gap-")),
 				spans: [...row.children]
 					.map(throughMorphSlot)
 					.map((child) => [child.getAttribute("class"), child.textContent]),
@@ -3353,6 +3354,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 				marks: ["", false],
 				tabIndex: "0",
 				ariaExpanded: null,
+				gap: ["gap-xs"],
 				spans: [
 					["shrink-0 text-body text-secondary", "Ran agent"],
 					[`truncate min-w-0 text-body ${AGENT_META_UNDERLINE} text-primary`, "Commit lazy allocation fixup"],
@@ -3778,11 +3780,16 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 		expect(
 			{
 				parts: [...(bdi?.children ?? [])].map((span) => span.textContent),
+				// Upstream spaces every step row by the TurnStatus gap.
+				stepGaps: [...container.querySelectorAll("[data-turn-status-panel] [data-cds-row]")].map((row) =>
+					[...row.classList].filter((name) => name.startsWith("gap-")),
+				),
 				text: bdi?.textContent,
 			},
 		).toStrictEqual(
 			{
 				parts: ["Ran agent", "Commit lazy allocation fixup"],
+				stepGaps: [["gap-xs"], ["gap-xs"]],
 				text: "Ran agent Commit lazy allocation fixup",
 			},
 		);
@@ -4458,7 +4465,7 @@ describe("SessionChat tool row hover treatment", () =>
 		expect(rowHeaderSpanClasses(renderTranscript(failedToolCallRecords(false)))).toStrictEqual([
 			"shrink-0 text-body text-secondary",
 			"truncate min-w-0 text-body text-secondary",
-			"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+			"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary [&amp;_svg]:size-4",
 		]);
 	});
 
@@ -4468,7 +4475,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"shrink-0 text-body text-secondary",
 			"truncate min-w-0 text-body text-primary",
 			"shrink-0 text-body text-danger",
-			"shrink-0 -ms-1 text-secondary in-focus-visible:[anchor-name:--cds-row-control] [&amp;_svg]:size-4",
+			"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary [&amp;_svg]:size-4",
 		]);
 	});
 
@@ -4479,7 +4486,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body",
 			// The Phrases span leads with data-cds-phrases, so the helper reads no class; the next test covers it.
 			"",
-			"shrink-0 -ms-1 text-secondary [&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
+			"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary [&amp;_svg]:size-4",
 		]);
 	});
 
@@ -4583,7 +4590,7 @@ describe("SessionChat non-expanding tool rows", () =>
 			},
 		).toStrictEqual(
 			{
-				bareHeaderClass: "relative group/tool flex self-start max-w-full items-center py-0 gap-g5 text-left",
+				bareHeaderClass: "relative group/tool flex self-start max-w-full items-center py-0 gap-xs text-left",
 				roleButton: false,
 				ariaExpanded: false,
 				bodyMounted: false,
@@ -4613,7 +4620,7 @@ describe("SessionChat non-expanding tool rows", () =>
 			},
 		).toStrictEqual(
 			{
-				bareHeaderClass: "relative group/tool flex self-start max-w-full items-center py-0 gap-g5 text-left",
+				bareHeaderClass: "relative group/tool flex self-start max-w-full items-center py-0 gap-xs text-left",
 				roleButton: false,
 				ariaExpanded: false,
 				bodyMounted: false,
@@ -4625,7 +4632,7 @@ describe("SessionChat non-expanding tool rows", () =>
 
 	it("draws TaskList, TaskGet and a status-only TaskUpdate as bare rows even with results, as their upstream checklists are empty", () =>
 	{
-		const bare = "relative group/tool flex self-start max-w-full items-center py-0 gap-g5 text-left";
+		const bare = "relative group/tool flex self-start max-w-full items-center py-0 gap-xs text-left";
 
 		expect(
 			[
@@ -4750,7 +4757,7 @@ function groupedBashRecords(second: "ok" | "error" | "pending"): unknown[]
 	];
 }
 
-const STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
+const STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY} gap-xs`;
 /** Upstream's TurnStatus row ring: a 1px inset --cds-fill-accent hairline in the row's density radius, kept as a transparent outline under forced colors. */
 const ROW_FOCUS =
 	"rounded relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]";
@@ -4767,9 +4774,9 @@ describe("SessionChat grouped header height", () =>
 			},
 		).toStrictEqual(
 			{
-				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
-				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
-				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
+				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} text-left cursor-pointer ${ROW_FOCUS}`,
+				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} text-left cursor-pointer ${ROW_FOCUS}`,
+				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
 	});
@@ -4795,7 +4802,7 @@ describe("SessionChat standalone status row layout", () =>
 		};
 	};
 	const rowClass = (focus: string) =>
-		`relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g6 text-left cursor-pointer ${focus}`;
+		`relative group/tool flex items-center ${STATUS_ROW_LAYOUT} text-left cursor-pointer ${focus}`;
 
 	it("draws failed and running standalone rows in the completed row's 24px padded layout with no start-margin ease, as upstream does", () =>
 	{
@@ -4951,8 +4958,8 @@ describe("SessionChat standalone status row layout", () =>
 		expect(
 			[...container.querySelectorAll<HTMLElement>('[role="button"][aria-expanded]')].map((row) => row.className),
 		).toStrictEqual([
-			`relative group/tool flex items-center max-w-full self-start py-0 gap-g5 text-left cursor-pointer ${ROW_FOCUS}`,
-			`relative group/tool flex items-center max-w-full self-start py-0 gap-g5 text-left cursor-pointer ${ROW_FOCUS}`,
+			`relative group/tool flex items-center max-w-full self-start py-0 gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
+			`relative group/tool flex items-center max-w-full self-start py-0 gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
 		]);
 	});
 });
@@ -5006,7 +5013,7 @@ describe("SessionChat TurnStatus row sizes", () =>
 				{
 					frame: ["py-1.5"],
 					wrapper: ["-my-1.5"],
-					control: ["gap-g6"],
+					control: ["gap-xs"],
 					chevron: ["-ms-1", "[&_svg]:size-4"],
 				},
 			},
@@ -5058,8 +5065,8 @@ describe("SessionChat disclosure focus treatment", () =>
 			},
 		).toStrictEqual(
 			{
-				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g6 text-left cursor-pointer ${ROW_FOCUS}`,
-				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
+				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} text-left cursor-pointer ${ROW_FOCUS}`,
+				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
 	});

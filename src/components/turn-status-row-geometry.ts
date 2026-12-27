@@ -7,8 +7,8 @@ import type React from "react";
  */
 export const TURN_STATUS_ROW_GEOMETRY = "cds-row-line w-stretch px-xs";
 
-/** Upstream's TurnStatus row on the `qe` geometry, its height from --cds-h-control (24 / 28 / 32). */
-export const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY}`;
+/** Upstream's TurnStatus row on the `qe` geometry, its height from --cds-h-control (24 / 28 / 32), its parts gap-xs apart. */
+export const TURN_STATUS_ROW_LAYOUT = `min-w-0 ${TURN_STATUS_ROW_GEOMETRY} gap-xs`;
 
 /** Class of the status wrapper a TurnStatusFrame pads back. */
 export const TURN_STATUS_CLASS = "flex flex-col w-full -my-1.5";
@@ -21,6 +21,9 @@ const ROW_RING =
  * ring's end resolves against, only while its row has keyboard focus, so each focused row finds its own chevron.
  */
 export const TURN_STATUS_ROW_CHEVRON_ANCHOR = "in-focus-visible:[anchor-name:--cds-row-control]";
+
+/** A row's chevron: upstream's toggle takes 4px back from the row gap, so it sits closer to the label. */
+export const TURN_STATUS_ROW_CHEVRON = `shrink-0 -ms-1 ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`;
 
 /**
  * Upstream `gR`/`rf`'s TurnStatus row keyboard ring: a 1px inset --cds-fill-accent hairline in the density radius

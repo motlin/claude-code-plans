@@ -378,6 +378,7 @@ describe("Stop hook feedback", () =>
 				controls: button.getAttribute("aria-controls"),
 				buttonClassName: button.className,
 				labelClassName: button.querySelector("span")?.className,
+				chevronClassName: button.lastElementChild?.className,
 				markerClassName: button.parentElement?.className,
 				rightAligned: button.closest(".justify-end") !== null,
 				promptBubbleOnly: container.querySelectorAll(".user-message-bubble").length === 1,
@@ -407,8 +408,10 @@ describe("Stop hook feedback", () =>
 					{
 						ariaExpanded: "false",
 						controls: null,
-						buttonClassName: `group/step flex min-w-0 ${TURN_STATUS_ROW_GEOMETRY} items-center gap-g2 text-left rounded relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]`,
+						buttonClassName: `group/step flex min-w-0 ${TURN_STATUS_ROW_GEOMETRY} gap-xs items-center text-left rounded relative outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:outline-offset-[-2px] focus-visible:before:pointer-events-none focus-visible:before:absolute focus-visible:before:inset-0 focus-visible:before:content-[''] focus-visible:before:rounded-[inherit] focus-visible:before:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)] supports-[anchor-name:--a]:focus-visible:before:[inset-inline-end:max(0px,anchor(--cds-row-control_end,0px)_-_var(--cds-pad-xs))]`,
 						labelClassName: "text-body min-w-0 truncate text-secondary",
+						chevronClassName:
+							"shrink-0 -ms-1 in-focus-visible:[anchor-name:--cds-row-control] text-secondary",
 						markerClassName: "flex flex-col w-full min-w-0 py-px",
 						rightAligned: false,
 						promptBubbleOnly: true,

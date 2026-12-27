@@ -242,13 +242,19 @@ describe("SessionChat hook notices after a tool run", () =>
 		const step = container.querySelector("[data-hook-notice-step]");
 		fireEvent.click(step!.querySelector("button")!);
 		const body = step!.querySelector("[data-hook-notice-step-body]");
+		const button = step!.querySelector("button");
 		expect(
 			{
+				// Upstream's TurnStatus row gap, and the margin that pulls its toggle back toward the label.
+				spacing: [button, button!.lastElementChild].map((element) =>
+					[...(element?.classList ?? [])].filter((name) => /^(?:gap-|-ms-)/.test(name)),
+				),
 				className: body?.className,
 				text: body?.textContent,
 			},
 		).toStrictEqual(
 			{
+				spacing: [["gap-xs"], ["-ms-1"]],
 				className: "flex flex-col gap-1 ps-p8",
 				text: "All background subagents stopped",
 			},
