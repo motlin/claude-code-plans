@@ -16,12 +16,14 @@ export const TOOL_CODE_REGION =
 	"aria-label": "Code",
 } as const;
 
+/** Upstream `ct`'s code tile in a card, ringed by `.epitaxy-diff`, when what it holds scrolls on its own. */
+export const SELF_CLAMPED_CODE_TILE_CLASS = "epitaxy-diff epitaxy-code-card rounded-lg overflow-clip";
+
 /**
- * Upstream `ct`'s code tile in a card: `X`'s default clamp unmasked, ringed by `.epitaxy-diff`, in its own stacking
- * context with a 10-spacing bottom scroll padding.
+ * Upstream `ct`'s scrolling code tile: the same tile under `X`'s default clamp, unmasked, in its own stacking context
+ * with a 10-spacing bottom scroll padding.
  */
-export const CODE_TILE_CLASS =
-	"max-h-[400px] overflow-y-auto scroll-fade-size-10 active:scroll-py-0 epitaxy-diff epitaxy-code-card rounded-lg overflow-clip isolate scroll-pb-10";
+export const CODE_TILE_CLASS = `max-h-[400px] overflow-y-auto scroll-fade-size-10 active:scroll-py-0 ${SELF_CLAMPED_CODE_TILE_CLASS} isolate scroll-pb-10`;
 
 /**
  * Upstream `X`'s mask classes, appended to any clamp it is given: the scroll fade on both edges, dropped while focused

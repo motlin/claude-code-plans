@@ -840,7 +840,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 		});
 	});
 
-	it("shows an Edit past upstream's diff limit as a note, then its removed and added text in separate scrollers", async () =>
+	it("shows an Edit past upstream's diff limit as a note, then its removed and added text in the tile's only scrollers", async () =>
 	{
 		const lines = (prefix: string) =>
 			Array.from(
@@ -866,10 +866,18 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 		{
 			const note = container.querySelector("p[data-find-omitted]");
 			if (!note?.parentElement) throw new Error("no note yet");
-			const regions = [...note.parentElement.querySelectorAll<HTMLElement>(":scope > [role=group]")];
+			const tile = note.parentElement;
+			const regions = [...container.querySelectorAll<HTMLElement>("[role=group]")];
 			expect(
 				{
-					noteIsFirst: note.parentElement.firstElementChild === note,
+					tile:
+					{
+						className: tile.className,
+						role: tile.getAttribute("role"),
+						tabIndex: tile.getAttribute("tabindex"),
+						children: [...tile.children].map((child) => child.getAttribute("aria-label") ?? child.tagName),
+					},
+					fadeStrips: container.querySelectorAll(".scroll-fade-strip-bottom").length,
 					note:
 					{
 						className: note.className,
@@ -894,7 +902,14 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 				},
 			).toStrictEqual(
 				{
-					noteIsFirst: true,
+					tile:
+					{
+						className: "epitaxy-diff epitaxy-code-card rounded-lg overflow-clip",
+						role: null,
+						tabIndex: null,
+						children: ["P", "Removed text", "Added text"],
+					},
+					fadeStrips: 0,
 					note:
 					{
 						className: "px-md py-xs font-sans text-caption text-secondary",

@@ -1,7 +1,8 @@
 import {CODE_CARD_BG_FALLBACK, useCodeThemeBackground} from "../../hooks/use-code-theme-background";
 import type {ClientToolCall} from "./types";
 import {CodeStepBody} from "./code-step-body";
-import {InlineDiff} from "./inline-diff";
+import {InlineDiffBody} from "./inline-diff";
+import {useInlineDiffView} from "./inline-diff-view";
 import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
 import {FailedEditNotice} from "./tool-outcome";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
@@ -29,6 +30,15 @@ export function EditToolBody({
 	const empty = oldStr === "" && newStr === "";
 	const tileGround = useCodeThemeBackground(CODE_CARD_BG_FALLBACK);
 	const errorScroll = useToolOutputScroll("error-details");
+	const view = useInlineDiffView(
+		{
+			filePath,
+			oldStr,
+			newStr,
+			patch: toolCall.resultMeta?.patch,
+			language,
+		},
+	);
 
 	if (toolCall.blocked === true && empty)
 	{
@@ -50,6 +60,7 @@ export function EditToolBody({
 
 	return (
 		<CodeStepBody
+			selfClamped={view.kind === "tooLarge"}
 			header={
 				<>
 					<TruncatedFilePathHeader filePath={filePath} />
@@ -58,14 +69,7 @@ export function EditToolBody({
 			}
 		>
 			<FailedEditNotice toolCall={toolCall} />
-			<InlineDiff
-				filePath={filePath}
-				oldStr={oldStr}
-				newStr={newStr}
-				patch={toolCall.resultMeta?.patch}
-				language={language}
-				tileGround={tileGround}
-			/>
+			<InlineDiffBody view={view} filePath={filePath} language={language} tileGround={tileGround} />
 		</CodeStepBody>
 	);
 }

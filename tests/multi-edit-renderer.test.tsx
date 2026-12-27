@@ -9,15 +9,18 @@ import {processTranscript} from "../src/lib/transcript";
 import {summarizeToolCallStats} from "../src/lib/session-utils";
 import {fakeSettings} from "./helpers/fake-settings";
 
-vi.mock("../src/components/tool-renderers/inline-diff", async () =>
+vi.mock("../src/components/tool-renderers/inline-diff-view", async () =>
 {
 	const {buildUnifiedHunk} = await import("../src/lib/diff-utils");
 	return {
-		InlineDiff: ({filePath, oldStr, newStr}: {filePath: string; oldStr: string; newStr: string}) => (
-			<div data-testid="diff-view">{buildUnifiedHunk(oldStr, newStr, filePath)}</div>
-		),
+		useInlineDiffView: ({filePath, oldStr, newStr}: {filePath: string; oldStr: string; newStr: string}) =>
+			buildUnifiedHunk(oldStr, newStr, filePath),
 	};
 });
+vi.mock("../src/components/tool-renderers/inline-diff", () => (
+{
+	InlineDiffBody: ({view}: {view: string}) => <div data-testid="diff-view">{view}</div>,
+}));
 
 vi.mock("../src/components/settings-context", () => (
 {

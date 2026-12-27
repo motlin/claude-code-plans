@@ -11,6 +11,7 @@ import type {ClientToolCall} from "../src/components/tool-renderers/types";
 vi.mock("../src/components/tool-renderers/inline-diff", () => (
 {
 	InlineDiff: () => <div data-testid="diff-view" />,
+	InlineDiffBody: () => <div data-testid="diff-view" />,
 }));
 
 vi.mock("../src/hooks/use-shiki", () => (

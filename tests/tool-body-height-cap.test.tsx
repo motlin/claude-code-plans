@@ -22,6 +22,7 @@ vi.mock("../src/components/code-tile-file", async () =>
 vi.mock("../src/components/tool-renderers/inline-diff", () => (
 {
 	InlineDiff: () => <div data-testid="diff-view" />,
+	InlineDiffBody: () => <div data-testid="diff-view" />,
 }));
 
 /** Fixed code themes, so a tile's ground doesn't wait for them to load. */

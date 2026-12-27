@@ -1,115 +1,23 @@
-import {type FileDiffMetadata, getSingularPatch, setLanguageOverride} from "@pierre/diffs";
+import {type FileDiffMetadata, getSingularPatch} from "@pierre/diffs";
 import {FileDiff} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
 import {useCodeThemes} from "../../hooks/use-code-themes";
 import {codeLeadingPx, DEFAULT_CODE_FONT_SIZE, type CodeThemeId} from "../../lib/code-themes";
-import
-{
-	buildPatchFromHunks,
-	buildUnifiedHunk,
-	diffReserveRows,
-	editTooLarge,
-	type PatchHunk,
-	reservePx,
-	textReserveRows,
-} from "../../lib/diff-utils";
+import {diffReserveRows, reservePx, textReserveRows} from "../../lib/diff-utils";
 import {railsPostRender} from "../changes/diff-rails";
 import {DIFFS_HOST_CLASS, INLINE_DIFFS_STYLE_OVERRIDES, diffsInjectedCss} from "../changes/diffs-config";
 import {useSettings} from "../settings-context";
 import {useResolvedTheme} from "../theme-context";
+import {type InlineDiffSource, type InlineDiffView, useInlineDiffView} from "./inline-diff-view";
 import {type PureSide, PureSideFile} from "./pure-side-diff";
 import {TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 
-type InlineDiffView =
-	|
-	  {
-			kind: "diff";
-			fileDiff: FileDiffMetadata;
-			numbered: boolean;
-	  }
-	|
-	  {
-			kind: "pure";
-			side: PureSide;
-			content: string;
-	  }
-	|
-	  {
-			kind: "tooLarge";
-			removed: string;
-			added: string;
-	  };
-
-/** Upstream's `h()`: the result's hunks as a parsed diff, or null when parsing fails or loses a hunk. */
-function sidecarDiff(patch: readonly PatchHunk[], name: string): FileDiffMetadata | null
+interface InlineDiffLook
 {
-	const hunks = patch.map((hunk) => (
-	{
-		...hunk,
-		lines: hunk.lines.filter((line) => !line.startsWith("\\")),
-	}));
-	try
-	{
-		const fileDiff = getSingularPatch(buildPatchFromHunks(hunks, name).patch);
-		return fileDiff.hunks.length === patch.length ? fileDiff : null;
-	}
-	catch
-	{
-		return null;
-	}
-}
-
-/** Upstream's `s()` then line split: a final newline ends the last line rather than starting another. */
-function trimFinalNewline(text: string): string
-{
-	return text.endsWith("\n") ? text.slice(0, -1) : text;
-}
-
-/**
- * Upstream's diff meta `S`: the result's real hunks, numbered, when it reports this call's change; else one
- * side alone when the other is empty; else both sides apart when the edit is too large to diff; else the input's
- * old → new diff with the numbers off.
- */
-function inlineDiffView(
-	name: string,
-	oldStr: string,
-	newStr: string,
-	patch: readonly PatchHunk[] | undefined,
-): InlineDiffView
-{
-	const fileName = name.replace(/^.*[\\/]/, "");
-	const sidecar = patch === undefined ? null : sidecarDiff(patch, fileName);
-	if (sidecar !== null)
-		return {
-			kind: "diff",
-			fileDiff: sidecar,
-			numbered: true,
-		};
-	if (oldStr === "")
-		return {
-			kind: "pure",
-			side: "additions",
-			content: newStr,
-		};
-	if (newStr === "")
-		return {
-			kind: "pure",
-			side: "deletions",
-			content: oldStr,
-		};
-	if (editTooLarge(oldStr, newStr))
-		return {
-			kind: "tooLarge",
-			removed: oldStr,
-			added: newStr,
-		};
-	return {
-		kind: "diff",
-		fileDiff: getSingularPatch(buildUnifiedHunk(trimFinalNewline(oldStr), trimFinalNewline(newStr), fileName)),
-		numbered: false,
-	};
+	excerpt?: boolean | undefined;
+	tileGround?: string | undefined;
 }
 
 /**
@@ -129,23 +37,32 @@ function inlineDiffView(
  * Its rows' height is reserved up front, so the transcript doesn't jump when
  * pierre draws them after the row has been measured.
  */
-export function InlineDiff({
+export function InlineDiff({excerpt, tileGround, ...source}: InlineDiffSource & InlineDiffLook)
+{
+	const view = useInlineDiffView(source);
+	return (
+		<InlineDiffBody
+			view={view}
+			filePath={source.filePath}
+			language={source.language}
+			excerpt={excerpt}
+			tileGround={tileGround}
+		/>
+	);
+}
+
+/** `InlineDiff` for a view its caller already chose. */
+export function InlineDiffBody({
+	view,
 	filePath,
-	oldStr,
-	newStr,
-	patch,
 	excerpt = true,
 	language,
 	tileGround,
-}: {
-	filePath: string;
-	oldStr: string;
-	newStr: string;
-	patch?: readonly PatchHunk[] | undefined;
-	excerpt?: boolean;
-	language?: string | undefined;
-	tileGround?: string;
-})
+}: InlineDiffLook &
+	Pick<InlineDiffSource, "filePath" | "language"> &
+	{
+		view: InlineDiffView;
+	})
 {
 	const hostStyle = useMemo<DiffHostStyle | undefined>(
 		() =>
@@ -157,17 +74,6 @@ export function InlineDiff({
 					},
 		[tileGround],
 	);
-	const view = useMemo(() =>
-	{
-		const drawn = inlineDiffView(filePath, oldStr, newStr, patch);
-		return drawn.kind === "diff" && language !== undefined
-			?
-				{
-					...drawn,
-					fileDiff: setLanguageOverride(drawn.fileDiff, language),
-				}
-			: drawn;
-	}, [filePath, oldStr, newStr, patch, language]);
 	if (view.kind === "tooLarge")
 	{
 		return (
