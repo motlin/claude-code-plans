@@ -793,6 +793,104 @@ describe("summarizeToolCallStats with background completions", () =>
 	});
 });
 
+/** A background server launch and the TaskStop that ends it before any notification, with `beforeStop` between them. */
+function stoppedServerRecords(beforeStop: unknown[] = []): unknown[]
+{
+	const toolTurn = (uuid: string, parentUuid: string, block: Record<string, unknown>): unknown => (
+	{
+		type: "assistant",
+		uuid,
+		parentUuid,
+		message:
+		{
+			role: "assistant",
+			content: [
+				{
+					type: "tool_use",
+					...block,
+				},
+			],
+		},
+	});
+	const resultTurn = (uuid: string, parentUuid: string, toolUseId: string, content: string): unknown => (
+	{
+		type: "user",
+		uuid,
+		parentUuid,
+		message:
+		{
+			role: "user",
+			content: [
+				{
+					type: "tool_result",
+					tool_use_id: toolUseId,
+					content,
+				},
+			],
+		},
+	});
+	return [
+		{
+			type: "user",
+			uuid: "u-1",
+			message:
+			{
+				role: "user",
+				content: "serve prod, then stop it",
+			},
+		},
+		toolTurn(
+			"a-1",
+			"u-1",
+			{
+				id: "toolu_serve",
+				name: "Bash",
+				input:
+				{
+					command: "just start",
+					description: "Serve production from prod-wt39",
+					run_in_background: true,
+				},
+			},
+		),
+		resultTurn(
+			"r-1",
+			"a-1",
+			"toolu_serve",
+			"Command running in background with ID: boc7ga5se. Output is being written to: /tmp/boc7ga5se.output",
+		),
+		...beforeStop,
+		toolTurn(
+			"a-2",
+			"r-1",
+			{
+				id: "toolu_stop",
+				name: "TaskStop",
+				input:
+				{
+					task_id: "boc7ga5se",
+				},
+			},
+		),
+		resultTurn("r-2", "a-2", "toolu_stop", '{"message":"Successfully stopped task: boc7ga5se"}'),
+		{
+			type: "assistant",
+			uuid: "a-3",
+			parentUuid: "r-2",
+			message:
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "text",
+						text: "Stopped.",
+					},
+				],
+			},
+		},
+	];
+}
+
 describe("task notifications in the transcript", () =>
 {
 	it("folds a completed notification into the tool group instead of a user turn in Normal", () =>
@@ -992,101 +1090,8 @@ describe("task notifications in the transcript", () =>
 
 	it("draws upstream's stopped background-task step right after the TaskStop that ended an unnotified launch", () =>
 	{
-		const toolTurn = (uuid: string, parentUuid: string, block: Record<string, unknown>): unknown => (
-		{
-			type: "assistant",
-			uuid,
-			parentUuid,
-			message:
-			{
-				role: "assistant",
-				content: [
-					{
-						type: "tool_use",
-						...block,
-					},
-				],
-			},
-		});
-		const resultTurn = (uuid: string, parentUuid: string, toolUseId: string, content: string): unknown => (
-		{
-			type: "user",
-			uuid,
-			parentUuid,
-			message:
-			{
-				role: "user",
-				content: [
-					{
-						type: "tool_result",
-						tool_use_id: toolUseId,
-						content,
-					},
-				],
-			},
-		});
-		const container = renderLines([
-			{
-				type: "user",
-				uuid: "u-1",
-				message:
-				{
-					role: "user",
-					content: "serve prod, then stop it",
-				},
-			},
-			toolTurn(
-				"a-1",
-				"u-1",
-				{
-					id: "toolu_serve",
-					name: "Bash",
-					input:
-					{
-						command: "just start",
-						description: "Serve production from prod-wt39",
-						run_in_background: true,
-					},
-				},
-			),
-			resultTurn(
-				"r-1",
-				"a-1",
-				"toolu_serve",
-				"Command running in background with ID: boc7ga5se. Output is being written to: /tmp/boc7ga5se.output",
-			),
-			toolTurn(
-				"a-2",
-				"r-1",
-				{
-					id: "toolu_stop",
-					name: "TaskStop",
-					input:
-					{
-						task_id: "boc7ga5se",
-					},
-				},
-			),
-			resultTurn("r-2", "a-2", "toolu_stop", '{"message":"Successfully stopped task: boc7ga5se"}'),
-			{
-				type: "assistant",
-				uuid: "a-3",
-				parentUuid: "r-2",
-				message:
-				{
-					role: "assistant",
-					content: [
-						{
-							type: "text",
-							text: "Stopped.",
-						},
-					],
-				},
-			},
-		]);
-		fireEvent.click(
-			summaryButton(container, "Ran a command, stopped task, finished a background task (1 stopped)"),
-		);
+		const container = renderLines(stoppedServerRecords());
+		fireEvent.click(summaryButton(container, "Ran a command (1 stopped), stopped task"));
 		expect(
 			{
 				notices: container.querySelectorAll("[data-background-notice]").length,
@@ -1109,6 +1114,84 @@ describe("task notifications in the transcript", () =>
 						className: "shrink-0 text-secondary",
 					},
 				],
+			},
+		);
+	});
+
+	it("counts a stopped launch in its own group's header when prose parts it from the stop", () =>
+	{
+		const container = renderLines(
+			stoppedServerRecords([
+				{
+					type: "assistant",
+					uuid: "a-1b",
+					parentUuid: "r-1",
+					message:
+					{
+						role: "assistant",
+						content: [
+							{
+								type: "tool_use",
+								id: "toolu_check",
+								name: "Bash",
+								input:
+								{
+									command: "curl localhost",
+									description: "Check the server",
+								},
+							},
+						],
+					},
+				},
+				{
+					type: "user",
+					uuid: "r-1b",
+					parentUuid: "a-1b",
+					message:
+					{
+						role: "user",
+						content: [
+							{
+								type: "tool_result",
+								tool_use_id: "toolu_check",
+								content: "ok",
+							},
+						],
+					},
+				},
+				{
+					type: "assistant",
+					uuid: "a-1c",
+					parentUuid: "r-1b",
+					message:
+					{
+						role: "assistant",
+						content: [
+							{
+								type: "text",
+								text: "Serving.",
+							},
+						],
+					},
+				},
+			]),
+		);
+		expect(
+			{
+				headers: Array.from(
+					container.querySelectorAll("button[aria-expanded]"),
+					(button) => button.textContent,
+				),
+				stopRow: Array.from(container.querySelectorAll("[data-tool-row]"))
+					.at(-1)
+					?.querySelector("[role=status]")?.textContent,
+				notices: container.querySelectorAll("[data-background-notice]").length,
+			},
+		).toStrictEqual(
+			{
+				headers: ["Ran 2 commands (1 stopped)"],
+				stopRow: "Stopped task boc7ga5se",
+				notices: 0,
 			},
 		);
 	});
@@ -1283,7 +1366,7 @@ describe("task notifications in the transcript", () =>
 		const container = renderLines(
 			records(notification("stopped", 'Background command "Run the test suite" was stopped')),
 		);
-		const toggle = summaryButton(container, "Ran a command, finished a background command (1 stopped)");
+		const toggle = summaryButton(container, "Ran a command (1 stopped)");
 		fireEvent.click(toggle);
 		expect(noticeChildren(container)).toStrictEqual([
 			{
@@ -1472,7 +1555,7 @@ describe("background launch row status", () =>
 			expandedLaunchRow(
 				"killed",
 				'Background command "Run the test suite" was stopped',
-				"Ran a command, finished a background command (1 stopped)",
+				"Ran a command (1 stopped)",
 			),
 		).toStrictEqual([
 			{

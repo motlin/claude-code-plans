@@ -1640,6 +1640,146 @@ describe("group label: cap", () =>
 		expect(countedLabelText(summarizeToolCallStats([], completions))).toBe(expected);
 	});
 
+	it("counts a stopped launch once: on the launch or its stopper, never as a completion too", () =>
+	{
+		const launch = bash(
+			{
+				id: "toolu_launch",
+			},
+		);
+		const otherLaunch = bash(
+			{
+				id: "toolu_other",
+			},
+		);
+		const stop = (
+			name: string,
+			input: Record<string, unknown>,
+			extra: Partial<ToolCallLike> = {},
+		): ToolCallLike => (
+		{
+			id: "toolu_stop",
+			name,
+			input,
+			...extra,
+		});
+		const stopped = (kind: BackgroundCompletionLike["kind"], taskId = "task-100"): BackgroundCompletionLike => (
+		{
+			kind,
+			status: "stopped",
+			taskId,
+		});
+		const header = (calls: ToolCallLike[], completions: BackgroundCompletionLike[]): string =>
+			countedLabelText(
+				summarizeToolCallStats(
+					calls,
+					completions,
+					new Set(),
+					undefined,
+					new Map([
+						["toolu_launch", "task-100"],
+						["toolu_other", "task-200"],
+						["toolu_agent", "task-300"],
+					]),
+				),
+			);
+		const taskStop = stop(
+			"TaskStop",
+			{
+				task_id: "task-100",
+			},
+		);
+		expect(
+			{
+				launchOnly: header([launch], []),
+				shell: header([launch], [stopped("shell")]),
+				untyped: header([launch], [stopped("task")]),
+				agent: header(
+					[
+						{
+							id: "toolu_agent",
+							name: "Agent",
+							input: {},
+						},
+					],
+					[stopped("agent", "task-300")],
+				),
+				agentNoticeOfNoAgentLaunch: header([launch], [stopped("agent", "task-300")]),
+				workflow: header([launch], [stopped("workflow")]),
+				monitor: header([launch], [stopped("monitor")]),
+				completed: header(
+					[launch],
+					[
+						{
+							kind: "shell",
+							status: "completed",
+						},
+					],
+				),
+				oneLaunchTwoNotices: header([launch], [stopped("shell"), stopped("shell", "task-200")]),
+				launchElsewhere: header([bash()], [stopped("shell")]),
+				stopperHere: header([bash(), taskStop], [stopped("shell")]),
+				killShellHere: header(
+					[
+						bash(),
+						stop(
+							"KillShell",
+							{
+								shell_id: "task-100",
+							},
+						),
+					],
+					[stopped("workflow")],
+				),
+				failedStopper: header(
+					[
+						bash(),
+						{
+							...taskStop,
+							isError: true,
+						},
+					],
+					[stopped("shell")],
+				),
+				stoppedLaunchAlreadyTargeted: header(
+					[launch, taskStop],
+					[stopped("shell"), stopped("shell", "task-900")],
+				),
+				blockedCommand: header(
+					[
+						otherLaunch,
+						bash(
+							{
+								isError: true,
+								blocked: true,
+							},
+						),
+					],
+					[stopped("shell", "task-200")],
+				),
+			},
+		).toStrictEqual(
+			{
+				launchOnly: "Ran a command (1 stopped)",
+				shell: "Ran a command (1 stopped)",
+				untyped: "Ran a command (1 stopped)",
+				agent: "Ran an agent (1 stopped)",
+				agentNoticeOfNoAgentLaunch: "Ran a command (1 stopped), finished a background agent (1 stopped)",
+				workflow: "Ran a command (1 stopped), finished a background workflow (1 stopped)",
+				monitor: "Ran a command (1 stopped), finished a background monitor (1 stopped)",
+				completed: "Ran a command (1 stopped), finished a background command",
+				oneLaunchTwoNotices: "Ran a command (1 stopped), finished a background command (1 stopped)",
+				launchElsewhere: "Ran a command, finished a background command (1 stopped)",
+				stopperHere: "Ran a command, stopped task",
+				killShellHere: "Ran a command, stopped task",
+				failedStopper: "Ran a command, stopping task, finished a background command (1 stopped), 1 failed",
+				stoppedLaunchAlreadyTargeted:
+					"Ran a command (1 stopped), stopped task, finished a background command (1 stopped)",
+				blockedCommand: "Ran 2 commands, finished a background command (1 stopped), 1 blocked",
+			},
+		);
+	});
+
 	it("totals failures and blocks over every segment, folded ones too, after the fold", () =>
 	{
 		expect(

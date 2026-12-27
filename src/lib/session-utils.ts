@@ -1,4 +1,5 @@
 import {sharedNoticeNouns, type NoticeKind} from "./background-notice-summary";
+import {TASK_STOPPERS} from "./background-tasks";
 import {isKeyOf, isRecord} from "./narrow";
 import {maskSecrets} from "./secret-mask";
 import {groupWordCase, groupWords, isBenignToolError, peerSendKey} from "./tool-labels";
@@ -858,6 +859,8 @@ export interface BackgroundCompletionLike
 	status: "completed" | "failed" | "stopped";
 	/** The tool_use id of the call that launched the task. */
 	toolUseId?: string | null | undefined;
+	/** The task's id, which a call that stopped the task names. */
+	taskId?: string | null | undefined;
 }
 
 /** Agent messages folded into a tool group: those before its first tool, and those after it. */
@@ -1014,19 +1017,30 @@ function callKey(call: ToolCallLike, index: number): string
 	return call.id === undefined ? `index:${index}` : `id:${call.id}`;
 }
 
+/** How the background tasks a session's calls launched ended, when they did not complete. */
+interface LaunchOutcomes
+{
+	/** The tool_use ids of launches whose task failed. */
+	failed: ReadonlySet<string>;
+	/** The task id of each launch whose task was stopped, by the launch's tool_use id. */
+	stopped: ReadonlyMap<string, string | null>;
+}
+
 /**
- * A call the user rejected or interrupted is "stopped" and one the auto-mode
+ * A call the user rejected or interrupted is "stopped", as is a launch whose task was stopped, and one the auto-mode
  * classifier refused is "blocked" (c06cf64bb `Cl`/`qc`): upstream counts both
  * in the segment but neither as a failure.
  */
-function callOutcome(call: ToolCallLike, failedLaunches: ReadonlySet<string>): CallOutcome
+function callOutcome(call: ToolCallLike, launches: LaunchOutcomes): CallOutcome
 {
 	if (call.stopped === true || call.denied === true) return "stopped";
 	if (call.blocked === true) return "blocked";
 	// Upstream settles a benign error (`errorIsBenign`) done, so it is no failure.
 	if (isBenignToolError(call)) return "succeeded";
-	const failedLaunch = call.id !== undefined && failedLaunches.has(call.id);
-	return call.isError === true || failedLaunch ? "failed" : "succeeded";
+	if (call.isError === true) return "failed";
+	if (call.id === undefined) return "succeeded";
+	if (launches.failed.has(call.id)) return "failed";
+	return launches.stopped.has(call.id) ? "stopped" : "succeeded";
 }
 
 /**
@@ -1179,7 +1193,7 @@ const SUSPECT_PATH_CHARS = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_
 function soleFileLink(
 	calls: ToolCallLike[],
 	categories: (ToolCategory | null)[],
-	failedLaunches: ReadonlySet<string>,
+	launches: LaunchOutcomes,
 ):
 {
 	linkable: boolean;
@@ -1193,7 +1207,7 @@ function soleFileLink(
 		const cat = categories[index];
 		if (cat === null || cat === undefined || !FILE_CATEGORIES.has(cat)) continue;
 		if (!FILE_LINK_TOOLS.has(call.name)) linkable = false;
-		if (cat !== "read" && callOutcome(call, failedLaunches) === "succeeded") preferDiff = true;
+		if (cat !== "read" && callOutcome(call, launches) === "succeeded") preferDiff = true;
 	}
 	return {
 		linkable,
@@ -1368,6 +1382,56 @@ function attributeLaunchFailures(
 }
 
 /**
+ * Drops each stopped completion the group already tells (upstream `Hk`): the task a stop call in
+ * the group ended, then one shell or agent completion for each other stopped launch of its kind
+ * in the group. A completion of no known kind takes a launch no typed one did; a workflow or
+ * monitor keeps its part, as does every kind with a call the auto-mode classifier refused.
+ */
+function dropToldStops(
+	calls: ToolCallLike[],
+	completions: readonly BackgroundCompletionLike[],
+	launches: LaunchOutcomes,
+): BackgroundCompletionLike[]
+{
+	const targets = new Set(
+		calls
+			.filter((call) => TASK_STOPPERS.has(call.name) && callOutcome(call, launches) === "succeeded")
+			.map((call) => call.input["task_id"] ?? call.input["shell_id"]),
+	);
+	const kept = completions.filter(
+		({status, taskId}) => status !== "stopped" || taskId == null || !targets.has(taskId),
+	);
+	const toldLaunches = (category: ToolCategory): number =>
+	{
+		const ofKind = calls.filter((call) => categorize(call) === category);
+		if (ofKind.some((call) => call.blocked === true)) return 0;
+		return ofKind.filter((call) =>
+		{
+			const taskId = call.id === undefined ? undefined : launches.stopped.get(call.id);
+			return taskId !== undefined && !targets.has(taskId);
+		}).length;
+	};
+	const stoppedOfKind = (kind: NoticeKind): number =>
+		kept.filter((completion) => completion.status === "stopped" && completion.kind === kind).length;
+	const shell = toldLaunches("bash");
+	const agent = toldLaunches("agent");
+	const toDrop: Record<NoticeKind, number> =
+	{
+		shell,
+		agent,
+		task: Math.max(0, shell - stoppedOfKind("shell")) + Math.max(0, agent - stoppedOfKind("agent")),
+		workflow: 0,
+		monitor: 0,
+	};
+	return kept.filter(({status, kind}) =>
+	{
+		if (status !== "stopped" || toDrop[kind] === 0) return true;
+		toDrop[kind]--;
+		return false;
+	});
+}
+
+/**
  * The calls of one uncategorized tool, keyed by their done group words
  * (c24951e9f `g`): `blocked` and `stopped` count calls, not keys.
  */
@@ -1410,9 +1474,16 @@ function buildSummarySegments(
 	groupCompletions: readonly BackgroundCompletionLike[] = [],
 	knownFailedLaunches: ReadonlySet<string> = new Set(),
 	received: ReceivedMessages = NO_RECEIVED,
+	stoppedLaunches: ReadonlyMap<string, string | null> = new Map(),
 ): ToolCallSummaryStats
 {
-	const {completions, failedLaunches} = attributeLaunchFailures(calls, groupCompletions, knownFailedLaunches);
+	const attributed = attributeLaunchFailures(calls, groupCompletions, knownFailedLaunches);
+	const launches: LaunchOutcomes =
+	{
+		failed: attributed.failedLaunches,
+		stopped: stoppedLaunches,
+	};
+	const completions = dropToldStops(calls, attributed.completions, launches);
 	// Insertion order carries the summary order: upstream Normal writes both
 	// "Updated todos, read 3 files" and "Read index.ts, updated todos", so
 	// segments follow the order each tool was first called.
@@ -1433,7 +1504,7 @@ function buildSummarySegments(
 	calls.forEach((call, index) =>
 	{
 		const cat = categories[index] ?? null;
-		const outcome = callOutcome(call, failedLaunches);
+		const outcome = callOutcome(call, launches);
 		// A benign error stays in the generic bucket (upstream `benign`), like a pending call would.
 		if (cat === null && !isBenignToolError(call))
 		{
@@ -1486,7 +1557,7 @@ function buildSummarySegments(
 	// Each segment counts its own outcomes, which shapeSegments notes inline or totals in the trailing part.
 	const segments: CountedSegment[] = [];
 	const solePath = soleFilePath(calls, categories);
-	const link = soleFileLink(calls, categories, failedLaunches);
+	const link = soleFileLink(calls, categories, launches);
 	let soleFileNamed = false;
 	for (const [cat, byKey] of outcomes)
 	{
@@ -1610,16 +1681,18 @@ export {shapeSegments as shapeSegmentsForTest};
 /**
  * `failedLaunches` holds the tool_use ids of background launches whose task
  * later failed, wherever its notification landed; upstream counts each as a
- * failed call.
+ * failed call. `stoppedLaunches` holds the task id of each launch whose task was
+ * stopped, by tool_use id; upstream counts each as a stopped call.
  */
 export function summarizeToolCallStats(
 	calls: ToolCallLike[],
 	completions: readonly BackgroundCompletionLike[] = [],
 	failedLaunches: ReadonlySet<string> = new Set(),
 	received: ReceivedMessages = NO_RECEIVED,
+	stoppedLaunches: ReadonlyMap<string, string | null> = new Map(),
 ): ToolCallSummaryStats
 {
-	return buildSummarySegments(calls, completions, failedLaunches, received);
+	return buildSummarySegments(calls, completions, failedLaunches, received, stoppedLaunches);
 }
 
 export function summarizeToolCallsStructured(calls: ToolCallLike[]): SummarySegment[]

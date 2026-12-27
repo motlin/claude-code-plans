@@ -222,7 +222,6 @@ import
 	splitTrailingFile,
 	diffStatsForCall,
 	isRequestInterrupted,
-	type BackgroundCompletionLike,
 	type SummarySegment,
 } from "../lib/session-utils";
 import {pastTense} from "../lib/past-tense";
@@ -2521,8 +2520,7 @@ function workflowNotificationSummary(notification: TaskNotification | undefined)
 /**
  * The failed or stopped outcome each `<task-notification>` reports for the call
  * that launched it, so upstream's launch row can carry the status. A launch no
- * notification settles is stopped by the TaskStop that ended it, which upstream
- * also folds into that TaskStop's group as a stopped background task. `endedRuns` holds the workflow
+ * notification settles is stopped by the TaskStop that ended it. `endedRuns` holds the workflow
  * runs of a session no longer running, whose unfinished ones are stopped as the Background tasks pane shows them.
  */
 function backgroundLaunchOutcomes(
@@ -2621,25 +2619,18 @@ function failedLaunchIds({byLaunch}: BackgroundOutcomes): ReadonlySet<string>
 	return ids;
 }
 
-/**
- * The stopped background tasks the group's TaskStop calls ended, as upstream folds them in: with no
- * task type, so even a stopped Bash launch reads "finished a background task (1 stopped)".
- */
-function stopCompletions(calls: readonly ClientToolCall[], {stoppedBy}: BackgroundOutcomes): BackgroundCompletionLike[]
+/** The task id of each launch whose task was stopped, by the launch's tool_use id. */
+function stoppedLaunchTaskIds({
+	byLaunch,
+	notificationByLaunch,
+	stoppedBy,
+}: BackgroundOutcomes): ReadonlyMap<string, string | null>
 {
-	return calls.flatMap((call) =>
-	{
-		const launch = stoppedBy.get(call.id);
-		return launch === undefined
-			? []
-			: [
-					{
-						kind: "task",
-						status: "stopped",
-						toolUseId: launch.launchId,
-					},
-				];
-	});
+	const taskIds = new Map<string, string | null>();
+	for (const [id, outcome] of byLaunch)
+		if (outcome === "stopped") taskIds.set(id, notificationByLaunch.get(id)?.taskId ?? null);
+	for (const {launchId, taskId} of stoppedBy.values()) taskIds.set(launchId, taskId);
+	return taskIds;
 }
 
 /**
@@ -10429,21 +10420,20 @@ function ToolCallSummary({
 							}
 						: call,
 				),
-				[
-					...taskNotices.map(({notification}) => (
-					{
-						kind: noticeKind(notification),
-						status: notification.status,
-						toolUseId: notification.toolUseId,
-					})),
-					...stopCompletions(calls, backgroundOutcomes),
-				],
+				taskNotices.map(({notification}) => (
+				{
+					kind: noticeKind(notification),
+					status: notification.status,
+					toolUseId: notification.toolUseId,
+					taskId: notification.taskId,
+				})),
 				failedLaunchIds(backgroundOutcomes),
 				{
 					leading: leadingPeers.length,
 					trailing: trailingPeers.length,
 					reprompted: hooks.length > 0,
 				},
+				stoppedLaunchTaskIds(backgroundOutcomes),
 			),
 		[calls, resolveAgentName, taskNotices, leadingPeers, trailingPeers, hooks, backgroundOutcomes],
 	);
