@@ -8,6 +8,8 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {MARKDOWN_ROOT_CLASS} from "../src/components/markdown-article";
 import {MarkdownEditor} from "../src/components/markdown-editor";
+import {DEFAULTS, SettingsContext, type SettingsContextValue} from "../src/components/settings-context";
+import type {CodeThemeDark} from "../src/lib/code-themes";
 import * as richMarkdown from "../src/lib/rich-markdown";
 import {blockEnd, ruleStart} from "./css-rule";
 import {compileAll} from "./helpers/tailwind-design-system";
@@ -193,6 +195,28 @@ async function typeInSource(markdown: string): Promise<
 	};
 }
 
+function darkCodeTheme(codeThemeDark: CodeThemeDark): SettingsContextValue
+{
+	return {
+		settings:
+		{
+			...DEFAULTS,
+			codeThemeDark,
+		},
+		loaded: true,
+		setSetting: () => undefined,
+		setVerbosity: () => undefined,
+		resetAll: () => undefined,
+	};
+}
+
+/** The text and background colors of `element`. */
+function colorsOf(element: Element): string[]
+{
+	const {color, backgroundColor} = getComputedStyle(element);
+	return [color, backgroundColor];
+}
+
 let style: HTMLStyleElement | undefined;
 
 afterEach(() =>
@@ -330,6 +354,97 @@ describe("markdown editor", () =>
 					popupItem: ["rgb(194, 194, 194)", "rgba(255, 255, 255, 0.15)"],
 				},
 				sameContent: true,
+			},
+		);
+	});
+
+	it("draws a code block in the app's dark code theme, following a theme change without losing the open block", async () =>
+	{
+		const saved: string[] = [];
+		const editor = (settings: SettingsContextValue) => (
+			<SettingsContext.Provider value={settings}>
+				<MarkdownEditor
+					markdown={"```ts\nconst a = 1; // note\n```\n\n```nope\nplain\n```\n"}
+					onChange={(next) => saved.push(next)}
+				/>
+			</SettingsContext.Provider>
+		);
+		const {container, rerender} = render(editor(darkCodeTheme("claude-dark")));
+		style = await addStyles(container.querySelector("[contenteditable]")!);
+		style.textContent +=
+			":root { --color-surface-1: var(--upstream-surface-1); --color-primary: var(--upstream-text-primary); }";
+		const blocks = () => [...container.querySelectorAll<HTMLElement>(".cm-editor")];
+		/** The innermost element drawing `text` in the first block. */
+		const word = (text: string) =>
+			[...blocks()[0]!.querySelectorAll(".cm-line *")].findLast((element) => element.textContent === text);
+		await waitFor(() =>
+		{
+			expect([blocks().length, word("const") === undefined]).toStrictEqual([2, false]);
+		});
+		const colors = () => (
+		{
+			block: colorsOf(blocks()[0]!),
+			gutter: colorsOf(blocks()[0]!.querySelector(".cm-gutters")!),
+			keyword: colorsOf(word("const")!)[0],
+			comment: colorsOf(word("// note")!)[0],
+			unknownLanguage: colorsOf(blocks()[1]!.querySelector(".cm-line")!)[0],
+		});
+
+		const opened = blocks();
+		const light = colors();
+		act(() =>
+		{
+			EditorView.findFromDOM(opened[0]!)!.dispatch(
+				{
+					changes:
+					{
+						from: 0,
+						insert: "let z;\n",
+					},
+				},
+			);
+		});
+		document.documentElement.classList.add("dark");
+		await waitFor(() =>
+		{
+			expect(colors().keyword).toBe("rgb(204, 123, 244)");
+		});
+		const dark = colors();
+		rerender(editor(darkCodeTheme("github-dark")));
+		await waitFor(() =>
+		{
+			expect(colors().keyword).toBe("rgb(249, 117, 131)");
+		});
+
+		expect(
+			{
+				light,
+				dark,
+				sameBlocks: blocks().map((block, index) => block === opened[index]),
+				text: EditorView.findFromDOM(blocks()[0]!)!.state.sliceDoc(),
+				saved: saved.at(-1),
+			},
+		).toStrictEqual(
+			{
+				light:
+				{
+					block: ["rgb(46, 52, 64)", "rgb(255, 255, 255)"],
+					gutter: ["rgb(46, 52, 64)", "rgba(0, 0, 0, 0)"],
+					keyword: "rgb(119, 0, 136)",
+					comment: "rgb(153, 68, 0)",
+					unknownLanguage: "rgb(46, 52, 64)",
+				},
+				dark:
+				{
+					block: ["rgba(255, 255, 255, 0.93)", "rgb(25, 25, 25)"],
+					gutter: ["rgba(255, 255, 255, 0.57)", "rgba(0, 0, 0, 0)"],
+					keyword: "rgb(204, 123, 244)",
+					comment: "rgb(129, 136, 152)",
+					unknownLanguage: "rgba(255, 255, 255, 0.93)",
+				},
+				sameBlocks: [true, true],
+				text: "let z;\nconst a = 1; // note",
+				saved: "```ts\nlet z;\nconst a = 1; // note\n```\n\n```nope\nplain\n```",
 			},
 		);
 	});

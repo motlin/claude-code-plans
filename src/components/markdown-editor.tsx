@@ -20,6 +20,7 @@ import {contentPlugins, holdsMarkdown} from "../lib/rich-markdown";
 import {LazySourceEditor} from "./files/lazy-source-editor";
 import type {SourceEditorHandle} from "./files/source-editor";
 import {MARKDOWN_ROOT_CLASS} from "./markdown-article";
+import {useCodeBlockTheme} from "./markdown-code-theme";
 
 interface Props
 {
@@ -99,6 +100,7 @@ function RichMarkdownEditor({
 	onError: () => void;
 })
 {
+	const codeBlockTheme = useCodeBlockTheme();
 	return (
 		<div className="mdx-editor-wrapper [&_.mdxeditor]:bg-surface-2">
 			<MDXEditor
@@ -110,7 +112,7 @@ function RichMarkdownEditor({
 				}}
 				onError={onError}
 				plugins={[
-					...contentPlugins(),
+					...contentPlugins(codeBlockTheme),
 					linkDialogPlugin(),
 					markdownShortcutPlugin(),
 					toolbarPlugin(

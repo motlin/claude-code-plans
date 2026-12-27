@@ -30,13 +30,14 @@ import
 	toMarkdownExtensions$,
 	toMarkdownOptions$,
 } from "@mdxeditor/editor";
+import type {Extension} from "@codemirror/state";
 import type Token from "markdown-it/lib/token.mjs";
 
 import {previewTokens} from "./client-markdown";
 import {defined} from "./defined";
 
-/** The plugins that decide which markdown the rich text editor can hold. */
-export function contentPlugins(): RealmPlugin[]
+/** The plugins that decide which markdown the rich text editor can hold; `codeMirrorExtensions` go to its code blocks. */
+export function contentPlugins(codeMirrorExtensions: Extension[] = []): RealmPlugin[]
 {
 	return [
 		headingsPlugin(),
@@ -60,6 +61,7 @@ export function contentPlugins(): RealmPlugin[]
 					sh: "Shell",
 					"": "Plain text",
 				},
+				codeMirrorExtensions,
 			},
 		),
 	];

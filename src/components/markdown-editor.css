@@ -4,7 +4,7 @@
  * leaves the light look alone and lets the theme change under an open editor. The surfaces under text are opaque: the
  * toolbar is sticky and the popups float over the content.
  *
- * Code blocks keep the light panel that the library's CodeMirror theme fixes, so its popups stay light too.
+ * The library fixes a light CodeMirror theme for code blocks; markdown-code-theme.ts has their dark one.
  */
 .dark :is(.mdxeditor, .mdxeditor-popup-container)
 {
@@ -39,9 +39,4 @@
 	--basePageBg: var(--upstream-surface-popover);
 	--baseBgSubtle: var(--upstream-surface-popover);
 	--baseBg: var(--upstream-fill-ghost-selected);
-}
-
-.dark .mdxeditor .cm-editor
-{
-	--baseBgSubtle: #fff;
 }
