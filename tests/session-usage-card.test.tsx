@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {SessionUsageCard, type SessionUsageCardProps} from "../src/components/session-usage-card";
+import {LiveSessionUsageCard, SessionUsageCard, type SessionUsageCardProps} from "../src/components/session-usage-card";
 import {formatResetLabel} from "../src/lib/composer-state";
 import {TRANSCRIPT_SNAP_TO_END_EVENT} from "../src/lib/jump-to-message";
 import
@@ -14,6 +15,12 @@ import
 } from "../src/lib/session-usage-stats";
 import type {UsageSummary} from "../src/lib/usage";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
+
+vi.mock("@tanstack/react-router", async (importOriginal) => (
+{
+	...(await importOriginal<typeof import("@tanstack/react-router")>()),
+	useNavigate: () => vi.fn<() => Promise<void>>(),
+}));
 
 const NOW = new Date("2026-11-06T12:00:00.000Z");
 const NOW_S = NOW.getTime() / 1000;
@@ -65,13 +72,14 @@ afterEach(() =>
 	cleanup();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 function renderCard(props: Partial<SessionUsageCardProps> = {})
 {
 	const handlers =
 	{
-		onRetry: vi.fn<() => void>(),
+		onRetry: vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
 		onOpenMcpServers: vi.fn<() => void>(),
 	};
 	render(
@@ -383,6 +391,136 @@ describe("SessionUsageCard plan section", () =>
 					},
 					announced: "BODY",
 					retried: 0,
+				},
+			},
+		);
+	});
+
+	it("announces a Retry that fails again, and says nothing once one succeeds", async () =>
+	{
+		let settleUsage: (response: Response) => void = () =>
+		{
+		};
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async (input) =>
+				String(input) === "/api/usage"
+					? new Promise<Response>((resolve) =>
+						{
+							settleUsage = resolve;
+						})
+					: new Promise<Response>(() => {}),
+			),
+		);
+		render(
+			<QueryClientProvider
+				client={
+					new QueryClient(
+						{
+							defaultOptions:
+							{
+								queries:
+								{
+									retry: false,
+								},
+							},
+						},
+					)
+				}
+			>
+				<LiveSessionUsageCard sessionId="session-1" />
+			</QueryClientProvider>,
+		);
+		const flush = async () =>
+			act(async () =>
+			{
+				await vi.advanceTimersByTimeAsync(100);
+			});
+		const state = () => (
+		{
+			message: screen.queryByText(
+				"Couldn’t load usage limits",
+				{
+					selector: ".text-footnote",
+				},
+			)?.tagName,
+			busy: screen
+				.queryByRole(
+					"button",
+					{
+						name: "Retry",
+					},
+				)
+				?.getAttribute("aria-busy"),
+			announced: Array.from(document.querySelectorAll("[role=status]"), (region) => region.textContent),
+		});
+		const settle = async (response: Response) =>
+		{
+			settleUsage(response);
+			await flush();
+			return state();
+		};
+		const retry = async () =>
+		{
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Retry",
+					},
+				),
+			);
+			await flush();
+			return state();
+		};
+		const failure = () =>
+			new Response(
+				"{}",
+				{
+					status: 500,
+				},
+			);
+		await flush();
+
+		expect(
+			{
+				firstFailure: await settle(failure()),
+				retrying: await retry(),
+				secondFailure: await settle(failure()),
+				retryingAgain: await retry(),
+				success: await settle(Response.json(USAGE)),
+			},
+		).toStrictEqual(
+			{
+				firstFailure:
+				{
+					message: "SPAN",
+					busy: null,
+					announced: [""],
+				},
+				retrying:
+				{
+					message: "SPAN",
+					busy: "true",
+					announced: ["", "Loading usage limits"],
+				},
+				secondFailure:
+				{
+					message: "SPAN",
+					busy: null,
+					announced: ["Couldn’t load usage limits"],
+				},
+				retryingAgain:
+				{
+					message: "SPAN",
+					busy: "true",
+					announced: ["Couldn’t load usage limits", "Loading usage limits"],
+				},
+				success:
+				{
+					message: undefined,
+					busy: undefined,
+					announced: [],
 				},
 			},
 		);

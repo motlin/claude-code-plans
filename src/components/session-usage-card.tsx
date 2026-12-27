@@ -24,6 +24,7 @@ import
 } from "../lib/session-usage-stats";
 import {type UsageSummary, type UsageVariant, type UsageWindow, usageVariant} from "../lib/usage";
 import {CardChoiceMenu, ReportCardHeader, ShowMoreButton} from "./report-card-parts";
+import {RetryButton} from "./retry-button";
 import {CdsButton} from "./ui/button";
 import {DisabledReason} from "./ui/disabled-reason";
 import {Tooltip} from "./ui/tooltip";
@@ -34,6 +35,8 @@ import {UsageMeter} from "./usage-limit-row";
 const VISIBLE_ROWS = 5;
 /** Upstream's `Zg` label for the five-hour window (the composer chin says "Session limit" instead). */
 const FIVE_HOUR_WINDOW_LABEL = "5-hour limit";
+/** Shown beside Retry, and announced when a retry fails again. */
+const USAGE_FAILED = "Couldn’t load usage limits";
 /** Upstream's `jB`: a model with no cost in the Cost row. */
 const NO_COST = "–";
 
@@ -964,7 +967,8 @@ export interface SessionUsageCardProps
 	usage: UsageSummary | undefined;
 	usageLoading: boolean;
 	usageError: boolean;
-	onRetry: () => void;
+	/** Resolves true when the retry failed again, which is then announced. */
+	onRetry: () => Promise<boolean>;
 	retrying: boolean;
 	stats: SessionUsageStats | undefined;
 	/** This machine's 24h and 7d windows; with them the attribution section gains its scope and category pickers. */
@@ -1043,16 +1047,17 @@ export function SessionUsageCard({
 									{usageError && (
 										<div className="flex items-center justify-between gap-md">
 											<span className="text-footnote text-muted-as-secondary">
-												Couldn’t load usage limits
+												{USAGE_FAILED}
 											</span>
-											<CdsButton
+											<RetryButton
 												size="sm"
 												busy={retrying}
 												busyLabel="Loading usage limits"
-												onClick={onRetry}
+												failedLabel={USAGE_FAILED}
+												onRetry={onRetry}
 											>
 												Retry
-											</CdsButton>
+											</RetryButton>
 										</div>
 									)}
 									{windows.map((plan) => (
@@ -1104,6 +1109,8 @@ export function LiveSessionUsageCard({
 } & Pick<SessionUsageCardProps, "onCompact" | "compactDisabledReason" | "onNewSession">)
 {
 	const usage = useQuery(usageQueryOptions);
+	// Refetching a query that never had data makes it pending again; upstream keeps the failed row, and its Retry, until data arrives.
+	const usageFailed = usage.data === undefined && usage.isFetchedAfterMount;
 	const stats = useQuery(sessionUsageStatsQueryOptions(sessionId));
 	const period = useQuery(usagePeriodQueryOptions);
 	const revision = useContext(TranscriptRevisionContext);
@@ -1123,10 +1130,10 @@ export function LiveSessionUsageCard({
 	return (
 		<SessionUsageCard
 			usage={usage.data}
-			usageLoading={usage.isPending}
-			usageError={usage.isError}
-			retrying={usage.isError && usage.isFetching}
-			onRetry={() => void usage.refetch()}
+			usageLoading={usage.isPending && !usageFailed}
+			usageError={usage.isError || usageFailed}
+			retrying={usage.isFetching}
+			onRetry={async () => (await usage.refetch()).isError}
 			stats={stats.data}
 			period={period.data}
 			onCompact={onCompact}
