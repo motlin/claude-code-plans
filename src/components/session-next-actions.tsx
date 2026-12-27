@@ -60,6 +60,13 @@ const COMMANDS: ReadonlySet<FlintRuleId> = new Set([
 	"new_session",
 ]);
 
+/** Upstream's `ON`: the sentence above the row when one of these chips leads it. */
+const EXPLAINERS: Partial<Record<FlintRuleId, string>> =
+{
+	correct_slash_command: "Your last message isn’t a command here, but it’s close to one.",
+	reconnect_connector: "A connector this session uses needs to reconnect.",
+};
+
 type PrSignals = Pick<
 	FlintSignals,
 	"prState" | "prOnGithub" | "conflicting" | "ciFailed" | "ciGreen" | "reviewDecision"
@@ -422,11 +429,14 @@ function LiveNextActions({
 		}
 		send(prompt, event);
 	};
-	return chips.length === 0 ? null : (
+	const [lead] = chips;
+	if (lead === undefined) return null;
+	const explainer = EXPLAINERS[lead.ruleId];
+	return (
 		<div className="flex min-w-0 flex-col gap-md">
-			{chips[0]?.ruleId === "reconnect_connector" && (
+			{explainer !== undefined && (
 				<p dir="auto" className="text-body text-primary select-text break-words">
-					A connector this session uses needs to reconnect.
+					{explainer}
 				</p>
 			)}
 			<NextActionChips

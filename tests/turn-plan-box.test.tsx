@@ -801,7 +801,8 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				toast,
 			},
 		);
-		const before = drawnLabels(container);
+		const explainer = (root: HTMLElement) => root.querySelector("[data-turn-next] p")?.textContent;
+		const before = [explainer(container), ...drawnLabels(container)];
 		const run = () =>
 		{
 			const chip = drawnButtons(container).at(0);
@@ -816,7 +817,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 		{
 			await new Promise(requestAnimationFrame);
 		});
-		const after = drawnLabels(container);
+		const after = [explainer(container), ...drawnLabels(container)];
 		unmount();
 		unregister();
 		const withArguments = renderNextActions(
@@ -834,11 +835,16 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				toasts: toast.mock.calls.map(([{message}]) => message),
 				pressed,
 				after,
-				withArguments: drawnLabels(withArguments),
+				withArguments: [explainer(withArguments), ...drawnLabels(withArguments)],
 			},
 		).toStrictEqual(
 			{
-				before: ["Run /compact", "Fix CI", "Commit changes"],
+				before: [
+					"Your last message isn\u2019t a command here, but it\u2019s close to one.",
+					"Run /compact",
+					"Fix CI",
+					"Commit changes",
+				],
 				refused: 0,
 				sent: 1,
 				submitted: ["/compact "],
@@ -846,8 +852,8 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 					"The chip won\u2019t replace what\u2019s in the message box. Clear it, then click the chip again.",
 				],
 				pressed: ["Run /compact", "Fix CI", "Commit changes"],
-				after: ["Fix CI", "Commit changes"],
-				withArguments: ["Fix CI", "Commit changes"],
+				after: [undefined, "Fix CI", "Commit changes"],
+				withArguments: [undefined, "Fix CI", "Commit changes"],
 			},
 		);
 	});
