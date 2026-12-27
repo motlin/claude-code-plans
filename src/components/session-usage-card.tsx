@@ -35,7 +35,7 @@ import {UsageMeter} from "./usage-limit-row";
 const VISIBLE_ROWS = 5;
 /** Upstream's `Zg` label for the five-hour window (the composer chin says "Session limit" instead). */
 const FIVE_HOUR_WINDOW_LABEL = "5-hour limit";
-/** Shown beside Retry, and announced when a retry fails again. */
+/** Shown beside Try again, and announced when a retry fails again. */
 const USAGE_FAILED = "Couldn’t load usage limits";
 /** Upstream's `jB`: a model with no cost in the Cost row. */
 const NO_COST = "–";
@@ -1055,9 +1055,7 @@ export function SessionUsageCard({
 												busyLabel="Loading usage limits"
 												failedLabel={USAGE_FAILED}
 												onRetry={onRetry}
-											>
-												Retry
-											</RetryButton>
+											/>
 										</div>
 									)}
 									{windows.map((plan) => (
@@ -1109,7 +1107,7 @@ export function LiveSessionUsageCard({
 } & Pick<SessionUsageCardProps, "onCompact" | "compactDisabledReason" | "onNewSession">)
 {
 	const usage = useQuery(usageQueryOptions);
-	// Refetching a query that never had data makes it pending again; upstream keeps the failed row, and its Retry, until data arrives.
+	// Refetching a query that never had data makes it pending again; upstream keeps the failed row, and its Try again button, until data arrives.
 	const usageFailed = usage.data === undefined && usage.isFetchedAfterMount;
 	const stats = useQuery(sessionUsageStatsQueryOptions(sessionId));
 	const period = useQuery(usagePeriodQueryOptions);

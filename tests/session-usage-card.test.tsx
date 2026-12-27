@@ -320,7 +320,7 @@ describe("SessionUsageCard plan section", () =>
 		);
 	});
 
-	it("shows the error with a Retry button that is busy while retrying", () =>
+	it("shows the error with a Try again button that is busy while retrying", () =>
 	{
 		const handlers = renderCard(
 			{
@@ -331,7 +331,7 @@ describe("SessionUsageCard plan section", () =>
 		const resting = screen.getByRole(
 			"button",
 			{
-				name: "Retry",
+				name: "Try again",
 			},
 		);
 		fireEvent.click(resting);
@@ -347,10 +347,10 @@ describe("SessionUsageCard plan section", () =>
 		const retry = screen.getByRole(
 			"button",
 			{
-				name: "Retry",
+				name: "Try again",
 			},
 		);
-		// Upstream's busy Retry stays focusable, swallows clicks and announces "Loading usage limits".
+		// Upstream's busy Try again stays focusable, swallows clicks and announces "Loading usage limits".
 		fireEvent.click(retry);
 		act(() =>
 		{
@@ -377,7 +377,7 @@ describe("SessionUsageCard plan section", () =>
 			{
 				message: "text-footnote text-muted-as-secondary",
 				retried: 1,
-				resting: restingCdsButton("secondary", "Retry", "sm"),
+				resting: restingCdsButton("secondary", "Try again", "sm"),
 				busy:
 				{
 					busy: "true",
@@ -385,7 +385,7 @@ describe("SessionUsageCard plan section", () =>
 					disabled: false,
 					anatomy:
 					{
-						...restingCdsButton("secondary", "Retry", "sm"),
+						...restingCdsButton("secondary", "Try again", "sm"),
 						// The spinner overlay.
 						others: 1,
 					},
@@ -396,7 +396,7 @@ describe("SessionUsageCard plan section", () =>
 		);
 	});
 
-	it("announces a Retry that fails again, and says nothing once one succeeds", async () =>
+	it("announces a Try again that fails again, and says nothing once one succeeds", async () =>
 	{
 		let settleUsage: (response: Response) => void = () =>
 		{
@@ -448,7 +448,7 @@ describe("SessionUsageCard plan section", () =>
 				.queryByRole(
 					"button",
 					{
-						name: "Retry",
+						name: "Try again",
 					},
 				)
 				?.getAttribute("aria-busy"),
@@ -466,7 +466,7 @@ describe("SessionUsageCard plan section", () =>
 				screen.getByRole(
 					"button",
 					{
-						name: "Retry",
+						name: "Try again",
 					},
 				),
 			);
