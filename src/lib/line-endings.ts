@@ -35,15 +35,50 @@ export function splitByteOrderMark(text: string):
 }
 
 /**
- * `edited` with the byte order mark and line break of `original`, for an editor that drops them. A text that differs
- * from `original` only in those is `original` itself, so it does not count as an edit.
+ * A leading `---` line, the lines up to the next `---` line, and the blank lines after it, or "". A blank line straight
+ * after the first `---` makes that a rule, not the start of a block.
+ */
+function frontmatterOf(text: string): string
+{
+	const lines = text.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) ?? [];
+	const isFence = (line: string | undefined) => line?.trimEnd() === "---";
+	if (!isFence(lines[0]) || lines[1]?.trim() === "") return "";
+	const closing = lines.findIndex((line, index) => index > 0 && isFence(line));
+	if (closing === -1) return "";
+	const bodyStart = lines.findIndex((line, index) => index > closing && line.trim() !== "");
+	return lines.slice(0, bodyStart === -1 ? lines.length : bodyStart).join("");
+}
+
+/**
+ * The start of a markdown file that a rich text editor cannot hold, being its byte order mark and frontmatter block, or
+ * "", and the text after it.
+ */
+export function splitFrontmatter(markdown: string):
+{
+	head: string;
+	body: string;
+}
+{
+	const {byteOrderMark, body} = splitByteOrderMark(markdown);
+	const head = byteOrderMark + frontmatterOf(body);
+	return {
+		head,
+		body: markdown.slice(head.length),
+	};
+}
+
+/**
+ * `edited`, the new text of the body of `original`, with the head and line break of `original`, for an editor that is
+ * given only the body and writes LF. A text that differs from that body only in its line breaks gives `original` itself,
+ * so it does not count as an edit.
  */
 export function withFormatOf(original: string, edited: string): string
 {
-	const {byteOrderMark, body} = splitByteOrderMark(original);
-	const text = splitByteOrderMark(edited).body;
-	if (sameExceptLineBreaks(text, body)) return original;
-	return byteOrderMark + withLineBreak(text, lineBreakOf(body));
+	const {head, body} = splitFrontmatter(original);
+	if (sameExceptLineBreaks(edited, body)) return original;
+	const lineBreak = lineBreakOf(original);
+	const separator = /[^\uFEFF\r\n]$/.test(head) ? lineBreak : "";
+	return head + separator + withLineBreak(edited, lineBreak);
 }
 
 /** Upstream `Gp` and `dD`. */

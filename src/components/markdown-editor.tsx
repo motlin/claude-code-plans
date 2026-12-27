@@ -21,7 +21,7 @@ import
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
 import "./markdown-editor.css";
-import {withFormatOf} from "../lib/line-endings";
+import {splitFrontmatter, withFormatOf} from "../lib/line-endings";
 import {MARKDOWN_ROOT_CLASS} from "./markdown-article";
 
 interface Props
@@ -47,14 +47,17 @@ const EDITOR_MARKS_CLASS = [
 	"[&_code>span]:[font-size:inherit]!",
 ].join(" ");
 
-/** MDXEditor writes LF and no byte order mark; `onChange` gets the text with those of `markdown` put back. */
+/**
+ * MDXEditor writes LF and no byte order mark, and takes a frontmatter block for a rule and a heading. It gets only the
+ * text after the block; `onChange` gets the whole text, with those of `markdown` put back.
+ */
 export function MarkdownEditor({markdown, onChange}: Props)
 {
 	return (
 		<div className="mdx-editor-wrapper [&_.mdxeditor]:bg-surface-2">
 			<MDXEditor
 				contentEditableClassName={`${MARKDOWN_ROOT_CLASS} ${EDITOR_MARKS_CLASS}`}
-				markdown={markdown}
+				markdown={splitFrontmatter(markdown).body}
 				onChange={(next, initialMarkdownNormalize) =>
 				{
 					if (!initialMarkdownNormalize) onChange(withFormatOf(markdown, next));

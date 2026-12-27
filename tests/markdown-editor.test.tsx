@@ -58,6 +58,75 @@ async function addStyles(content: Element): Promise<HTMLStyleElement>
 	return style;
 }
 
+interface LexicalEditor
+{
+	getEditorState: () =>
+	{
+		toJSON: () =>
+		{
+			root:
+			{
+				children:
+				{
+					type: string;
+					version: number;
+					children?: object[];
+				}[];
+			};
+		};
+	};
+	parseEditorState: (state: object) => object;
+	setEditorState: (state: object) => void;
+}
+
+/** What the editor shows of `markdown`, and the text `onChange` gets once `Z` is typed in a last paragraph. */
+async function addParagraph(markdown: string): Promise<
+{
+	shown: string[];
+	saved: string[];
+}>
+{
+	const saved: string[] = [];
+	const {container, unmount} = render(<MarkdownEditor markdown={markdown} onChange={(next) => saved.push(next)} />);
+	await act(async () => Promise.resolve());
+	const content = container.querySelector("[contenteditable]") as Element &
+	{
+		__lexicalEditor: LexicalEditor;
+	};
+	const shown = [...content.children].map((block) => `${block.tagName} ${block.textContent}`);
+	const editor = content.__lexicalEditor;
+	const state = editor.getEditorState().toJSON();
+	const blocks = state.root.children;
+	const last = blocks.at(-1);
+	if (last?.type === "paragraph" && last.children?.length === 0) blocks.pop();
+	blocks.push(
+		{
+			type: "paragraph",
+			version: 1,
+			children: [
+				{
+					type: "text",
+					version: 1,
+					text: "Z",
+					format: 0,
+					style: "",
+					mode: "normal",
+					detail: 0,
+				},
+			],
+		},
+	);
+	act(() =>
+	{
+		editor.setEditorState(editor.parseEditorState(state));
+	});
+	unmount();
+	return {
+		shown,
+		saved,
+	};
+}
+
 let style: HTMLStyleElement | undefined;
 
 afterEach(() =>
@@ -194,6 +263,86 @@ describe("markdown editor", () =>
 					popupItem: ["rgb(194, 194, 194)", "rgba(255, 255, 255, 0.15)"],
 				},
 				sameContent: true,
+			},
+		);
+	});
+
+	it("hides a leading frontmatter block and puts it back byte for byte, leaving other files as they were", async () =>
+	{
+		const files =
+		{
+			frontmatter: "---\nname:   x\ndescription: 'a * b'\n---\n\nBody\n",
+			byteOrderMarkAndCrlf: "\uFEFF---\r\nname: x\r\n---\r\n\r\nBody\r\n",
+			emptyBlock: "---\n---\nBody\n",
+			blankLineInside: "--- \nname: x\n\nother: y\n---\t\nBody\n",
+			mixedLineBreaks: "---\r\nname: x\n---\nBody\n",
+			onlyFrontmatter: "---\nname: x\n---\n",
+			onlyFrontmatterUnterminated: "---\r\nname: x\r\n--- ",
+			laterRule: "---\nname: x\n---\nBody\n\n---\n\nEnd\n",
+			unclosed: "---\nname: x\n",
+			plainRules: "---\n\nBody\n\n---\n",
+			none: "Body\n",
+		};
+		const results: Record<string, unknown> = {};
+		for (const [name, markdown] of Object.entries(files)) results[name] = await addParagraph(markdown);
+
+		expect(results).toStrictEqual(
+			{
+				frontmatter:
+				{
+					shown: ["P Body"],
+					saved: ["---\nname:   x\ndescription: 'a * b'\n---\n\nBody\n\nZ"],
+				},
+				byteOrderMarkAndCrlf:
+				{
+					shown: ["P Body"],
+					saved: ["\uFEFF---\r\nname: x\r\n---\r\n\r\nBody\r\n\r\nZ"],
+				},
+				emptyBlock:
+				{
+					shown: ["P Body"],
+					saved: ["---\n---\nBody\n\nZ"],
+				},
+				blankLineInside:
+				{
+					shown: ["P Body"],
+					saved: ["--- \nname: x\n\nother: y\n---\t\nBody\n\nZ"],
+				},
+				mixedLineBreaks:
+				{
+					shown: ["P Body"],
+					saved: ["---\r\nname: x\n---\nBody\n\nZ"],
+				},
+				onlyFrontmatter:
+				{
+					shown: ["P "],
+					saved: ["---\nname: x\n---\nZ"],
+				},
+				onlyFrontmatterUnterminated:
+				{
+					shown: ["P "],
+					saved: ["---\r\nname: x\r\n--- \r\nZ"],
+				},
+				laterRule:
+				{
+					shown: ["P Body", "HR ", "P End"],
+					saved: ["---\nname: x\n---\nBody\n\n***\n\nEnd\n\nZ"],
+				},
+				unclosed:
+				{
+					shown: ["HR ", "P name: x"],
+					saved: ["***\n\nname: x\n\nZ"],
+				},
+				plainRules:
+				{
+					shown: ["HR ", "P Body", "HR ", "P "],
+					saved: ["***\n\nBody\n\n***\n\nZ"],
+				},
+				none:
+				{
+					shown: ["P Body"],
+					saved: ["Body\n\nZ"],
+				},
 			},
 		);
 	});
