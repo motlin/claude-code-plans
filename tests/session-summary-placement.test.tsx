@@ -2208,11 +2208,16 @@ describe("SessionPage dock composition", () =>
 			);
 		},
 	);
-	it("keeps the working line showing under a just-launched agent's card, which holds no mark, as upstream", async () =>
-	{
-		await renderSessionPage(
-			detail,
-			[
+	it.each([
+		{
+			name: "Agent",
+			input:
+			{
+				description: "Survey the repo",
+				prompt: "Look around",
+				subagent_type: "Explore",
+			},
+			subagents: [
 				{
 					id: "agent-survey",
 					sessionId: SESSION_ID,
@@ -2227,32 +2232,48 @@ describe("SessionPage dock composition", () =>
 					finishedAt: null,
 				},
 			],
-			seedWorking,
-			pendingCallRecords(
-				"Agent",
+			linkName: "Survey the repo",
+			card: "Survey the repo",
+		},
+		{
+			name: "Workflow",
+			input:
+			{
+				name: "survey-repo",
+			},
+			subagents: [],
+			linkName: "View workflow: survey-repo",
+			card: "survey-repoStarting workflow",
+		},
+	])(
+		"keeps the working line showing under a just-launched $name's card, which holds no mark, as upstream",
+		async ({name, input, subagents, linkName, card}) =>
+		{
+			await renderSessionPage(detail, subagents, seedWorking, pendingCallRecords(name, input));
+			await flush();
+			await showLazyChunks();
+			const link = await screen.findByRole(
+				"button",
 				{
-					description: "Survey the repo",
-					prompt: "Look around",
-					subagent_type: "Explore",
+					name: linkName,
 				},
-			),
-		);
-		await flush();
-		const row = [...document.querySelectorAll('[data-testid="transcript-row"] [data-tool-row]')].at(-1);
-		expect(
-			{
-				card: row?.querySelector("[data-cds=Card]")?.textContent,
-				rowMark: row?.querySelector("[data-cds=WorkingMark]"),
-				quiet: document.querySelector('[data-testid="code-working-line"]')?.getAttribute("data-quiet"),
-			},
-		).toStrictEqual(
-			{
-				card: "Survey the repo",
-				rowMark: null,
-				quiet: null,
-			},
-		);
-	});
+			);
+			const row = link.closest("[data-tool-row], [data-tool-anchor]");
+			expect(
+				{
+					card: row?.querySelector("[data-cds=Card]")?.textContent,
+					rowMark: row?.querySelector("[data-cds=WorkingMark]"),
+					quiet: document.querySelector('[data-testid="code-working-line"]')?.getAttribute("data-quiet"),
+				},
+			).toStrictEqual(
+				{
+					card,
+					rowMark: null,
+					quiet: null,
+				},
+			);
+		},
+	);
 
 	it("draws the stored question once, inline in the transcript, not a permission card, when the registry's permission wait is really a question", async () =>
 	{

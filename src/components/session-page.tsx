@@ -1094,10 +1094,12 @@ function SessionView({
 		};
 	}, [inlinePlanId, pendingCall, dockedPlan]);
 	const subagentLookup = useMemo(() => buildSubagentLookup(subagents), [subagents]);
-	// A just-launched agent's card holds no mark, so the line stays; a grouped one's mark reports through the store.
+	// A just-launched agent's or starting workflow's card holds no mark, so the line stays; a grouped agent's mark
+	// reports through the store.
 	const inFlightRow =
 		workingMarkerState.status === "working" &&
 		pendingCall !== null &&
+		pendingCall.name !== "Workflow" &&
 		pendingAgentDescription(pendingCall, subagentLookup) === null;
 	const processLive = sessionProcessLive(
 		{
