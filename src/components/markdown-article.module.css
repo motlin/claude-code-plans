@@ -285,12 +285,19 @@
 	width: fit-content;
 	min-width: min(100%, 318px);
 	max-width: 100%;
+	--code-controls: 1;
+}
+
+/* A fence holding secrets draws Reveal beside Copy. */
+.markdown :global(.markdown-codeblock):has(> :global(.markdown-code-copy-rail) :global([data-reveal-secrets]))
+{
+	--code-controls: 2;
 }
 
 /* Upstream's fence card: white surface, 12/17 mono (or Settings ▸ Code font size, via
-   the `epitaxy-codeblock` hook's --code-size / --code-leading), and 45.2px of right padding
-   so a long line never runs under the copy button. The wrapper carries the
-   column gap, so the `pre` drops its own margin and fills the wrapper. */
+   the `epitaxy-codeblock` hook's --code-size / --code-leading), and right padding that clears
+   the strip's controls (upstream c5071af19 `pr(count)` + 1ch) so a long line never runs under
+   them. The wrapper carries the column gap, so the `pre` drops its own margin and fills the wrapper. */
 .markdown :global(.markdown-codeblock) > pre
 {
 	position: relative;
@@ -301,7 +308,12 @@
 	background: var(--color-surface-1);
 	border: 0;
 	border-radius: 8px;
-	padding: 8px 45.2px 8px 17.2px;
+	padding: var(--cds-pad-md)
+		calc(
+			var(--cds-h-control) * var(--code-controls) + 3px * (var(--code-controls) - 1) + var(--cds-pad-xs) * 3 +
+				2px + 1ch
+		)
+		var(--cds-pad-md) calc(10px + 1ch);
 }
 
 /* Upstream c6a992d55 `.epitaxy-fence:after`: no border, but an inset 1px --cds-border ring composited over an
@@ -350,17 +362,18 @@
 	pointer-events: auto;
 }
 
+/* Upstream's `size="base"` ghost icon Button: a square at the control height. */
 .markdown :global(.markdown-code-copy) button
 {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 24px;
-	height: 24px;
+	width: var(--cds-h-control);
+	height: var(--cds-h-control);
 	padding: 0;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--upstream-radius);
 	background: transparent;
 	color: var(--color-primary);
 	cursor: pointer;

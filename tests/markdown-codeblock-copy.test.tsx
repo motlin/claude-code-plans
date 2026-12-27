@@ -64,6 +64,10 @@ describe("fenced code block copy button markup", () =>
 			{
 				wrapper: ruleDeclarations(markdownCss, ".markdown :global(.markdown-codeblock)"),
 				pre: ruleDeclarations(markdownCss, ".markdown :global(.markdown-codeblock) > pre"),
+				twoControls: ruleDeclarations(
+					markdownCss,
+					".markdown :global(.markdown-codeblock):has(> :global(.markdown-code-copy-rail) :global([data-reveal-secrets]))",
+				),
 				ring: ruleDeclarations(markdownCss, ".markdown :global(.markdown-codeblock) > pre::after"),
 				darkPre: ruleDeclarations(markdownCss, ":global(.dark) .markdown :global(.markdown-codeblock) > pre"),
 				code: ruleDeclarations(markdownCss, ".markdown :global(.markdown-codeblock) > pre code"),
@@ -76,6 +80,11 @@ describe("fenced code block copy button markup", () =>
 					width: "fit-content",
 					"min-width": "min(100%, 318px)",
 					"max-width": "100%",
+					"--code-controls": "1",
+				},
+				twoControls:
+				{
+					"--code-controls": "2",
 				},
 				pre:
 				{
@@ -87,7 +96,8 @@ describe("fenced code block copy button markup", () =>
 					background: "var(--color-surface-1)",
 					border: "0",
 					"border-radius": "8px",
-					padding: "8px 45.2px 8px 17.2px",
+					padding:
+						"var(--cds-pad-md) calc( var(--cds-h-control) * var(--code-controls) + 3px * (var(--code-controls) - 1) + var(--cds-pad-xs) * 3 + 2px + 1ch ) var(--cds-pad-md) calc(10px + 1ch)",
 				},
 				ring:
 				{
@@ -143,7 +153,7 @@ describe("fenced code block copy button markup", () =>
 		);
 	});
 
-	it("sizes the button like upstream: 24px square, radius 6, 20px icon in every size scope, shared with the mermaid fence toolbar", () =>
+	it("sizes the button like upstream: a square at the shared control height and radius, 20px icon in every size scope", () =>
 	{
 		expect(
 			{
@@ -158,11 +168,11 @@ describe("fenced code block copy button markup", () =>
 					display: "inline-flex",
 					"align-items": "center",
 					"justify-content": "center",
-					width: "24px",
-					height: "24px",
+					width: "var(--cds-h-control)",
+					height: "var(--cds-h-control)",
 					padding: "0",
 					border: "0",
-					"border-radius": "6px",
+					"border-radius": "var(--upstream-radius)",
 					background: "transparent",
 					color: "var(--color-primary)",
 					cursor: "pointer",
