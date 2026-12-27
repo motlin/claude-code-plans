@@ -1,6 +1,7 @@
-import {lazy, type ReactNode, Suspense} from "react";
+import {type CSSProperties, lazy, type ReactNode, Suspense} from "react";
 import {CODE_CARD_BG_FALLBACK, useCodeThemeBackground, useCodeThemeVars} from "../hooks/use-code-theme-background";
 import {normalizeTileCode} from "../lib/code-tile";
+import {hasRtlText, pageIsRtl} from "../lib/page-direction";
 import {useToolOutputScroll} from "./tool-renderers/tool-output-scroll";
 
 const CodeTileFile = lazy(async () =>
@@ -9,6 +10,27 @@ const CodeTileFile = lazy(async () =>
 		default: module.CodeTileFile,
 	})),
 );
+
+/** Read by CODE_TILE_CSS: each line takes its direction from its own text. */
+const PLAINTEXT_LINES =
+{
+	"--epitaxy-file-line-bidi": "plaintext",
+} as CSSProperties;
+
+/**
+ * Upstream c2479da9f `O`: on a right-to-left page, a prose File stays left-to-right, unless it is markdown holding
+ * right-to-left text, whose lines each take their own direction. A leading byte order mark is not such text.
+ */
+function ProseDirection({code, lang, children}: {code: string; lang: string; children: ReactNode})
+{
+	if (!pageIsRtl()) return <>{children}</>;
+	const markdown = lang === "markdown" || lang === "mdx";
+	return markdown && hasRtlText(code.replace(/^\uFEFF/u, "")) ? (
+		<div style={PLAINTEXT_LINES}>{children}</div>
+	) : (
+		<div dir="ltr">{children}</div>
+	);
+}
 
 /**
  * Upstream `el`: a headerless, unnumbered, wrapping pierre `File` on the code theme's background, with an
@@ -35,10 +57,17 @@ export function CodeTile({
 	const background = useCodeThemeBackground(CODE_CARD_BG_FALLBACK);
 	const themeVars = useCodeThemeVars();
 	const held = <span className="whitespace-pre-wrap break-words">{normalizeTileCode(code)}</span>;
-	const file = (
+	const tile = (
 		<Suspense fallback={held}>
 			<CodeTileFile code={code} lang={lang} held={held} />
 		</Suspense>
+	);
+	const file = prose ? (
+		<ProseDirection code={code} lang={lang}>
+			{tile}
+		</ProseDirection>
+	) : (
+		tile
 	);
 	return (
 		<div

@@ -67,6 +67,7 @@ const GLOBALS_CSS = resolve(__dirname, "..", "src", "styles", "globals.css");
 afterEach(() =>
 {
 	cleanup();
+	document.documentElement.removeAttribute("dir");
 	recorded.file.length = 0;
 	recorded.suspend = false;
 	recorded.highlighting = false;
@@ -312,6 +313,59 @@ describe("CodeTile (upstream `el`)", () =>
 				dir: null,
 				children: ["min-w-0 flex-1", "flex h-[1lh] shrink-0 items-center gap-1"],
 				action: '<button type="button">c</button>',
+			},
+		);
+	});
+
+	it("wraps a prose File on a right-to-left page only, by whether its markdown holds right-to-left text (upstream c2479da9f `O`)", async () =>
+	{
+		const wrapper = async (pageDirection: string, code: string, lang: string, prose: boolean) =>
+		{
+			document.documentElement.dir = pageDirection;
+			render(<CodeTile code={code} lang={lang} prose={prose} />);
+			const column = (await tileRoot()).firstElementChild;
+			const parent = screen.getByTestId("file").parentElement;
+			const attributes =
+				parent === column
+					? null
+					: Object.fromEntries([...(parent?.attributes ?? [])].map(({name, value}) => [name, value]));
+			cleanup();
+			return attributes;
+		};
+		expect(
+			{
+				hebrew: await wrapper("rtl", "# Title\n\u05E9\u05DC\u05D5\u05DD", "markdown", true),
+				latin: await wrapper("rtl", "# Title", "markdown", true),
+				bidiControl: await wrapper("rtl", "# Title\u200E", "markdown", true),
+				byteOrderMark: await wrapper("rtl", "\uFEFF# Title", "markdown", true),
+				hebrewNotMarkdown: await wrapper("rtl", "\u05E9\u05DC\u05D5\u05DD", "python", true),
+				notProse: await wrapper("rtl", "\u05E9\u05DC\u05D5\u05DD", "markdown", false),
+				leftToRightPage: await wrapper("ltr", "\u05E9\u05DC\u05D5\u05DD", "markdown", true),
+			},
+		).toStrictEqual(
+			{
+				hebrew:
+				{
+					style: "--epitaxy-file-line-bidi: plaintext;",
+				},
+				latin:
+				{
+					dir: "ltr",
+				},
+				bidiControl:
+				{
+					style: "--epitaxy-file-line-bidi: plaintext;",
+				},
+				byteOrderMark:
+				{
+					dir: "ltr",
+				},
+				hebrewNotMarkdown:
+				{
+					dir: "ltr",
+				},
+				notProse: null,
+				leftToRightPage: null,
 			},
 		);
 	});
