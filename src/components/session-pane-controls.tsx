@@ -304,6 +304,12 @@ const TAB_CLASS =
 const TAB_CLOSE_CLASS =
 	"absolute end-1.25 top-1/2 grid size-5.5 -translate-y-1/2 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
 
+/**
+ * An unselected tab's X, unseen until its box sets `--vtb-x`: hovered, or its tab has keyboard focus. On touch it stays
+ * unseen and takes no press, so a tap there selects the tab, whose X then shows.
+ */
+const UNSELECTED_TAB_CLOSE_CLASS = `${TAB_CLOSE_CLASS} opacity-[var(--vtb-x,0)] focus:opacity-100 touch:not-focus:pointer-events-none touch:not-focus:opacity-0`;
+
 const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 
 const MOVE_HINT = "Press Control+Shift+Left Arrow or Right Arrow to move the tab.";
@@ -1426,7 +1432,7 @@ function SidePanelStrip({
 												minWidth,
 											}
 								}
-								className={`group/tab relative flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm ${editing ? "" : "has-[:focus-visible]:shadow-focus"} ${tabHidden ? "invisible" : ""}`}
+								className={`group/tab relative flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm hover:[--vtb-x:1] has-[:focus-visible]:[--vtb-x:1] ${editing ? "" : "has-[:focus-visible]:shadow-focus"} ${tabHidden ? "invisible" : ""}`}
 							>
 								{page === null ? (
 									tabElement
@@ -1448,7 +1454,7 @@ function SidePanelStrip({
 										aria-label={`Close ${label}`}
 										onMouseDown={keepFocusOnPress}
 										onClick={close}
-										className={TAB_CLOSE_CLASS}
+										className={selected ? TAB_CLOSE_CLASS : UNSELECTED_TAB_CLOSE_CLASS}
 									>
 										<Icon name="X" size="sm" />
 									</button>

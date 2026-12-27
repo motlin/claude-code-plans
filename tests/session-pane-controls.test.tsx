@@ -1090,6 +1090,23 @@ const CLOSABLE_TAB_CLASS =
 const TAB_CLOSE_CLASS =
 	"absolute end-1.25 top-1/2 grid size-5.5 -translate-y-1/2 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
 
+/** An unselected tab's X, unseen until its box sets `--vtb-x`; on touch it stays unseen and takes no press. */
+const FADED_TAB_CLOSE_CLASS = `${TAB_CLOSE_CLASS} opacity-[var(--vtb-x,0)] focus:opacity-100 touch:not-focus:pointer-events-none touch:not-focus:opacity-0`;
+
+/** The box shows its X while hovered or while its tab has keyboard focus. */
+const TAB_BOX_CLASS =
+	"group/tab relative flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm hover:[--vtb-x:1] has-[:focus-visible]:[--vtb-x:1] has-[:focus-visible]:shadow-focus ";
+
+/** Each tab's box and X classes, by the tab's id. */
+function stripFade(): unknown
+{
+	return [...screen.getByRole("tablist").children].map((box) => [
+		box.getAttribute("data-vtb-id"),
+		box.className,
+		box.querySelector("button")?.className,
+	]);
+}
+
 /** The strip's ARIA shape: the tablist's children, each tab's focus stop and set position, and each X beside its tab. */
 function stripStructure(): unknown
 {
@@ -1646,6 +1663,7 @@ describe("SessionPaneControls", () =>
 		const added =
 		{
 			tabs: stripTabs(),
+			fade: stripFade(),
 			add: addButton()?.getAttribute("aria-label") ?? null,
 			addDisabled: addButton()?.hasAttribute("disabled") ?? null,
 			addReason: addReason(),
@@ -1908,6 +1926,10 @@ describe("SessionPaneControls", () =>
 					tabs: [
 						["links", false],
 						["terminal", true],
+					],
+					fade: [
+						["links", TAB_BOX_CLASS, FADED_TAB_CLOSE_CLASS],
+						["terminal", TAB_BOX_CLASS, TAB_CLOSE_CLASS],
 					],
 					add: "New tab",
 					addDisabled: true,
