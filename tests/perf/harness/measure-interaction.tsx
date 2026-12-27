@@ -1,7 +1,7 @@
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {act, render} from "@testing-library/react";
 import {Profiler, type ReactNode} from "react";
-import {vi} from "vite-plus/test";
+import {afterEach, vi} from "vite-plus/test";
 import {openEventSourceListeners} from "./fake-event-source";
 import {hasPendingRecentsRowCount, readSidebarState, writeSidebarState} from "../../../src/lib/sidebar-store";
 
@@ -190,10 +190,51 @@ async function flushRound(): Promise<void>
 	});
 }
 
+interface MeasurementRun
+{
+	abandonment: AbortController;
+	ended: Promise<unknown>;
+}
+
+let latestRun: MeasurementRun | undefined;
+
+/**
+ * Stops the measurement a timed-out test left running and waits for it to end. Vitest moves on without stopping the
+ * test's body, whose act() and renders would otherwise overlap the next test's: that test then finds an empty tree or
+ * counts mutations that are not its own, so one timeout on a loaded machine reads as several unrelated regressions.
+ */
+export async function endAbandonedMeasurement(): Promise<void>
+{
+	if (latestRun === undefined) return;
+	latestRun.abandonment.abort(new Error("measureInteraction: abandoned by a test that ended before it"));
+	await latestRun.ended;
+	latestRun = undefined;
+}
+
+// Registered when a perf file loads this module, after tests/setup.ts, so it runs before setup's unmount and resets.
+afterEach(endAbandonedMeasurement);
+
 export async function measureInteraction(
 	renderTree: () => ReactNode,
 	interact: Interaction | ReadonlyArray<Interaction>,
 	options: MeasureOptions,
+): Promise<InteractionMeasurement>
+{
+	const abandonment = new AbortController();
+	const measurement = measure(renderTree, interact, options, abandonment.signal);
+	latestRun =
+	{
+		abandonment,
+		ended: Promise.allSettled([measurement]),
+	};
+	return measurement;
+}
+
+async function measure(
+	renderTree: () => ReactNode,
+	interact: Interaction | ReadonlyArray<Interaction>,
+	options: MeasureOptions,
+	abandoned: AbortSignal,
 ): Promise<InteractionMeasurement>
 {
 	const queryClient =
@@ -303,6 +344,7 @@ export async function measureInteraction(
 	{
 		for (let round = 0; round < MAX_SETTLE_ROUNDS; round++)
 		{
+			abandoned.throwIfAborted();
 			await flushRound();
 			if (!idle()) continue;
 			const commitsBefore = allCommits;

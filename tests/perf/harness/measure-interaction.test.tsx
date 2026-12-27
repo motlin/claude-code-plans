@@ -6,7 +6,7 @@ import {useEffect, useState} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {FakeEventSource, installFakeEventSource} from "./fake-event-source";
 import {installFixedResizeObserver} from "./fixed-resize-observer";
-import {measureInteraction, useRenderCount} from "./measure-interaction";
+import {endAbandonedMeasurement, measureInteraction, useRenderCount} from "./measure-interaction";
 import {PerfSubtree} from "./perf-subtree";
 import {readSidebarState, recordRecentsRowCount} from "../../../src/lib/sidebar-store";
 
@@ -492,6 +492,82 @@ describe("measureInteraction", () =>
 			{
 				commits: 0,
 				recentsRowCount: 3,
+			},
+		);
+	});
+
+	it("ends a measurement its timed-out test abandoned, so the next test's tree and counts are its own", async () =>
+	{
+		const steps: string[] = [];
+		let markStarted = () =>
+		{
+		};
+		const started = new Promise<void>((resolve) =>
+		{
+			markStarted = resolve;
+		});
+		const abandoned = measureInteraction(
+			() => <Static />,
+			[
+				async () =>
+				{
+					steps.push("first");
+					markStarted();
+					await new Promise<void>((resolve) =>
+					{
+						setTimeout(resolve, 20);
+					});
+				},
+				() =>
+				{
+					steps.push("second");
+				},
+			],
+			{
+				fixtures: {},
+			},
+		);
+		const outcome = abandoned.then(
+			() => "finished",
+			(error: unknown) => (error as Error).message,
+		);
+		await started;
+
+		await endAbandonedMeasurement();
+		cleanup();
+		const next = await measureInteraction(
+			() => <Loader />,
+			() =>
+			{
+				fireEvent.click(screen.getByRole("button"));
+			},
+			{
+				fixtures:
+				{
+					"/api/thing":
+					{
+						name: "Fixture thing",
+					},
+				},
+			},
+		);
+
+		expect(
+			{
+				outcome: await outcome,
+				steps,
+				renders: next.rendersByComponent,
+				text: screen.getByText("Fixture thing").textContent,
+			},
+		).toStrictEqual(
+			{
+				outcome: "measureInteraction: abandoned by a test that ended before it",
+				steps: ["first"],
+				renders:
+				{
+					Loader: 2,
+				},
+				text: "Fixture thing",
 			},
 		);
 	});
