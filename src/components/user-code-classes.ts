@@ -14,3 +14,6 @@ export const USER_LINK_CLASS =
  */
 export const BLOCKED_WRAPPER_CLASS =
 	"outline-none [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&[data-initial-focus]:focus]:shadow-focus inline rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus";
+
+/** {@link BLOCKED_WRAPPER_CLASS} merged with the `flex min-w-0` of upstream's blocked memory file row. */
+export const BLOCKED_ROW_WRAPPER_CLASS = `${BLOCKED_WRAPPER_CLASS.replace(" inline ", " ")} flex min-w-0`;

@@ -24,6 +24,7 @@ import {resetStoppingLoops, useLoopStop} from "../src/hooks/use-loop-stop";
 import {resetStoppingTasks, useBackgroundTaskStop} from "../src/hooks/use-background-task-stop";
 import type {StreamDrop} from "../src/lib/stream-drop";
 import {customizeMcpServersQueryOptions, type McpServerSummary} from "../src/lib/api/customize";
+import {fileRefStatusQueryOptions} from "../src/lib/api/file-refs";
 import type {HerdrPaneIndexData, SendHerdrPromptOptions} from "../src/lib/api/herdr";
 import {sessionDiffQueryOptions, sessionDiffScopesQueryOptions} from "../src/lib/api/session-diff";
 import
@@ -4539,6 +4540,8 @@ describe("Context card breakdown", () =>
 		const USER_PATH = "/Users/alice/.claude/CLAUDE.md";
 		const AUTO_PATH = "/Users/alice/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md";
 		const AUTO_LABEL = "~/.claude/projects/-Users-alice-projects-avalonlogs/memory/MEMORY.md";
+		const OUTSIDE_PATH = "/Users/alice/elsewhere/CLAUDE.md";
+		const OUTSIDE_REASON = "This file is outside this session’s folders, so it can’t be opened here.";
 		const OPENER_CLASS =
 			"flex flex-1 min-w-0 text-start text-muted-as-secondary hover:text-primary hover:underline underline-offset-[3px] outline-none focus-visible:shadow-focus rounded";
 		const PLAIN_CLASS = "flex flex-1 min-w-0 text-muted-as-secondary";
@@ -4576,9 +4579,20 @@ describe("Context card breakdown", () =>
 						type: "Local",
 						tokens: 400,
 					},
+					{
+						path: OUTSIDE_PATH,
+						type: "User",
+						tokens: 300,
+					},
 				],
 			},
 		};
+
+		/** The server has placed one listed file outside every folder it serves. */
+		function blockOutsidePath(client: QueryClient)
+		{
+			client.setQueryData(fileRefStatusQueryOptions(OUTSIDE_PATH).queryKey, "outside");
+		}
 
 		function rows(): Element[]
 		{
@@ -4620,14 +4634,14 @@ describe("Context card breakdown", () =>
 			links: 0,
 		});
 
-		it("opens every markdown memory file in the Files pane", async () =>
+		it("opens every markdown memory file in the Files pane, except one outside the session's folders", async () =>
 		{
 			const openPane = vi.fn<PaneHostApi["openPane"]>();
 			const requested = vi.fn<(request: FileRef) => void>();
 			onTestFinished(onFileOpenRequest(SESSION_ID, requested));
 			await renderCards(
 				MEMORY_INPUTS,
-				undefined,
+				blockOutsidePath,
 				null,
 				null,
 				{
@@ -4644,7 +4658,10 @@ describe("Context card breakdown", () =>
 				),
 			);
 			const focused = document.activeElement === toggle("Memory files");
-			const [user, auto, home] = rows().map((row) => row.children[1]!);
+			const names = rows().map((row) => row.children[1]!);
+			const [user, auto, home] = names;
+			const blocked = names.at(-1)!.firstElementChild!;
+			fireEvent.click(blocked);
 			const unprevented =
 			{
 				click: fireEvent.click(user!),
@@ -4672,6 +4689,13 @@ describe("Context card breakdown", () =>
 				{
 					focused,
 					rows: shownRows(),
+					blocked:
+					{
+						tabIndex: blocked.getAttribute("tabindex"),
+						className: blocked.className,
+						name: blocked.querySelector("[data-rail-context-row-name]")?.textContent,
+						description: document.getElementById(blocked.getAttribute("aria-describedby")!)?.textContent,
+					},
 					unprevented,
 					requested: requested.mock.calls,
 					opened: openPane.mock.calls,
@@ -4687,7 +4711,16 @@ describe("Context card breakdown", () =>
 						plain("~/notes.txt600"),
 						opener("CLAUDE.md500"),
 						opener("CLAUDE.local.md400"),
+						plain(`~/elsewhere/CLAUDE.md${OUTSIDE_REASON} ${OUTSIDE_PATH}300`),
 					],
+					blocked:
+					{
+						tabIndex: "0",
+						className:
+							"outline-none [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast [&[data-initial-focus]:focus]:shadow-focus rounded-sm focus-visible:outline-hidden focus-visible:shadow-focus flex min-w-0",
+						name: "~/elsewhere/CLAUDE.md",
+						description: `${OUTSIDE_REASON} ${OUTSIDE_PATH}`,
+					},
 					unprevented:
 					{
 						click: true,
@@ -4726,7 +4759,7 @@ describe("Context card breakdown", () =>
 			);
 			try
 			{
-				await renderCards(MEMORY_INPUTS);
+				await renderCards(MEMORY_INPUTS, blockOutsidePath);
 				fireEvent.click(toggle("Memory files"));
 
 				expect(
@@ -4734,12 +4767,14 @@ describe("Context card breakdown", () =>
 					{
 						const anchor = row.querySelector("[data-rail-context-row-name]")!.parentElement!;
 						fireEvent.pointerEnter(anchor);
+						fireEvent.pointerOver(anchor);
 						act(() =>
 						{
 							vi.advanceTimersByTime(300);
 						});
 						const tips = [...document.querySelectorAll('[role="tooltip"]')].map((tip) => tip.textContent);
 						fireEvent.pointerLeave(anchor);
+						fireEvent.pointerOut(anchor);
 						return tips;
 					}),
 				).toStrictEqual([
@@ -4750,6 +4785,7 @@ describe("Context card breakdown", () =>
 					["/Users/alice/notes.txt"],
 					["/Users/alice/projects/avalonlogs/CLAUDE.md"],
 					["/Users/alice/projects/avalonlogs/CLAUDE.local.md"],
+					[`${OUTSIDE_REASON} ${OUTSIDE_PATH}`],
 				]);
 			}
 			finally
@@ -4760,7 +4796,7 @@ describe("Context card breakdown", () =>
 
 		it("lists plain names without a pane host", async () =>
 		{
-			await renderCards(MEMORY_INPUTS, undefined, null, null, null);
+			await renderCards(MEMORY_INPUTS, blockOutsidePath, null, null, null);
 
 			fireEvent.click(toggle("Memory files"));
 			expect(shownRows()).toStrictEqual([
@@ -4771,6 +4807,7 @@ describe("Context card breakdown", () =>
 				plain("~/notes.txt600"),
 				plain("CLAUDE.md500"),
 				plain("CLAUDE.local.md400"),
+				plain("~/elsewhere/CLAUDE.md300"),
 			]);
 		});
 	});

@@ -1,4 +1,13 @@
-import {type CSSProperties, type FocusEvent, type PointerEvent, useEffect, useRef, useState} from "react";
+import
+{
+	type CSSProperties,
+	type FocusEvent,
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import {DISABLED_REASON_ATTR, DISABLED_REASON_WRAPPER_ATTR} from "../lib/file-refs";
 import {useShrinkwrap} from "../hooks/use-shrinkwrap";
 import {OPEN_DELAY_MS, REASON_TOOLTIP_CLASS, SIDE_CLASS} from "./ui/tooltip-classes";
@@ -27,8 +36,9 @@ interface OpenReason
  * hover delay or at once on focus, showing the wrapper's hidden
  * `[data-cds-disabled-reason]`. Its handlers delegate, so they go on the wrapper
  * itself or on any ancestor (rendered HTML can't hold a {@link Tooltip} element).
+ * `content` replaces the hidden reason's plain text, to keep its layout.
  */
-export function useReasonTooltip()
+export function useReasonTooltip(content?: ReactNode)
 {
 	const layer = useLayerClass("tooltip");
 	const [reason, setReason] = useState<OpenReason | null>(null);
@@ -110,7 +120,7 @@ export function useReasonTooltip()
 						data-side="top"
 						className={`${REASON_TOOLTIP_CLASS} text-balance ${SIDE_CLASS.top}`}
 					>
-						{reason.text}
+						{content ?? reason.text}
 					</span>
 				</span>
 			</ViewportPortal>

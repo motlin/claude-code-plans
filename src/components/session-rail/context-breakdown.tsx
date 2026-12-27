@@ -1,3 +1,4 @@
+import {useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import {ChevronRight} from "lucide-react";
 import
@@ -22,12 +23,15 @@ import
 	type ContextLegendRow,
 } from "../../lib/context-breakdown";
 import type {McpServerSummary} from "../../lib/api/customize";
+import {fileRefStatusQueryOptions} from "../../lib/api/file-refs";
 import {toConnectorSlug} from "../../lib/customize/mcp-tool-permissions";
 import type {StaleEngine} from "../../lib/stale-engine";
+import {BlockedFileRef} from "../blocked-file-ref";
 import {homeRelative, relativeToCwd} from "../files/mention-path";
 import {StackedMeter, StackedMeterGroup, StackedMeterSwatch} from "../ui/stacked-meter";
 import {Icon} from "../ui/icon";
 import {Tooltip} from "../ui/tooltip";
+import {BLOCKED_ROW_WRAPPER_CLASS} from "../user-code-classes";
 
 /* Upstream's rail Context breakdown (`I` with layout "rail"): a stacked meter, legend rows, deferred rows and expanders. */
 
@@ -201,7 +205,7 @@ function RowName({name, className = ""}: {name: string; className?: string})
 
 type OpenFile = (path: string) => void;
 
-/** A memory file's name, which opens the file when it can (upstream's `n.onOpen` span in `de`). */
+/** A memory file's name, which opens the file when it can. */
 function MemoryFileName({
 	name,
 	file: {path, opens},
@@ -217,6 +221,33 @@ function MemoryFileName({
 		return (
 			<span className="flex flex-1 min-w-0 text-muted-as-secondary">
 				<ClippedName name={name} fullName={path} />
+			</span>
+		);
+	}
+	return <MemoryFileOpener name={name} path={path} onOpenFile={onOpenFile} />;
+}
+
+/**
+ * A memory file's opener (upstream's `n.onOpen` span in `de`), or its name in the blocked wrapper once the server
+ * places the file outside the folders it serves.
+ */
+function MemoryFileOpener({name, path, onOpenFile}: {name: string; path: string; onOpenFile: OpenFile})
+{
+	const {data: status} = useQuery(fileRefStatusQueryOptions(path));
+	if (status === "outside")
+	{
+		return (
+			<span className="flex flex-1 min-w-0 text-muted-as-secondary">
+				<BlockedFileRef
+					path={path}
+					block="outside_roots"
+					wholePath={name !== path}
+					className={BLOCKED_ROW_WRAPPER_CLASS}
+				>
+					<span data-rail-context-row-name="" className={OVERFLOW_NAME_CLASS}>
+						{name}
+					</span>
+				</BlockedFileRef>
 			</span>
 		);
 	}

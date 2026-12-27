@@ -4,8 +4,10 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {FileRefsProvider} from "../src/components/file-refs-context";
 import {SessionChat} from "../src/components/session-chat";
+import {fileRefStatusQueryOptions} from "../src/lib/api/file-refs";
 import type {FileRef} from "../src/lib/file-refs";
 import type {Subagent} from "../src/lib/subagents";
 import {processTranscript} from "../src/lib/transcript";
@@ -458,25 +460,30 @@ describe("local command output", () =>
 	{
 		const {lines, toolResultMap} = processTranscript([contextRecord(contextUsage)]);
 		const open = vi.fn<(ref: FileRef) => void>();
+		const memoryPath = "/Users/test/.claude/projects/-Users-test-app/memory/notes.md";
+		const client = new QueryClient();
+		client.setQueryData(fileRefStatusQueryOptions(memoryPath).queryKey, "exists");
 		const {container, findByRole} = render(
-			<FileRefsProvider
-				value={
-				{
-					sessionId: "test-session",
-					cwd: "/Users/test/.claude/projects/-Users-test-app",
-					sessionPaths: [],
-					open,
-				}}
-			>
-				<SessionChat
-					sessionId="test-session"
-					lines={lines}
-					toolResultMap={toolResultMap}
-					homeRoot="/Users/test"
-					shouldScrollToEnd={false}
-					transcriptMode="normal"
-				/>
-			</FileRefsProvider>,
+			<QueryClientProvider client={client}>
+				<FileRefsProvider
+					value={
+					{
+						sessionId: "test-session",
+						cwd: "/Users/test/.claude/projects/-Users-test-app",
+						sessionPaths: [],
+						open,
+					}}
+				>
+					<SessionChat
+						sessionId="test-session"
+						lines={lines}
+						toolResultMap={toolResultMap}
+						homeRoot="/Users/test"
+						shouldScrollToEnd={false}
+						transcriptMode="normal"
+					/>
+				</FileRefsProvider>
+			</QueryClientProvider>,
 		);
 		const header = await findByRole(
 			"button",
@@ -531,7 +538,7 @@ describe("local command output", () =>
 		expect(open.mock.calls).toStrictEqual([
 			[
 				{
-					path: "/Users/test/.claude/projects/-Users-test-app/memory/notes.md",
+					path: memoryPath,
 				},
 			],
 		]);
