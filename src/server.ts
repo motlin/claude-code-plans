@@ -1,7 +1,8 @@
-import handler, {createServerEntry} from "@tanstack/react-start/server-entry";
+import {createServerEntry, createStartHandler, defaultStreamHandler} from "@tanstack/react-start/server";
 import {mkdir, readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
+import {withClientHangUpLog} from "./lib/client-hang-up";
 import {withHeadBodyCancel} from "./lib/head-request";
 import {withServerTiming} from "./lib/perf/server-timing";
 import {startServerStallLog, trackActivity, withActivityTracking} from "./lib/perf/event-loop-stalls";
@@ -331,6 +332,13 @@ void (async () =>
 	});
 })();
 
+// The default server entry, except that a request whose client is gone is logged by name.
+const startEntry = createServerEntry(
+	{
+		fetch: withClientHangUpLog(createStartHandler(defaultStreamHandler)),
+	},
+);
+
 export default createServerEntry(
 	{
 		fetch: holdRequestsUntil(
@@ -339,7 +347,7 @@ export default createServerEntry(
 				withServerTiming(
 					withActivityTracking(
 						withShellChinLabels(
-							(request): Response | Promise<Response> => handler.fetch(request),
+							(request): Response | Promise<Response> => startEntry.fetch(request),
 							readClaudeSettings,
 							nodeFastModeBlockDependencies,
 						),
