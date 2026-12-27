@@ -190,7 +190,6 @@ import {SendCrossfade} from "./send-crossfade";
 import {slashCommandOptionId, slashSubmenuOptionId} from "./slash-command-option-id";
 import {CdsButton} from "./ui/button";
 import {Icon} from "./ui/icon";
-import {Spinner} from "./ui/spinner";
 import {Tooltip} from "./ui/tooltip";
 import {startComposerKeystrokeJourney, startComposerSubmitJourneys} from "../lib/perf/field-journeys";
 import {SESSION_COMPOSER_PLACEHOLDER} from "../lib/composer-pending-gate";
@@ -309,9 +308,6 @@ interface SendDetails extends PromptContext
 	/** Upstream's `cliCommandForced`: the leading chip was a Custom command twin, so the CLI runs the command. */
 	cliCommandForced?: true;
 }
-
-const ICON_BUTTON_CLASS =
-	"flex aspect-square size-7 items-center justify-center rounded-r6 text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40";
 
 /** Prompts waiting for the live session to go idle, with their chip actions. */
 export interface ComposerQueueView
@@ -923,7 +919,7 @@ const SendSlot = memo(function SendSlot({
 	const sendVariant = canSend ? (bashMode ? "primary" : "brand") : "ghost";
 	/*
 	 * Upstream wraps each face in a flex trigger, so the tip still opens over a disabled Send. Send stays 28px on
-	 * touch, like the Stop it cross-fades with.
+	 * touch; the Stop it cross-fades with takes the control height, as upstream's does.
 	 */
 	const send = (
 		<Tooltip content="Send" shortcut="enter" secondary={secondary}>
@@ -1023,34 +1019,21 @@ const SendSlot = memo(function SendSlot({
 					nestedStop !== undefined && (
 						<Tooltip content={nestedStop.label}>
 							<div className="flex">
-								<button
-									type="button"
-									aria-label={nestedStop.stopping ? nestedStop.stoppingLabel : nestedStop.label}
+								<CdsButton
+									variant="ghost"
+									iconOnly
+									icon={<Icon name="StopFilled" />}
+									aria-label={nestedStop.label}
 									data-testid="code-prompt-stop-nested"
+									busy={nestedStop.stopping}
+									busyLabel={nestedStop.stoppingLabel}
 									onMouseDown={keepEditorFocus}
 									onClick={() =>
 									{
-										if (nestedStop.stopping || stopGuard.blocks()) return;
+										if (stopGuard.blocks()) return;
 										nestedStop.onStop();
 									}}
-									className={`relative ${ICON_BUTTON_CLASS}`}
-									{...(nestedStop.stopping
-										?
-											{
-												"aria-busy": "true",
-												"aria-disabled": "true",
-											}
-										: {})}
-								>
-									<span className={nestedStop.stopping ? "opacity-0" : undefined}>
-										<Icon name="StopFilled" />
-									</span>
-									{nestedStop.stopping && (
-										<span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-											<Spinner size="sm" tone="current" />
-										</span>
-									)}
-								</button>
+								/>
 							</div>
 						</Tooltip>
 					)
@@ -1073,17 +1056,21 @@ const SendSlot = memo(function SendSlot({
 								editorRef={editorRef}
 								editorDisabled={editorDisabled}
 							>
-								<button
-									type="button"
+								<CdsButton
+									variant="ghost"
+									iconOnly
+									icon={<Icon name="StopFilled" />}
 									aria-label="Stop"
-									aria-keyshortcuts={isStreaming ? undefined : "Escape"}
+									{...(isStreaming
+										? {}
+										:
+											{
+												shortcut: "escape",
+											})}
 									data-testid="code-prompt-stop"
 									onMouseDown={keepEditorFocus}
 									onClick={isStreaming ? cancel : stop}
-									className={ICON_BUTTON_CLASS}
-								>
-									<Icon name="StopFilled" />
-								</button>
+								/>
 							</SendFaceHandoff>
 						</div>
 					</Tooltip>

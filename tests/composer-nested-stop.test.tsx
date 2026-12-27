@@ -3,6 +3,7 @@
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Composer, type NestedStopFace} from "../src/components/composer";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 afterEach(() =>
 {
@@ -121,6 +122,7 @@ describe("Composer nested-session Stop (background agents)", () =>
 				label: button.getAttribute("aria-label"),
 				keyShortcuts: button.getAttribute("aria-keyshortcuts"),
 				busy: button.getAttribute("aria-busy"),
+				anatomy: cdsButtonAnatomy(button),
 				faces: faces(),
 			},
 		).toStrictEqual(
@@ -128,6 +130,7 @@ describe("Composer nested-session Stop (background agents)", () =>
 				label: "Stop 2 background agents",
 				keyShortcuts: null,
 				busy: null,
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				faces: ["code-prompt-stop-nested"],
 			},
 		);
@@ -247,7 +250,7 @@ describe("Composer nested-session Stop (background agents)", () =>
 		);
 	});
 
-	it("shows the busy face while stopping and ignores clicks", () =>
+	it("keeps its name while stopping, announces the stopping label, and ignores clicks", () =>
 	{
 		vi.useFakeTimers();
 		const stop = nestedStop(
@@ -269,6 +272,7 @@ describe("Composer nested-session Stop (background agents)", () =>
 		expect(
 			{
 				label: button.getAttribute("aria-label"),
+				announced: screen.getAllByRole("status").map((region) => region.textContent),
 				busy: button.getAttribute("aria-busy"),
 				disabled: button.getAttribute("aria-disabled"),
 				spinner: button.querySelector("[data-spinner]") !== null,
@@ -276,7 +280,8 @@ describe("Composer nested-session Stop (background agents)", () =>
 			},
 		).toStrictEqual(
 			{
-				label: "Stopping background agents…",
+				label: "Stop 2 background agents",
+				announced: ["", "Stopping background agents…"],
 				busy: "true",
 				disabled: "true",
 				spinner: true,

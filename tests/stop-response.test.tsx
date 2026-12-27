@@ -293,7 +293,7 @@ describe("Composer send slot while working", () =>
 		);
 	}
 
-	it("shows upstream's Stop with an empty draft: Escape keyshortcut, code-prompt-stop, StopFilled 20px straight in the button", () =>
+	it("shows upstream's Stop with an empty draft: Escape keyshortcut, code-prompt-stop, a ghost icon-only cds Button with StopFilled 20px", () =>
 	{
 		renderWorking();
 		const stop = screen.getByRole(
@@ -308,7 +308,7 @@ describe("Composer send slot while working", () =>
 			{
 				keys: stop.getAttribute("aria-keyshortcuts"),
 				testId: stop.dataset["testid"],
-				unwrapped: icon?.parentElement === stop,
+				anatomy: cdsButtonAnatomy(stop),
 				icon:
 				{
 					cds: icon?.getAttribute("data-cds"),
@@ -328,7 +328,7 @@ describe("Composer send slot while working", () =>
 			{
 				keys: "Escape",
 				testId: "code-prompt-stop",
-				unwrapped: true,
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				icon:
 				{
 					cds: "Icon",
