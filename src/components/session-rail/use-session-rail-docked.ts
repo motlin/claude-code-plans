@@ -11,6 +11,8 @@ export interface SessionRailFit
 	/** The tile's fit band, undefined until measured with a laid-out width (so SSR docks by the pref alone). */
 	band: RailFit | undefined;
 	measureRef: (node: HTMLElement | null) => void;
+	/** Whether the loading frame, which has no pane host, seats the session's saved panes beside the chat. */
+	pendingPanes: boolean;
 	/** Upstream's raised overlay: local, never the persisted rail flag. */
 	raised: boolean;
 	/** Raises or lowers the overlay; a raise focuses it only when `focusOnOpen` is true (a keyboard or menu open, not a mouse click or a command). */
@@ -27,7 +29,7 @@ export interface SessionRailFit
 export const SessionRailFitContext = createContext<SessionRailFit | null>(null);
 
 /** Owns one chat tile's fit state; attach `measureRef` to the tile root and provide the result. */
-export function useSessionRailFitState(): SessionRailFit
+export function useSessionRailFitState(pendingPanes = false): SessionRailFit
 {
 	const [band, setBand] = useState<RailFit>();
 	const [raised, setRaisedState] = useState(false);
@@ -61,6 +63,7 @@ export function useSessionRailFitState(): SessionRailFit
 		{
 			band,
 			measureRef,
+			pendingPanes,
 			raised,
 			setRaised,
 			focusOnOpen,
@@ -69,8 +72,16 @@ export function useSessionRailFitState(): SessionRailFit
 			overlayId,
 			toggleRef,
 		}),
-		[band, measureRef, raised, setRaised, focusOnOpen, commandRaised, overlayId],
+		[band, measureRef, pendingPanes, raised, setRaised, focusOnOpen, commandRaised, overlayId],
 	);
+}
+
+/** Whether side panes sit beside the chat: the host's open ones, or while the session loads its saved ones. */
+function useHasSidePanes(): boolean
+{
+	const fit = useContext(SessionRailFitContext);
+	const host = useOptionalPaneHost();
+	return host === null ? fit?.pendingPanes === true : host.openKinds.length > 0;
 }
 
 /**
@@ -81,10 +92,10 @@ export function useSessionRailFitState(): SessionRailFit
 export function useSessionRailRaise(): SessionRailFit | null
 {
 	const fit = useContext(SessionRailFitContext);
-	const host = useOptionalPaneHost();
+	const hasPanes = useHasSidePanes();
 	const phone = usePhoneSheet();
 	if (fit?.band === undefined || phone) return null;
-	return railFits(fit.band, (host?.openKinds.length ?? 0) > 0) ? null : fit;
+	return railFits(fit.band, hasPanes) ? null : fit;
 }
 
 /**
@@ -95,9 +106,9 @@ export function useSessionRailRaise(): SessionRailFit | null
 function useSessionRailBesidePanes(): boolean
 {
 	const fit = useContext(SessionRailFitContext);
-	const host = useOptionalPaneHost();
+	const hasPanes = useHasSidePanes();
 	const phone = usePhoneSheet();
-	return (host?.openKinds.length ?? 0) === 0 || (fit?.band === "beside-pane" && !phone);
+	return !hasPanes || (fit?.band === "beside-pane" && !phone);
 }
 
 /** Whether the rail shows: toggled on and not swapped out by an open pane it doesn't fit beside. */

@@ -21,6 +21,16 @@ const PARAGRAPH_WIDTHS = [
 	["w-[96%]", "w-[89%]", "w-[65%]"],
 ];
 
+/** Upstream's `Lp` status: the loading frame's only announcement. */
+export function LoadingStatus()
+{
+	return (
+		<span role="status" className="sr-only">
+			Loading
+		</span>
+	);
+}
+
 /**
  * Fills the session route's tile shell with the loaded page's own boxes: the tiles viewport, which takes the shell's
  * inset away, then the chat slot with the line shell's 8px foot, then the chat tile. `footer` docks under the skeleton.
@@ -39,6 +49,7 @@ export function SessionSkeleton({
 	footer,
 	rail = null,
 	tileRef,
+	tiles,
 }: {
 	title?: string | undefined;
 	footer?: ReactNode;
@@ -46,8 +57,75 @@ export function SessionSkeleton({
 	rail?: ReactNode;
 	/** The tile root, which the session rail measures to decide whether it fits. */
 	tileRef?: Ref<HTMLDivElement>;
+	/** Lays the chat slot out among the session's saved panes; without it the chat fills the viewport. */
+	tiles?: (chat: ReactNode) => ReactNode;
 })
 {
+	const chat = (
+		<div data-tile-slot="chat" className="@container/tile-slot h-full sm:bg-page sm:pb-2">
+			<div
+				ref={tileRef}
+				data-session-tile=""
+				className={`${SESSION_TILE_CLASS} relative`}
+				{...(rail === null
+					? {}
+					:
+						{
+							"data-session-rail-docked": "",
+						})}
+			>
+				<div className="min-h-0 flex-1 overflow-hidden">
+					<LoadingStatus />
+					{/* Upstream's whole loading frame (`Lp`) is aria-hidden, its ghost header a role-less Toolbar under it. */}
+					<div data-testid="session-skeleton" aria-hidden="true">
+						<div data-skeleton-header="" className={HEADER_CLASS}>
+							<span className={ORIGIN_SLOT_CLASS}>
+								{title === undefined ? (
+									<span className={`size-[18px] rounded-full ${BAR_CLASS}`} />
+								) : (
+									<Icon name="Laptop" size="md" className="text-primary" />
+								)}
+							</span>
+							{title === undefined ? (
+								<div className="h-[18px] w-[190px] motion-safe:animate-pulse rounded bg-fill-ghost-hover" />
+							) : (
+								<span data-skeleton-title="" className={`${TITLE_PREVIEW_CLASS} min-w-0`}>
+									{title}
+								</span>
+							)}
+						</div>
+						<div className="overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+							<div className={`${CHAT_LIST_COLUMN_CLASS} mt-[65px] flex flex-col`}>
+								<div
+									data-skeleton-bubble=""
+									className={`h-8 w-[288px] max-w-full self-end rounded-r7 ${BAR_CLASS}`}
+								/>
+								<div className="mt-[47px] flex flex-col gap-[22px] px-2">
+									{PARAGRAPH_WIDTHS.map((widths, group) => (
+										<div key={group} data-skeleton-paragraph="" className="flex flex-col gap-3">
+											{widths.map((width) => (
+												<div key={width} className={`h-2 ${width} rounded ${BAR_CLASS}`} />
+											))}
+										</div>
+									))}
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				{footer}
+				{rail !== null && (
+					// The loaded transcript region's box: below the wide title row, over the chat slot's 8px foot.
+					<div
+						data-under-wide-title-row={WIDE_TITLE_ROW}
+						className="absolute inset-x-0 top-[var(--wide-title-row-h,0px)] bottom-0 sm:[--tiles-padding:8px]"
+					>
+						{rail}
+					</div>
+				)}
+			</div>
+		</div>
+	);
 	return (
 		<div
 			data-tiles-viewport=""
@@ -56,71 +134,7 @@ export function SessionSkeleton({
 			data-variant="session"
 			className="h-full"
 		>
-			<div data-tile-slot="chat" className="@container/tile-slot h-full sm:bg-page sm:pb-2">
-				<div
-					ref={tileRef}
-					data-session-tile=""
-					className={`${SESSION_TILE_CLASS} relative`}
-					{...(rail === null
-						? {}
-						:
-							{
-								"data-session-rail-docked": "",
-							})}
-				>
-					<div className="min-h-0 flex-1 overflow-hidden">
-						<span role="status" className="sr-only">
-							Loading
-						</span>
-						{/* Upstream's whole loading frame (`Lp`) is aria-hidden, its ghost header a role-less Toolbar under it. */}
-						<div data-testid="session-skeleton" aria-hidden="true">
-							<div data-skeleton-header="" className={HEADER_CLASS}>
-								<span className={ORIGIN_SLOT_CLASS}>
-									{title === undefined ? (
-										<span className={`size-[18px] rounded-full ${BAR_CLASS}`} />
-									) : (
-										<Icon name="Laptop" size="md" className="text-primary" />
-									)}
-								</span>
-								{title === undefined ? (
-									<div className="h-[18px] w-[190px] motion-safe:animate-pulse rounded bg-fill-ghost-hover" />
-								) : (
-									<span data-skeleton-title="" className={`${TITLE_PREVIEW_CLASS} min-w-0`}>
-										{title}
-									</span>
-								)}
-							</div>
-							<div className="overflow-y-auto [scrollbar-gutter:stable_both-edges]">
-								<div className={`${CHAT_LIST_COLUMN_CLASS} mt-[65px] flex flex-col`}>
-									<div
-										data-skeleton-bubble=""
-										className={`h-8 w-[288px] max-w-full self-end rounded-r7 ${BAR_CLASS}`}
-									/>
-									<div className="mt-[47px] flex flex-col gap-[22px] px-2">
-										{PARAGRAPH_WIDTHS.map((widths, group) => (
-											<div key={group} data-skeleton-paragraph="" className="flex flex-col gap-3">
-												{widths.map((width) => (
-													<div key={width} className={`h-2 ${width} rounded ${BAR_CLASS}`} />
-												))}
-											</div>
-										))}
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-					{footer}
-					{rail !== null && (
-						// The loaded transcript region's box: below the wide title row, over the chat slot's 8px foot.
-						<div
-							data-under-wide-title-row={WIDE_TITLE_ROW}
-							className="absolute inset-x-0 top-[var(--wide-title-row-h,0px)] bottom-0 sm:[--tiles-padding:8px]"
-						>
-							{rail}
-						</div>
-					)}
-				</div>
-			</div>
+			{tiles === undefined ? chat : tiles(chat)}
 		</div>
 	);
 }

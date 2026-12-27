@@ -30,7 +30,15 @@ import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPage} from "../src/components/session-page";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {ToastProvider} from "../src/components/toast";
-import type {PaneKind} from "../src/lib/pane-layout";
+import
+{
+	defaultPaneLayout,
+	expandPane,
+	openPane,
+	type PaneKind,
+	type PaneLayoutState,
+	savePaneLayout,
+} from "../src/lib/pane-layout";
 import {trackHardLoadLocation} from "../src/lib/hard-load-location";
 import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import
@@ -74,6 +82,12 @@ const unregisters: Array<() => void> = [];
 /** Upstream's `uw`: the docked column, shared by the loaded rail and the loading frame. */
 const DOCKED_COLUMN_CLASS =
 	"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full";
+
+/** The loading frame's tiles for a session saved with one narrow pane: chat 2 : pane 1. */
+const SEATS_BESIDE_PANE = [
+	["chat", "2 1 0px", "100px"],
+	["links", "1 1 0px", "280px"],
+];
 
 /** Upstream's `uo` card, with local's explicit border color. */
 const OVERLAY_CARD_CLASS =
@@ -851,6 +865,13 @@ describe("session rail fit by chat-panel width", () =>
 			"fetch",
 			vi.fn(async () => new Promise<Response>(() => {})),
 		);
+		/** The tiles in layout order, each with the flex and floor that size it. */
+		const seats = () =>
+			[...document.querySelectorAll<HTMLElement>("[data-pending-tile]")].map((seat) => [
+				seat.dataset["pendingTile"],
+				seat.style.flex,
+				seat.style.minWidth,
+			]);
 		const pendingFrame = async (width: number) =>
 		{
 			tileWidth = width;
@@ -881,6 +902,7 @@ describe("session rail fit by chat-panel width", () =>
 			const column = document.querySelector<HTMLElement>("[data-epitaxy-rail-column]");
 			const frame =
 			{
+				seats: seats(),
 				skeleton: screen.queryAllByTestId("session-skeleton").length,
 				tileDocked: document.querySelector("[data-session-tile]")?.hasAttribute("data-session-rail-docked"),
 				column:
@@ -900,16 +922,48 @@ describe("session rail fit by chat-panel width", () =>
 			unmount();
 			return frame;
 		};
+		registerKinds("links");
+		/** Whether the column shows while loading and once loaded, for a session saved with `layout`. */
+		const columns = async (layout: PaneLayoutState, width: number) =>
+		{
+			savePaneLayout("rail-session", layout);
+			const loading = await pendingFrame(width);
+			const {unmount} = renderFitSession();
+			await settle();
+			const loaded = document.querySelector("[data-epitaxy-rail-column]") !== null;
+			unmount();
+			return {
+				seats: loading.seats,
+				loading: loading.column !== null,
+				loaded,
+			};
+		};
+		const withPane = openPane(defaultPaneLayout(), "links");
+
+		const pendingExpanded = async () =>
+		{
+			savePaneLayout("rail-session", expandPane(withPane, "links"));
+			const {seats: tiles, skeleton, column} = await pendingFrame(1200);
+			return {
+				tiles,
+				skeleton,
+				column,
+			};
+		};
 
 		expect(
 			{
 				wide: await pendingFrame(1200),
 				narrow: await pendingFrame(600),
+				paneUnder800: await columns(withPane, 799),
+				paneAt800: await columns(withPane, 800),
+				paneExpanded: await pendingExpanded(),
 			},
 		).toStrictEqual(
 			{
 				wide:
 				{
+					seats: [["chat", "1 1 0px", "100px"]],
 					skeleton: 1,
 					tileDocked: true,
 					column:
@@ -925,8 +979,28 @@ describe("session rail fit by chat-panel width", () =>
 				},
 				narrow:
 				{
+					seats: [["chat", "1 1 0px", "100px"]],
 					skeleton: 1,
 					tileDocked: false,
+					column: null,
+				},
+				paneUnder800:
+				{
+					seats: SEATS_BESIDE_PANE,
+					loading: false,
+					loaded: false,
+				},
+				paneAt800:
+				{
+					seats: SEATS_BESIDE_PANE,
+					loading: true,
+					loaded: true,
+				},
+				// The expanded pane covers the chat, so neither its skeleton nor its rail draws.
+				paneExpanded:
+				{
+					tiles: [["links", "1 1 0px", "280px"]],
+					skeleton: 0,
 					column: null,
 				},
 			},

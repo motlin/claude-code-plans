@@ -4,7 +4,7 @@ import {SessionSkeleton} from "./session-skeleton";
 import {SessionNotFound} from "./session-unavailable";
 import {sessionScrollKey} from "../lib/session-route-location";
 import {forkPointsByRecord} from "../lib/fork-points";
-import {useLocation, useNavigate} from "@tanstack/react-router";
+import {useHydrated, useLocation, useNavigate} from "@tanstack/react-router";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import
 {
@@ -87,6 +87,7 @@ import type {PlanApprovalContextValue} from "./plan-approval-context";
 import {SessionFileRefs} from "./file-refs";
 import type {JumpTargetWindow} from "./jump-target-context";
 import {LegacyMessageLinkNotice} from "./legacy-message-link-notice";
+import {PendingTiles} from "./panes/pending-tiles";
 import {MovingMessageBox, TileHost} from "./panes/tile-host";
 import {PlanAutoOpen} from "./plan-auto-open";
 import {useRegisterArtifactsPane, useSessionArtifacts} from "./panes/artifacts-pane-entry";
@@ -312,7 +313,15 @@ import
 } from "../lib/permission-card";
 import {permissionAnnouncement} from "../lib/permission-announcement";
 import type {HerdrPaneIndexData} from "../lib/api/herdr";
-import type {PaneKind} from "../lib/pane-layout";
+import
+{
+	defaultPaneLayout,
+	fitPhoneLayout,
+	loadPaneLayout,
+	type PaneKind,
+	type PaneLayoutState,
+} from "../lib/pane-layout";
+import {usePhoneSheet} from "../lib/use-phone-sheet";
 import type {PromptContext} from "../lib/panes-in-view";
 import type {QuestionAnswer} from "../lib/hook-events";
 import
@@ -521,13 +530,25 @@ interface PendingSessionFrameProps
 	title: string | undefined;
 }
 
-/** The loading session's tile, measured like RailTileFrame so a shown rail that fits keeps its column from the start. */
+/**
+ * The loading session's tile among its saved panes, measured like RailTileFrame so a shown rail that fits keeps its
+ * column from the start and one that doesn't never shows it.
+ */
 function PendingSessionFrame(props: PendingSessionFrameProps)
 {
-	const fit = useSessionRailFitState();
+	const {sessionId} = props;
+	// The saved layout is in localStorage, which the server render and hydration can't read.
+	const hydrated = useHydrated();
+	const phone = usePhoneSheet();
+	const layout = useMemo(() =>
+	{
+		const saved = hydrated ? loadPaneLayout(sessionId) : defaultPaneLayout();
+		return phone ? fitPhoneLayout(saved) : saved;
+	}, [hydrated, phone, sessionId]);
+	const fit = useSessionRailFitState(layout.root.children.length > 1);
 	return (
 		<SessionRailFitContext.Provider value={fit}>
-			<PendingSessionFrameBody {...props} measureRef={fit.measureRef} />
+			<PendingSessionFrameBody {...props} layout={layout} phone={phone} measureRef={fit.measureRef} />
 		</SessionRailFitContext.Provider>
 	);
 }
@@ -536,9 +557,13 @@ function PendingSessionFrame(props: PendingSessionFrameProps)
 function PendingSessionFrameBody({
 	sessionId,
 	title,
+	layout,
+	phone,
 	measureRef,
 }: PendingSessionFrameProps &
 {
+	layout: PaneLayoutState;
+	phone: boolean;
 	measureRef: (node: HTMLElement | null) => void;
 })
 {
@@ -547,6 +572,7 @@ function PendingSessionFrameBody({
 		<SessionSkeleton
 			title={title}
 			tileRef={measureRef}
+			tiles={(chat) => <PendingTiles layout={layout} phone={phone} chat={chat} />}
 			rail={
 				railDocked ? (
 					<RailColumn sessionId={sessionId}>
