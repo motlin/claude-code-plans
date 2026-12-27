@@ -1,5 +1,5 @@
 import {execFileSync, spawnSync} from "node:child_process";
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
@@ -299,5 +299,51 @@ describe("test suite git fsmonitor isolation", () =>
 		);
 
 		expect(fsmonitorDaemonIsWatching(repository)).toBe(false);
+	});
+});
+
+/** The source of each synchronous child process call in `source`, up to its closing parenthesis. */
+function synchronousSpawns(source: string): string[]
+{
+	return [...source.matchAll(/\b(?:spawnSync|execFileSync|execSync)\(/gu)].map(({index}) =>
+	{
+		let depth = 0;
+		let end = source.indexOf("(", index);
+		do
+		{
+			if (source[end] === "(") depth++;
+			if (source[end] === ")") depth--;
+			end++;
+		}
+		while (depth > 0 && end < source.length);
+		return source.slice(index, end);
+	});
+}
+
+describe("test suite child process isolation", () =>
+{
+	// A synchronous spawn blocks the worker's event loop, so no test timeout can end one whose child never sees its stdin
+	// close: a jq once waited on that for hours and the run never printed its summary. withStdinFile() needs no close.
+	it("gives no synchronous child its input through a pipe", () =>
+	{
+		const repository = join(import.meta.dirname, "..");
+		const offenders = ["tests", "scripts"]
+			.flatMap((directory) =>
+				readdirSync(
+					join(repository, directory),
+					{
+						encoding: "utf8",
+						recursive: true,
+					},
+				).map((file) => join(directory, file)),
+			)
+			.filter((file) => /\.(?:tsx?|mjs)$/u.test(file))
+			.filter((file) =>
+				synchronousSpawns(readFileSync(join(repository, file), "utf8")).some((call) =>
+					/\binput\s*[:,]/u.test(call),
+				),
+			);
+
+		expect(offenders.toSorted()).toStrictEqual([]);
 	});
 });

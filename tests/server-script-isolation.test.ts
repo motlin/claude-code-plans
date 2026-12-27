@@ -21,6 +21,7 @@ import
 	projectRoot,
 	runServerScript,
 } from "./helpers/server-script";
+import {withStdinFile} from "./helpers/stdin-file";
 
 // server.sh's defaults match the user's real production server, so no test may
 // run it with them except against decoys. These cases prove the shared helper's
@@ -52,12 +53,14 @@ function grepMatches(pattern: string, commandLine: string): boolean
 {
 	try
 	{
-		execFileSync(
-			"grep",
-			["-Eq", "--", pattern],
-			{
-				input: `${commandLine}\n`,
-			},
+		withStdinFile(`${commandLine}\n`, (stdin) =>
+			execFileSync(
+				"grep",
+				["-Eq", "--", pattern],
+				{
+					stdio: [stdin, "pipe", "inherit"],
+				},
+			),
 		);
 		return true;
 	}

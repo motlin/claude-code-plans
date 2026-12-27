@@ -35,6 +35,7 @@ import {stopFailureFixture, stopFailureRateLimitFixture} from "./fixtures/stop-f
 import {subagentStartFixture} from "./fixtures/subagent-start";
 import {taskCreatedFixture} from "./fixtures/task-created";
 import {worktreeRemoveFixture} from "./fixtures/worktree-remove";
+import {withStdinFile} from "./helpers/stdin-file";
 
 // CLAUDE-prefixed env Claude Code typically exposes to the hook subprocess,
 // plus terminal identity vars present when Claude runs inside tmux or herdr.
@@ -66,14 +67,15 @@ function jqRoundTrip(stdinPayload: object): unknown
 	let result: SpawnSyncReturns<Buffer> | undefined;
 	try
 	{
-		const stdout = execFileSync(
-			"jq",
-			["-c", HOOK_PAYLOAD_JQ_FILTER],
-			{
-				input: JSON.stringify(stdinPayload),
-				env: HOOK_ENV,
-				stdio: ["pipe", "pipe", "pipe"],
-			},
+		const stdout = withStdinFile(JSON.stringify(stdinPayload), (stdin) =>
+			execFileSync(
+				"jq",
+				["-c", HOOK_PAYLOAD_JQ_FILTER],
+				{
+					env: HOOK_ENV,
+					stdio: [stdin, "pipe", "pipe"],
+				},
+			),
 		);
 		return JSON.parse(stdout.toString("utf8")) as unknown;
 	}

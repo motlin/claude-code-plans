@@ -81,7 +81,7 @@ function claimOwnerLockInAnotherProcess(cacheDir: string): string
 		{
 			cwd: REPO_ROOT,
 			encoding: "utf8",
-			input: "",
+			stdio: ["ignore", "pipe", "inherit"],
 		},
 	).stdout.trim();
 }

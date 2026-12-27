@@ -2,6 +2,7 @@ import {execFile, execFileSync} from "node:child_process";
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {promisify} from "node:util";
+import {withStdinFile} from "./helpers/stdin-file";
 
 const execFileAsync = promisify(execFile);
 
@@ -60,22 +61,18 @@ function gitEnvironment(options: RunGitOptions): NodeJS.ProcessEnv
 /** Runs git in `cwd` with an isolated environment plus `options.env`, and returns its trimmed stdout. */
 export function runGit(cwd: string, arguments_: readonly string[], options: RunGitOptions = {}): string
 {
-	return execFileSync(
-		"git",
-		arguments_,
-		{
-			cwd,
-			env: gitEnvironment(options),
-			encoding: "utf8",
-			stdio: "pipe",
-			...(options.input === undefined
-				? {}
-				:
-					{
-						input: options.input,
-					}),
-		},
-	).trim();
+	const run = (stdin: number | "ignore") =>
+		execFileSync(
+			"git",
+			arguments_,
+			{
+				cwd,
+				env: gitEnvironment(options),
+				encoding: "utf8",
+				stdio: [stdin, "pipe", "pipe"],
+			},
+		).trim();
+	return options.input === undefined ? run("ignore") : withStdinFile(options.input, run);
 }
 
 /**
