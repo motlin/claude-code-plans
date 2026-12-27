@@ -1714,11 +1714,13 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		status: "marked" | "stale" | "none",
 		{
 			canMark = true,
+			fileStatus,
 			onOpenFile,
 			onViewImage,
 		}:
 		{
 			canMark?: boolean;
+			fileStatus?: "deleted";
 			onOpenFile?: () => void;
 			onViewImage?: () => void;
 		} = {},
@@ -1735,6 +1737,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					onToggle={() =>
 					{
 					}}
+					status={fileStatus}
 					onOpenFile={onOpenFile}
 					onViewImage={onViewImage}
 					mark={
@@ -1967,13 +1970,12 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 
 	it("orders the cluster View image, Viewed, Open file, More with a spacer for each", () =>
 	{
+		const onOpenFile = vi.fn<() => void>();
 		const onViewImage = vi.fn<() => void>();
 		const {view} = renderMarked(
 			"none",
 			{
-				onOpenFile: () =>
-				{
-				},
+				onOpenFile,
 				onViewImage,
 			},
 		);
@@ -1995,6 +1997,9 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 		);
 		const viewImageTip = hoverTip(viewImage);
 		fireEvent.click(viewImage);
+		fireEvent.pointerLeave(viewImage);
+		const openFileTip = hoverTip(openFile);
+		fireEvent.click(openFile);
 		expect(
 			{
 				cluster: cluster?.className,
@@ -2012,6 +2017,8 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 					openFile.querySelector("svg.lucide-arrow-up-right")?.getAttribute("data-cds"),
 				],
 				openFileAnatomy: cdsButtonAnatomy(openFile),
+				openFileTip,
+				openFileCalls: onOpenFile.mock.calls,
 			},
 		).toStrictEqual(
 			{
@@ -2032,6 +2039,62 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 				viewImageCalls: [[]],
 				openFile: ["xs", true, true, "Icon"],
 				openFileAnatomy: restingCdsButton("ghost", "", "xs", OPEN_FILE_CLASS, true),
+				openFileTip:
+				{
+					text: "Open file",
+					side: "bottom",
+				},
+				openFileCalls: [[]],
+			},
+		);
+	});
+
+	it("disables a deleted file's Open file behind upstream's reason, keeping its spacer", () =>
+	{
+		const onOpenFile = vi.fn<() => void>();
+		const {view} = renderMarked(
+			"none",
+			{
+				fileStatus: "deleted",
+				onOpenFile,
+			},
+		);
+		const button = screen.getByRole<HTMLButtonElement>(
+			"button",
+			{
+				name: "Open file",
+			},
+		);
+		const wrapper = button.closest<HTMLElement>("[data-cds-disabled-reason-wrapper]");
+		const tip = hoverTip(wrapper ?? button);
+		fireEvent.click(button);
+		expect(
+			{
+				disabled: button.disabled,
+				reason: wrapper?.querySelector("[data-cds-disabled-reason]")?.textContent,
+				tip,
+				calls: onOpenFile.mock.calls,
+				spacers: [
+					...view.container.querySelectorAll(
+						"[data-diff-file-header] > button > span[aria-hidden][data-size]",
+					),
+				].map((spacer) => spacer.className),
+			},
+		).toStrictEqual(
+			{
+				disabled: true,
+				reason: "Deleted files can’t be opened.",
+				tip:
+				{
+					text: "Deleted files can’t be opened.",
+					side: "bottom",
+				},
+				calls: [],
+				spacers: [
+					"w-control shrink-0 @max-[15rem]/diff-file:hidden",
+					"w-control shrink-0",
+					"w-control shrink-0",
+				],
 			},
 		);
 	});

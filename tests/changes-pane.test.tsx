@@ -2031,18 +2031,18 @@ index 3333333..0000000
 		);
 	});
 
-	it("offers no Open file, Open in or Show in Finder for a deleted file", async () =>
+	it("disables a deleted file's Open file button and leaves Open file, Open in and Show in Finder out of its menu", async () =>
 	{
 		renderChangesPane([DELETED_FILE]);
 
 		expect(
 			{
-				button: openButton("src/old.ts"),
+				disabled: openButton("src/old.ts")?.hasAttribute("disabled"),
 				rows: await headerMenuRows("src/old.ts"),
 			},
 		).toStrictEqual(
 			{
-				button: null,
+				disabled: true,
 				rows: ["Attach as context", "Copy", "─", "Mark as viewed"],
 			},
 		);

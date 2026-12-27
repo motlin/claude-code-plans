@@ -215,7 +215,7 @@ export interface DiffFileHeaderProps extends DiffFileFacts
 	deletions: number;
 	collapsed: boolean;
 	onToggle: () => void;
-	/** Shows the hover-revealed "Open file" action when set. */
+	/** Shows the hover-revealed "Open file" action when set; a deleted file's is disabled with a reason. */
 	onOpenFile?: (() => void) | undefined;
 	/** Shows the "View image" action when set (upstream's gate: a bodyless image file). */
 	onViewImage?: (() => void) | undefined;
@@ -420,18 +420,32 @@ function ViewImageButton({onViewImage, stale}: {onViewImage: () => void; stale: 
 	);
 }
 
-function OpenFileButton({onOpenFile}: {onOpenFile: () => void})
+const OPEN_FILE_DELETED = "Deleted files can’t be opened.";
+
+/**
+ * Upstream shared-944 `f4`: ghost xs, disabled behind a reason for a deleted file. Upstream's other reason is for
+ * content-restricted files, which local diffs don't have.
+ */
+function OpenFileButton({onOpenFile, deleted}: {onOpenFile: () => void; deleted: boolean})
 {
 	return (
-		<CdsButton
-			size="xs"
-			variant="ghost"
-			iconOnly
-			icon={<Icon name="ArrowUpRight" size="sm" />}
-			aria-label="Open file"
-			onClick={onOpenFile}
-			className={OPEN_FILE_INK_CLASS}
-		/>
+		<DisabledReason reason={deleted ? OPEN_FILE_DELETED : undefined} side="bottom">
+			<Tooltip content="Open file" side="bottom" openWhen={() => !deleted}>
+				<CdsButton
+					size="xs"
+					variant="ghost"
+					iconOnly
+					icon={<Icon name="ArrowUpRight" size="sm" />}
+					aria-label="Open file"
+					disabled={deleted}
+					onClick={() =>
+					{
+						onOpenFile();
+					}}
+					className={OPEN_FILE_INK_CLASS}
+				/>
+			</Tooltip>
+		</DisabledReason>
 	);
 }
 
@@ -603,7 +617,7 @@ function DiffFileHeaderRow({
 						<span
 							className={`pointer-events-auto flex @max-[15rem]/diff-file:hidden ${HOVER_REVEAL_CLASS}`}
 						>
-							<OpenFileButton onOpenFile={onOpenFile} />
+							<OpenFileButton onOpenFile={onOpenFile} deleted={facts.status === "deleted"} />
 						</span>
 					)}
 					{menuButton && <MoreActionsButton menu={menu} />}
@@ -621,7 +635,7 @@ function DiffFileHeaderRow({
 					{onOpenFile && (
 						<span className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3">
 							<span className={`pointer-events-auto flex ${HOVER_REVEAL_CLASS}`}>
-								<OpenFileButton onOpenFile={onOpenFile} />
+								<OpenFileButton onOpenFile={onOpenFile} deleted={facts.status === "deleted"} />
 							</span>
 						</span>
 					)}

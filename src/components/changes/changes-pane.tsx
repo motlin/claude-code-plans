@@ -2281,7 +2281,15 @@ export function ChangesPaneView({
 													[file.path]: collapsed,
 												}));
 											}}
-											onOpenFile={fileOpener}
+											// Upstream passes the handler for a deleted file too: its header button stays, disabled.
+											onOpenFile={
+												onOpenFile
+													? () =>
+														{
+															onOpenFile(file.path);
+														}
+													: undefined
+											}
 											onOpenFileAtLine={fileLineOpener}
 											headerMenu={headerMenu}
 											fetchContext={fetchContext}
