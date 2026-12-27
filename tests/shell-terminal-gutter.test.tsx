@@ -16,6 +16,7 @@ import
 	setTerminalScrollback,
 } from "../src/lib/terminal-prefs";
 import {createPromptMarks, type PromptMarkTerminal} from "../src/lib/terminal-prompt-marks";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {findKey, findThemes, installFakeFind} from "./helpers/fake-terminal";
 
@@ -516,12 +517,12 @@ describe("shell terminal copy on select", () =>
 
 describe("shell terminal prefs", () =>
 {
-	it("opens with the stored cursor and scrollback lines, follows changes live in the terminal and its loading caret, and stops blinking while the shell is ended", async () =>
+	it("opens with the stored cursor and scrollback lines, follows changes live in the terminal and its loading caret, and stops blinking while the shell is ended, under a bar of secondary cds Buttons", async () =>
 	{
 		installLocalStorage();
 		setTerminalCursorStyle("bar");
 		setTerminalScrollback(5000);
-		const {container, getByRole, unmount} = renderShell();
+		const {container, getAllByRole, getByRole, unmount} = renderShell();
 		await flush();
 		const applied = () =>
 		{
@@ -548,6 +549,7 @@ describe("shell terminal prefs", () =>
 			},
 		);
 		const ended = applied();
+		const endedButtons = getAllByRole("button").map(cdsButtonAnatomy);
 		setTerminalCursorStyle("block");
 		const changedWhileEnded = applied();
 		fireEvent.click(
@@ -569,6 +571,7 @@ describe("shell terminal prefs", () =>
 				changed,
 				changedCaret,
 				ended,
+				endedButtons,
 				changedWhileEnded,
 				reconnected,
 				unmounted: applied(),
@@ -582,6 +585,10 @@ describe("shell terminal prefs", () =>
 				changedCaret:
 					'<span aria-hidden="true" data-blink="false" data-cursor-style="underline" dir="ltr" class="pointer-events-none flex h-[1lh] w-[1ch] items-end opacity-50" style="line-height: normal; font-family: monospace; font-size: 13px;"><span class="bg-[var(--color-primary)] h-px w-full" style="background-color: rgb(230, 230, 230);"></span></span>',
 				ended: ["underline", false, 1000],
+				endedButtons: [
+					restingCdsButton("secondary", "Restart shell"),
+					restingCdsButton("secondary", "Reconnect"),
+				],
 				changedWhileEnded: ["block", false, 1000],
 				reconnected: ["block", true, 1000],
 				unmounted: ["block", true, 1000],

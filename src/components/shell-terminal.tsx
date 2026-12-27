@@ -39,7 +39,7 @@ import {createPromptMarks, type PromptMarks} from "../lib/terminal-prompt-marks"
 import {loadGhostty, loadTerminalFont} from "./load-ghostty";
 import {TerminalCommandMarks} from "./terminal-command-marks";
 import {TerminalPlaceholder} from "./terminal-placeholder";
-import {CDS_BUTTON_DISABLED, CDS_BUTTON_DISABLED_FILL} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 import {TerminalSelectionStatus} from "./terminal-selection-status";
 import {installCopyOnSelect, installTerminalInput, useTerminalSelectionActions} from "./terminal-input";
 
@@ -54,9 +54,6 @@ function shellSocketUrl(ptyKey: string): string
 	const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 	return `${protocol}//${window.location.host}/api/shell/${encodeURIComponent(ptyKey)}`;
 }
-
-/* Local-only, so it borrows upstream's cds Button disabled look (as a filled secondary) for consistency. */
-export const OVERLAY_BUTTON_CLASS = `h-7 cursor-pointer rounded-r6 border border-strong px-2.5 text-body text-primary transition-colors hover:bg-fill-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus ${CDS_BUTTON_DISABLED} ${CDS_BUTTON_DISABLED_FILL}`;
 
 /**
  * One Shell tab: a login `$SHELL` PTY on the server, attached over
@@ -545,17 +542,12 @@ export function ShellTerminal({
 						<p className="text-body text-primary">{overlay.title}</p>
 						{overlay.detail !== null && <p className="text-caption text-secondary">{overlay.detail}</p>}
 					</div>
-					<button type="button" disabled={restarting} onClick={restart} className={OVERLAY_BUTTON_CLASS}>
+					<CdsButton disabled={restarting} onClick={restart}>
 						Restart shell
-					</button>
-					<button
-						type="button"
-						disabled={restarting}
-						onClick={() => reconnectRef.current?.()}
-						className={OVERLAY_BUTTON_CLASS}
-					>
+					</CdsButton>
+					<CdsButton disabled={restarting} onClick={() => reconnectRef.current?.()}>
 						Reconnect
-					</button>
+					</CdsButton>
 				</div>
 			)}
 		</div>
