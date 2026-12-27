@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {extractBackgroundTasks, movedToBackground, type BackgroundTask} from "./background-tasks";
+import {extractBackgroundTasks, movedToBackground, TASK_STOPPERS, type BackgroundTask} from "./background-tasks";
 import {asRecord} from "./narrow";
 
 type TranscriptRecord = Readonly<Record<string, unknown>>;
@@ -40,8 +40,7 @@ const TASK_TOOLS: ReadonlySet<string> = new Set([
 	"Workflow",
 	"TaskOutput",
 	"BashOutput",
-	"TaskStop",
-	"KillShell",
+	...TASK_STOPPERS,
 ]);
 
 /** Keeps only a subagent transcript's records about background tasks, fed one at a time, so a live transcript's index state stays small. */

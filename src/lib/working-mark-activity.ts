@@ -36,6 +36,7 @@ const TOOL_ACTIVITY: Readonly<Record<string, WorkingMarkActivity>> =
 	WebSearch: "search",
 	BashOutput: "code",
 	KillShell: "code",
+	KillBash: "code",
 };
 
 const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);

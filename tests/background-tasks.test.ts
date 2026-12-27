@@ -917,104 +917,107 @@ describe("extractBackgroundTasks", () =>
 		);
 	});
 
-	it("times a settled task: the settling record's timestamp and the notification's duration_ms", () =>
-	{
-		const records: TranscriptRecord[] = [
-			toolUse(
-				"toolu_bash_test",
-				"Bash",
+	it.each(["KillShell", "KillBash"])(
+		"times a settled task, one %s stopped too: the settling record's timestamp and the notification's duration_ms",
+		(stopper) =>
+		{
+			const records: TranscriptRecord[] = [
+				toolUse(
+					"toolu_bash_test",
+					"Bash",
+					{
+						command: "pnpm test",
+						description: "Test the fabricated app",
+						run_in_background: true,
+					},
+					"2026-09-28T10:00:00.000Z",
+				),
+				toolResult(
+					"toolu_bash_test",
+					"Command running in background with ID: bfab1test.",
+					{
+						backgroundTaskId: "bfab1test",
+					},
+					"2026-09-28T10:00:01.000Z",
+				),
+				notification(
+					[
+						"<task-id>bfab1test</task-id>",
+						"<tool-use-id>toolu_bash_test</tool-use-id>",
+						"<status>completed</status>",
+						'<summary>Background command "Test the fabricated app" completed (exit code 0)</summary>',
+						"<usage><duration_ms>8123</duration_ms></usage>",
+					].join("\n"),
+					"2026-09-28T10:00:08.000Z",
+				),
+				toolUse(
+					"toolu_bash_tail",
+					"Bash",
+					{
+						command: "tail -f log",
+						description: "Tail the fabricated log",
+						run_in_background: true,
+					},
+					"2026-09-28T10:01:00.000Z",
+				),
+				toolResult(
+					"toolu_bash_tail",
+					"Command running in background with ID: bfab1tail.",
+					{
+						backgroundTaskId: "bfab1tail",
+					},
+					"2026-09-28T10:01:01.000Z",
+				),
+				toolUse(
+					"toolu_kill_tail",
+					stopper,
+					{
+						shell_id: "bfab1tail",
+					},
+					"2026-09-28T10:02:00.000Z",
+				),
+				toolResult("toolu_kill_tail", "Successfully killed shell: bfab1tail", null, "2026-09-28T10:02:01.000Z"),
+			];
+			expect(
+				extractBackgroundTasks(
+					records,
+					{
+						sessionActive: true,
+					},
+				),
+			).toStrictEqual(
 				{
-					command: "pnpm test",
-					description: "Test the fabricated app",
-					run_in_background: true,
+					running: [],
+					finished: [
+						task(
+							{
+								id: "bfab1tail",
+								toolUseId: "toolu_bash_tail",
+								description: "Tail the fabricated log",
+								command: "tail -f log",
+								status: "stopped",
+								startedAt: "2026-09-28T10:01:00.000Z",
+								completedAt: "2026-09-28T10:02:01.000Z",
+							},
+						),
+						task(
+							{
+								id: "bfab1test",
+								toolUseId: "toolu_bash_test",
+								description: "Test the fabricated app",
+								command: "pnpm test",
+								status: "completed",
+								summary: 'Background command "Test the fabricated app" completed (exit code 0)',
+								startedAt: "2026-09-28T10:00:00.000Z",
+								completedAt: "2026-09-28T10:00:08.000Z",
+								durationMs: 8123,
+							},
+						),
+					],
 				},
-				"2026-09-28T10:00:00.000Z",
-			),
-			toolResult(
-				"toolu_bash_test",
-				"Command running in background with ID: bfab1test.",
-				{
-					backgroundTaskId: "bfab1test",
-				},
-				"2026-09-28T10:00:01.000Z",
-			),
-			notification(
-				[
-					"<task-id>bfab1test</task-id>",
-					"<tool-use-id>toolu_bash_test</tool-use-id>",
-					"<status>completed</status>",
-					'<summary>Background command "Test the fabricated app" completed (exit code 0)</summary>',
-					"<usage><duration_ms>8123</duration_ms></usage>",
-				].join("\n"),
-				"2026-09-28T10:00:08.000Z",
-			),
-			toolUse(
-				"toolu_bash_tail",
-				"Bash",
-				{
-					command: "tail -f log",
-					description: "Tail the fabricated log",
-					run_in_background: true,
-				},
-				"2026-09-28T10:01:00.000Z",
-			),
-			toolResult(
-				"toolu_bash_tail",
-				"Command running in background with ID: bfab1tail.",
-				{
-					backgroundTaskId: "bfab1tail",
-				},
-				"2026-09-28T10:01:01.000Z",
-			),
-			toolUse(
-				"toolu_kill_tail",
-				"KillShell",
-				{
-					shell_id: "bfab1tail",
-				},
-				"2026-09-28T10:02:00.000Z",
-			),
-			toolResult("toolu_kill_tail", "Successfully killed shell: bfab1tail", null, "2026-09-28T10:02:01.000Z"),
-		];
-		expect(
-			extractBackgroundTasks(
-				records,
-				{
-					sessionActive: true,
-				},
-			),
-		).toStrictEqual(
-			{
-				running: [],
-				finished: [
-					task(
-						{
-							id: "bfab1tail",
-							toolUseId: "toolu_bash_tail",
-							description: "Tail the fabricated log",
-							command: "tail -f log",
-							status: "stopped",
-							startedAt: "2026-09-28T10:01:00.000Z",
-							completedAt: "2026-09-28T10:02:01.000Z",
-						},
-					),
-					task(
-						{
-							id: "bfab1test",
-							toolUseId: "toolu_bash_test",
-							description: "Test the fabricated app",
-							command: "pnpm test",
-							status: "completed",
-							summary: 'Background command "Test the fabricated app" completed (exit code 0)',
-							startedAt: "2026-09-28T10:00:00.000Z",
-							completedAt: "2026-09-28T10:00:08.000Z",
-							durationMs: 8123,
-						},
-					),
-				],
-			},
-		);
-	});
+			);
+		},
+	);
 
 	it("ignores api-request-blob copies of a launch, before or after its notification, so they never fork the task", () =>
 	{

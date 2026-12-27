@@ -3998,6 +3998,42 @@ describe("SessionChat tool row verbs", () =>
 						},
 					},
 				),
+				taskStop: label(
+					{
+						name: "TaskStop",
+						input:
+						{
+							task_id: "task-100",
+						},
+					},
+				),
+				taskStopBare: label(
+					{
+						name: "TaskStop",
+						input:
+						{
+							task_id: "t".repeat(201),
+						},
+					},
+				),
+				killShell: label(
+					{
+						name: "KillShell",
+						input:
+						{
+							shell_id: "shell-100",
+						},
+					},
+				),
+				killBash: label(
+					{
+						name: "KillBash",
+						input:
+						{
+							shell_id: "shell-100",
+						},
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -4018,6 +4054,19 @@ describe("SessionChat tool row verbs", () =>
 				toolSearch: [
 					[SECONDARY, "Loaded tools"],
 					["truncate min-w-0 text-body text-primary", "Read file, Edit file"],
+				],
+				taskStop: [
+					[SECONDARY, "Stopped task"],
+					["truncate min-w-0 text-body text-primary", "task-100"],
+				],
+				taskStopBare: [[SECONDARY, "Stopped task"]],
+				killShell: [
+					[SECONDARY, "Stopped task"],
+					["truncate min-w-0 text-body text-primary", "shell-100"],
+				],
+				killBash: [
+					[SECONDARY, "Stopped task"],
+					["truncate min-w-0 text-body text-primary", "shell-100"],
 				],
 			},
 		);

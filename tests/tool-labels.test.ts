@@ -282,7 +282,32 @@ describe("toolLabel", () =>
 					call(
 						"TaskStop",
 						{
-							task_id: "b1",
+							task_id: "task-100",
+						},
+					),
+				),
+				killShell: toolLabel(
+					call(
+						"KillShell",
+						{
+							shell_id: "shell-100",
+						},
+					),
+				),
+				killBash: toolLabel(
+					call(
+						"KillBash",
+						{
+							shell_id: "shell-100",
+						},
+					),
+				),
+				taskStopBare: toolLabel(call("TaskStop")),
+				taskStopLongId: toolLabel(
+					call(
+						"TaskStop",
+						{
+							task_id: "t".repeat(201),
 						},
 					),
 				),
@@ -431,6 +456,25 @@ describe("toolLabel", () =>
 					verb: "Added task",
 				},
 				taskStop:
+				{
+					verb: "Stopped task",
+					meta: "task-100",
+				},
+				killShell:
+				{
+					verb: "Stopped task",
+					meta: "shell-100",
+				},
+				killBash:
+				{
+					verb: "Stopped task",
+					meta: "shell-100",
+				},
+				taskStopBare:
+				{
+					verb: "Stopped task",
+				},
+				taskStopLongId:
 				{
 					verb: "Stopped task",
 				},
@@ -2227,7 +2271,23 @@ describe("runningToolLabel", () =>
 					call(
 						"TaskStop",
 						{
-							task_id: "b1",
+							task_id: "task-100",
+						},
+					),
+				),
+				killShell: runningToolLabel(
+					call(
+						"KillShell",
+						{
+							shell_id: "shell-100",
+						},
+					),
+				),
+				killBash: runningToolLabel(
+					call(
+						"KillBash",
+						{
+							shell_id: "shell-100",
 						},
 					),
 				),
@@ -2350,6 +2410,17 @@ describe("runningToolLabel", () =>
 				taskStop:
 				{
 					verb: "Stopping task",
+					meta: "task-100",
+				},
+				killShell:
+				{
+					verb: "Stopping task",
+					meta: "shell-100",
+				},
+				killBash:
+				{
+					verb: "Stopping task",
+					meta: "shell-100",
 				},
 				mcp:
 				{
@@ -3144,7 +3215,19 @@ describe("failed verbs", () =>
 				taskStop: failed(
 					"TaskStop",
 					{
-						task_id: "b1",
+						task_id: "task-100",
+					},
+				),
+				killShell: failed(
+					"KillShell",
+					{
+						shell_id: "shell-100",
+					},
+				),
+				killBash: failed(
+					"KillBash",
+					{
+						shell_id: "shell-100",
 					},
 				),
 				todoWrite: failed(
@@ -3494,6 +3577,19 @@ describe("failed verbs", () =>
 				taskStop:
 				{
 					verb: "Stopped task",
+					meta: "task-100",
+					failedVerb: "Failed to stop task",
+				},
+				killShell:
+				{
+					verb: "Stopped task",
+					meta: "shell-100",
+					failedVerb: "Failed to stop task",
+				},
+				killBash:
+				{
+					verb: "Stopped task",
+					meta: "shell-100",
 					failedVerb: "Failed to stop task",
 				},
 				todoWrite:

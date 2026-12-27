@@ -569,10 +569,6 @@ const FIXED_LABELS: Record<
 	{
 		verb: "Added task",
 	},
-	TaskStop:
-	{
-		verb: "Stopped task",
-	},
 	EnterPlanMode:
 	{
 		verb: "Started planning",
@@ -676,7 +672,7 @@ function withMeta(label: ToolLabel, meta: string | null): ToolLabel
 }
 
 /**
- * Upstream's meta for an MCP server name or resource URI: nothing for a long or
+ * Upstream's meta for an MCP server name, a resource URI or a stopped task's id: nothing for a long or
  * secret-looking value or a private path, and a URL without its credentials, query and hash.
  */
 function resourceMeta(value: string | null): string | null
@@ -1172,12 +1168,17 @@ export function groupRunningText(call: ToolLabelCall): string
 	return path === undefined || path === "" ? running.verb : `${running.verb} ${basename(path)}`;
 }
 
-/** The CLI's short names for its MCP resource tools (upstream c6f6cf4c2 `Mc`), which upstream labels like the full ones. */
+/**
+ * Other names for a tool, which upstream labels like the one it maps to: the CLI's short names for its MCP
+ * resource tools (upstream c6f6cf4c2 `Mc`), and the old names of TaskStop.
+ */
 const TOOL_NAME_ALIASES: Readonly<Record<string, string>> =
 {
 	ListMcpResources: "ListMcpResourcesTool",
 	ReadMcpResource: "ReadMcpResourceTool",
 	ReadMcpResourceDir: "ReadMcpResourceDirTool",
+	KillShell: "TaskStop",
+	KillBash: "TaskStop",
 };
 
 /**
@@ -1426,6 +1427,13 @@ function baseToolLabel(call: ToolLabelCall): ToolLabel
 			return resourceLabel("Read resource", stringInput(input, "uri"));
 		case "ReadMcpResourceDirTool":
 			return resourceLabel("Listed resource folder", stringInput(input, "uri"));
+		case "TaskStop":
+			return withMeta(
+				{
+					verb: "Stopped task",
+				},
+				resourceMeta(stringInput(input, "task_id") ?? stringInput(input, "shell_id")),
+			);
 		case "EnterWorktree":
 			return enterWorktreeLabel(input);
 		case "ExitWorktree":

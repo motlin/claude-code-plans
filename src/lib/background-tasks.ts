@@ -10,6 +10,9 @@ import {decodeXmlEntities} from "./xml-entities";
 export type BackgroundTaskKind = "bash" | "agent" | "monitor" | "workflow" | "task";
 export type BackgroundTaskStatus = "running" | "completed" | "failed" | "stopped";
 
+/** The tool that stops a background task, and the CLI's old names for it. */
+export const TASK_STOPPERS: ReadonlySet<string> = new Set(["TaskStop", "KillShell", "KillBash"]);
+
 /** One row of the Background tasks pane. */
 export interface BackgroundTask
 {
@@ -676,7 +679,7 @@ export function extractBackgroundTasks(
 					const taskId = asString(input["task_id"]) ?? asString(input["bash_id"]);
 					if (taskId !== null) readers.set(id, taskId);
 				}
-				else if (name === "TaskStop" || name === "KillShell")
+				else if (name !== null && TASK_STOPPERS.has(name))
 				{
 					const taskId = asString(input["task_id"]) ?? asString(input["shell_id"]);
 					if (taskId !== null) stoppers.set(id, taskId);

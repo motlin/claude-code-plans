@@ -36,7 +36,7 @@ import {trackActivity, trackActivitySync} from "../perf/event-loop-stalls";
 import {announceTranscriptIndexed} from "../awaited-transcripts";
 import * as schema from "./schema";
 import {ArtifactEventCollector, deleteArtifactEventsForSessions, replaceArtifactEvents} from "./artifact-index";
-import {unprefixedAgentId} from "../background-tasks";
+import {TASK_STOPPERS, unprefixedAgentId} from "../background-tasks";
 import {SidechainTaskCollector} from "../sidechain-tasks";
 import {SlowCommandCollector} from "../slow-commands";
 import {readWorkflowAgentInfo} from "./workflow-agent-info";
@@ -858,9 +858,9 @@ class SessionIndexState
 	lastTurnEndAt: number | null = null;
 	/** When the main thread's newest non-meta user or assistant record is an API error message (upstream's row error), else null. */
 	erroredAt: number | null = null;
-	/** Task ids (or teammate names) each pending TaskStop or KillShell call targets, by tool_use id. */
+	/** Task ids (or teammate names) each pending `TASK_STOPPERS` call targets, by tool_use id. */
 	readonly pendingStops = new Map<string, string>();
-	/** Task ids and teammate names a successful TaskStop or KillShell stopped. */
+	/** Task ids and teammate names a successful `TASK_STOPPERS` call stopped. */
 	readonly stoppedTaskIds = new Set<string>();
 	readonly mcpToolNames = new Set<string>();
 	readonly artifactEvents = new ArtifactEventCollector();
@@ -887,7 +887,7 @@ class SessionIndexState
 	{
 	}
 
-	/** Track TaskStop and KillShell calls, keeping the targets of the ones that succeeded. */
+	/** Track `TASK_STOPPERS` calls, keeping the targets of the ones that succeeded. */
 	private collectStops(obj: Record<string, unknown>): void
 	{
 		const content = asRecord(obj["message"])?.["content"];
@@ -895,7 +895,8 @@ class SessionIndexState
 		for (const block of content)
 		{
 			if (!isRecord(block)) continue;
-			if (block["type"] === "tool_use" && (block["name"] === "TaskStop" || block["name"] === "KillShell"))
+			const name = stringField(block, "name");
+			if (block["type"] === "tool_use" && name !== null && TASK_STOPPERS.has(name))
 			{
 				const input = asRecord(block["input"]);
 				const target = stringField(input, "task_id") ?? stringField(input, "shell_id");

@@ -124,6 +124,8 @@ describe("toolMarkActivity", () =>
 			["mcp__memory__memory_view", {}],
 			["mcp__memory__memory_store", {}],
 			["mcp__x__image_search", {}],
+			["KillShell", {}],
+			["KillBash", {}],
 			["Agent", {}],
 			["Skill", {}],
 		];
@@ -151,6 +153,8 @@ describe("toolMarkActivity", () =>
 			["mcp__memory__memory_view", "read"],
 			["mcp__memory__memory_store", "write"],
 			["mcp__x__image_search", "search"],
+			["KillShell", "code"],
+			["KillBash", "code"],
 			["Agent", "default"],
 			["Skill", "default"],
 		]);

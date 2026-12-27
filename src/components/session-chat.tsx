@@ -74,6 +74,7 @@ import
 	noticeKind,
 	parseTaskNotification,
 	stoppedAgentDescription,
+	TASK_STOPPERS,
 	type TaskNotification,
 } from "../lib/background-tasks";
 import {SlashCommandText, UserPromptText} from "./slash-command-chip";
@@ -2485,7 +2486,6 @@ const HeldImagesCallContext = createContext<string | null>(null);
 const BACKGROUND_LAUNCH_ID = /running in background with ID: (\S+?)\.?(?:\s|$)/;
 /** A Workflow launch result names its task: `Workflow launched in background. Task ID: w1x6xh5i3`. */
 const WORKFLOW_LAUNCH_ID = /^Workflow launched in background\. Task ID: (\S+)/;
-const TASK_STOPPERS = new Set(["TaskStop", "KillShell"]);
 
 /** The background task id a `run_in_background` Bash call's or a Workflow call's result reports. */
 function backgroundLaunchTaskId(block: ToolUseBlock, toolResultMap: ReadonlyMap<string, ToolResultInfo>): string | null
@@ -2502,7 +2502,7 @@ function backgroundLaunchTaskId(block: ToolUseBlock, toolResultMap: ReadonlyMap<
 	return pattern.exec(info.result)?.[1] ?? null;
 }
 
-/** The task id a successful TaskStop (or older KillShell) call stopped. */
+/** The task id a successful TaskStop (or its older names) call stopped. */
 function stoppedTaskId(block: ToolUseBlock, toolResultMap: ReadonlyMap<string, ToolResultInfo>): string | null
 {
 	if (!TASK_STOPPERS.has(block.name)) return null;
@@ -8879,9 +8879,9 @@ const RENDERER_HANDLES_PARAM = new Set([
 
 /**
  * Tools whose row shows only their label's meta, never the raw input parameter,
- * inked text-primary as upstream draws ToolSearch's loaded tools.
+ * inked text-primary as upstream draws ToolSearch's loaded tools and a stopped task's id.
  */
-const META_ONLY_TOOLS = new Set(["ToolSearch"]);
+const META_ONLY_TOOLS = new Set(["ToolSearch", ...TASK_STOPPERS]);
 
 /**
  * Tools whose body is a header over a code tile, stacked in a column. Every other body is a row of its content
