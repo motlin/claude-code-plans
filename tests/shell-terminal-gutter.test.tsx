@@ -44,6 +44,13 @@ const ghosttyState = vi.hoisted(() => (
 		fontSize: null as number | null,
 	},
 	fontRequests: [] as string[],
+	fits: 0,
+	/** Each observed element, with the call that reports it resized. */
+	observed: [] as Array<
+	{
+		element: Element;
+		resized: () => void;
+	}>,
 	scrollbarsDisposed: 0,
 	terminals: [] as Array<
 	{
@@ -237,6 +244,7 @@ vi.mock("../src/components/load-ghostty", () => (
 					}
 					fit()
 					{
+						ghosttyState.fits++;
 					}
 				},
 			},
@@ -272,8 +280,19 @@ class FakeWebSocket extends EventTarget
 
 class FakeResizeObserver
 {
-	observe()
+	resized: () => void;
+	constructor(resized: () => void)
 	{
+		this.resized = resized;
+	}
+	observe(element: Element)
+	{
+		ghosttyState.observed.push(
+			{
+				element,
+				resized: this.resized,
+			},
+		);
 	}
 	disconnect()
 	{
@@ -292,6 +311,8 @@ beforeEach(() =>
 		fontSize: null,
 	};
 	ghosttyState.fontRequests = [];
+	ghosttyState.fits = 0;
+	ghosttyState.observed = [];
 	ghosttyState.scrollbarsDisposed = 0;
 	ghosttyState.terminals = [];
 	ghosttyState.sockets = [];
@@ -303,6 +324,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -517,12 +539,12 @@ describe("shell terminal copy on select", () =>
 
 describe("shell terminal prefs", () =>
 {
-	it("opens with the stored cursor and scrollback lines, follows changes live in the terminal and its loading caret, and stops blinking while the shell is ended, under a bar of secondary cds Buttons", async () =>
+	it("opens with the stored cursor and scrollback lines, follows changes live in the terminal and its loading caret, and stops blinking while the shell is ended, over an in-flow bar with one secondary cds Button that refits the terminal without resizing the ended shell", async () =>
 	{
 		installLocalStorage();
 		setTerminalCursorStyle("bar");
 		setTerminalScrollback(5000);
-		const {container, getAllByRole, getByRole, unmount} = renderShell();
+		const {container, getByRole, unmount} = renderShell();
 		await flush();
 		const applied = () =>
 		{
@@ -549,9 +571,43 @@ describe("shell terminal prefs", () =>
 			},
 		);
 		const ended = applied();
-		const endedButtons = getAllByRole("button").map(cdsButtonAnatomy);
+		const bar = () =>
+		{
+			const alert = getByRole("alert");
+			const buttons = [...alert.querySelectorAll("button")];
+			return {
+				host: alert.parentElement?.className,
+				inTerminalColumn: alert.parentElement?.parentElement === container.firstElementChild,
+				cds: alert.getAttribute("data-cds"),
+				buttons: buttons.map(cdsButtonAnatomy),
+				describedBy: buttons.map(
+					(button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent,
+				),
+			};
+		};
+		const exitedBar = bar();
+		vi.useFakeTimers();
+		const resizeTerminal = () =>
+		{
+			ghosttyState.fits = 0;
+			ghosttyState.socketCalls = [];
+			for (const {element, resized} of ghosttyState.observed) if (element.matches("[data-terminal]")) resized();
+			vi.advanceTimersByTime(150);
+			return {
+				fits: ghosttyState.fits,
+				sent: [...ghosttyState.socketCalls],
+			};
+		};
+		const resizedWhileEnded = resizeTerminal();
 		setTerminalCursorStyle("block");
 		const changedWhileEnded = applied();
+		receive(
+			{
+				type: "error",
+				message: "Test failure",
+			},
+		);
+		const disconnectedBar = bar();
 		fireEvent.click(
 			getByRole(
 				"button",
@@ -561,6 +617,7 @@ describe("shell terminal prefs", () =>
 			),
 		);
 		const reconnected = applied();
+		const resizedWhileReconnected = resizeTerminal();
 		unmount();
 		setTerminalCursorStyle("bar");
 		setTerminalScrollback(10_000);
@@ -571,9 +628,12 @@ describe("shell terminal prefs", () =>
 				changed,
 				changedCaret,
 				ended,
-				endedButtons,
+				exitedBar,
+				resizedWhileEnded,
 				changedWhileEnded,
+				disconnectedBar,
 				reconnected,
+				resizedWhileReconnected,
 				unmounted: applied(),
 			},
 		).toStrictEqual(
@@ -585,12 +645,40 @@ describe("shell terminal prefs", () =>
 				changedCaret:
 					'<span aria-hidden="true" data-blink="false" data-cursor-style="underline" dir="ltr" class="pointer-events-none flex h-[1lh] w-[1ch] items-end opacity-50" style="line-height: normal; font-family: monospace; font-size: 13px;"><span class="bg-[var(--color-primary)] h-px w-full" style="background-color: rgb(230, 230, 230);"></span></span>',
 				ended: ["underline", false, 1000],
-				endedButtons: [
-					restingCdsButton("secondary", "Restart shell"),
-					restingCdsButton("secondary", "Reconnect"),
-				],
+				exitedBar:
+				{
+					host: "max-h-full shrink-0 overflow-y-auto px-sm pt-xs",
+					inTerminalColumn: true,
+					cds: "Banner",
+					buttons: [restingCdsButton("secondary", "Restart shell")],
+					describedBy: ["Shell exited"],
+				},
+				resizedWhileEnded:
+				{
+					fits: 1,
+					sent: [],
+				},
 				changedWhileEnded: ["block", false, 1000],
+				disconnectedBar:
+				{
+					host: "max-h-full shrink-0 overflow-y-auto px-sm pt-xs",
+					inTerminalColumn: true,
+					cds: "Banner",
+					buttons: [restingCdsButton("secondary", "Reconnect")],
+					describedBy: ["Shell disconnected: Test failure"],
+				},
 				reconnected: ["block", true, 1000],
+				resizedWhileReconnected:
+				{
+					fits: 1,
+					sent: [
+						{
+							type: "resize",
+							cols: 80,
+							rows: 24,
+						},
+					],
+				},
 				unmounted: ["block", true, 1000],
 			},
 		);

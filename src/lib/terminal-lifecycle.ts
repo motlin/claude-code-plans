@@ -3,15 +3,24 @@ import {assertNever} from "./assert-never";
 /**
  * One Shell tab's connection lifecycle, from socket events to what the pane
  * draws: the loading placeholder, dim in-band link lines while the socket
- * drops and returns, and the "Shell exited." / "Failed to start shell"
- * overlay with Restart shell and Reconnect.
+ * drops and returns, and the bar of an ended shell: "Shell exited" or
+ * "Failed to start shell" with Restart shell, "Shell disconnected" with
+ * Reconnect.
  */
-export type TerminalPhase = "loading" | "connecting" | "live" | "reconnecting" | "exited" | "failed" | "load-failed";
+export type TerminalPhase =
+	| "loading"
+	| "connecting"
+	| "live"
+	| "reconnecting"
+	| "exited"
+	| "disconnected"
+	| "start-failed"
+	| "load-failed";
 
 export interface TerminalLifecycle
 {
 	phase: TerminalPhase;
-	/** Overlay title for `failed`, plus an optional detail line. */
+	/** Overlay title for `disconnected` and `start-failed`, plus an optional detail line. */
 	title: string | null;
 	detail: string | null;
 	/** The socket dropped while live; the next open says so in-band. */
@@ -75,7 +84,7 @@ const LOAD_FAILED = "Couldn’t load the terminal. Reload the page to try again.
 
 function ended(phase: TerminalPhase): boolean
 {
-	return phase === "exited" || phase === "failed" || phase === "load-failed";
+	return phase === "exited" || phase === "disconnected" || phase === "start-failed" || phase === "load-failed";
 }
 
 export function reduceTerminalLifecycle(
@@ -156,7 +165,7 @@ export function reduceTerminalLifecycle(
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
 					phase: "exited",
-					title: "Shell exited.",
+					title: "Shell exited",
 				},
 				link: null,
 			};
@@ -165,7 +174,7 @@ export function reduceTerminalLifecycle(
 				state:
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
-					phase: "failed",
+					phase: "disconnected",
 					title: `Shell disconnected: ${event.message}`,
 				},
 				link: null,
@@ -175,7 +184,7 @@ export function reduceTerminalLifecycle(
 				state:
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
-					phase: "failed",
+					phase: "start-failed",
 					title: "Failed to start shell",
 					detail: event.message === "Failed to start shell" ? null : event.message,
 				},
@@ -215,6 +224,11 @@ export type TerminalOverlay =
 			kind: "ended";
 			title: string;
 			detail: string | null;
+			/**
+			 * Upstream's one button. The server drops a PTY when it exits, so only a lost connection has a shell to
+			 * reconnect to.
+			 */
+			action: "restart" | "reconnect";
 	  }
 	|
 	  {
@@ -235,11 +249,13 @@ export function terminalOverlay(state: TerminalLifecycle): TerminalOverlay | nul
 		case "reconnecting":
 			return null;
 		case "exited":
-		case "failed":
+		case "disconnected":
+		case "start-failed":
 			return {
 				kind: "ended",
-				title: state.title ?? "Shell exited.",
+				title: state.title ?? "Shell exited",
 				detail: state.detail,
+				action: state.phase === "disconnected" ? "reconnect" : "restart",
 			};
 		case "load-failed":
 			return {
@@ -266,7 +282,8 @@ export function terminalStatus(state: TerminalLifecycle): TerminalStatus
 			return "reconnecting";
 		case "exited":
 			return "closed";
-		case "failed":
+		case "disconnected":
+		case "start-failed":
 		case "load-failed":
 			return "error";
 		default:

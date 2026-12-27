@@ -126,7 +126,7 @@ describe("reduceTerminalLifecycle", () =>
 		);
 	});
 
-	it("offers Restart shell and Reconnect once the shell exits or the socket fails", () =>
+	it("offers Restart shell once the shell exits or fails to start, and Reconnect once the connection fails", () =>
 	{
 		expect([
 			replay([
@@ -163,8 +163,9 @@ describe("reduceTerminalLifecycle", () =>
 				overlay:
 				{
 					kind: "ended",
-					title: "Shell exited.",
+					title: "Shell exited",
 					detail: null,
+					action: "restart",
 				},
 				status: "closed",
 				links: [],
@@ -175,6 +176,7 @@ describe("reduceTerminalLifecycle", () =>
 					kind: "ended",
 					title: "Shell disconnected: Shell not found",
 					detail: null,
+					action: "reconnect",
 				},
 				status: "error",
 				links: [],
@@ -185,6 +187,7 @@ describe("reduceTerminalLifecycle", () =>
 					kind: "ended",
 					title: "Failed to start shell",
 					detail: "Session folder not found",
+					action: "restart",
 				},
 				status: "error",
 				links: [],
@@ -214,8 +217,9 @@ describe("reduceTerminalLifecycle", () =>
 				overlay:
 				{
 					kind: "ended",
-					title: "Shell exited.",
+					title: "Shell exited",
 					detail: null,
+					action: "restart",
 				},
 				status: "closed",
 				links: [],

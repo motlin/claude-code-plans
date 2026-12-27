@@ -1,5 +1,5 @@
 import type {Terminal} from "ghostty-web";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useId, useRef, useState} from "react";
 import
 {
 	decodeTerminalBytes,
@@ -37,6 +37,7 @@ import type {ConnectionStatus} from "./herdr-terminal";
 import {createOscFilter} from "../lib/terminal-osc-filter";
 import {createPromptMarks, type PromptMarks} from "../lib/terminal-prompt-marks";
 import {loadGhostty, loadTerminalFont} from "./load-ghostty";
+import {NoticeBanner} from "./notice-banner";
 import {TerminalCommandMarks} from "./terminal-command-marks";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {CdsButton} from "./ui/button";
@@ -60,8 +61,9 @@ function shellSocketUrl(ptyKey: string): string
  * `/api/shell/$ptyKey`. Reconnects replay the PTY's buffered output, so a
  * dropped socket or a re-mounted pane picks up where it left off, with dim
  * in-band lines saying the connection went and came back. Once the shell
- * exits or the socket fails for good, an overlay offers Restart shell (a new
- * PTY for this tab via `onRestart`) and Reconnect (the same PTY).
+ * exits, a bar below the terminal offers Restart shell (a new PTY for this tab
+ * via `onRestart`); once the socket fails for good, it offers Reconnect (the
+ * same PTY).
  * `closeRequested` sends the close frame, which ends the PTY, then reports
  * `onClosed` so the tab can go. Without a live socket the idle timeout on the
  * server reaps the PTY instead.
@@ -241,6 +243,8 @@ export function ShellTerminal({
 			const sendSize = (): void =>
 			{
 				fitAddon.fit();
+				// The ended bar takes its height from the terminal, and an ended shell has no size to set.
+				if (stopped) return;
 				send(
 					{
 						type: "resize",
@@ -486,6 +490,7 @@ export function ShellTerminal({
 	};
 
 	const overlay = terminalOverlay(lifecycle);
+	const endedTitleId = useId();
 	const slider = TERMINAL_SCROLLBAR_SLIDER[mode];
 
 	return (
@@ -534,20 +539,23 @@ export function ShellTerminal({
 				</p>
 			)}
 			{overlay?.kind === "ended" && (
-				<div
-					role="alert"
-					className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-2 border-t border-strong bg-surface-1 px-3 py-2"
-				>
-					<div className="min-w-0 flex-1">
-						<p className="text-body text-primary">{overlay.title}</p>
+				<div className="max-h-full shrink-0 overflow-y-auto px-sm pt-xs">
+					<NoticeBanner
+						keyline={null}
+						role="alert"
+						action={
+							<CdsButton
+								aria-describedby={endedTitleId}
+								disabled={restarting}
+								onClick={overlay.action === "restart" ? restart : () => reconnectRef.current?.()}
+							>
+								{overlay.action === "restart" ? "Restart shell" : "Reconnect"}
+							</CdsButton>
+						}
+					>
+						<span id={endedTitleId}>{overlay.title}</span>
 						{overlay.detail !== null && <p className="text-caption text-secondary">{overlay.detail}</p>}
-					</div>
-					<CdsButton disabled={restarting} onClick={restart}>
-						Restart shell
-					</CdsButton>
-					<CdsButton disabled={restarting} onClick={() => reconnectRef.current?.()}>
-						Reconnect
-					</CdsButton>
+					</NoticeBanner>
 				</div>
 			)}
 		</div>
