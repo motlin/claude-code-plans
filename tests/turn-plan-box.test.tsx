@@ -146,6 +146,46 @@ describe("TurnPlanBoxCard (upstream EpitaxyTurnBox UF → zF + KF)", () =>
 			},
 		);
 	});
+	it("draws every in-progress step in primary ink, else only the first pending one", () =>
+	{
+		const drawn = (statuses: string[]) =>
+		{
+			const todos = statuses.map((status, index) => (
+			{
+				content: `Step ${index + 1}`,
+				status,
+			}));
+			const {container, unmount} = render(<TurnPlanBoxCard {...BASE} todos={todos} />);
+			const result =
+			{
+				rows: [...container.querySelectorAll("li")].map((item) => item.className),
+				spinners: container.querySelectorAll("[data-spinner]").length,
+			};
+			unmount();
+			return result;
+		};
+		const active = "flex items-start gap-2 text-primary";
+		const muted = "flex items-start gap-2 text-secondary [--code-chip-ink:currentColor]";
+		expect(
+			{
+				twoInProgress: drawn(["completed", "in_progress", "in_progress", "pending"]),
+				noneInProgress: drawn(["completed", "pending", "pending"]),
+			},
+		).toStrictEqual(
+			{
+				twoInProgress:
+				{
+					rows: [muted, active, active, muted],
+					spinners: 2,
+				},
+				noneInProgress:
+				{
+					rows: [muted, active, muted],
+					spinners: 0,
+				},
+			},
+		);
+	});
 	it("says the plan is from before the last message and stops spinning when stale", () =>
 	{
 		const {container} = render(<TurnPlanBoxCard {...BASE} stale="prompt" />);

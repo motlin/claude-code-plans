@@ -100,7 +100,7 @@ export interface TodoChecklistItem
 /** Upstream `AS`'s options beyond the default (struck-through) list. */
 export interface TodoChecklistVariant
 {
-	/** Upstream `mutedDone`: done items keep their text with a filled check; every row but the active one (first in-progress, else first pending) is secondary ink (the turn plan box). */
+	/** Upstream `mutedDone`: done items keep their text with a filled check; every row but the active ones (all in-progress, else the first pending) is secondary ink (the turn plan box). */
 	mutedDone?: boolean;
 	/** Whether an in-progress item spins (upstream `spin`, default true); still, it shows a dots circle. */
 	spin?: boolean;
@@ -123,9 +123,9 @@ function MutedTodoChecklist({
 	items: readonly TodoChecklistItem[];
 } & TodoChecklistVariant)
 {
-	const activeId = (
-		items.find((item) => item.status === "in_progress") ?? items.find((item) => item.status === "pending")
-	)?.id;
+	const inProgress = items.filter((item) => item.status === "in_progress");
+	const active = inProgress.length > 0 ? inProgress : items.filter((item) => item.status === "pending").slice(0, 1);
+	const activeIds = new Set(active.map((item) => item.id));
 	return (
 		<ul
 			role="list"
@@ -135,7 +135,7 @@ function MutedTodoChecklist({
 				<li
 					key={item.id}
 					data-todo-status={item.status}
-					className={`flex items-start gap-2 ${item.id === activeId ? "text-primary" : "text-secondary [--code-chip-ink:currentColor]"}`}
+					className={`flex items-start gap-2 ${activeIds.has(item.id) ? "text-primary" : "text-secondary [--code-chip-ink:currentColor]"}`}
 				>
 					<MutedStatusMark status={item.status} spin={spin} spinnerClassName={spinnerClassName} />
 					<div className="epitaxy-step-words min-w-0 flex-1">
