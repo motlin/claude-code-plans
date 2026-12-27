@@ -124,6 +124,7 @@ export const __awaitingAckTesting =
 {
 	reset(): void
 	{
+		if (acks.size === 0) return;
 		acks.clear();
 		emitChange();
 	},

@@ -187,6 +187,12 @@ export function reloadReviewFindingsStore(): void
 	for (const listener of listeners) listener();
 }
 
+/** Forgets the in-memory state, as leaving the page would; storage is reread on next use. */
+export function resetReviewFindingsStore(): void
+{
+	state = null;
+}
+
 function subscribeReviewFindings(listener: () => void): () => void
 {
 	listeners.add(listener);

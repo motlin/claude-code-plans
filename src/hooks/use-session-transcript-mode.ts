@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore} from "react";
+import {useCallback, useEffect, useEffectEvent, useMemo, useState} from "react";
 import {useShortcut} from "./use-shortcut";
 import {useTranscriptViewNudge} from "./use-transcript-view-nudge";
 import {VERBOSITY_PRESETS, type Settings, useSettings} from "../components/settings-context";
@@ -8,48 +8,21 @@ import {transcriptModeLabels} from "../lib/schema-choices";
 import
 {
 	type TranscriptMode,
-	type TranscriptModeOverrides,
-	loadTranscriptModeOverrides,
 	nextTranscriptMode,
 	resolveTranscriptMode,
-	saveTranscriptModeOverrides,
-	setSessionMode,
 	transcriptModeFlags,
 } from "../lib/transcript-mode";
+import
+{
+	getDraftInFocus,
+	pickTranscriptMode,
+	setDraftInFocus,
+	useTranscriptModeOverrides,
+	viewBeforeFocus,
+} from "../lib/transcript-mode-store";
 
 /** Upstream's debounce: only a view ⌃O rests on this long counts as picked. */
 const SHORTCUT_PICK_REST_MS = 1500;
-const EMPTY: TranscriptModeOverrides = {};
-let overrides: TranscriptModeOverrides | undefined;
-const listeners = new Set<() => void>();
-/** Upstream's `Kr`: the view each session was in when it entered Focus, which `/focus off` returns to. */
-const viewBeforeFocus = new Map<string, TranscriptMode>();
-/** Upstream's draft pick: what `/focus` chose on the home composer for the session it launches next. */
-let draftInFocus: boolean | undefined;
-
-function getSnapshot(): TranscriptModeOverrides
-{
-	overrides ??= loadTranscriptModeOverrides();
-	return overrides;
-}
-
-function getServerSnapshot(): TranscriptModeOverrides
-{
-	return EMPTY;
-}
-
-function subscribe(listener: () => void): () => void
-{
-	listeners.add(listener);
-	return () => listeners.delete(listener);
-}
-
-function update(next: TranscriptModeOverrides): void
-{
-	overrides = next;
-	saveTranscriptModeOverrides(next);
-	for (const listener of listeners) listener();
-}
 
 export type TranscriptFlags = Pick<
 	Settings,
@@ -113,7 +86,7 @@ function useSessionTranscriptMode(
 {
 	const {settings} = useSettings();
 	const [defaultMode, makeDefault] = useDefaultTranscriptView();
-	const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+	const current = useTranscriptModeOverrides();
 	const mode = resolveTranscriptMode(
 		{
 			sessionId,
@@ -182,7 +155,7 @@ function useSessionTranscriptMode(
 			setShortcutPick(null);
 			if (next !== "focus") viewBeforeFocus.delete(sessionId);
 			else if (mode !== "focus") viewBeforeFocus.set(sessionId, mode);
-			update(setSessionMode(getSnapshot(), sessionId, next));
+			pickTranscriptMode(sessionId, next);
 		},
 		[sessionId, mode],
 	);
@@ -248,18 +221,18 @@ export function useDraftFocusView():
 		{
 			focusView:
 			{
-				inFocus: () => draftInFocus ?? defaultMode === "focus",
+				inFocus: () => getDraftInFocus() ?? defaultMode === "focus",
 				set: (on) =>
 				{
-					draftInFocus = on;
+					setDraftInFocus(on);
 				},
 			},
 			applyTo: (sessionId) =>
 			{
-				const inFocus = draftInFocus;
-				draftInFocus = undefined;
+				const inFocus = getDraftInFocus();
+				setDraftInFocus(undefined);
 				if (sessionId === null || inFocus === undefined) return;
-				update(setSessionMode(getSnapshot(), sessionId, inFocus ? "focus" : verbosity));
+				pickTranscriptMode(sessionId, inFocus ? "focus" : verbosity);
 			},
 		}),
 		[defaultMode, verbosity],

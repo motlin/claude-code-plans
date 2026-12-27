@@ -320,6 +320,15 @@ export function isInSourceViewOf(comment: DiffCommentTarget, path: string): bool
 	return comment.path === path && comment.source === "file";
 }
 
+/** Forgets the in-memory comments and edits, as a reload would; saved ones are reread on next use. */
+export function resetDiffCommentStore(): void
+{
+	sessions = new Map();
+	editing = new Map();
+	nextId = 1;
+	hydrated = false;
+}
+
 export function getDiffComments(sessionId: string): DiffComments
 {
 	hydrate();

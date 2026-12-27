@@ -46,3 +46,9 @@ export function markApprovalEnterSeen(key: string): void
 		// Quota or denied storage: the in-memory set still covers remounts.
 	}
 }
+
+/** Forgets the prompts drawn since the page loaded, as a reload would; the stored ones stay seen. */
+export function resetApprovalEnterSeen(): void
+{
+	memory.clear();
+}

@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 
+import {renderHook} from "@testing-library/react";
 import {describe, expect, it} from "vite-plus/test";
 
 import {consumeFilesFocus, requestFilesFocus} from "../src/components/panes/files-filter-focus";
 import {acknowledgeApproval, isApprovalAnswered, markApprovalAnswered} from "../src/lib/answered-approvals";
 import {holdAnswered, isAnsweredHeld} from "../src/lib/answered-sessions";
+import {approvalEnterSeen, markApprovalEnterSeen} from "../src/lib/approval-enter-seen";
+import {ack, ackedAt} from "../src/lib/awaiting-ack-store";
+import {getDiffComments, openDiffCommentDraft, saveDiffComment} from "../src/lib/diff-comments";
+import {dismissTasks, useDismissedTasks} from "../src/lib/dismissed-tasks";
+import {addFailedSend, readFailedSends} from "../src/lib/failed-send-store";
 import
 {
 	isQuestionCardSent,
@@ -14,6 +20,16 @@ import
 	wasQuestionCardSeen,
 	writeQuestionCardState,
 } from "../src/lib/question-card-store";
+import {reviewFindingsSnapshot, setReviewFindings} from "../src/lib/review-findings-store";
+import {dispatchTerminalTabs, useShellTabs} from "../src/lib/shell-tabs";
+import
+{
+	getDraftInFocus,
+	pickTranscriptMode,
+	setDraftInFocus,
+	useTranscriptModeOverrides,
+	viewBeforeFocus,
+} from "../src/lib/transcript-mode-store";
 
 const STATE =
 {
@@ -66,6 +82,86 @@ describe("module-level stores reset after every test, as a fresh module would st
 				sent: false,
 				seen: false,
 				filesFocus: null,
+			},
+		);
+	});
+});
+
+// These stores read storage once and then trust their memory, so clearing storage between files does not empty them: the
+// next write puts an earlier file's entries back. As above, the two tests run in either order.
+describe("stores that keep what they read from storage forget it after every test, as a reload would", () =>
+{
+	it("fills each store without cleaning up", () =>
+	{
+		pickTranscriptMode("s-leak", "verbose");
+		viewBeforeFocus.set("s-leak", "thinking");
+		setDraftInFocus(true);
+		ack("s-leak", 1000);
+		dismissTasks("s-leak", ["task-leak"]);
+		addFailedSend(
+			"s-leak",
+			{
+				id: "failed-leak",
+				prompt: "leaked prompt",
+				sentAt: "2000-01-01T00:00:00.000Z",
+			},
+		);
+		dispatchTerminalTabs(
+			"s-leak",
+			{
+				type: "add",
+				ptyKey: "pty-leak",
+			},
+		);
+		setReviewFindings("s-leak", []);
+		const commentId = openDiffCommentDraft(
+			"s-leak",
+			{
+				path: "leak.ts",
+				side: "additions",
+				line: 1,
+			},
+		);
+		saveDiffComment("s-leak", commentId, "leaked comment");
+		markApprovalEnterSeen("approval-leak");
+
+		expect(ackedAt("s-leak")).toStrictEqual(1000);
+	});
+
+	it("starts with nothing once storage is cleared, as it is before every file", () =>
+	{
+		localStorage.clear();
+		sessionStorage.clear();
+
+		expect(
+			{
+				transcriptModes: renderHook(() => useTranscriptModeOverrides()).result.current,
+				viewBeforeFocus: [...viewBeforeFocus],
+				draftInFocus: getDraftInFocus(),
+				ackedAt: ackedAt("s-leak"),
+				dismissedTasks: [...renderHook(() => useDismissedTasks("s-leak")).result.current],
+				failedSends: readFailedSends("s-leak"),
+				shellTabs: renderHook(() => useShellTabs("s-leak")).result.current.tabs,
+				reviewFindings: reviewFindingsSnapshot().findingsBySession,
+				diffComments: getDiffComments("s-leak"),
+				approvalEnterSeen: approvalEnterSeen("approval-leak"),
+			},
+		).toStrictEqual(
+			{
+				transcriptModes: {},
+				viewBeforeFocus: [],
+				draftInFocus: undefined,
+				ackedAt: undefined,
+				dismissedTasks: [],
+				failedSends: [],
+				shellTabs: [],
+				reviewFindings: {},
+				diffComments:
+				{
+					drafts: [],
+					queued: [],
+				},
+				approvalEnterSeen: false,
 			},
 		);
 	});

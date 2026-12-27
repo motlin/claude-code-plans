@@ -2,13 +2,21 @@ import {afterAll, afterEach, beforeAll, vi} from "vite-plus/test";
 import {consumeFilesFocus} from "../src/components/panes/files-filter-focus";
 import {resetAnsweredApprovals} from "../src/lib/answered-approvals";
 import {resetAnsweredSessions} from "../src/lib/answered-sessions";
+import {resetApprovalEnterSeen} from "../src/lib/approval-enter-seen";
+import {__awaitingAckTesting} from "../src/lib/awaiting-ack-store";
 import {resetBackgroundTaskViews} from "../src/lib/background-task-focus";
+import {resetDiffCommentStore} from "../src/lib/diff-comments";
+import {resetDismissedTasksForTests} from "../src/lib/dismissed-tasks";
+import {resetFailedSendCache} from "../src/lib/failed-send-store";
 import {resetThumbStore} from "../src/lib/palette-thumb-store";
 import {resetDefaultJourneyTracker} from "../src/lib/perf/journey";
 import {resetQuestionCardStore} from "../src/lib/question-card-store";
+import {resetReviewFindingsStore} from "../src/lib/review-findings-store";
 import {resetRequestHold} from "../src/lib/server-shutdown";
 import {resetSessionUndo} from "../src/lib/session-undo";
+import {clearShellTabs} from "../src/lib/shell-tabs";
 import {resetTerminalCommandsMarked} from "../src/lib/terminal-marked-store";
+import {resetTranscriptModeStore} from "../src/lib/transcript-mode-store";
 import {__unreadStoreTesting} from "../src/lib/unread-store";
 import {captureDomGlobals, restoreDomGlobals} from "./dom-globals";
 import {isolateGitEnvironment} from "./git-fixture";
@@ -87,6 +95,21 @@ afterEach(() =>
 	resetDefaultJourneyTracker();
 	consumeFilesFocus();
 	resetRequestHold();
+});
+
+// These stores read storage once and then trust their memory, so the storage.clear() before each file does not empty
+// them: a file's next write puts an earlier file's entries back in storage (a transcript view picked in one file turned
+// up in what another file's launch stored). Forget what they hold after every test, as a reload would.
+afterEach(() =>
+{
+	resetTranscriptModeStore();
+	__awaitingAckTesting.reset();
+	resetDismissedTasksForTests();
+	resetFailedSendCache();
+	clearShellTabs();
+	resetReviewFindingsStore();
+	resetDiffCommentStore();
+	resetApprovalEnterSeen();
 });
 
 declare global
