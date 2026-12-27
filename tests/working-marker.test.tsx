@@ -857,6 +857,12 @@ describe("toolActivityLabel", () =>
 				},
 			),
 			toolActivityLabel(
+				"PowerShell",
+				{
+					command: "pnpm test",
+				},
+			),
+			toolActivityLabel(
 				"WebFetch",
 				{
 					url: "https://example.com/page",
@@ -885,6 +891,7 @@ describe("toolActivityLabel", () =>
 			"Searching for useThing",
 			"Finding files",
 			"Run the tests",
+			"Running command",
 			"Running command",
 			"Fetching example.com",
 			"Searching the web",

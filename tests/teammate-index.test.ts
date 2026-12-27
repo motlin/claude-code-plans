@@ -202,7 +202,7 @@ describe("teammate indexing", () =>
 					{
 						type: "tool_use",
 						id: "toolu_bench",
-						name: "Bash",
+						name: "PowerShell",
 						input:
 						{
 							command: "./bench.sh",
@@ -266,7 +266,7 @@ describe("teammate indexing", () =>
 			{
 				type: "tool_use",
 				id: "toolu_serve",
-				name: "Bash",
+				name: "PowerShell",
 				input:
 				{
 					command: "./serve.sh",
@@ -392,21 +392,21 @@ describe("teammate indexing", () =>
 			{
 				pendingCommand: "Run alternating corpus compile benchmarks",
 				toolCallCount: 4,
-				latestToolName: "Bash",
+				latestToolName: "PowerShell",
 				backgroundTasks: undefined,
 				broadcasts: [sessionId],
 			},
 			{
 				pendingCommand: null,
 				toolCallCount: 4,
-				latestToolName: "Bash",
+				latestToolName: "PowerShell",
 				backgroundTasks: undefined,
 				broadcasts: [sessionId],
 			},
 			{
 				pendingCommand: null,
 				toolCallCount: 5,
-				latestToolName: "Bash",
+				latestToolName: "PowerShell",
 				backgroundTasks: [launchedTask("toolu_serve", "toolu_serve", "./serve.sh")],
 				broadcasts: [sessionId],
 			},

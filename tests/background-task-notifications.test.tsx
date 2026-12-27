@@ -794,7 +794,7 @@ describe("summarizeToolCallStats with background completions", () =>
 });
 
 /** A background server launch and the TaskStop that ends it before any notification, with `beforeStop` between them. */
-function stoppedServerRecords(beforeStop: unknown[] = []): unknown[]
+function stoppedServerRecords(beforeStop: unknown[] = [], launchTool = "Bash"): unknown[]
 {
 	const toolTurn = (uuid: string, parentUuid: string, block: Record<string, unknown>): unknown => (
 	{
@@ -844,7 +844,7 @@ function stoppedServerRecords(beforeStop: unknown[] = []): unknown[]
 			"u-1",
 			{
 				id: "toolu_serve",
-				name: "Bash",
+				name: launchTool,
 				input:
 				{
 					command: "just start",
@@ -1088,35 +1088,38 @@ describe("task notifications in the transcript", () =>
 		);
 	});
 
-	it("draws upstream's stopped background-task step right after the TaskStop that ended an unnotified launch", () =>
-	{
-		const container = renderLines(stoppedServerRecords());
-		fireEvent.click(summaryButton(container, "Ran a command (1 stopped), stopped task"));
-		expect(
-			{
-				notices: container.querySelectorAll("[data-background-notice]").length,
-				afterStop: container
-					.querySelector("[data-turn-status-panel] > div")
-					?.lastElementChild?.matches("[data-cds=TurnStatusStep]:has(> [data-background-notice])"),
-				children: noticeChildren(container),
-			},
-		).toStrictEqual(
-			{
-				notices: 1,
-				afterStop: true,
-				children: [
-					{
-						text: "Background task · Serve production from prod-wt39",
-						className: "min-w-0 truncate text-secondary",
-					},
-					{
-						text: "Stopped",
-						className: "shrink-0 text-secondary",
-					},
-				],
-			},
-		);
-	});
+	it.each(["Bash", "PowerShell"])(
+		"draws upstream's stopped background-task step right after the TaskStop that ended an unnotified %s launch",
+		(launchTool) =>
+		{
+			const container = renderLines(stoppedServerRecords([], launchTool));
+			fireEvent.click(summaryButton(container, "Ran a command (1 stopped), stopped task"));
+			expect(
+				{
+					notices: container.querySelectorAll("[data-background-notice]").length,
+					afterStop: container
+						.querySelector("[data-turn-status-panel] > div")
+						?.lastElementChild?.matches("[data-cds=TurnStatusStep]:has(> [data-background-notice])"),
+					children: noticeChildren(container),
+				},
+			).toStrictEqual(
+				{
+					notices: 1,
+					afterStop: true,
+					children: [
+						{
+							text: "Background task · Serve production from prod-wt39",
+							className: "min-w-0 truncate text-secondary",
+						},
+						{
+							text: "Stopped",
+							className: "shrink-0 text-secondary",
+						},
+					],
+				},
+			);
+		},
+	);
 
 	it("counts a stopped launch in its own group's header when prose parts it from the stop", () =>
 	{

@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {extractBackgroundTasks, movedToBackground, TASK_STOPPERS, type BackgroundTask} from "./background-tasks";
 import {asRecord} from "./narrow";
+import {isShellTool} from "./shell-tools";
 
 type TranscriptRecord = Readonly<Record<string, unknown>>;
 
@@ -80,12 +81,12 @@ export class SidechainTaskCollector
 			const {type, id, name, input, tool_use_id: resultFor} = block;
 			if (type === "tool_use" && typeof id === "string" && typeof name === "string")
 			{
-				if (name === "Bash" && asRecord(input)?.["run_in_background"] !== true)
+				if (isShellTool(name) && asRecord(input)?.["run_in_background"] !== true)
 				{
 					this.foregroundCalls.set(id, record);
 					continue;
 				}
-				if (name !== "Bash" && !TASK_TOOLS.has(name)) continue;
+				if (!isShellTool(name) && !TASK_TOOLS.has(name)) continue;
 				this.toolUseIds.add(id);
 				concerns = true;
 			}

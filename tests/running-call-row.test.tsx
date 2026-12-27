@@ -344,104 +344,107 @@ describe("an in-flight call's row", () =>
 		);
 	});
 
-	it("offers 'View live output' on a background command whose task still runs, opening the Background tasks pane at its task", () =>
-	{
-		const opened = vi.fn<BackgroundTasksOpener["open"]>();
-		const {lines, toolResultMap} = processTranscript([
-			{
-				type: "user",
-				uuid: "user-1",
-				message:
+	it.each(["Bash", "PowerShell"])(
+		"offers 'View live output' on a background %s command whose task still runs, opening the Background tasks pane at its task",
+		(name) =>
+		{
+			const opened = vi.fn<BackgroundTasksOpener["open"]>();
+			const {lines, toolResultMap} = processTranscript([
 				{
-					role: "user",
-					content: "Benchmark it",
+					type: "user",
+					uuid: "user-1",
+					message:
+					{
+						role: "user",
+						content: "Benchmark it",
+					},
 				},
-			},
-			{
-				type: "assistant",
-				uuid: "assistant-1",
-				timestamp: new Date(Date.now() - 5_000).toISOString(),
-				message:
 				{
-					role: "assistant",
-					content: [
-						{
-							type: "tool_use",
-							id: "toolu_background",
-							name: "Bash",
-							input:
+					type: "assistant",
+					uuid: "assistant-1",
+					timestamp: new Date(Date.now() - 5_000).toISOString(),
+					message:
+					{
+						role: "assistant",
+						content: [
 							{
-								command: "./gradlew jmh",
-								description: "After JMH finishes, git test the three new candidates",
-								run_in_background: true,
+								type: "tool_use",
+								id: "toolu_background",
+								name,
+								input:
+								{
+									command: "./gradlew jmh",
+									description: "After JMH finishes, git test the three new candidates",
+									run_in_background: true,
+								},
 							},
-						},
-					],
+						],
+					},
 				},
-			},
-			{
-				type: "user",
-				uuid: "user-2",
-				message:
 				{
-					role: "user",
-					content: [
-						{
-							type: "tool_result",
-							tool_use_id: "toolu_background",
-							content: "Command running in background with ID: bjmh100",
-						},
-					],
+					type: "user",
+					uuid: "user-2",
+					message:
+					{
+						role: "user",
+						content: [
+							{
+								type: "tool_result",
+								tool_use_id: "toolu_background",
+								content: "Command running in background with ID: bjmh100",
+							},
+						],
+					},
 				},
-			},
-		]);
-		const {getByRole} = render(
-			<BackgroundTasksOpenerProvider
-				value={
+			]);
+			const {getByRole} = render(
+				<BackgroundTasksOpenerProvider
+					value={
+					{
+						open: opened,
+						running: new Map([["toolu_background", "bjmh100"]]),
+						launched: new Map(),
+					}}
+				>
+					<SessionChat
+						sessionId="test-session"
+						lines={lines}
+						toolResultMap={toolResultMap}
+						showCompactSummaries={true}
+						showTranscriptOnly={true}
+						shouldScrollToEnd={false}
+						transcriptMode="normal"
+					/>
+				</BackgroundTasksOpenerProvider>,
+			);
+			const button = getByRole(
+				"button",
 				{
-					open: opened,
-					running: new Map([["toolu_background", "bjmh100"]]),
-					launched: new Map(),
-				}}
-			>
-				<SessionChat
-					sessionId="test-session"
-					lines={lines}
-					toolResultMap={toolResultMap}
-					showCompactSummaries={true}
-					showTranscriptOnly={true}
-					shouldScrollToEnd={false}
-					transcriptMode="normal"
-				/>
-			</BackgroundTasksOpenerProvider>,
-		);
-		const button = getByRole(
-			"button",
-			{
-				name: "View live output",
-			},
-		);
-		fireEvent.click(button);
+					name: "View live output",
+				},
+			);
+			fireEvent.click(button);
 
-		expect(
-			{
-				className: button.className,
-				opened: opened.mock.calls,
-			},
-		).toStrictEqual(
-			{
-				className:
-					"shrink-0 cursor-pointer rounded-r3 text-body text-primary underline-offset-[3px] hover:underline",
-				opened: [
-					[
-						{
-							taskId: "bjmh100",
-						},
+			expect(
+				{
+					className: button.className,
+					opened: opened.mock.calls,
+				},
+			).toStrictEqual(
+				{
+					className:
+						"shrink-0 cursor-pointer rounded-r3 text-body text-primary underline-offset-[3px] hover:underline",
+					opened: [
+						[
+							{
+								taskId: "bjmh100",
+							},
+						],
 					],
-				],
-			},
-		);
-	});
+				},
+			);
+		},
+	);
 
 	function renderBackgroundAgent(description: string, running: ReadonlyMap<string, string>): Element | undefined
 	{

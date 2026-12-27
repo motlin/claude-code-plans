@@ -38,6 +38,7 @@ import * as schema from "./schema";
 import {ArtifactEventCollector, deleteArtifactEventsForSessions, replaceArtifactEvents} from "./artifact-index";
 import {TASK_STOPPERS, unprefixedAgentId} from "../background-tasks";
 import {SidechainTaskCollector} from "../sidechain-tasks";
+import {isShellTool} from "../shell-tools";
 import {SlowCommandCollector} from "../slow-commands";
 import {readWorkflowAgentInfo} from "./workflow-agent-info";
 import {deleteRoutinesForSessions, replaceRoutines} from "./routine-index";
@@ -1534,7 +1535,7 @@ async function persistSessionIndexState(
 	return newlyLinkedPlans;
 }
 
-/** Foreground Bash calls still waiting on their result, newest last. */
+/** Foreground shell calls still waiting on their result, newest last. */
 class PendingCommandCollector
 {
 	private readonly pending = new Map<string, string>();
@@ -1547,11 +1548,12 @@ class PendingCommandCollector
 		{
 			if (!isRecord(block)) continue;
 			const id = stringField(block, "id");
-			if (block["type"] === "tool_use" && block["name"] === "Bash" && id !== null)
+			const name = stringField(block, "name");
+			if (block["type"] === "tool_use" && name !== null && isShellTool(name) && id !== null)
 			{
 				const input = asRecord(block["input"]);
 				if (input?.["run_in_background"] === true) continue;
-				this.pending.set(id, stringField(input, "description") ?? stringField(input, "command") ?? "Bash");
+				this.pending.set(id, stringField(input, "description") ?? stringField(input, "command") ?? name);
 			}
 			else if (block["type"] === "tool_result")
 			{

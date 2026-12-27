@@ -579,6 +579,13 @@ describe("processTranscript", () =>
 				toolUseResult: `Error: Exit code 3\n${longOutput}`,
 			},
 			{
+				id: "t-powershell",
+				name: "PowerShell",
+				content: "Exit code 3\nbefore",
+				isError: true,
+				toolUseResult: "Error: Exit code 3\nbefore",
+			},
+			{
 				id: "t-hint",
 				name: "Bash",
 				content: `${longOutput}\nlast\nHINT`,
@@ -644,8 +651,12 @@ describe("processTranscript", () =>
 					id,
 					name,
 					input:
-						name === "Bash"
+						name === "Grep"
 							?
+								{
+									pattern: "x",
+								}
+							:
 								{
 									command: "x",
 									...(runInBackground === true
@@ -654,10 +665,6 @@ describe("processTranscript", () =>
 												run_in_background: true,
 											}
 										: {}),
-								}
-							:
-								{
-									pattern: "x",
 								},
 				})),
 				{
@@ -694,6 +701,14 @@ describe("processTranscript", () =>
 				bashOutput:
 				{
 					text: longOutput,
+					exitCode: 3,
+				},
+			},
+			{
+				result: "Exit code 3\nbefore",
+				bashOutput:
+				{
+					text: "before",
 					exitCode: 3,
 				},
 			},

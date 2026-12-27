@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {isShellTool} from "./shell-tools";
 
 /**
  * Loopback dev servers a session started or talked to, offered as "Open dev
@@ -120,7 +121,7 @@ function resultText(content: string | unknown[] | undefined): string
 		.join("\n");
 }
 
-/** Text of the session's latest Bash tool results, newest first. */
+/** Text of the session's latest shell tool results, newest first. */
 export function latestBashResultTexts(records: readonly unknown[], limit = DEV_SERVER_BASH_RESULT_LIMIT): string[]
 {
 	const bashIds = new Set<string>();
@@ -132,7 +133,7 @@ export function latestBashResultTexts(records: readonly unknown[], limit = DEV_S
 			const use = ToolUseBlock.safeParse(block);
 			if (use.success)
 			{
-				if (use.data.name === "Bash") bashIds.add(use.data.id);
+				if (isShellTool(use.data.name)) bashIds.add(use.data.id);
 				continue;
 			}
 			const result = ToolResultBlock.safeParse(block);

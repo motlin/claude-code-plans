@@ -2,6 +2,7 @@ import type {NoticeKind} from "./background-notice-summary";
 import type {HookBackgroundTaskPayload} from "./hook-events";
 import {asRecord} from "./narrow";
 import {isRunningBackgroundTask} from "./session-state";
+import {isShellTool} from "./shell-tools";
 import type {ActiveSubagent} from "./subagents";
 import {workflowCallName} from "./workflow-name";
 import {formatPaddedElapsed} from "./elapsed-format";
@@ -646,7 +647,7 @@ export function extractBackgroundTasks(
 						},
 					);
 				};
-				if (name === "Bash")
+				if (name !== null && isShellTool(name))
 				{
 					const launchCommand = (): void =>
 					{

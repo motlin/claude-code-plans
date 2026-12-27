@@ -622,6 +622,7 @@ export function toolActivityLabel(name: string, input: unknown): string
 		case "Glob":
 			return "Finding files";
 		case "Bash":
+		case "PowerShell":
 			return fields.description ?? "Running command";
 		case "WebFetch":
 			return fields.url === undefined ? "Fetching" : `Fetching ${hostname(fields.url)}`;

@@ -2487,13 +2487,13 @@ const BACKGROUND_LAUNCH_ID = /running in background with ID: (\S+?)\.?(?:\s|$)/;
 /** A Workflow launch result names its task: `Workflow launched in background. Task ID: w1x6xh5i3`. */
 const WORKFLOW_LAUNCH_ID = /^Workflow launched in background\. Task ID: (\S+)/;
 
-/** The background task id a `run_in_background` Bash call's or a Workflow call's result reports. */
+/** The background task id a `run_in_background` shell call's or a Workflow call's result reports. */
 function backgroundLaunchTaskId(block: ToolUseBlock, toolResultMap: ReadonlyMap<string, ToolResultInfo>): string | null
 {
 	const pattern =
 		block.name === "Workflow"
 			? WORKFLOW_LAUNCH_ID
-			: block.name === "Bash" && block.input["run_in_background"] === true
+			: isShellTool(block.name) && block.input["run_in_background"] === true
 				? BACKGROUND_LAUNCH_ID
 				: null;
 	if (pattern === null) return null;
@@ -9610,7 +9610,7 @@ function ToolCallRow({
 			startedAt: callStartMs(call.startedAt),
 		},
 	);
-	const liveTaskId = call.name === "Bash" ? backgroundTasks?.running.get(call.id) : undefined;
+	const liveTaskId = isShellTool(call.name) ? backgroundTasks?.running.get(call.id) : undefined;
 	const liveOutput =
 		backgroundTasks !== null && liveTaskId !== undefined
 			? () =>

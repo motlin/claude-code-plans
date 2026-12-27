@@ -61,7 +61,7 @@ describe("extractSessionFiles", () =>
 		);
 	});
 
-	it("stops regex matches at JSON-escaped newlines", () =>
+	it.each(["Bash", "PowerShell"])("stops regex matches at JSON-escaped newlines in a %s command", (tool) =>
 	{
 		const lines = [
 			{
@@ -74,7 +74,7 @@ describe("extractSessionFiles", () =>
 						{
 							type: "tool_use",
 							id: "tool-use-bash-example",
-							name: "Bash",
+							name: tool,
 							input:
 							{
 								command: "cat /home/alice/example/first.ts\ncat /home/alice/example/second.ts",
@@ -96,7 +96,7 @@ describe("extractSessionFiles", () =>
 								source: "tool",
 								anchorIndex: 100,
 								role: "assistant",
-								tool: "Bash",
+								tool,
 							},
 						],
 					},
@@ -108,7 +108,7 @@ describe("extractSessionFiles", () =>
 								source: "tool",
 								anchorIndex: 100,
 								role: "assistant",
-								tool: "Bash",
+								tool,
 							},
 						],
 					},

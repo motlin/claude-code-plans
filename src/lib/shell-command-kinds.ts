@@ -1,3 +1,5 @@
+import type {ShellLanguage} from "./shell-tools";
+
 /**
  * Whether a shell command runs a check or commits (upstream's `flint` command reader `u_`, c73f45bc3), with upstream's
  * tool lists. Only the first word of each simple command counts, so a quoted or searched-for "git commit" doesn't.
@@ -102,13 +104,18 @@ const GIT_VALUE_OPTIONS: ReadonlySet<string> = new Set([
 	"--attr-source",
 ]);
 
-const TOKEN = /(?<break>[;&|()\n]+)|(?<word>(?:\\[^]|"(?:\\[^]|[^"\\])*"|'[^']*'|[^\s;&|()"'\\])+)/g;
+/** One simple command's end or one word, by shell: `\` escapes in Bash, and the backtick does in PowerShell. */
+const TOKENS: Readonly<Record<ShellLanguage, RegExp>> =
+{
+	bash: /(?<break>[;&|()\n]+)|(?<word>(?:\\[^]|"(?:\\[^]|[^"\\])*"|'[^']*'|[^\s;&|()"'\\])+)/g,
+	powershell: /(?<break>[;&|()\n]+)|(?<word>(?:`[^]|"(?:`[^]|[^"`])*"|'[^']*'|[^\s;&|()"'`])+)/g,
+};
 
 /** The words of each simple command, quotes removed. */
-function simpleCommands(command: string): string[][]
+function simpleCommands(command: string, language: ShellLanguage): string[][]
 {
 	const commands: string[][] = [[]];
-	for (const {groups} of command.matchAll(TOKEN))
+	for (const {groups} of command.matchAll(TOKENS[language]))
 	{
 		const word = groups?.["word"];
 		if (word === undefined) commands.push([]);
@@ -166,13 +173,16 @@ function isCommit(words: readonly string[]): boolean
 	return words[index] === "commit";
 }
 
-export function shellCommandKinds(command: string):
+export function shellCommandKinds(
+	command: string,
+	language: ShellLanguage,
+):
 {
 	check: boolean;
 	commit: boolean;
 }
 {
-	const commands = simpleCommands(command).map(withoutPrefix);
+	const commands = simpleCommands(command, language).map(withoutPrefix);
 	return {
 		check: commands.some(isCheck),
 		commit: commands.some(isCommit),

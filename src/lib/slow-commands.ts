@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {noticeKind, parseTaskNotification} from "./background-tasks";
 import {isRecord} from "./narrow";
+import {isShellTool} from "./shell-tools";
 
 /**
  * Upstream tracks a subagent's foreground command as a background task once it
@@ -66,7 +67,13 @@ export class SlowCommandCollector
 		{
 			if (!isRecord(block)) continue;
 			const {type, id, name, input, tool_use_id: resultFor} = block;
-			if (recordType === "assistant" && type === "tool_use" && name === "Bash" && typeof id === "string")
+			if (
+				recordType === "assistant" &&
+				type === "tool_use" &&
+				typeof name === "string" &&
+				isShellTool(name) &&
+				typeof id === "string"
+			)
 			{
 				const description = commandDescription(input);
 				this.descriptions.set(id, description);

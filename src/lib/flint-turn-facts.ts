@@ -1,5 +1,6 @@
 import {shellCommandKinds} from "./shell-command-kinds";
 import type {ToolResultInfo} from "./sessions";
+import {shellLanguage} from "./shell-tools";
 import type {SessionLine} from "./transcript";
 import {countedEditPath, isTurnStartLine} from "./turn-changes";
 import {type UnknownCommand, unknownCommandsIn} from "./unknown-command";
@@ -81,8 +82,9 @@ export function flintTurnFacts(
 				lastWriteTurn = turn;
 			}
 			const command = block.input["command"];
-			if (block.name !== "Bash" || typeof command !== "string") continue;
-			const kinds = shellCommandKinds(command);
+			const language = shellLanguage(block.name);
+			if (language === undefined || typeof command !== "string") continue;
+			const kinds = shellCommandKinds(command, language);
 			if (kinds.check)
 			{
 				facts.verified = !result.isError;

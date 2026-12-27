@@ -4792,7 +4792,7 @@ describe("subagents", () =>
 				recursive: true,
 			},
 		);
-		const bash = (id: string, at: string, input: Record<string, unknown>) => (
+		const bash = (id: string, at: string, input: Record<string, unknown>, name = "Bash") => (
 		{
 			type: "assistant",
 			timestamp: at,
@@ -4804,7 +4804,7 @@ describe("subagents", () =>
 					{
 						type: "tool_use",
 						id,
-						name: "Bash",
+						name,
 						input,
 					},
 				],
@@ -4865,6 +4865,7 @@ describe("subagents", () =>
 					{
 						command: "git fetch",
 					},
+					"PowerShell",
 				),
 				result("toolu_fetch", "1999-12-31T00:03:05.000Z", true),
 				bash(

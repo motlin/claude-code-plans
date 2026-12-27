@@ -201,6 +201,7 @@ export function getFileSourceKey(occurrence: ResourceOccurrence): FileSourceKey
 		case "NotebookEdit":
 			return "editWrite";
 		case "Bash":
+		case "PowerShell":
 			return "bash";
 		case "Grep":
 		case "Glob":

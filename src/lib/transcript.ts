@@ -13,6 +13,7 @@ import type {ToolResultInfo} from "./sessions";
 import type {TranscriptCut} from "./api/sessions";
 import {toolResultMetaFrom} from "./tool-labels";
 import {bashOutputView} from "./bash-output";
+import {isShellTool} from "./shell-tools";
 import {classifyToolOutput} from "./tool-output-shape";
 import {JSON_TILE_MAX_LINES, prettyJson} from "./pretty-json";
 import {formatModelName} from "./model-name";
@@ -1884,7 +1885,7 @@ function* processRecordBatchSteps(
 							const images = extractToolResultImages(block.content);
 							if (images.length > 0) info.images = images;
 						}
-						if (name === "Bash")
+						if (name !== undefined && isShellTool(name))
 						{
 							addBashOutput(
 								info,

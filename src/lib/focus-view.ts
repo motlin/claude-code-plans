@@ -6,6 +6,7 @@
 import {defined} from "./defined";
 import {formatElapsed} from "./elapsed-format";
 import type {ToolResultInfo} from "./sessions";
+import {isShellTool} from "./shell-tools";
 import {isRequestInterrupted, parseBashOutput} from "./session-utils";
 import {parseTaskNotification, stoppedAgentDescription, type TaskNotification} from "./background-tasks";
 import {taskNotificationOf, userText} from "./task-notification-lines";
@@ -607,7 +608,7 @@ function arrivalsOf(calls: readonly TurnCall[]): FocusArrival[]
 	let unpushedCommit = false;
 	for (const {name, input, outcome, result} of calls)
 	{
-		if (name !== "Bash") continue;
+		if (!isShellTool(name)) continue;
 		if (outcome === "failed" && typeof input["command"] === "string" && GIT_PUSH.test(input["command"]))
 			arrivals.delete("push");
 		const git = outcome === "completed" ? result?.resultMeta?.gitOperation : undefined;

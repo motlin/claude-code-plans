@@ -13,7 +13,7 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-function bashUse(id: string, command = "pnpm dev")
+function bashUse(id: string, command = "pnpm dev", name = "Bash")
 {
 	return {
 		type: "assistant",
@@ -24,7 +24,7 @@ function bashUse(id: string, command = "pnpm dev")
 				{
 					type: "tool_use",
 					id,
-					name: "Bash",
+					name,
 					input:
 					{
 						command,
@@ -130,7 +130,7 @@ describe("isLoopbackHost", () =>
 
 describe("latestBashResultTexts", () =>
 {
-	it("returns Bash result text newest first, skipping other tools", () =>
+	it("returns Bash and PowerShell result text newest first, skipping other tools", () =>
 	{
 		const records = [
 			bashUse("a"),
@@ -154,7 +154,7 @@ describe("latestBashResultTexts", () =>
 				},
 			},
 			toolResult("r", "read http://localhost:2222/"),
-			bashUse("b"),
+			bashUse("b", "pnpm dev", "PowerShell"),
 			toolResult("b", [
 				{
 					type: "text",

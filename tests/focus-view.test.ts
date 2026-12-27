@@ -504,6 +504,21 @@ describe("focusTurns", () =>
 						.git(1, "git commit", commit("0000000000", "committed"))
 						.git(2, "git commit", commit("a1b2c3d4e5f6", "amended")),
 				),
+				powerShell: arrivals(
+					start().tool(
+						1,
+						"PowerShell",
+						{
+							command: "git commit",
+						},
+						{
+							resultMeta:
+							{
+								gitOperation: commit("a1b2c3d4e5f6", "committed"),
+							},
+						},
+					),
+				),
 				failedPush: arrivals(
 					start().git(1, "git push", push).bash(
 						2,
@@ -546,6 +561,14 @@ describe("focusTurns", () =>
 					],
 				],
 				amendOfOwnCommit: [
+					[
+						{
+							kind: "commit",
+							sha: "a1b2c3d",
+						},
+					],
+				],
+				powerShell: [
 					[
 						{
 							kind: "commit",
