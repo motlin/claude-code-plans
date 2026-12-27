@@ -15,6 +15,7 @@ import {planHeadingMeta, planText} from "./exit-plan-mode";
 import type {PatchHunk} from "./diff-utils";
 import {isRecord} from "./narrow";
 import {hasPrivatePath} from "./private-path";
+import {agentListing} from "./agent-listing";
 import {maskSecrets} from "./secret-mask";
 import {describeVerbForms, infinitive, pastTense} from "./past-tense";
 import type {ReadFileLines} from "./tool-runs";
@@ -1511,72 +1512,14 @@ function baseToolLabel(call: ToolLabelCall): ToolLabel
 	return genericToolLabel(name.startsWith("mcp__") ? name : toolPhrase(name));
 }
 
-/** A roster section header, "Peer sessions (150):" (upstream `Te`). */
-const AGENT_SECTION_HEADER = /^(\S.*) \((\d+)\):$/;
-/** The separator between a roster row's fields (upstream `Ee`). */
-const AGENT_ROW_SEPARATOR = "  \u00B7  ";
-/** A result block saying nobody else is running (upstream `ke`). */
-const NOTHING_LISTED = /^No (?:reachable agents|other session appears)\b/;
-
-interface ListedAgents
-{
-	count: number;
-	notes: number;
-}
-
-/**
- * Upstream's `la`/`ua` (c62da1b56 `Ne`/`Pe`): the agent total a completed ListAgents
- * result's section headers add up to, and how many parenthesized notes it holds;
- * undefined when the output is not a roster upstream can read.
- */
-function listedAgents(call: ToolLabelCall): ListedAgents | undefined
-{
-	const {result} = call;
-	if (result === undefined || result === "" || call.isError === true || call.stopped === true) return undefined;
-	let count = 0;
-	let sections = 0;
-	let notes = 0;
-	let nothingListed = false;
-	for (const block of result.trim().split(/\n{2,}/))
-	{
-		const [first = "", ...rest] = block.split("\n");
-		const header = AGENT_SECTION_HEADER.exec(first);
-		const lines =
-			header === null ? (first.trimStart().startsWith("(") ? [`  ${first.trimStart()}`, ...rest] : null) : rest;
-		if (lines === null)
-		{
-			if (NOTHING_LISTED.test(block)) nothingListed = true;
-			continue;
-		}
-		for (const line of lines)
-		{
-			const trimmed = line.trim();
-			if (trimmed === "" || !line.startsWith("  ")) return undefined;
-			if (/^\(.*\)$/.test(trimmed) && !trimmed.includes(AGENT_ROW_SEPARATOR)) notes++;
-			else if (header === null) return undefined;
-		}
-		if (header !== null)
-		{
-			sections++;
-			count += Number(header[2]);
-		}
-	}
-	return sections > 0 || notes > 0 || nothingListed
-		?
-			{
-				count,
-				notes,
-			}
-		: undefined;
-}
-
 /** Upstream's ListAgents verb: "Listed 168 agents", "Found no other agents", or plain "Listed agents". */
 function listAgentsVerb(call: ToolLabelCall): string
 {
-	const listed = listedAgents(call);
-	if (listed === undefined || (listed.count === 0 && listed.notes !== 0)) return "Listed agents";
-	if (listed.count === 0) return "Found no other agents";
-	return listed.count === 1 ? "Listed 1 agent" : `Listed ${listed.count} agents`;
+	const listing = agentListing(call, () => null);
+	if (listing === undefined) return "Listed agents";
+	const count = listing.sections.reduce((sum, section) => sum + section.count, 0);
+	if (count === 0) return listing.notes.length > 0 ? "Listed agents" : "Found no other agents";
+	return count === 1 ? "Listed 1 agent" : `Listed ${count} agents`;
 }
 
 /** "Used set goal", for a tool with no label of its own, or "Used Read", for a call it cannot read. */

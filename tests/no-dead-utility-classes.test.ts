@@ -236,6 +236,8 @@ const ALLOWLIST: Record<string, string> =
 		"upstream's fold hook; its only rule targets [data-unmeasured], which local never sets (TruncatedContent measures in JS)",
 	"cds-root":
 		"upstream's cds portal-root marker (`rx`); local cds tokens live on :root, so the wrapper needs no styles",
+	"cds-table-lines":
+		"upstream's table line marker; its only rule targets [data-cds-above-state-row], which no local table draws",
 	"cds-user-message-body": HOOK,
 	"current-nav-row": "upstream's current-row marker; no shipped stylesheet rule targets it",
 	"customize-type-filter":

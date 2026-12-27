@@ -5054,6 +5054,38 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	margin-right: calc(--value(--cds-pad-*) * -1);
 }
 
+/* Upstream's cds Table rules (public CSS saved 2026-12-25), only those a tool's listing table needs: its rows never
+   select or react to hover, and its head never sticks. Layered below utilities so a cell's h-auto and hidden win. */
+@layer components
+{
+	.cds-table-head
+	{
+		text-align: start;
+	}
+	.cds-table-head:where([data-cds-divider="border"]) th
+	{
+		border-bottom: 1px solid var(--upstream-alpha-1);
+	}
+	.cds-table-row
+	{
+		font-size: var(--text-body);
+		line-height: var(--text-body--line-height);
+		color: var(--color-primary);
+	}
+	.cds-table-cell
+	{
+		box-sizing: content-box;
+		height: calc(var(--spacing, 0.25rem) * 7);
+		padding: var(--cds-pad-sm) var(--cds-pad-md);
+		border-bottom: 1px solid var(--upstream-alpha-1);
+		background-clip: padding-box;
+	}
+	.cds-table-body:where([data-cds-border="leading"]) > tr:last-child > td
+	{
+		border-bottom-width: 0;
+	}
+}
+
 /* Upstream .cds-row-line (live CSSOM 2026-12-19): a TurnStatus row (TURN_STATUS_ROW_GEOMETRY) pads its line box out
    to the control height and pulls its pad-xs padding back out of its margins, so its label sits on the AssistantMessage
    text inset and the row ends at its text stop. */

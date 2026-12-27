@@ -93,6 +93,12 @@ const CronCreateRenderer = lazy(async () =>
 		default: m.CronCreateRenderer,
 	})),
 );
+const ListAgentsRenderer = lazy(async () =>
+	import("./list-agents-renderer").then((m) => (
+	{
+		default: m.ListAgentsRenderer,
+	})),
+);
 const SkillRenderer = lazy(async () =>
 	import("./skill-renderer").then((m) => (
 	{
@@ -149,6 +155,8 @@ const registry: Record<string, ComponentType<ToolRendererProps>> =
 	WebSearch: WebSearchRenderer,
 	SendMessage: SendMessageRenderer,
 	CronCreate: CronCreateRenderer,
+	ListAgents: ListAgentsRenderer,
+	ListPeers: ListAgentsRenderer,
 	Skill: SkillRenderer,
 	WebFetch: WebFetchRenderer,
 	ToolSearch: ToolSearchRenderer,

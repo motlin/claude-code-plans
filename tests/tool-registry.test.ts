@@ -18,6 +18,12 @@ describe("getToolRenderer", () =>
 		expect(getToolRenderer("UnknownTool")).toBe(getToolRenderer("AnotherUnknownTool"));
 	});
 
+	it("draws ListAgents and ListPeers with one renderer of their own", () =>
+	{
+		expect(getToolRenderer("ListPeers")).toBe(getToolRenderer("ListAgents"));
+		expect(getToolRenderer("ListAgents")).not.toBe(getToolRenderer("UnknownTool"));
+	});
+
 	it("routes unknown MCP servers to the generic MCP renderer (distinct from non-MCP fallback)", () =>
 	{
 		const mcpUnknown = getToolRenderer("mcp__unknown_server__some_tool");
