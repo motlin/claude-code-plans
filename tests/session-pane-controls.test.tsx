@@ -31,6 +31,9 @@ import
 {
 	changesTileId,
 	defaultPaneLayout,
+	type Direction,
+	type LayoutNode,
+	loadPaneLayout,
 	loadSidePanelTabs,
 	openPane,
 	type PaneKind,
@@ -63,6 +66,7 @@ import
 	type SidePanelTabs,
 	stepTarget,
 	stripAt,
+	tabMoves,
 	tileTab,
 	untileTab,
 } from "../src/lib/side-panel-tabs";
@@ -633,6 +637,47 @@ describe("side panel tab groups", () =>
 		};
 		const torn = tileTab(side, "terminal");
 		const joined = untileTab(torn, "files", "terminal");
+		const tiles = (direction: Direction, ...children: Array<PaneKind | "chat" | LayoutNode>): LayoutNode => (
+		{
+			kind: "stack",
+			direction,
+			flex: 1,
+			children: children.map((child) =>
+				typeof child === "string"
+					?
+						{
+							kind: "tile",
+							tileId: child,
+							flex: 1,
+						}
+					: child,
+			),
+		});
+		const movesOf = (
+			tab: PaneKind,
+			main: PaneKind[],
+			own: PaneKind[],
+			root: LayoutNode,
+			expanded: PaneKind | null = null,
+		) =>
+		{
+			if (root.kind !== "stack") throw new Error("the root is a stack");
+			return tabMoves(
+				own.reduce<SidePanelTabs>(
+					tileTab,
+					{
+						...side,
+						tabs: [...main, ...own],
+					},
+				),
+				{
+					...defaultPaneLayout(),
+					root,
+					expanded,
+				},
+				tab,
+			);
+		};
 		const strips = ["", "terminal"].map((at, index) => (
 		{
 			at,
@@ -676,6 +721,37 @@ describe("side panel tab groups", () =>
 						held,
 					),
 				),
+				moves:
+				{
+					alone: movesOf("files", ["files"], [], tiles("row", "chat", "launcher")),
+					aloneExpanded: movesOf("files", ["files"], [], tiles("row", "chat", "launcher"), "launcher"),
+					aloneBelowChat: movesOf("files", ["files"], [], tiles("column", "chat", "launcher")),
+					shared: movesOf("files", ["changes", "files"], [], tiles("row", "chat", "launcher")),
+					below: movesOf(
+						"changes",
+						["files"],
+						["changes"],
+						tiles("row", "chat", tiles("column", "launcher", "changes")),
+					),
+					lastInMain: movesOf(
+						"files",
+						["files"],
+						["changes"],
+						tiles("row", "chat", tiles("column", "launcher", "changes")),
+					),
+					aloneUnderAnotherPane: movesOf(
+						"files",
+						["files"],
+						[],
+						tiles("row", "chat", tiles("column", "links", "launcher")),
+					),
+					atRightEdge: movesOf(
+						"changes",
+						["files"],
+						["changes"],
+						tiles("row", "chat", "launcher", "changes"),
+					),
+				},
 			},
 		).toStrictEqual(
 			{
@@ -739,6 +815,18 @@ describe("side panel tab groups", () =>
 					order: ["changes", "files", "term:1", "terminal"],
 				},
 				hits: [null, "", "terminal"],
+				moves:
+				{
+					alone: ["left", "top", "bottom"],
+					aloneExpanded: ["left", "right", "top", "bottom"],
+					aloneBelowChat: ["left", "right", "top", "panel"],
+					shared: ["left", "right", "top", "bottom", "below"],
+					below: ["left", "right", "top", "bottom", "panel"],
+					lastInMain: ["left", "right", "top", "bottom"],
+					// Where the panel opens beside a pane with a tile of its own.
+					aloneUnderAnotherPane: ["left", "right", "top", "bottom"],
+					atRightEdge: ["left", "top", "bottom", "below", "panel"],
+				},
 			},
 		);
 	});
@@ -1930,6 +2018,19 @@ describe("SessionPaneControls", () =>
 				.getAttribute("aria-disabled"),
 		);
 	};
+	/** Opens the tab menu's last submenu and returns its rows. */
+	const openMoveTo = async (name: string, trigger = "Move to") =>
+	{
+		await openTabMenu(name);
+		await clickRow(trigger);
+		return within(screen.getAllByRole("menu").at(-1) ?? document.body)
+			.getAllByRole("menuitem")
+			.map((row) => row.textContent);
+	};
+	/** The strip tab holding focus, else the focused element's text. */
+	const focusedTab = () =>
+		document.activeElement?.closest("[data-vtb-id]")?.getAttribute("data-vtb-id") ??
+		(document.activeElement === document.body ? null : document.activeElement?.textContent);
 	const showPanel = (tabs: PaneKind[], active: PaneKind, order: string[] = [], groups: SidePanelGroup[] = []) =>
 	{
 		saveSidePanelTabs(
@@ -1984,6 +2085,32 @@ describe("SessionPaneControls", () =>
 		);
 		await settle();
 		const byShiftF10 = menuRows();
+		await clickRow("Move to");
+		const moveSubmenu = screen.getAllByRole("menu").at(-1);
+		if (moveSubmenu === undefined) throw new Error("no Move to submenu");
+		const moveRows = within(moveSubmenu)
+			.getAllByRole("menuitem")
+			.map((row) => row.textContent);
+		for (const key of ["ArrowRight", "ArrowLeft"])
+			fireEvent.keyDown(
+				moveSubmenu,
+				{
+					key,
+				},
+			);
+		await settle();
+		while (screen.queryAllByRole("menu").length > 0)
+		{
+			fireEvent.keyDown(
+				screen.getAllByRole("menu").at(-1) ?? document.body,
+				{
+					key: "Escape",
+				},
+			);
+			await settle();
+		}
+		const afterArrows = stripTabs();
+		await openTabMenu("changes");
 		const middleSteps = await openReorder();
 		await clickRow("Move right");
 		const moved =
@@ -2040,6 +2167,8 @@ describe("SessionPaneControls", () =>
 				label,
 				openAria,
 				byShiftF10,
+				moveRows,
+				afterArrows,
 				middleSteps,
 				moved,
 				last,
@@ -2059,13 +2188,27 @@ describe("SessionPaneControls", () =>
 					[null, null],
 					["menu", "false"],
 				],
-				byEnter: ["Close tab", "Close other tabs", "Close tabs to the right", "Close all tabs", "─", "Reorder"],
+				byEnter: [
+					"Close tab",
+					"Close other tabs",
+					"Close tabs to the right",
+					"Close all tabs",
+					"─",
+					"Reorder",
+					"Move to",
+				],
 				label: "changes",
 				openAria: [
 					[null, null],
 					["menu", "true"],
 				],
 				byShiftF10: byEnter,
+				moveRows: ["Left", "Right", "Top", "Bottom", "Below side panel"],
+				afterArrows: [
+					["files", false],
+					["changes", true],
+					["terminal", false],
+				],
 				middleSteps: [null, null],
 				moved:
 				{
@@ -2076,7 +2219,7 @@ describe("SessionPaneControls", () =>
 					],
 					announced: "Side panel shownMoved tab changes, 3 of 3",
 				},
-				last: ["Close tab", "Close other tabs", "Close all tabs", "─", "Reorder"],
+				last: ["Close tab", "Close other tabs", "Close all tabs", "─", "Reorder", "Move to"],
 				lastSteps: [null, "true"],
 				rtl: "Close tabs to the left",
 				rtlSteps: [null, "true"],
@@ -2088,7 +2231,7 @@ describe("SessionPaneControls", () =>
 				},
 				movedAfterClose: "Side panel shownMoved tab changes, 1 of 2",
 				closedToRight: [["changes", true]],
-				alone: ["Close tab"],
+				alone: ["Close tab", "─", "Move to"],
 				regions: [],
 			},
 		);
@@ -2379,6 +2522,18 @@ describe("SessionPaneControls", () =>
 		await clickRow("Close other tabs");
 		const closed = stripTabs();
 		const keptByMenus = [...kept];
+		cleanup();
+		installLocalStorage();
+		kept.length = 0;
+		showPanel(["files", "links"], "links");
+		await settle();
+		await openMoveTo("b, preview", "Move 2 tabs to");
+		await clickRow("Below side panel");
+		const movedPreview =
+		{
+			kept: [...kept],
+			groups: loadSidePanelTabs("side-panel")?.groups,
+		};
 		startActive = null;
 		/** The strip before and after `run`, with the pane's own tab over its pages, and what the pane was asked. */
 		const callsOverPages = async (
@@ -2555,6 +2710,7 @@ describe("SessionPaneControls", () =>
 				reorder,
 				moved,
 				kept: keptByMenus,
+				movedPreview,
 				keptPage,
 				declined,
 				closed,
@@ -2641,6 +2797,7 @@ describe("SessionPaneControls", () =>
 					"Keep open",
 					"─",
 					"Reorder",
+					"Move 2 tabs to",
 				],
 				reorder: [null, null],
 				moved: [
@@ -2649,6 +2806,17 @@ describe("SessionPaneControls", () =>
 					["links", true],
 				],
 				kept: ["b"],
+				movedPreview:
+				{
+					kept: ["b"],
+					groups: [
+						{
+							tile: "files",
+							front: "files",
+							tabs: ["files"],
+						},
+					],
+				},
 				keptPage: [
 					["b, preview", false],
 					["a", true],
@@ -3188,6 +3356,117 @@ describe("SessionPaneControls", () =>
 		whileExpanded.push([expandedPane(), stripTabs()]);
 		cleanup();
 
+		// The tab menu's Move to makes the moves a drag does, and sends a tab or the whole panel back.
+		localStorage.clear();
+		document.getElementById("live-announcer")?.remove();
+		showPanel(["links", "terminal", "files"], "links");
+		await settle();
+		const shape = (node: LayoutNode): unknown =>
+			node.kind === "tile"
+				? [node.tileId, node.flex]
+				: [node.direction, node.flex, ...node.children.map((child) => shape(child))];
+		const layoutShape = () => shape(loadPaneLayout("side-panel").root);
+		const moveTo = async (name: string, row: string, focus?: HTMLElement) =>
+		{
+			document.getElementById("live-announcer")?.remove();
+			act(() =>
+			{
+				(focus ?? tabNamed(name)).focus();
+			});
+			const rows = await openMoveTo(name);
+			await clickRow(row);
+			await nextFrame();
+			return {
+				rows,
+				groups: groups(),
+				announced: announced(),
+				focused: focusedTab(),
+			};
+		};
+		const chatButton = () =>
+			screen.getByRole(
+				"button",
+				{
+					name: "Toggle links",
+				},
+			);
+		const expand = async (name: string) =>
+		{
+			act(() =>
+			{
+				tabNamed(name).focus();
+			});
+			fireEvent.keyDown(
+				tabNamed(name),
+				{
+					key: "\\",
+					code: "Backslash",
+					metaKey: true,
+					shiftKey: true,
+				},
+			);
+			await settle();
+			return expandedPane();
+		};
+		const movedBelow = await moveTo("terminal", "Below side panel");
+		const movedBack = await moveTo("terminal", "Side panel", chatButton());
+		const movedToEdge =
+		{
+			...(await moveTo("terminal", "Bottom")),
+			layout: layoutShape(),
+		};
+		const expandedTile = await expand("terminal");
+		const movedExpanded =
+		{
+			...(await moveTo("terminal", "Left")),
+			expanded: [expandedTile, expandedPane()],
+			layout: layoutShape(),
+		};
+		await expand("terminal");
+		// The edge it holds already: the pane only collapses.
+		const collapsedInPlace =
+		{
+			...(await moveTo("terminal", "Left")),
+			expanded: expandedPane(),
+			layout: layoutShape(),
+		};
+		edits.unsaved = true;
+		edits.held.length = 0;
+		const moveAsked = await moveTo("files", "Top");
+		const moveHeld = edits.held.splice(0);
+		edits.unsaved = false;
+		act(() =>
+		{
+			for (const proceed of moveHeld) proceed();
+		});
+		await settle();
+		await nextFrame();
+		const moveDiscarded =
+		{
+			held: moveHeld.length,
+			whileAsked: [moveAsked.groups, moveAsked.announced],
+			groups: groups(),
+			announced: announced(),
+		};
+		cleanup();
+		localStorage.clear();
+		showPanel(["links"], "links");
+		await settle();
+		const panelAtBottom = await moveTo("links", "Bottom");
+		const panelBack =
+		{
+			...(await moveTo("links", "Side panel", chatButton())),
+			layout: layoutShape(),
+		};
+		document.documentElement.dir = "rtl";
+		const rtlMove =
+		{
+			...(await moveTo("links", "Right")),
+			layout: layoutShape(),
+		};
+		document.documentElement.dir = "";
+		cleanup();
+
 		// A group's tile is named after a pane the session stops offering, with the panel shown and then hidden.
 		const unoffered: unknown[] = [];
 		let unregister = unregisterTerminal;
@@ -3256,6 +3535,18 @@ describe("SessionPaneControls", () =>
 				fromChat,
 				fromGroup,
 				whileExpanded,
+				menuMoves:
+				{
+					movedBelow,
+					movedBack,
+					movedToEdge,
+					movedExpanded,
+					collapsedInPlace,
+					moveDiscarded,
+					panelAtBottom,
+					panelBack,
+					rtlMove,
+				},
 				unoffered,
 			},
 		).toStrictEqual(
@@ -3419,6 +3710,87 @@ describe("SessionPaneControls", () =>
 					],
 					["launcher", [["links", true]]],
 				],
+				menuMoves:
+				{
+					movedBelow:
+					{
+						rows: ["Left", "Right", "Top", "Bottom", "Below side panel"],
+						groups: torn.groups,
+						announced: "Moved tab",
+						focused: "terminal",
+					},
+					movedBack:
+					{
+						rows: ["Left", "Right", "Top", "Bottom", "Side panel"],
+						groups: [["", ["links", "files", "terminal"], true]],
+						announced: "Moved tab",
+						focused: "Toggle links",
+					},
+					movedToEdge:
+					{
+						rows: ["Left", "Right", "Top", "Bottom", "Below side panel"],
+						groups: torn.groups,
+						announced: "Moved tab",
+						focused: "terminal",
+						layout: ["column", 1, ["row", 1, ["chat", 2], ["launcher", 1]], ["terminal", 1]],
+					},
+					movedExpanded:
+					{
+						rows: ["Left", "Right", "Top", "Bottom", "Below side panel", "Side panel"],
+						groups: [
+							["terminal", ["terminal"], false],
+							["", ["links", "files"], true],
+						],
+						announced: "Moved tab",
+						focused: "terminal",
+						expanded: ["terminal", undefined],
+						layout: ["row", 1, ["terminal", 1], ["row", 1, ["chat", 2], ["launcher", 1]]],
+					},
+					collapsedInPlace:
+					{
+						rows: ["Left", "Right", "Top", "Bottom", "Below side panel", "Side panel"],
+						groups: movedExpanded.groups,
+						announced: "",
+						focused: "terminal",
+						expanded: undefined,
+						layout: movedExpanded.layout,
+					},
+					moveDiscarded:
+					{
+						held: 1,
+						whileAsked: [movedExpanded.groups, ""],
+						groups: [
+							// The toggle sits in the tile at the top end corner.
+							["files", ["files"], true],
+							["terminal", ["terminal"], false],
+							["", ["links"], false],
+						],
+						announced: "Moved tab",
+					},
+					panelAtBottom:
+					{
+						rows: ["Left", "Top", "Bottom"],
+						groups: [["", ["links"], true]],
+						announced: "Moved tab",
+						focused: "links",
+					},
+					panelBack:
+					{
+						rows: ["Left", "Right", "Top", "Side panel"],
+						groups: [["", ["links"], true]],
+						announced: "Moved tab",
+						focused: "Toggle links",
+						layout: ["row", 1, ["chat", 2], ["launcher", 1]],
+					},
+					rtlMove:
+					{
+						rows: ["Right", "Top", "Bottom"],
+						groups: [["", ["links"], true]],
+						announced: "Moved tab",
+						focused: "links",
+						layout: ["row", 1, ["launcher", 1], ["chat", 2]],
+					},
+				},
 				// Showing the hidden panel again stores it without the pane that is gone.
 				unoffered: [["terminal", "files"], ["files"]].map((tabs) => (
 				{
@@ -4562,6 +4934,51 @@ describe("SessionPaneControls", () =>
 			fireEvent.click(screen.getByLabelText("Close links"));
 		});
 		const focusAfterUncovered = focused();
+		// The move remounts the side chat, whose box had focus: focus goes to the moved tab, not back to the opener.
+		await change(() =>
+		{
+			fireEvent.click(addButton() ?? document.body);
+		});
+		await clickRow("Links");
+		// Coming up from hidden, the side chat notes what had focus.
+		await change(() =>
+		{
+			fireEvent.click(sidePanelToggle());
+		});
+		await change(() =>
+		{
+			screen
+				.getByRole(
+					"button",
+					{
+						name: "Opener",
+					},
+				)
+				.focus();
+			openSideChat(id);
+		});
+		const beforeMove = focused();
+		await openMoveTo("Side chat");
+		await clickRow("Below side panel");
+		await nextFrame();
+		const sideChatMoved =
+		{
+			groups: loadSidePanelTabs(id)?.groups,
+			focus: [beforeMove, focusedTab()],
+		};
+		// On the way back its tile closes too.
+		act(() =>
+		{
+			question().focus();
+		});
+		await openMoveTo("Side chat");
+		await clickRow("Side panel");
+		await nextFrame();
+		const sideChatBack =
+		{
+			strip: strip(),
+			focus: focusedTab(),
+		};
 		const closedFromStore = await change(() =>
 		{
 			closeSideChat(id);
@@ -4587,6 +5004,8 @@ describe("SessionPaneControls", () =>
 				afterClose,
 				reopened,
 				uncovered,
+				sideChatMoved,
+				sideChatBack,
 				closedFromStore,
 				drafts: [draftAfterTab, draftAfterHide, draftAfterClose],
 				focus: [focusAfterShow, focusAfterShortcut, focusAroundHide, focusAfterTab, focusAfterUncovered],
@@ -4600,7 +5019,7 @@ describe("SessionPaneControls", () =>
 					tablists: ["Side panel tabs"],
 					icon: true,
 					question: "Side chat prompt",
-					menu: ["Close tab", "─", "Rename", "Undock side chat", "Open in new window"],
+					menu: ["Close tab", "─", "Rename", "Undock side chat", "Open in new window", "─", "Move to"],
 				},
 				working: [[chat, "Side chat, Working", true]],
 				behind: [
@@ -4629,6 +5048,7 @@ describe("SessionPaneControls", () =>
 					"Open in new window",
 					"─",
 					"Reorder",
+					"Move to",
 				],
 				renamed: [
 					[chat, "Naming, Working", true],
@@ -4648,7 +5068,26 @@ describe("SessionPaneControls", () =>
 					[chat, "Side chat", true],
 				],
 				uncovered: [[chat, "Side chat", true]],
-				closedFromStore: [],
+				sideChatMoved:
+				{
+					groups: [
+						{
+							tile: "side-chat",
+							front: "side-chat",
+							tabs: ["side-chat"],
+						},
+					],
+					focus: ["Side chat prompt", chat],
+				},
+				sideChatBack:
+				{
+					strip: [
+						["links", "links", false],
+						[chat, "Side chat", true],
+					],
+					focus: chat,
+				},
+				closedFromStore: [["links", "links", true]],
 				drafts: [
 					["Half a thought", 14],
 					["Half a thought", 14],

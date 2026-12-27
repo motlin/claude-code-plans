@@ -2155,6 +2155,7 @@ describe("Files pane tabs", () =>
 					"Copy",
 					"Reveal in file tree",
 					"Reorder",
+					"Move 2 tabs to",
 				],
 				behind: [
 					["file:/repo/b.ts", "false", "b.ts"],

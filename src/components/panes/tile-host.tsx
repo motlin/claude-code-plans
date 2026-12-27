@@ -60,6 +60,7 @@ import
 	paneKindOf,
 	parseTileId,
 	rememberPaneFlex,
+	reopenAtDefault,
 	resizeDivider,
 	resolveFlexes,
 	resolveTileLayout,
@@ -128,6 +129,8 @@ import
 	tileOfTab,
 	tilesWithout,
 	tileStepsWithout,
+	type TabMove,
+	tabMoves,
 	tileTab,
 	untileTab,
 } from "../../lib/side-panel-tabs";
@@ -332,6 +335,49 @@ interface Closes extends Pick<PaneHostApi, "closePane">, Pick<SidePanelApi, "clo
 	closeAnnounced: (pane: PaneId, asTab: boolean) => void;
 	placeTab: (tab: PaneId, target: TileDropTarget) => void;
 	joinStrip: (tabs: readonly PaneId[], front: PaneId, drop: StripDrop) => void;
+	moveTab: SidePanelApi["moveTab"];
+}
+
+/** A tab its menu moved, and the arrangement it moved in. */
+interface MovedTab
+{
+	tab: PaneId;
+	arrangement: string;
+}
+
+/** Tells two arrangements of the tiles and of `tab` among them apart. */
+function arrangementOf(root: StackNode, side: SidePanelTabs, tab: PaneId): string
+{
+	return `${structureKey(root)}\0${tileOfTab(side, tab)}`;
+}
+
+/** Shows every tile in its place: nothing expanded, nothing drawn over the chat. */
+function uncoverTiles(state: PaneLayoutState): PaneLayoutState
+{
+	return collapsePane(settleOverlay(state));
+}
+
+/** Puts `tile`, which may not be in the layout yet, under the side panel's main tile or flush against an edge. */
+function moveTileTo(tile: PaneId, move: Exclude<TabMove, "panel">): LayoutUpdate
+{
+	return (state) =>
+	{
+		const uncovered = uncoverTiles(state);
+		const placed =
+			move === "below" || !tileIdsOf(uncovered.root).includes(tile)
+				? applyTileDrop(
+						uncovered,
+						tile,
+						{
+							kind: "wrap",
+							tileId: "launcher",
+							direction: "column",
+							index: 1,
+						},
+					)
+				: uncovered;
+		return move === "below" ? placed : movePaneToEdge(placed, tile, move);
+	};
 }
 
 function tileIdsOf(node: LayoutNode): TileId[]
@@ -2865,15 +2911,23 @@ export function TileHost({
 		},
 		[side, sideShown, groupFronts, beginClose, closeSideTabs, update],
 	);
+	/** Takes `tab` out of its strip into a tile of its own, which `place` puts in the layout. */
+	const tearTab = useCallback(
+		(panel: SidePanelTabs, tab: PaneId, place: LayoutUpdate) =>
+		{
+			setSide(tileTab(panel, tab));
+			removeTabTiles(panel, [tab], place);
+		},
+		[setSide, removeTabTiles],
+	);
 	/** Gives `tab` a tile of its own at `target`, unless its pane holds the move, which remounts it. */
 	const placeTab = useCallback(
 		(tab: PaneId, target: TileDropTarget) =>
 		{
 			if (side === null || closeGuards.hold([tab], () => closesRef.current?.placeTab(tab, target))) return;
-			setSide(tileTab(side, tab));
-			removeTabTiles(side, [tab], (state) => applyTileDrop(state, tab, target));
+			tearTab(side, tab, (state) => applyTileDrop(state, tab, target));
 		},
-		[side, closeGuards, setSide, removeTabTiles],
+		[side, closeGuards, tearTab],
 	);
 	/** Makes `tabs` tabs of the strip a drag was dropped on, in the place it was dropped, unless a pane holds the move. */
 	const joinStrip = useCallback(
@@ -2909,6 +2963,116 @@ export function TileHost({
 		},
 		[side, closeGuards, setSide, removeTabTiles],
 	);
+	const [movedTab, setMovedTab] = useState<MovedTab | null>(null);
+	const moveTab = useCallback<SidePanelApi["moveTab"]>(
+		(tab, move, options) =>
+		{
+			// The tab can go, or lose the move, while a guard holds it.
+			if (side === null || !holdsTab(side, tab) || !tabMoves(side, layout, tab).includes(move)) return;
+			const tile = tileOfTab(side, tab);
+			const alone = stripIn(side, tile).tabs.length === 1;
+			// A tab alone in its strip takes its tile along, which keeps its pane mounted.
+			const remounts = move === "panel" ? tile !== "launcher" : !alone;
+			if (remounts && closeGuards.hold([tab], () => closesRef.current?.moveTab(tab, move, options))) return;
+			// The pane stores its pages as it renders, which it no longer does once it is on its way out.
+			flushSync(options.prepare);
+			setMovedTab(
+				{
+					tab,
+					arrangement: arrangementOf(layout.root, side, tab),
+				},
+			);
+			if (move !== "panel")
+			{
+				if (alone) update(moveTileTo(tile, move));
+				else tearTab(side, tab, moveTileTo(tab, move));
+				return;
+			}
+			if (tile === "launcher")
+			{
+				const widthPx = fitWidth();
+				update((state) =>
+					reopenAtDefault(
+						state,
+						"launcher",
+						loadLastPaneFlex(),
+						widthPx === undefined
+							? undefined
+							:
+								{
+									widthPx,
+								},
+					),
+				);
+				return;
+			}
+			update(uncoverTiles);
+			joinStrip(
+				[tab],
+				tab,
+				{
+					at: "",
+					before: null,
+					ids: [...options.mainStrip],
+				},
+			);
+		},
+		[side, layout, closeGuards, update, tearTab, fitWidth, joinStrip],
+	);
+	const announceMovedTab = useEffectEvent((moved: MovedTab) =>
+	{
+		if (side !== null && arrangementOf(layout.root, side, moved.tab) !== moved.arrangement)
+			announce("Moved tab", "side-panel-tab");
+	});
+	/** Focus goes to the moved tab from its own strip or from nowhere, and stays anywhere else. */
+	const focusMovedTab = useEffectEvent(({tab}: MovedTab) =>
+	{
+		if (side === null || !holdsTab(side, tab)) return;
+		const at = groupOf(side, tab)?.front ?? "";
+		const strip = rootRef.current?.querySelector(`[data-side-panel-strip="${CSS.escape(at)}"]`);
+		const {activeElement, body} = document;
+		const elsewhere = activeElement !== null && activeElement !== body && strip?.contains(activeElement) !== true;
+		if (elsewhere) return;
+		strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(
+			{
+				preventScroll: true,
+			},
+		);
+	});
+	// The menu of a tab that changes strips goes with its old one and never reports closing, so the host waits for it to
+	// leave the page: an open menu hides the announcer and holds focus.
+	useEffect(() =>
+	{
+		if (movedTab === null) return undefined;
+		let frame = 0;
+		const finish = (): boolean =>
+		{
+			if (document.querySelector("[data-vtb-menu]") !== null) return false;
+			announceMovedTab(movedTab);
+			frame = requestAnimationFrame(() =>
+			{
+				focusMovedTab(movedTab);
+			});
+			return true;
+		};
+		const observer = new MutationObserver(() =>
+		{
+			if (finish()) observer.disconnect();
+		});
+		if (!finish())
+			observer.observe(
+				document.body,
+				{
+					childList: true,
+					subtree: true,
+				},
+			);
+		return () =>
+		{
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [movedTab]);
 	const drag = useTileDrag(rootRef, stackElements, layout, update, (tile, drop) =>
 	{
 		const inPanel = side !== null && (tile === "launcher" || groupFronts.has(tile));
@@ -3106,6 +3270,8 @@ export function TileHost({
 				const ordered = orderStrip(side, strip);
 				setSide(front === undefined ? ordered : selectTab(ordered, front));
 			},
+			moves: (tab) => (side === null ? [] : tabMoves(side, layout, tab)),
+			moveTab,
 			toggleTile,
 			expanded: layout.expanded !== null,
 			tearOut:
@@ -3139,8 +3305,9 @@ export function TileHost({
 		beginClose,
 		closeSideTabs,
 		removeTabTiles,
+		moveTab,
 		toggleTile,
-		layout.expanded,
+		layout,
 		moveTornTab,
 		endTearOut,
 		startTileDrag,
@@ -3269,6 +3436,7 @@ export function TileHost({
 			closeAnnounced,
 			placeTab,
 			joinStrip,
+			moveTab,
 			closeTab: sidePanel.closeTab,
 			closePane: api.closePane,
 		};

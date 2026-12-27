@@ -1727,6 +1727,7 @@ describe("Shell tabs", () =>
 						"Close all tabs",
 						"Rename",
 						"Reorder",
+						"Move 3 tabs to",
 					],
 					unnamedValue: "",
 					unnamedSaves: 0,

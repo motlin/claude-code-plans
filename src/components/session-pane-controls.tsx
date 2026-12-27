@@ -35,6 +35,7 @@ import
 	type SidePanelTabs,
 	stepTarget,
 	stripIn,
+	type TabMove,
 	tileOfTab,
 } from "../lib/side-panel-tabs";
 import {requestFilesFocus} from "./panes/files-filter-focus";
@@ -435,6 +436,45 @@ const TAB_KEY_STEPS: Partial<Record<string, (index: number, count: number) => nu
 /** The rename input's name, whatever the page is; the menu row reads just "Rename". */
 const RENAME_LABEL = "Rename tab";
 
+/** Upstream's Move to rows, in order. In RTL the edges' targets swap, not their labels. */
+const MOVE_ROWS: ReadonlyArray<
+{
+	label: string;
+	ltr: TabMove;
+	rtl: TabMove;
+}> = [
+	{
+		label: "Left",
+		ltr: "left",
+		rtl: "right",
+	},
+	{
+		label: "Right",
+		ltr: "right",
+		rtl: "left",
+	},
+	{
+		label: "Top",
+		ltr: "top",
+		rtl: "top",
+	},
+	{
+		label: "Bottom",
+		ltr: "bottom",
+		rtl: "bottom",
+	},
+	{
+		label: "Below side panel",
+		ltr: "below",
+		rtl: "below",
+	},
+	{
+		label: "Side panel",
+		ltr: "panel",
+		rtl: "panel",
+	},
+];
+
 const STEPS = [-1, 1] as const;
 
 type Step = (typeof STEPS)[number];
@@ -456,6 +496,10 @@ interface TabMenu
 	pageItems: ReactNode;
 	/** Move left and Move right; empty when the tab can go neither way. */
 	stepRows: readonly TabMenuRow[];
+	/** Counts the tabs that move together, a paged pane's pages. */
+	moveLabel: string;
+	/** The places Move to offers. */
+	moveRows: readonly TabMenuRow[];
 	/** The tab is being renamed, so a right-click belongs to its input. */
 	renaming: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -470,7 +514,8 @@ function hasMenu(menu: TabMenu): boolean
 		(menu.closeRows.length > 0 ||
 			menu.onRename !== undefined ||
 			menu.pageItems !== null ||
-			menu.stepRows.length > 0)
+			menu.stepRows.length > 0 ||
+			menu.moveRows.length > 0)
 	);
 }
 
@@ -483,9 +528,22 @@ function menuItemsOf(rows: readonly TabMenuRow[]): ReactNode
 	));
 }
 
+/** A submenu of plain rows, left out when it has none. */
+function RowsSubmenu({label, rows}: {label: string; rows: readonly TabMenuRow[]})
+{
+	return (
+		rows.length > 0 && (
+			<MenuSub>
+				<MenuSubTrigger>{label}</MenuSubTrigger>
+				<MenuSubContent>{menuItemsOf(rows)}</MenuSubContent>
+			</MenuSub>
+		)
+	);
+}
+
 /**
  * A strip tab's presentational box and its menu, hung from the box as upstream's is (`Gr`, cfe7c4b3b): the close rows,
- * then Rename with the page's own items, then Reorder.
+ * then Rename with the page's own items, then Reorder and Move to.
  */
 function StripTabBox({
 	menu,
@@ -513,11 +571,11 @@ function StripTabBox({
 		},
 		{
 			key: "end",
-			rows: menu.stepRows.length > 0 && (
-				<MenuSub>
-					<MenuSubTrigger>Reorder</MenuSubTrigger>
-					<MenuSubContent>{menuItemsOf(menu.stepRows)}</MenuSubContent>
-				</MenuSub>
+			rows: (menu.stepRows.length > 0 || menu.moveRows.length > 0) && (
+				<>
+					<RowsSubmenu label="Reorder" rows={menu.stepRows} />
+					<RowsSubmenu label={menu.moveLabel} rows={menu.moveRows} />
+				</>
 			),
 		},
 	].filter(({rows}) => rows !== false);
@@ -1066,6 +1124,40 @@ function SidePanelStrip({
 							},
 			};
 		});
+		const {pane, page: pageId} = paneOfStripId(id);
+		const moves = side.moves(pane);
+		const movingTabs = strip.filter((tab) => paneOfStripId(tab).pane === pane).length;
+		/** Shows the moving tab in its pane, and keeps a preview. */
+		const prepareMove = () =>
+		{
+			if (page?.preview === true) page.keep?.();
+			if (shownStripId(pane, pages) === id) return;
+			if (pageId === null) pages[pane]?.openPaneTab?.();
+			else pages[pane]?.activate(pageId);
+		};
+		const moveRows = MOVE_ROWS.flatMap((row): TabMenuRow[] =>
+		{
+			const move = rtl ? row.rtl : row.ltr;
+			if (!moves.includes(move)) return [];
+			return [
+				{
+					label: row.label,
+					run: () =>
+					{
+						const main = side.panel;
+						if (main === null) return;
+						side.moveTab(
+							pane,
+							move,
+							{
+								mainStrip: flattenStrip(main.tabs, main.order, panelPages.current),
+								prepare: prepareMove,
+							},
+						);
+					},
+				},
+			];
+		});
 		return {
 			label,
 			closeRows: [
@@ -1098,6 +1190,8 @@ function SidePanelStrip({
 						},
 			pageItems: page?.menuItems ?? null,
 			stepRows: stepRows.some(({run}) => run !== undefined) ? stepRows : [],
+			moveLabel: movingTabs > 1 ? `Move ${movingTabs} tabs to` : "Move to",
+			moveRows,
 			renaming: page?.rename !== undefined && renaming?.id === id,
 			onOpenChange: (open) =>
 			{

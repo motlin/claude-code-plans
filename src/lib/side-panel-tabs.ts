@@ -4,6 +4,10 @@ import
 {
 	closePane,
 	holdsTab,
+	isMovedFromDefault,
+	type LayoutNode,
+	paneAtEdge,
+	type PaneEdge,
 	type PaneId,
 	PaneIdSchema,
 	type PaneKind,
@@ -270,6 +274,38 @@ export function untileTab(side: SidePanelTabs, tab: PaneId, at?: PaneId): SidePa
 		...attachTab(holdsTab(side, tab) ? withoutTab(side, tab) : side, tab, at),
 		order: side.order,
 	};
+}
+
+/** Where the tab menu's Move to sends a tab: an edge of the tiles, under the main strip's tile, or into the main strip. */
+export type TabMove = PaneEdge | "below" | "panel";
+
+const PANE_EDGES = ["left", "right", "top", "bottom"] as const satisfies readonly PaneEdge[];
+
+/** Whether `tile` is the next one down from `above` in a column. */
+function sitsBelow(node: LayoutNode, above: TileId, tile: TileId): boolean
+{
+	if (node.kind === "tile") return false;
+	const index = node.children.findIndex((child) => child.kind === "tile" && child.tileId === above);
+	const next = index === -1 ? undefined : node.children[index + 1];
+	if (node.direction === "column" && next?.kind === "tile" && next.tileId === tile) return true;
+	return node.children.some((child) => sitsBelow(child, above, tile));
+}
+
+/**
+ * The moves the menu of `tab` offers, in the menu's order (upstream's `Ri`, c4db265df). A tab alone in its strip already
+ * holds the edges its tile sits against, unless the pane is expanded. Left and right are the layout's start and end.
+ */
+export function tabMoves(side: SidePanelTabs, layout: PaneLayoutState, tab: PaneId): TabMove[]
+{
+	const tile = tileOfTab(side, tab);
+	const alone = stripIn(side, tile).tabs.length === 1;
+	const inMain = tile === "launcher";
+	const edges = PANE_EDGES.filter((edge) => !(alone && layout.expanded !== tile && paneAtEdge(layout, tile, edge)));
+	const offersBelow = !(inMain && alone) && !sitsBelow(layout.root, "launcher", tile);
+	const onlyStrip = alone && side.groups.length === 0;
+	const offersPanel =
+		!inMain || (onlyStrip && !paneAtEdge(layout, tile, "right") && isMovedFromDefault(layout, tile));
+	return [...edges, ...(offersBelow ? ["below" as const] : []), ...(offersPanel ? ["panel" as const] : [])];
 }
 
 /**

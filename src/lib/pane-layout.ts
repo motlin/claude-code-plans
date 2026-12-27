@@ -1108,6 +1108,52 @@ export function closePanes(
 }
 
 /**
+ * Puts an open pane back where a new one opens, forgetting where it was moved to: right of the chat, or with the panes
+ * already there. Closing a pane from a column leaves the column behind, so the rest is put in a row first.
+ */
+export function reopenAtDefault(
+	state: PaneLayoutState,
+	kind: PaneId,
+	lastFlex: LastPaneFlex = {},
+	fit?: OpenFit,
+): PaneLayoutState
+{
+	const closed = closePane(
+		state,
+		kind,
+		{
+			unprompted: true,
+		},
+	);
+	const root: StackNode =
+		closed.root.direction === "row"
+			? closed.root
+			: normalizeRoot(
+					{
+						kind: "stack",
+						direction: "row",
+						flex: 1,
+						children: [closed.root],
+					},
+				);
+	return openPane(
+		{
+			...closed,
+			root,
+		},
+		kind,
+		lastFlex,
+		fit,
+	);
+}
+
+/** Whether `reopenAtDefault` would move the pane. */
+export function isMovedFromDefault(state: PaneLayoutState, kind: PaneId): boolean
+{
+	return !sameShape(reopenAtDefault(state, kind).root, state.root);
+}
+
+/**
  * Upstream `ps`: after a resize, remembers each resized root-row tile's flex
  * scaled to chat 2 (`2 * flex / chatFlex`), so the kind's next lone open on any
  * session reuses it. Tiles nested in a column, or a root row without chat, are

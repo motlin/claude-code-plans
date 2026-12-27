@@ -10,7 +10,7 @@ import
 	type PaneLayoutState,
 } from "../../lib/pane-layout";
 import type {ShownPane} from "../../lib/panes-in-view";
-import type {SidePanelTabs} from "../../lib/side-panel-tabs";
+import type {SidePanelTabs, TabMove} from "../../lib/side-panel-tabs";
 import type {Point, TilePress} from "./use-tile-drag";
 import type {TabTearOut} from "./use-tab-tear-out";
 
@@ -37,6 +37,15 @@ export function usePaneHost(): PaneHostApi
 	const host = useContext(PaneHostContext);
 	if (host === null) throw new Error("usePaneHost must be used inside <TileHost>");
 	return host;
+}
+
+/** What the strip tells the host about a move picked in a tab's menu. */
+export interface TabMoveOptions
+{
+	/** The ids of the main strip's tabs, in order; a move into it goes after them. */
+	mainStrip: readonly string[];
+	/** Runs once no guard holds the move, before the pane remounts: shows and keeps the page whose tab moves. */
+	prepare: () => void;
 }
 
 /**
@@ -71,6 +80,10 @@ export interface SidePanelApi
 	 * the same step, since a `selectTab` right after would still start from the old order.
 	 */
 	orderStrip: (strip: readonly string[], front?: PaneId) => void;
+	/** The places the tab's menu offers to move it to, in order. */
+	moves: (tab: PaneId) => readonly TabMove[];
+	/** Moves `tab` as its menu's Move to does, says so, and puts focus on it unless focus is elsewhere. */
+	moveTab: (tab: PaneId, move: TabMove, options: TabMoveOptions) => void;
 	/** The tile whose header holds the Side panel toggle: the one in the top end corner, else the main one. */
 	toggleTile: PaneId;
 	/** Whether a pane covers the tiles; a tab dragged off its strip collapses it first. */
