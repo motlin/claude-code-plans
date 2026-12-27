@@ -703,6 +703,7 @@ describe("failed tool bodies", () =>
 		expect(
 			{
 				failed: edit("String to replace not found"),
+				missing: edit("File does not exist. Note: your current working directory is /tmp."),
 				blocked: edit(
 					"Permission for this action was denied by the Claude Code auto mode classifier.",
 					{
@@ -736,6 +737,15 @@ describe("failed tool bodies", () =>
 		).toStrictEqual(
 			{
 				failed: notice(errorRow("String to replace not found"), notApplied),
+				missing: notice(
+					{
+						tag: "DIV",
+						className: "text-danger",
+						findOmitted: true,
+						text: "File not found",
+					},
+					notApplied,
+				),
 				blocked: notice(
 					{
 						tag: "DIV",

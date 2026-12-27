@@ -7,7 +7,7 @@ import type {FileNote} from "../../lib/tool-labels";
 import {PlainText} from "./plain-text";
 import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
 import {rawError, typedReply} from "./tool-outcome-kind";
-import {ToolOutcomeRows} from "./tool-outcome";
+import {FileRefusalLine, ToolOutcomeRows} from "./tool-outcome";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 import type {ClientToolCall} from "./types";
@@ -19,14 +19,6 @@ type FileBodyNote =
 	  {
 			kind: "reading";
 	  };
-
-/** Upstream `mg`. */
-const REFUSAL_LINE: Record<FileRefusal, string> =
-{
-	missing: "File not found",
-	folder: "Can’t read a folder as a file",
-	binary: "Can’t read a binary file as text",
-};
 
 /** Upstream `mr`. */
 function noteLine(note: FileNote): string
@@ -70,7 +62,7 @@ export function FileNoteBody({
 {
 	const scroll = useToolOutputScroll("error-details");
 	const blocked = toolCall.blocked === true;
-	const error = refusal === undefined ? rawError(toolCall) : undefined;
+	const error = rawError(toolCall);
 	const copyText = error ?? typedReply(toolCall) ?? (blocked ? toolCall.blockedReason : undefined);
 	return (
 		<div className="relative flex w-full">
@@ -87,11 +79,7 @@ export function FileNoteBody({
 						)}
 					</div>
 				)}
-				{refusal !== undefined && (
-					<div data-find-omitted="" className="text-danger">
-						{REFUSAL_LINE[refusal]}
-					</div>
-				)}
+				{refusal !== undefined && <FileRefusalLine refusal={refusal} />}
 				<ToolOutcomeRows toolCall={toolCall} />
 				{error !== undefined && (
 					<div

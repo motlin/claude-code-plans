@@ -1,4 +1,5 @@
 import type {ReactNode} from "react";
+import {fileRefusal, type FileRefusal} from "../../lib/file-refusal";
 import {PlainText} from "./plain-text";
 import {PolicyDenialReason} from "./shared";
 import {noticeOutcome, OUTCOME_LABEL, rawError, typedReply} from "./tool-outcome-kind";
@@ -12,6 +13,24 @@ export function BashStatusLine({danger = false, children}: {danger?: boolean; ch
 	return (
 		<div data-find-omitted="" className={`font-sans text-body ${danger ? "text-danger" : "text-secondary"}`}>
 			{children}
+		</div>
+	);
+}
+
+/** Upstream `mg`. */
+const REFUSAL_LINE: Record<FileRefusal, string> =
+{
+	missing: "File not found",
+	folder: "Can’t read a folder as a file",
+	binary: "Can’t read a binary file as text",
+};
+
+/** The file problem a failed Read or edit ran into, in one line. */
+export function FileRefusalLine({refusal}: {refusal: FileRefusal})
+{
+	return (
+		<div data-find-omitted="" className="text-danger">
+			{REFUSAL_LINE[refusal]}
 		</div>
 	);
 }
@@ -57,6 +76,7 @@ export function FailedEditNotice({toolCall}: ToolRendererProps)
 	const blocked = toolCall.blocked === true;
 	if (toolCall.isError !== true && !blocked) return null;
 	const outcome = noticeOutcome(toolCall);
+	const refusal = fileRefusal(toolCall.name, toolCall.result);
 	const error = rawError(toolCall);
 	const notApplied =
 		outcome !== "neverBegan" &&
@@ -65,6 +85,7 @@ export function FailedEditNotice({toolCall}: ToolRendererProps)
 		toolCall.interrupted !== true;
 	return (
 		<div data-testid="failed-edit-notice" className="flex flex-col gap-xs px-md py-xs font-sans text-body">
+			{refusal !== undefined && <FileRefusalLine refusal={refusal} />}
 			<ToolOutcomeRows toolCall={toolCall} />
 			{error !== undefined && (
 				<div className="text-danger whitespace-pre-wrap break-words">

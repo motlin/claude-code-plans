@@ -1,3 +1,4 @@
+import {fileRefusal} from "../../lib/file-refusal";
 import {nonEmpty} from "../../lib/non-empty";
 import {isInterruptedToolResult, isStoppedWhileRunningNotice} from "../../lib/tool-interruption";
 import {parseToolRejection} from "../../lib/tool-rejection";
@@ -45,9 +46,13 @@ export function noticeOutcome(call: ClientToolCall): ToolOutcome | undefined
 	return call.neverRan === true ? "neverBegan" : "interrupted";
 }
 
-/** A failed call's own error text, unless how it ended is already told by an outcome, a typed reply or a block reason. */
+/**
+ * A failed call's own error text, unless how it ended is already told by a named file problem, an outcome, a typed
+ * reply or a block reason.
+ */
 export function rawError(call: ClientToolCall): string | undefined
 {
 	if (call.isError !== true || call.blocked === true) return undefined;
+	if (fileRefusal(call.name, call.result) !== undefined) return undefined;
 	return noticeOutcome(call) === undefined && typedReply(call) === undefined ? nonEmpty(call.result) : undefined;
 }
