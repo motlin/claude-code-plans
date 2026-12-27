@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {ComponentProps} from "react";
 
@@ -902,6 +902,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -1071,7 +1072,7 @@ describe("FilesTree content search", () =>
 
 		expect(
 			{
-				contentRequests: requests.filter((request) => request.startsWith("/api/search/files")),
+				contentRequests: contentRequests(),
 				treeRequestedQuestion: requests.some(
 					(request) => !request.startsWith("/api/search/files") && request.includes("%3F"),
 				),
@@ -1464,9 +1465,9 @@ describe("FilesTree content search", () =>
 		return gate;
 	}
 
-	function contentRequestCount(): number
+	function contentRequests(): string[]
 	{
-		return requests.filter((request) => request.startsWith("/api/search/files")).length;
+		return requests.filter((request) => request.startsWith("/api/search/files"));
 	}
 
 	function firstMatch(): HTMLElement | null
@@ -1505,18 +1506,29 @@ describe("FilesTree content search", () =>
 
 	it("waits 250ms after typing before searching file contents", async () =>
 	{
+		vi.useFakeTimers();
 		renderTree();
 		typeFilter("?needle");
-		await new Promise((resolve) =>
+		await act(async () =>
 		{
-			setTimeout(resolve, 180);
+			await vi.advanceTimersByTimeAsync(249);
 		});
-		const early = contentRequestCount();
-		await vi.waitFor(() =>
+		const at249 = contentRequests();
+		await act(async () =>
 		{
-			expect(contentRequestCount()).toBe(1);
+			await vi.advanceTimersByTimeAsync(1);
 		});
-		expect(early).toBe(0);
+		expect(
+			{
+				at249,
+				at250: contentRequests(),
+			},
+		).toStrictEqual(
+			{
+				at249: [],
+				at250: ["/api/search/files?query=needle&scopeRoot=%2Frepo"],
+			},
+		);
 	});
 
 	it("moves focus to the first match on Enter", async () =>
