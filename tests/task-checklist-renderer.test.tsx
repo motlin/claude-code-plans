@@ -21,7 +21,7 @@ function call(name: string, input: Record<string, unknown>): ClientToolCall
 
 describe("TaskChecklistRenderer", () =>
 {
-	it("draws upstream's checklist: a find-omitted 16px status slot, inline markdown, done struck through, in progress spinning", () =>
+	it("draws upstream's checklist: a find-omitted 1rem mark slot, inline markdown, done words struck through, in progress a still dots circle", () =>
 	{
 		const {container} = render(
 			<TaskChecklistRenderer
@@ -48,49 +48,63 @@ describe("TaskChecklistRenderer", () =>
 			/>,
 		);
 		const list = container.querySelector("ul");
+		const slot =
+			"epitaxy-markdown-first-line shrink-0 w-[calc(1rem*var(--cds-rem-scale,1))] flex items-center justify-center";
 
 		expect(
 			{
+				role: list?.getAttribute("role"),
 				list: list?.className,
+				spinners: container.querySelectorAll(".running-spinner, [data-spinner]").length,
 				items: [...(list?.children ?? [])].map((item) => (
 				{
 					className: item.className,
-					icon: item.firstElementChild?.firstElementChild
-						?.getAttribute("class")
-						?.split(" ")
-						.filter((name) => name === "running-spinner" || name.startsWith("text-") || name === "lucide")
-						.join(" "),
+					slot: item.firstElementChild?.className,
 					slotOmitted: item.firstElementChild?.hasAttribute("data-find-omitted"),
-					status: item.firstElementChild?.querySelector(".sr-only")?.outerHTML,
+					icon: item.querySelector("svg")?.getAttribute("class"),
+					iconSize: item.querySelector("svg")?.style.fontSize,
+					status: item.querySelector(".sr-only")?.outerHTML,
+					words: item.lastElementChild?.className,
 					text: item.textContent,
 					markdown: item.querySelector("strong, code")?.tagName ?? null,
 				})),
 			},
 		).toStrictEqual(
 			{
-				list: "m-0 flex list-none flex-col gap-1.5 p-0 py-1 text-body select-text",
+				role: "list",
+				list: "m-0 list-none p-0 flex flex-col text-body select-text gap-xs py-xs",
+				spinners: 0,
 				items: [
 					{
-						className: "flex items-start gap-1 line-through decoration-1 text-secondary",
-						icon: "lucide text-primary",
+						className: "flex items-start gap-2 text-secondary",
+						slot: `${slot} text-primary`,
 						slotOmitted: true,
+						icon: "lucide lucide-check",
+						iconSize: "calc(1rem * var(--cds-rem-scale, 1))",
 						status: '<span class="sr-only select-none">done</span>',
+						words: "epitaxy-step-words min-w-0 flex-1 line-through decoration-1",
 						text: "doneUpdate docs",
 						markdown: "STRONG",
 					},
 					{
-						className: "flex items-start gap-1 text-primary",
-						icon: "running-spinner",
+						className: "flex items-start gap-2 text-primary",
+						slot: `${slot} text-primary`,
 						slotOmitted: true,
+						icon: "lucide lucide-circle-ellipsis",
+						iconSize: "calc(1rem * var(--cds-rem-scale, 1))",
 						status: '<span class="sr-only select-none">in progress</span>',
+						words: "epitaxy-step-words min-w-0 flex-1",
 						text: "in progressFix login",
 						markdown: "CODE",
 					},
 					{
-						className: "flex items-start gap-1 text-primary",
-						icon: "lucide text-ink-muted",
+						className: "flex items-start gap-2 text-primary",
+						slot,
 						slotOmitted: true,
+						icon: "lucide lucide-circle-dashed text-secondary",
+						iconSize: "calc(1rem * var(--cds-rem-scale, 1))",
 						status: '<span class="sr-only select-none">not done</span>',
+						words: "epitaxy-step-words min-w-0 flex-1",
 						text: "not doneWrite tests",
 						markdown: null,
 					},

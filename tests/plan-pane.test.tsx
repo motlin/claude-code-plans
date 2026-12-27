@@ -202,6 +202,9 @@ describe("SessionPlanPane", () =>
 				todos: within(pane)
 					.getAllByRole("listitem")
 					.map((item) => [item.textContent, item.getAttribute("data-todo-status")]),
+				spinners: Array.from(pane.querySelectorAll("[data-spinner]"), (spinner) =>
+					spinner.closest("li")?.getAttribute("data-todo-status"),
+				),
 			},
 		).toStrictEqual(
 			{
@@ -219,6 +222,7 @@ describe("SessionPlanPane", () =>
 					["in progressResolve conflicts", "in_progress"],
 					["not donePush", "pending"],
 				],
+				spinners: ["in_progress"],
 			},
 		);
 	});

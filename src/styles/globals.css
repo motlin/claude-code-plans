@@ -3702,13 +3702,13 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 	animation: epitaxy-plan-exit var(--cds-dur-base) var(--cds-ease-out) calc(var(--cds-dur-base) / -12) forwards;
 }
 
-/* Upstream's .epitaxy-step-words: a todo row's words start-align (the turn plan box's checklist). */
+/* Upstream's .epitaxy-step-words: a todo row's words start-align (the shared todo checklist). */
 .epitaxy-step-words
 {
 	text-align: start;
 }
 
-/* Upstream's .epitaxy-markdown-first-line: a mark slot one chat-body line tall (the turn plan box's todo marks). */
+/* Upstream's .epitaxy-markdown-first-line: a mark slot one chat-body line tall (the shared todo checklist's marks). */
 .epitaxy-markdown-first-line
 {
 	height: 1lh;
@@ -4309,29 +4309,6 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 	}
 }
 
-/* Upstream's 20px running spinner before an in-flight tool row: a 3x3 matrix of
-   clay dots whose brightness sweeps across the grid. */
-.running-spinner
-{
-	background-image: radial-gradient(circle, rgb(217 119 87) 1.6px, transparent 1.8px);
-	background-size: calc(20px / 3) calc(20px / 3);
-	mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.35), #000, rgb(0 0 0 / 0.35));
-	mask-size: 200% 100%;
-	animation: running-spinner-sweep 1.2s linear infinite;
-}
-
-@keyframes running-spinner-sweep
-{
-	from
-	{
-		mask-position: 100% 0;
-	}
-	to
-	{
-		mask-position: -100% 0;
-	}
-}
-
 /* Shell tab per-command gutter marks: xterm's decoration rule, without the .xterm-screen ancestor ghostty lacks. */
 .xterm-decoration-container .xterm-decoration
 {
@@ -4401,7 +4378,6 @@ main[data-focus-region="main"][data-scroll-restoration-id="main"][data-focus-reg
 @media (prefers-reduced-motion: reduce)
 {
 	.df-tab-dot-running,
-	.running-spinner,
 	.terminal-caret
 	{
 		animation: none;
