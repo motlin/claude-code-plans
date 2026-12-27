@@ -199,6 +199,10 @@ describe("tool-row screenshot media slots", () =>
 		expect(slot?.closest("button")).toBeNull();
 		// The trailing file's meta slot splits the row from its toggle, so the strip follows the whole row.
 		expect(slot?.previousElementSibling).toBe(groupToggle(container).closest("[data-cds-row]"));
+		// Upstream's slot is a child of the row itself, so the row's own gap spaces it.
+		expect([...(slot?.parentElement?.classList ?? [])].filter((name) => name.startsWith("gap-"))).toStrictEqual([
+			"gap-xs",
+		]);
 	});
 
 	it("does not toggle the group when its thumbnail is clicked", () =>

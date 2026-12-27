@@ -482,6 +482,9 @@ describe("SessionChat turn rows", () =>
 				name: /^Worked for 2m 13s/,
 			},
 		);
+		const foldSpacing = [foldButton, foldButton.lastElementChild].map((element) =>
+			[...(element?.classList ?? [])].filter((name) => /^(?:gap-|-ms-)/.test(name)),
+		);
 		fireEvent.click(foldButton);
 		const expanded = rows();
 		rerender(chat("normal"));
@@ -492,6 +495,7 @@ describe("SessionChat turn rows", () =>
 				collapsed,
 				arrivalClass: arrivals?.className,
 				arrivalHref: arrivalLink.getAttribute("href"),
+				foldSpacing,
 				expanded,
 				normal: rows(),
 			},
@@ -513,6 +517,7 @@ describe("SessionChat turn rows", () =>
 				arrivalClass:
 					"flex min-w-0 flex-col gap-xs text-body text-secondary empty:hidden -mt-2.5 -mb-0.5 ps-[var(--cds-assistant-message-text-inset,0px)]",
 				arrivalHref: "https://example.com/pull/123",
+				foldSpacing: [["gap-xs"], ["-ms-1"]],
 				expanded: [
 					"Fabricated focus question",
 					"Worked for 2m 13s · 1 failedRunningfabricated-brokenFailedFabricated narration\nCreated PR#123Fabricated second narration\nReopened PR#124Committed a1b2c3dCreated PR #123Reopened PR #124",

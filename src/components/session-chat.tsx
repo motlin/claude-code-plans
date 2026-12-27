@@ -5340,7 +5340,7 @@ function FocusFoldRow({
 						render={<button type="button" />}
 						data-cds-row=""
 						data-cds-row-toggle=""
-						className={`relative group/tool flex items-center ${TURN_STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
+						className={`relative group/tool flex items-center ${TURN_STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${TURN_STATUS_ROW_FOCUS_RING}`}
 					>
 						<span className={`inline-flex items-center min-w-0 ${ink}`}>
 							<CountedLine
@@ -5362,7 +5362,7 @@ function FocusFoldRow({
 							/>
 						</span>
 						<span
-							className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
+							className={`shrink-0 -ms-1 ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
 						>
 							<ChevronIcon expanded={expanded} size={12} />
 						</span>
@@ -10672,7 +10672,7 @@ function ToolCallSummary({
 				<>
 					{hasGroupMedia ? (
 						// The thumbnails are buttons of their own, so they sit beside the toggle in the row, as upstream's do.
-						<div className={`flex items-center gap-g1 ${summaryLayout}`}>
+						<div className={`flex items-center gap-xs ${summaryLayout}`}>
 							{header}
 							<RowMedia calls={calls} />
 						</div>
