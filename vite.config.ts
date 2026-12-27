@@ -152,11 +152,12 @@ export default defineConfig(
 				"no-fallthrough": "error",
 				"no-prototype-builtins": "error",
 				"no-regex-spaces": "error",
-				// ./router registers the router's type augmentation; the .d.ts imports react to augment its module.
+				// ./router registers the router's type augmentation; the .d.ts imports react to augment its module;
+				// ./changes/diffs-config registers the code themes with pierre.
 				"import/no-unassigned-import": [
 					"error",
 					{
-						allow: ["**/*.css", "./router", "react"],
+						allow: ["**/*.css", "./router", "react", "./changes/diffs-config"],
 					},
 				],
 				"no-unused-vars": [

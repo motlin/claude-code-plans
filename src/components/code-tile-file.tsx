@@ -2,6 +2,8 @@ import type {FileOptions} from "@pierre/diffs/react";
 import {File} from "@pierre/diffs/react";
 import {type ReactNode, useMemo, useState} from "react";
 
+// Registers the code themes pierre highlights with: without them the tile stays blank.
+import "./changes/diffs-config";
 import {useCodeThemes} from "../hooks/use-code-themes";
 import {CODE_TILE_CSS, FENCE_TILE_CSS, normalizeTileCode} from "../lib/code-tile";
 import {tileLanguage} from "../lib/code-tile-language";

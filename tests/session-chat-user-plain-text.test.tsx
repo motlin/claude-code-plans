@@ -750,7 +750,7 @@ const ROW =
 
 describe("SessionChat carded user turns reserve the actions gap (upstream div[data-user-trailing][data-reserves-actions-gap])", () =>
 {
-	it("routes a `!` bash command through the keyed row with the bash card as the strip's only child", () =>
+	it("routes a `!` bash command through the keyed row with the bash card as the strip's only child", async () =>
 	{
 		const container = renderRecords([
 			{
@@ -763,11 +763,20 @@ describe("SessionChat carded user turns reserve the actions gap (upstream div[da
 				},
 			},
 		]);
+		// Nothing else here registers the code themes, so the tile's own chunk must, or it is left blank.
+		const rows = await waitFor(() =>
+		{
+			const found = container
+				.querySelector("[data-user-trailing] diffs-container")
+				?.shadowRoot?.querySelectorAll("[data-content] > [data-line]");
+			if (found === undefined || found.length === 0) throw new Error("command not drawn yet");
+			return [...found];
+		});
 
 		expect(
 			{
 				...cardedTree(container),
-				command: container.querySelector("[data-user-trailing] > *")?.textContent.includes("echo hi") ?? null,
+				command: rows.map((row) => row.textContent),
 				...copyToolbars(container),
 			},
 		).toStrictEqual(
@@ -777,7 +786,7 @@ describe("SessionChat carded user turns reserve the actions gap (upstream div[da
 				rowChildren: ["DIV"],
 				strip: STRIP,
 				stripChildren: 1,
-				command: true,
+				command: ["echo hi"],
 				toolbars: 0,
 				copyButtons: 0,
 			},
