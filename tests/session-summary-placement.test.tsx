@@ -3501,7 +3501,7 @@ describe("the inline permission card's dialog shape, as upstream's ask flags", (
 		};
 	}
 
-	it("draws Deny primary while the terminal's dialog is being read, as upstream's askFlagsUnknown", async () =>
+	it("makes Deny the Enter target while the terminal's dialog is being read, as upstream's askFlagsUnknown", async () =>
 	{
 		expect(await renderWaitingPermission(null)).toStrictEqual(
 			{
@@ -3511,7 +3511,7 @@ describe("the inline permission card's dialog shape, as upstream's ask flags", (
 		);
 	});
 
-	it("draws Deny primary when the terminal's dialog is deny-first", async () =>
+	it("makes Deny the Enter target when the terminal's dialog is deny-first", async () =>
 	{
 		expect(
 			await renderWaitingPermission(async () =>

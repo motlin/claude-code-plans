@@ -151,8 +151,9 @@ interface PaintedLead
  * A live arrival fades in over 160ms; a remount or reload of the same prompt (`enterKey`) does not.
  * With `dialog`, the terminal's dialog shapes the card as upstream's ask flags do: a deny-first dialog,
  * or one whose shape is still unknown (upstream's askFlagsUnknown), draws upstream's defaultToNo card
- * (Deny primary, Allow once secondary, no keys, no persistent option); a dialog with no persistent row
- * drops the hook's persistent option.
+ * (Deny the Enter target, no keys, no persistent option). Deny is also the filled button, unless the shape is
+ * unknown or has `allowStaysPrimary`: then Allow once is. A dialog with no persistent row drops the hook's
+ * persistent option.
  * A persistent option that arrives after the inline card painted without one goes in the menu, whatever the lead.
  * With `autoSwitch` offered, "More allow options" ends with upstream's "Allow and switch to Auto" row; with no
  * persistent option it makes Allow once a split button holding that row alone. The row is latched as the card
@@ -278,8 +279,10 @@ export function PermissionCard({
 	const markKey = markSession === undefined ? undefined : answerKey;
 	const answered = useApprovalAnswered(markSession ?? "", markKey ?? null);
 	const enabled = canAnswer && !decided && !answered;
-	// Upstream's `hn`/`vn`: a defaultToNo (or askFlagsUnknown) card leads with Deny and binds no keys.
+	// Upstream's `hn`/`vn`: a defaultToNo (or askFlagsUnknown) card makes Deny the Enter target and binds no keys.
 	const denyFirst = dialog === "unknown" || dialog?.denyFirst === true;
+	// Upstream's `W && !re`: whether Deny is the filled button too.
+	const denyLeads = dialog !== "unknown" && dialog?.denyFirst === true && !dialog.allowStaysPrimary;
 	const persistentAllow = denyFirst || perUseOnly || dialog?.persistent === false ? null : hookPersistentAllow;
 
 	const decideWith = useCallback(
@@ -805,7 +808,7 @@ export function PermissionCard({
 				<>
 					<span className="contents">
 						<ApprovalActionButton
-							variant={denyFirst ? "primary" : "secondary"}
+							variant={denyLeads ? "primary" : "secondary"}
 							{...(denyFirst
 								?
 									{
@@ -828,7 +831,7 @@ export function PermissionCard({
 					<div data-approval-allow className="flex min-w-0 flex-wrap items-start gap-sm">
 						{denyFirst ? (
 							<ApprovalActionButton
-								variant="secondary"
+								variant={denyLeads ? "secondary" : "primary"}
 								busy={sent === "allow"}
 								busyLabel={APPROVAL_SENDING_LABEL}
 								disabled={!enabled && sent !== "allow"}

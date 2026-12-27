@@ -5135,17 +5135,44 @@ describe("PermissionCard", () =>
 			allowKeys: 0,
 			anatomy: [restingCdsButton("primary", "Deny"), restingCdsButton("secondary", "Allow once")],
 		};
+		const allowFilledActions =
+		{
+			...denyFirstActions,
+			denyData:
+			{
+				cds: "Button",
+				approvalVariant: "secondary",
+				approvalPrimary: "",
+			},
+			allowData:
+			{
+				cds: "Button",
+				approvalVariant: "primary",
+			},
+			anatomy: [restingCdsButton("secondary", "Deny"), restingCdsButton("primary", "Allow once")],
+		};
 
 		it.each([
 			{
-				name: "a deny-first dialog",
+				name: "Deny on a deny-first dialog",
 				dialog: DENY_FIRST,
+				expected: denyFirstActions,
 			},
 			{
-				name: "a dialog whose shape is still unknown",
-				dialog: "unknown",
+				name: "Allow once on a deny-first dialog that keeps it primary",
+				dialog:
+				{
+					...DENY_FIRST,
+					allowStaysPrimary: true,
+				},
+				expected: allowFilledActions,
 			},
-		] as const)("draws Deny primary and Allow once secondary with no keycap or split on $name", ({dialog}) =>
+			{
+				name: "Allow once on a dialog whose shape is still unknown",
+				dialog: "unknown",
+				expected: allowFilledActions,
+			},
+		] as const)("fills $name, with Deny the Enter target and no keycap or split", ({dialog, expected}) =>
 		{
 			renderCard(
 				{
@@ -5153,7 +5180,7 @@ describe("PermissionCard", () =>
 					dialog,
 				},
 			);
-			expect(actions()).toStrictEqual(denyFirstActions);
+			expect(actions()).toStrictEqual(expected);
 		});
 
 		it("drops the persistent option the hook offered when the dialog on screen has no persistent row", () =>

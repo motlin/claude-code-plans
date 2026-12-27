@@ -10,7 +10,8 @@ const NOT_SHOWN_RETRY_MS = 500;
 /**
  * The shape of the terminal's permission dialog for the card keyed `permissionKey`:
  * "unknown" while it is read, and when it can't be (upstream's askFlagsUnknown, drawn
- * deny-first); undefined when `enabled` is false, so the card keeps the hook's shape.
+ * with Deny the Enter target and Allow once filled); undefined when `enabled` is false, so the
+ * card keeps the hook's shape.
  */
 export function usePermissionDialogShape(
 	sessionId: string,
