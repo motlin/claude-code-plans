@@ -111,6 +111,21 @@ describe("autoSwitchOffered", () =>
 				},
 			},
 		},
+		{
+			name: "an ask whose flags withhold it, though auto is in the shift+tab cycle",
+			input:
+			{
+				dialog:
+				{
+					denyFirst: false,
+					allowStaysPrimary: false,
+					persistent: false,
+					auto: false,
+					autoWithheld: true,
+					reason: null,
+				},
+			},
+		},
 	])("withholds the row for $name", ({input}) =>
 	{
 		expect(

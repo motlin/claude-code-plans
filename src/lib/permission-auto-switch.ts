@@ -31,9 +31,10 @@ export interface AutoSwitchOfferInput
 /**
  * Whether the card offers "Allow and switch to Auto": Manual or Accept edits with Auto in the cycle, an answerable
  * card that isn't read-gated, and a dialog read off the screen that isn't deny-first (upstream's `!vn`; an unknown
- * shape is askFlagsUnknown, drawn as defaultToNo with no auto row). The CLI's own "Yes, and switch to auto mode" row
- * (`dialog.auto`) makes the switch one press; without it the server allows once and steps the mode with shift+tab,
- * which needs the current mode in the cycle.
+ * shape is askFlagsUnknown, drawn as defaultToNo with no auto row) and whose ask doesn't withhold the row (upstream's
+ * `!Ta`, suppressAlwaysAllowRule). The CLI's own "Yes, and switch to auto mode" row (`dialog.auto`) makes the switch
+ * one press; without it the server allows once and steps the mode with shift+tab, which needs the current mode in the
+ * cycle.
  */
 export function autoSwitchOffered({
 	mode,
@@ -46,7 +47,7 @@ export function autoSwitchOffered({
 {
 	if (mode !== "default" && mode !== "acceptEdits") return false;
 	if (!availableModes.includes("auto") || !canAnswer || readGated || elicitation) return false;
-	if (dialog === undefined || dialog === "unknown" || dialog.denyFirst) return false;
+	if (dialog === undefined || dialog === "unknown" || dialog.denyFirst || dialog.autoWithheld) return false;
 	return dialog.auto || shiftTabCount(mode, "auto", availableModes) !== null;
 }
 
