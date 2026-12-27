@@ -17,7 +17,7 @@ import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "v
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {DEFAULT_SESSION_LIST_PREFS} from "../src/lib/session-groups";
 import {ToastProvider} from "../src/components/toast";
-import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions} from "../src/lib/api/sessions";
+import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions, sessionQueryKeys} from "../src/lib/api/sessions";
 import type {SessionBucket} from "../src/lib/session-state";
 import {resetClickGuards} from "../src/lib/sidebar-click-guard";
 import {resetFamilyHeadsStore, useFamilyHeads} from "../src/lib/sidebar-family-heads-store";
@@ -212,6 +212,7 @@ async function renderGroups(
 	});
 	return {
 		...result,
+		queryClient,
 		router,
 	};
 }
@@ -907,12 +908,14 @@ describe("sidebar session families", () =>
 	{
 		let answer: (response: Response) => void = () => undefined;
 		const detachCalls: Array<string | undefined> = [];
+		const listAnswers: Array<(response: Response) => void> = [];
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(
 				async (url: string, init?: RequestInit) =>
 					new Promise<Response>((resolve) =>
 					{
+						if (url.startsWith("/api/sessions/recent?")) listAnswers.push(resolve);
 						if (url !== "/api/sessions/c1/detached") return;
 						detachCalls.push(init?.method);
 						answer = resolve;
@@ -923,7 +926,7 @@ describe("sidebar session families", () =>
 		{
 			vi.unstubAllGlobals();
 		});
-		const {container} = await renderGroups(FAMILY);
+		const {container, queryClient} = await renderGroups(FAMILY);
 		const families = () =>
 		{
 			const heads = [...container.querySelectorAll(".df-family")];
@@ -934,6 +937,12 @@ describe("sidebar session families", () =>
 			};
 		};
 
+		// This refetch reads the lists before the detach, and its answer lands while the detach is pending.
+		void queryClient.invalidateQueries(
+			{
+				queryKey: sessionQueryKeys.recentLists(),
+			},
+		);
 		await rightClickRow(container, "c1");
 		fireEvent.click(
 			screen.getByRole(
@@ -943,6 +952,20 @@ describe("sidebar session families", () =>
 				},
 			),
 		);
+		await flush();
+		const listRequestsBeforeAnswer = listAnswers.length;
+		await act(async () =>
+		{
+			listAnswers[0]?.(
+				Response.json(
+					{
+						sessions: FAMILY,
+						nextCursor: null,
+					},
+				),
+			);
+			await Promise.resolve();
+		});
 		await flush();
 		const pending = families();
 		await act(async () =>
@@ -964,12 +987,17 @@ describe("sidebar session families", () =>
 		expect(
 			{
 				detachCalls,
+				listRequestsBeforeAnswer,
+				listsReadAgain: listAnswers.length > listRequestsBeforeAnswer,
 				pending,
 				settled: families(),
 			},
 		).toStrictEqual(
 			{
 				detachCalls: ["PUT"],
+				listRequestsBeforeAnswer: 1,
+				// Either way the lists are read again afterwards, in place of the answer that was dropped.
+				listsReadAgain: true,
 				pending:
 				{
 					heads: ["c1"],

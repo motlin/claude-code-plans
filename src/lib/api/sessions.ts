@@ -1297,7 +1297,10 @@ export async function requestSessionArchived(qc: QueryClient, sessionId: string,
 	refetchSessionLists(qc);
 }
 
-/** Show a session as detached, or back in its family, in every cached recent list: the lists that draw families. */
+/**
+ * Show a session as detached, or back in its family, in every cached recent list: the lists that draw families.
+ * Drops any list refetch in flight, so the caller must refetch the lists once its request settles.
+ */
 export function setCachedSessionDetached(qc: QueryClient, sessionId: string, detached: boolean): void
 {
 	const update = <
@@ -1323,6 +1326,12 @@ export function setCachedSessionDetached(qc: QueryClient, sessionId: string, det
 				: attached;
 		}),
 	});
+	// A refetch in flight may have read the lists before the change. The cancel reverts them at once, so it goes first.
+	void qc.cancelQueries(
+		{
+			queryKey: sessionQueryKeys.recentLists(),
+		},
+	);
 	qc.setQueriesData<RecentListData>(
 		{
 			queryKey: sessionQueryKeys.recentLists(),
