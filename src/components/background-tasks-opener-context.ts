@@ -1,6 +1,7 @@
 import {createContext, useContext} from "react";
 
 import type {TaskAgent} from "../lib/background-task-focus";
+import type {LaunchedBackgroundTask} from "../lib/background-tasks";
 
 /**
  * What to show when opening, like the argument to claude.ai/code's `openTask`:
@@ -20,6 +21,8 @@ export interface BackgroundTasksOpener
 	open: (focus?: BackgroundTasksFocus) => void;
 	/** Each running background task's launching tool_use id, mapped to its task id. */
 	running: ReadonlyMap<string, string>;
+	/** Each running or finished background task's launching tool_use id, cleared tasks included, mapped to the task. */
+	launched: ReadonlyMap<string, LaunchedBackgroundTask>;
 }
 
 const BackgroundTasksOpenerContext = createContext<BackgroundTasksOpener | null>(null);

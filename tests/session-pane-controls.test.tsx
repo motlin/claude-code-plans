@@ -4170,7 +4170,7 @@ describe("SessionPaneControls", () =>
 						<RunningTasksControl count={1} />
 						<TogglePane kind="background-tasks" />
 						<TogglePane kind="terminal" />
-						<SessionBackgroundTasksOpener sessionId="side-panel" running={new Map()}>
+						<SessionBackgroundTasksOpener sessionId="side-panel" running={new Map()} launched={new Map()}>
 							<AgentOpener />
 						</SessionBackgroundTasksOpener>
 					</TileHost>

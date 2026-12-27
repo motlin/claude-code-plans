@@ -6,6 +6,7 @@ import
 	backgroundTasksFacts,
 	extractBackgroundTasks,
 	groupBackgroundTasks,
+	launchedBackgroundTasks,
 	runningDismissedIds,
 	withoutDismissed,
 	type BackgroundTask,
@@ -344,19 +345,47 @@ describe("extractBackgroundTasks", () =>
 		);
 	});
 
-	it("lists a launched background agent as running until it notifies", () =>
+	it("lists a launched background agent as running until it notifies, and maps each launching call to its task", () =>
 	{
+		const groups = extractBackgroundTasks(
+			[...BASH_RECORDS, ...MONITOR_RECORDS, ...AGENT_RECORDS],
+			{
+				sessionActive: true,
+			},
+		);
 		expect(
-			extractBackgroundTasks(
-				[...BASH_RECORDS, ...MONITOR_RECORDS, ...AGENT_RECORDS],
-				{
-					sessionActive: true,
-				},
-			),
+			{
+				groups,
+				launched: launchedBackgroundTasks(
+					{
+						...groups,
+						finished: [
+							...groups.finished,
+							{
+								...BUILD_TASK,
+								id: "no-launching-call",
+								toolUseId: null,
+							},
+						],
+					},
+				),
+			},
 		).toStrictEqual(
 			{
-				running: [WATCH_TASK, REVIEW_TASK],
-				finished: [BUILD_TASK],
+				groups:
+				{
+					running: [WATCH_TASK, REVIEW_TASK],
+					finished: [BUILD_TASK],
+				},
+				launched: new Map(
+					[WATCH_TASK, REVIEW_TASK, BUILD_TASK].map(({toolUseId, id, status}) => [
+						toolUseId,
+						{
+							id,
+							status,
+						},
+					]),
+				),
 			},
 		);
 	});

@@ -108,6 +108,7 @@ function opener()
 	return {
 		open: vi.fn<(focus?: BackgroundTasksFocus) => void>(),
 		running: new Map(),
+		launched: new Map(),
 	};
 }
 

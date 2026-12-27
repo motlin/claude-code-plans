@@ -3,6 +3,18 @@
 
 import {isRecord} from "./narrow";
 
+/** The background task a command became. */
+export interface BashBackgroundLaunch
+{
+	taskId: string;
+	/** The file its output goes to, absent when the result doesn't name it. */
+	path?: string;
+	/** Set when the command was moved to the background by its time limit. */
+	timedOutAfterMs?: number;
+	/** That limit was the main agent's cap, not the command's own timeout. */
+	mainAgentCapApplied?: true;
+}
+
 /** What a Bash body shows for a result: its own status lines, and the output left without them. */
 export interface BashOutputView
 {
@@ -10,7 +22,9 @@ export interface BashOutputView
 	/** A failed command's exit code, whose "Exit code N" line is no longer in `text`. */
 	exitCode?: number;
 	/** `stoppedRunning` and `interrupted` are commands cut short, with and without a sign that they had begun. */
-	state?: "no-output" | "stoppedRunning" | "interrupted";
+	state?: "background" | "no-output" | "stoppedRunning" | "interrupted";
+	/** Set with the `background` state. */
+	background?: BashBackgroundLaunch;
 }
 
 export interface BashOutputInput
@@ -20,6 +34,8 @@ export interface BashOutputInput
 	isError: boolean;
 	/** The call failed because it was cut short; see `isInterruptedToolResult`. */
 	interrupted: boolean;
+	/** The call asked for `run_in_background`. */
+	runInBackground: boolean;
 }
 
 /** Upstream `U`: the `toolUseResult` fields holding a hint the CLI appended to the output for Claude. */
@@ -38,6 +54,47 @@ const ABORT_ERROR_RE = /(?:^|\r?\n)<error>[^\n]*<\/error>$/;
 /** The exit code of a command killed by SIGKILL, which is how the CLI stops one. */
 const KILLED_EXIT_CODE = 137;
 
+/** Upstream `F`: the CLI's line saying that a command runs in the background, with its task id and output file. */
+const LAUNCH_RE =
+	/^[ \t]*Command (?:(?:running in background|was manually backgrounded by user) with ID: ([^\s.]+)|(?:did not complete within its \d+s timeout and )?was moved to the background \(ID: ([^\s.)]+)\)[^.\n]*)\. Output is being written to: ([^\n]+)/gm;
+/** The output file, without the sentence for Claude that can follow it. */
+const LAUNCH_PATH_RE = /^(.+?)\.?(?: (?:You will be notified|If it |Its result is delivered|When it finishes).*)?$/;
+
+/** A command that went to the background, or undefined for one that did not. */
+function backgroundView(text: string, result: Record<string, unknown> | undefined): BashOutputView | undefined
+{
+	const knownId = result?.["backgroundTaskId"];
+	const launches = [...text.matchAll(LAUNCH_RE)];
+	// Without a structured result only a message that opens the text counts, as a command can print one itself.
+	const launch =
+		result === undefined
+			? launches.find((match) => text.slice(0, match.index).trim() === "")
+			: launches.findLast((match) => (match[1] ?? match[2]) === knownId);
+	const taskId = typeof knownId === "string" ? knownId : (launch?.[1] ?? launch?.[2]);
+	if (taskId === undefined) return undefined;
+	const background: BashBackgroundLaunch =
+	{
+		taskId,
+	};
+	const path = LAUNCH_PATH_RE.exec(launch?.[3] ?? "")?.[1];
+	if (path !== undefined) background.path = path;
+	if (typeof result?.["timedOutAfterMs"] === "number") background.timedOutAfterMs = result["timedOutAfterMs"];
+	if (result?.["mainAgentCapApplied"] === true) background.mainAgentCapApplied = true;
+	let output = text;
+	if (launch !== undefined)
+	{
+		output =
+			result === undefined
+				? text.slice(launch.index + launch[0].length).trimStart()
+				: text.slice(0, launch.index).trimEnd();
+	}
+	return {
+		text: output,
+		state: "background",
+		background,
+	};
+}
+
 /** Upstream `Io`: the text without a hint that ends it on its own line, or undefined when it doesn't. */
 function withoutTrailingHint(text: string, hint: string): string | undefined
 {
@@ -46,7 +103,13 @@ function withoutTrailingHint(text: string, hint: string): string | undefined
 }
 
 /** One function, as it runs once per Bash result on the transcript's hot path. */
-export function bashOutputView({text, toolUseResult, isError, interrupted}: BashOutputInput): BashOutputView
+export function bashOutputView({
+	text,
+	toolUseResult,
+	isError,
+	interrupted,
+	runInBackground,
+}: BashOutputInput): BashOutputView
 {
 	const result = isRecord(toolUseResult) ? toolUseResult : undefined;
 	let output = text;
@@ -65,6 +128,17 @@ export function bashOutputView({text, toolUseResult, isError, interrupted}: Bash
 		}
 	}
 
+	if (result === undefined ? runInBackground : typeof result["backgroundTaskId"] === "string")
+	{
+		const view = backgroundView(output, result);
+		if (view !== undefined)
+		{
+			return {
+				...view,
+				text: [view.text, memoryLimitNote].filter(Boolean).join("\n"),
+			};
+		}
+	}
 	const silent = result?.["stdout"] === "" && result["stderr"] === "" && result["isImage"] !== true;
 	if (silent && (output === "" || NO_OUTPUT_RE.test(output)))
 	{

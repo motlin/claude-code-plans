@@ -110,6 +110,34 @@ export const NoOutput: Story =
 	},
 };
 
+export const Background: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					command: "npm run dev",
+					run_in_background: true,
+				},
+				result: "Command running in background with ID: bg1. Output is being written to: /x/tasks/bg1.output",
+				bashOutput:
+				{
+					text: "",
+					state: "background",
+					background:
+					{
+						taskId: "bg1",
+						path: "/x/tasks/bg1.output",
+					},
+				},
+				param: "npm run dev",
+			},
+		),
+	},
+};
+
 export const AnsiEscapeCodes: Story =
 {
 	args:

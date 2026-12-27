@@ -480,6 +480,7 @@ describe("undelivered background-task notifications", () =>
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			},
 		);
 
@@ -551,6 +552,7 @@ describe("undelivered background-task notifications", () =>
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			},
 		);
 

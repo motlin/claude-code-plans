@@ -47,6 +47,29 @@ export interface BackgroundTaskGroups
 	finished: BackgroundTask[];
 }
 
+/** How a tool call's background task is going. */
+export type LaunchedBackgroundTask = Pick<BackgroundTask, "id" | "status">;
+
+/** Each task's launching tool_use id, mapped to the task; tasks without a known launching call are left out. */
+export function launchedBackgroundTasks(groups: BackgroundTaskGroups): ReadonlyMap<string, LaunchedBackgroundTask>
+{
+	return new Map(
+		[...groups.running, ...groups.finished].flatMap(({toolUseId, id, status}) =>
+			toolUseId === null
+				? []
+				: [
+						[
+							toolUseId,
+							{
+								id,
+								status,
+							},
+						] as const,
+					],
+		),
+	);
+}
+
 /** Live state the transcript window cannot show. */
 export interface BackgroundTaskLiveState
 {

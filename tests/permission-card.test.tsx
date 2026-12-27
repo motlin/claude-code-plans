@@ -3903,6 +3903,7 @@ describe("PermissionCard", () =>
 				{
 					open,
 					running: new Map(),
+					launched: new Map(),
 				}}
 			>
 				<PermissionCard

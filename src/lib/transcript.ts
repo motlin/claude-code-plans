@@ -1234,7 +1234,12 @@ function addOutputShape(info: ToolResultInfo, name: string, resultText: string, 
 }
 
 /** The Bash body's own view of its output, made from the full text since `result` may be cut. */
-function addBashOutput(info: ToolResultInfo, resultText: string, toolUseResult: unknown): void
+function addBashOutput(
+	info: ToolResultInfo,
+	resultText: string,
+	toolUseResult: unknown,
+	runInBackground: boolean,
+): void
 {
 	const view = bashOutputView(
 		{
@@ -1242,6 +1247,7 @@ function addBashOutput(info: ToolResultInfo, resultText: string, toolUseResult: 
 			toolUseResult,
 			isError: info.isError,
 			interrupted: info.interrupted === true,
+			runInBackground,
 		},
 	);
 	if (view.text === resultText && view.exitCode === undefined && view.state === undefined) return;
@@ -1844,7 +1850,15 @@ function* processRecordBatchSteps(
 							const images = extractToolResultImages(block.content);
 							if (images.length > 0) info.images = images;
 						}
-						if (name === "Bash") addBashOutput(info, resultText, record.toolUseResult);
+						if (name === "Bash")
+						{
+							addBashOutput(
+								info,
+								resultText,
+								record.toolUseResult,
+								input?.["run_in_background"] === true,
+							);
+						}
 						if (!info.isError) addOutputShape(info, name ?? "", resultText, record.toolUseResult);
 						if (!info.isError)
 						{

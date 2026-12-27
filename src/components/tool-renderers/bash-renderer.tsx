@@ -4,6 +4,9 @@ import type {ThemedToken} from "@shikijs/core";
 import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
 import {stripAnsi} from "../../lib/ansi-codes";
+import type {BashBackgroundLaunch} from "../../lib/bash-output";
+import {useBackgroundTasksOpener} from "../background-tasks-opener-context";
+import {Tooltip} from "../ui/tooltip";
 import {revealControlChars, revealSpoofing, visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
@@ -141,6 +144,91 @@ function BashStatusLine({danger = false, children}: {danger?: boolean; children:
 	);
 }
 
+const DURATION_LIST = new Intl.ListFormat("en");
+
+/** A time limit in words, e.g. "1 minute and 30 seconds", without its zero units. */
+function longDuration(totalSeconds: number): string
+{
+	const units = [
+		["minute", Math.floor(totalSeconds / 60)],
+		["second", totalSeconds % 60],
+	] as const;
+	return DURATION_LIST.format(
+		units
+			.filter(([, value]) => value > 0)
+			.map(([unit, value]) =>
+				new Intl.NumberFormat(
+					"en",
+					{
+						style: "unit",
+						unit,
+						unitDisplay: "long",
+					},
+				).format(value),
+			),
+	);
+}
+
+const SETTLED_BACKGROUND_LABEL =
+{
+	completed: "Finished in background",
+	failed: "Failed in background",
+	stopped: "Stopped in background",
+} as const;
+
+/** Upstream `hh`: a command its time limit moved to the background says so, while it runs or when its task is unknown. */
+function unsettledBackgroundLabel(background: BashBackgroundLaunch, running: boolean): string
+{
+	const seconds = Math.round((background.timedOutAfterMs ?? 0) / 1000);
+	if (seconds <= 0) return running ? "Running in background" : "Started in background";
+	return background.mainAgentCapApplied === true
+		? `Moved to the background after ${longDuration(seconds)}`
+		: `Moved to the background after its time limit of ${longDuration(seconds)}`;
+}
+
+/**
+ * Upstream `Cb`: how a background command is going, and a link to its output. Upstream opens the output file; here
+ * the link opens the Background tasks pane at the task, which reads that file, as temporary folders are never file roots.
+ */
+function BashBackgroundLine({toolUseId, background}: {toolUseId: string; background: BashBackgroundLaunch})
+{
+	const opener = useBackgroundTasksOpener();
+	const task = opener?.launched.get(toolUseId);
+	const label =
+		task === undefined || task.status === "running"
+			? unsettledBackgroundLabel(background, task !== undefined)
+			: SETTLED_BACKGROUND_LABEL[task.status];
+	const line = <BashStatusLine danger={task?.status === "failed"}>{label}</BashStatusLine>;
+	if (opener === null || task === undefined || background.path === undefined) return line;
+	return (
+		<div className="flex min-w-0 flex-wrap gap-x-1 font-sans text-body text-secondary">
+			{line}
+			<span aria-hidden="true" data-find-omitted="">
+				{"· "}
+			</span>
+			<div data-find-omitted="" className="flex min-w-0">
+				<Tooltip content={background.path}>
+					<button
+						type="button"
+						className="cds-reset text-link inline cursor-pointer text-inherit"
+						onClick={() =>
+						{
+							opener.open(
+								{
+									taskId: task.id,
+									finished: task.status !== "running",
+								},
+							);
+						}}
+					>
+						Open the output
+					</button>
+				</Tooltip>
+			</div>
+		</div>
+	);
+}
+
 /** A command as its tile draws it: a policy-blocked one shows its invisible and control characters (upstream `SO`). */
 function commandTileText(shown: string, blocked: boolean): string
 {
@@ -218,7 +306,8 @@ export function ToolOutcomeRows({toolCall}: {toolCall: ToolRendererProps["toolCa
 	const scroll = useToolOutputScroll("denied-comment");
 	const reply = typedReply(toolCall);
 	const state = toolCall.bashOutput?.state;
-	const outcome = noticeOutcome(toolCall) ?? (state === "no-output" ? undefined : state);
+	const cutShort = state === "stoppedRunning" || state === "interrupted" ? state : undefined;
+	const outcome = noticeOutcome(toolCall) ?? cutShort;
 	return (
 		<>
 			{reply !== undefined && (
@@ -491,6 +580,9 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 			)}
 			<BashOutputRow copyText={command && copiedOutput ? outputCopyText : undefined}>
 				{exitCode !== undefined && <BashStatusLine danger>Exit code {exitCode}</BashStatusLine>}
+				{view?.background !== undefined && (
+					<BashBackgroundLine toolUseId={toolCall.id} background={view.background} />
+				)}
 				{view?.state === "no-output" && <BashStatusLine>No output</BashStatusLine>}
 				{outputText && (
 					<div

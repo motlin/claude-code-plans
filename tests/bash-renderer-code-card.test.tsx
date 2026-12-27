@@ -4,8 +4,14 @@ import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {createElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {BashRenderer, MonitorRenderer, ToolOutcomeRows} from "../src/components/tool-renderers/bash-renderer";
+import
+{
+	type BackgroundTasksOpener,
+	BackgroundTasksOpenerProvider,
+} from "../src/components/background-tasks-opener-context";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import type {FileStubOptions} from "./helpers/rendered-file-stub";
+import {openTooltip} from "./helpers/tooltip-hover";
 
 const FAKE_GH = `ghp_${"A".repeat(36)}`;
 const MASKED_GH = `ghp_AAAA${"•".repeat(32)}`;
@@ -541,6 +547,183 @@ describe("BashRenderer code card", () =>
 					],
 					copied: ["before"],
 				},
+			},
+		);
+	});
+
+	it("says how a background command is going, and opens its output in the Background tasks pane", () =>
+	{
+		const path = "/x/tasks/bg1.output";
+		type Status = "running" | "completed" | "failed" | "stopped";
+		const draw = (
+			status: Status | null,
+			background: Partial<NonNullable<NonNullable<ClientToolCall["bashOutput"]>["background"]>> = {},
+			text = "",
+		) =>
+		{
+			const open = vi.fn<BackgroundTasksOpener["open"]>();
+			const call = (
+				<BashRenderer
+					toolCall={
+					{
+						...CALL,
+						result: `${text}Command running in background with ID: bg1.`,
+						bashOutput:
+						{
+							text,
+							state: "background",
+							background:
+							{
+								taskId: "bg1",
+								path,
+								...background,
+							},
+						},
+					}}
+					nested
+				/>
+			);
+			const {container} = render(
+				<BackgroundTasksOpenerProvider
+					value={
+					{
+						open,
+						running: new Map(),
+						launched: new Map(
+							status === null
+								? []
+								: [
+										[
+											CALL.id,
+											{
+												id: "bg1",
+												status,
+											},
+										],
+									],
+						),
+					}}
+				>
+					{call}
+				</BackgroundTasksOpenerProvider>,
+			);
+			const outputRow = container.querySelector(".epitaxy-code-card")?.nextElementSibling;
+			const column = outputRow?.querySelector(".flex-col") ?? outputRow;
+			const first = column?.firstElementChild;
+			const line = first?.matches(".font-sans.flex") === true ? first.firstElementChild : first;
+			const link = column?.querySelector<HTMLElement>("button.text-link");
+			const facts =
+			{
+				line: line?.textContent,
+				className: line?.className,
+				link: link?.textContent,
+				copy: outputRow?.querySelector("button[aria-label='Copy output']") !== null,
+				output: column?.querySelector("[data-bash-output]")?.textContent,
+			};
+			if (link) fireEvent.click(link);
+			const row = link
+				?
+					{
+						className: first?.className,
+						children: [...(first?.children ?? [])].map((child) => [
+							child.tagName,
+							child.className,
+							child.getAttribute("aria-hidden"),
+							child.hasAttribute("data-find-omitted"),
+							child.textContent,
+						]),
+						linkClass: link.className,
+						tooltip: openTooltip(link).textContent,
+					}
+				: null;
+			cleanup();
+			return {
+				facts,
+				row,
+				opened: open.mock.calls.flat(),
+			};
+		};
+		const drawn = (line: string, link = true, ink = "text-secondary", output?: string) => (
+		{
+			line,
+			className: `font-sans text-body ${ink}`,
+			link: link ? "Open the output" : undefined,
+			copy: output !== undefined,
+			output,
+		});
+		const completed = draw("completed");
+		const running = draw("running");
+		const limit =
+		{
+			timedOutAfterMs: 600_000,
+		};
+		expect(
+			{
+				completed,
+				runningOpened: running.opened,
+				lines: [
+					running,
+					draw("failed"),
+					draw("stopped"),
+					draw(null),
+					draw("running", limit),
+					draw(null, limit),
+					draw(
+						"running",
+						{
+							timedOutAfterMs: 90_000,
+						},
+					),
+					draw(
+						"running",
+						{
+							...limit,
+							mainAgentCapApplied: true,
+						},
+					),
+					draw("completed", limit, "before"),
+				].map(({facts}) => facts),
+			},
+		).toStrictEqual(
+			{
+				completed:
+				{
+					facts: drawn("Finished in background"),
+					row:
+					{
+						className: "flex min-w-0 flex-wrap gap-x-1 font-sans text-body text-secondary",
+						children: [
+							["DIV", "font-sans text-body text-secondary", null, true, "Finished in background"],
+							["SPAN", "", "true", true, "· "],
+							["DIV", "flex min-w-0", null, true, "Open the output"],
+						],
+						linkClass: "cds-reset text-link inline cursor-pointer text-inherit",
+						tooltip: path,
+					},
+					opened: [
+						{
+							taskId: "bg1",
+							finished: true,
+						},
+					],
+				},
+				runningOpened: [
+					{
+						taskId: "bg1",
+						finished: false,
+					},
+				],
+				lines: [
+					drawn("Running in background"),
+					drawn("Failed in background", true, "text-danger"),
+					drawn("Stopped in background"),
+					drawn("Started in background", false),
+					drawn("Moved to the background after its time limit of 10 minutes"),
+					drawn("Moved to the background after its time limit of 10 minutes", false),
+					drawn("Moved to the background after its time limit of 1 minute and 30 seconds"),
+					drawn("Moved to the background after 10 minutes"),
+					drawn("Finished in background", true, "text-secondary", "before"),
+				],
 			},
 		);
 	});

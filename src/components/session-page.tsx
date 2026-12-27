@@ -352,7 +352,13 @@ import {processTranscript} from "../lib/transcript";
 import {trailingAwayRecap} from "../lib/away-recap";
 import {PeerSendersProvider} from "./peer-senders-provider";
 import {ReinviteTipProvider} from "./reinvite-tip-provider";
-import {backgroundTasksFacts, extractBackgroundTasks} from "../lib/background-tasks";
+import
+{
+	backgroundTasksFacts,
+	extractBackgroundTasks,
+	type LaunchedBackgroundTask,
+	launchedBackgroundTasks,
+} from "../lib/background-tasks";
 import {extractOutputFiles, homeOf, mentionOutputFiles} from "../lib/session-outputs";
 import {createSessionCommands} from "../lib/session-commands";
 import {useIdlePrefetch} from "../hooks/use-idle-prefetch";
@@ -436,10 +442,11 @@ const BUSY_LINE_UNDER_CARD_CLASS =
 	"mt-[calc(-1*var(--over-tool-card,0)*(var(--cds-pad-xs)+var(--under-prompt,0)*(var(--chat-turn-gap)-var(--cds-gap-xs))))]";
 
 /**
- * The composer's Background tasks opener only opens the pane (for `/workflows`), so it gets a fixed
- * running map and keeps a stable value as tasks start and stop, sparing the composer re-renders.
+ * The composer's Background tasks opener only opens the pane (for `/workflows`), so it gets fixed
+ * empty maps and keeps a stable value as tasks start and stop, sparing the composer re-renders.
  */
 const COMPOSER_RUNNING_LAUNCHES: ReadonlyMap<string, string> = new Map();
+const COMPOSER_LAUNCHES: ReadonlyMap<string, LaunchedBackgroundTask> = new Map();
 const EMPTY_PERMISSION_ASKS: readonly PermissionAskEntry[] = [];
 /** Asks whose tool draws its own card (the question or plan card), never the permission card. */
 const OWN_CARD_ASK_TOOLS = new Set(["AskUserQuestion", "ExitPlanMode"]);
@@ -478,6 +485,7 @@ type RailTileFrameProps = Omit<ComponentProps<typeof SessionTileFrame>, "rail" |
 {
 	railInputs: SessionRailInputs;
 	runningBackgroundLaunches: ReadonlyMap<string, string>;
+	backgroundLaunches: ReadonlyMap<string, LaunchedBackgroundTask>;
 };
 
 /** The chat tile with the session rail docked at its end while shown and fitting (≥800px beside a side pane). */
@@ -494,6 +502,7 @@ function RailTileFrame(props: RailTileFrameProps)
 function RailTileFrameBody({
 	railInputs,
 	runningBackgroundLaunches,
+	backgroundLaunches,
 	measureRef,
 	...props
 }: RailTileFrameProps &
@@ -514,6 +523,7 @@ function RailTileFrameBody({
 						<SessionBackgroundTasksOpener
 							sessionId={railInputs.sessionId}
 							running={runningBackgroundLaunches}
+							launched={backgroundLaunches}
 						>
 							<SessionRailCards inputs={railInputs} />
 						</SessionBackgroundTasksOpener>
@@ -1171,6 +1181,8 @@ function SessionView({
 			),
 		[backgroundTasks],
 	);
+	// From every task, not `visibleBackgroundTasks`: a cleared task still finished.
+	const backgroundLaunches = useMemo(() => launchedBackgroundTasks(backgroundTasks), [backgroundTasks]);
 	const runningToolUseIds = useMemo(() => new Set(runningBackgroundLaunches.keys()), [runningBackgroundLaunches]);
 	const agentPrompts = useMemo(() => extractAgentPrompts(transcript.records), [transcript.records]);
 	useRegisterSubagentPane(
@@ -3271,6 +3283,7 @@ function SessionView({
 											goal: sessionGoal,
 										}}
 										runningBackgroundLaunches={runningBackgroundLaunches}
+										backgroundLaunches={backgroundLaunches}
 										sessionId={sessionId}
 										anchorRef={sessionViewRef}
 										visitKey={initialScrollKey}
@@ -3544,6 +3557,7 @@ function SessionView({
 																			<SessionBackgroundTasksOpener
 																				sessionId={sessionId}
 																				running={COMPOSER_RUNNING_LAUNCHES}
+																				launched={COMPOSER_LAUNCHES}
 																			>
 																				<Composer
 																					variant="session"
@@ -3730,6 +3744,7 @@ function SessionView({
 														<SessionBackgroundTasksOpener
 															sessionId={sessionId}
 															running={runningBackgroundLaunches}
+															launched={backgroundLaunches}
 														>
 															<TranscriptActionsProvider
 																sessionId={sessionId}
@@ -4101,6 +4116,7 @@ function SessionView({
 																		<SessionBackgroundTasksOpener
 																			sessionId={sessionId}
 																			running={runningBackgroundLaunches}
+																			launched={backgroundLaunches}
 																		>
 																			<DeferredSessionPermissionCard
 																				key={permissionKey}

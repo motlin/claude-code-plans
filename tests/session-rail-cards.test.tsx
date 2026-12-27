@@ -3217,6 +3217,7 @@ describe("Background tasks card", () =>
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			},
 		);
 		const opener = screen.getByRole(
@@ -3296,6 +3297,7 @@ describe("Background tasks card", () =>
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			},
 		);
 		fireEvent.click(
@@ -3449,6 +3451,7 @@ describe("Background tasks card", () =>
 				{
 					open,
 					running: new Map(),
+					launched: new Map(),
 				},
 			);
 			const stop = stopButtons()[0]!;

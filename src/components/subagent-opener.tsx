@@ -1,6 +1,7 @@
 import {type ReactNode, useCallback, useMemo, useRef} from "react";
 
 import {pushTaskAgent, requestBackgroundTaskFocus, setFinishedExpanded} from "../lib/background-task-focus";
+import type {LaunchedBackgroundTask} from "../lib/background-tasks";
 import {requestSubagentFocus} from "../lib/subagent-focus-requests";
 import {usePaneHost} from "./panes/pane-host-context";
 import {SubagentOpenerProvider} from "./subagent-opener-context";
@@ -29,10 +30,12 @@ export function SessionSubagentOpener({sessionId, children}: {sessionId: string;
 export function SessionBackgroundTasksOpener({
 	sessionId,
 	running,
+	launched,
 	children,
 }: {
 	sessionId: string;
 	running: ReadonlyMap<string, string>;
+	launched: ReadonlyMap<string, LaunchedBackgroundTask>;
 	children: ReactNode;
 })
 {
@@ -63,8 +66,9 @@ export function SessionBackgroundTasksOpener({
 				if (focus?.agent !== undefined) pushTaskAgent(sessionId, focus.agent);
 			},
 			running,
+			launched,
 		}),
-		[sessionId, running],
+		[sessionId, running, launched],
 	);
 	return <BackgroundTasksOpenerProvider value={value}>{children}</BackgroundTasksOpenerProvider>;
 }

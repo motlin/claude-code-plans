@@ -107,7 +107,7 @@ function setup(sessionId: string, slashCommands?: readonly SlashCommand[])
 		return (
 			<PaneHostContext.Provider value={host}>
 				<ToastProvider>
-					<SessionBackgroundTasksOpener sessionId={sessionId} running={new Map()}>
+					<SessionBackgroundTasksOpener sessionId={sessionId} running={new Map()} launched={new Map()}>
 						<Composer
 							variant="session"
 							draftKey={`session-${sessionId}`}

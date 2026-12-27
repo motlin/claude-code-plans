@@ -3308,6 +3308,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 							{
 							},
 							running: runningTasks,
+							launched: new Map(),
 						}}
 					>
 						<SubagentOpenerProvider
@@ -3493,6 +3494,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 						{
 						},
 						running: new Map([["t1", "task-1"]]),
+						launched: new Map(),
 					}}
 				>
 					<SubagentOpenerProvider

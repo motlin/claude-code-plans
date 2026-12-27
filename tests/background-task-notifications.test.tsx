@@ -1153,6 +1153,7 @@ describe("task notifications in the transcript", () =>
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			},
 		);
 		fireEvent.click(summaryButton(container, "Ran a command, finished a background command"));
@@ -1235,6 +1236,7 @@ describe("task notifications in the transcript", () =>
 			{
 				open: vi.fn<BackgroundTasksOpener["open"]>(),
 				running: new Map(),
+				launched: new Map(),
 			},
 		);
 		fireEvent.click(summaryButton(container, "Finished a background agent, ran a command, 1 failed"));

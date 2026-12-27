@@ -579,10 +579,18 @@ describe("processTranscript", () =>
 				isError: true,
 				toolUseResult: "User rejected tool use",
 			},
+			{
+				id: "t-background",
+				name: "Bash",
+				content: "Command running in background with ID: bg1. Output is being written to: /x/bg1.output",
+				isError: false,
+				toolUseResult: undefined,
+				runInBackground: true,
+			},
 		];
 		const records = [
 			assistantRecord(
-				results.map(({id, name}) => (
+				results.map(({id, name, runInBackground}) => (
 				{
 					type: "tool_use",
 					id,
@@ -592,6 +600,12 @@ describe("processTranscript", () =>
 							?
 								{
 									command: "x",
+									...(runInBackground === true
+										?
+											{
+												run_in_background: true,
+											}
+										: {}),
 								}
 							:
 								{
@@ -656,6 +670,19 @@ describe("processTranscript", () =>
 				{
 					text: "before",
 					state: "stoppedRunning",
+				},
+			},
+			{
+				result: "Command running in background with ID: bg1. Output is being written to: /x/bg1.output",
+				bashOutput:
+				{
+					text: "",
+					state: "background",
+					background:
+					{
+						taskId: "bg1",
+						path: "/x/bg1.output",
+					},
 				},
 			},
 		]);

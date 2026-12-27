@@ -181,6 +181,7 @@ function chat(
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			}}
 		>
 			<SessionChat
@@ -725,6 +726,7 @@ function renderSettled(
 			{
 				open,
 				running: new Map(),
+				launched: new Map(),
 			}}
 		>
 			<SessionChat

@@ -13,6 +13,7 @@ const succeeded = (text: string, toolUseResult?: unknown) =>
 			text,
 			toolUseResult,
 			isError: false,
+			runInBackground: false,
 			interrupted: false,
 		},
 	);
@@ -23,6 +24,7 @@ const failed = (text: string, toolUseResult: unknown = `Error: ${text}`, interru
 			text,
 			toolUseResult,
 			isError: true,
+			runInBackground: false,
 			interrupted,
 		},
 	);
@@ -273,6 +275,107 @@ describe("bashOutputView", () =>
 				{
 					text: "",
 					state: "no-output",
+				},
+			},
+		);
+	});
+
+	it("takes a background command's launch message off its output, keeping its task, output file and time limit", () =>
+	{
+		const path = "/x/my tasks/bg1.output";
+		const launch = `Command running in background with ID: bg1. Output is being written to: ${path}. You will be notified when it completes. To check interim output, use Read on that file path.\nSession cwd remains /x; directory changes made by the backgrounded command do not apply to subsequent commands.`;
+		const timedOut = `Command did not complete within its 600s timeout and was moved to the background (ID: bg1). Output is being written to: ${path}. You will be notified when it completes.`;
+		const delivered = `Command was moved to the background (ID: bg1) so that a message that arrived while it was running can reach you; it was not interrupted. Output is being written to: ${path}. If it exits while you wait, read it.`;
+		const manual = `Command was manually backgrounded by user with ID: bg1. Output is being written to: ${path}`;
+		const launched = (text: string, extra: Record<string, unknown> = {}) =>
+			succeeded(
+				text,
+				{
+					...SILENT,
+					backgroundTaskId: "bg1",
+					...extra,
+				},
+			);
+		const withoutResult = (text: string, runInBackground: boolean) =>
+			bashOutputView(
+				{
+					text,
+					toolUseResult: undefined,
+					isError: false,
+					interrupted: false,
+					runInBackground,
+				},
+			);
+		const view = (text: string, extra: Record<string, unknown> = {}) => (
+		{
+			text,
+			state: "background",
+			background:
+			{
+				taskId: "bg1",
+				path,
+				...extra,
+			},
+		});
+		expect(
+			{
+				launch: launched(launch),
+				manual: launched(manual),
+				delivered: launched(delivered),
+				timedOutAfterOutput: launched(
+					`before\n${timedOut}`,
+					{
+						stdout: "before",
+						timedOutAfterMs: 600_000,
+					},
+				),
+				capped: launched(
+					timedOut,
+					{
+						timedOutAfterMs: 600_000,
+						mainAgentCapApplied: true,
+					},
+				),
+				otherTask: launched(launch.replace("bg1", "bg2")),
+				textOnly: withoutResult(launch.split("\n")[0] ?? "", true),
+				textOnlyNotAsked: withoutResult(manual, false),
+				textOnlyAfterOutput: withoutResult(`before\n${manual}`, true),
+			},
+		).toStrictEqual(
+			{
+				launch: view(""),
+				manual: view(""),
+				delivered: view(""),
+				timedOutAfterOutput: view(
+					"before",
+					{
+						timedOutAfterMs: 600_000,
+					},
+				),
+				capped: view(
+					"",
+					{
+						timedOutAfterMs: 600_000,
+						mainAgentCapApplied: true,
+					},
+				),
+				otherTask:
+				{
+					text: launch.replace("bg1", "bg2"),
+					state: "background",
+					background:
+					{
+						taskId: "bg1",
+					},
+				},
+				textOnly: view(""),
+				textOnlyNotAsked:
+				{
+					text: manual,
+				},
+				textOnlyAfterOutput:
+				{
+					text: `before\n${manual}`,
 				},
 			},
 		);

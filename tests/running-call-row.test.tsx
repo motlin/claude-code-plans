@@ -401,6 +401,7 @@ describe("an in-flight call's row", () =>
 				{
 					open: opened,
 					running: new Map([["toolu_background", "bjmh100"]]),
+					launched: new Map(),
 				}}
 			>
 				<SessionChat
@@ -497,6 +498,7 @@ describe("an in-flight call's row", () =>
 				{
 					open: vi.fn<BackgroundTasksOpener["open"]>(),
 					running,
+					launched: new Map(),
 				}}
 			>
 				<SessionChat

@@ -21,6 +21,24 @@ function hosted(host: PaneHostApi, node: ReactNode)
 	return <PaneHostContext.Provider value={host}>{node}</PaneHostContext.Provider>;
 }
 
+const RUNNING = new Map([["toolu_live", "b2"]]);
+const LAUNCHED: BackgroundTasksOpener["launched"] = new Map([
+	[
+		"toolu_done",
+		{
+			id: "b1",
+			status: "completed",
+		},
+	],
+	[
+		"toolu_live",
+		{
+			id: "b2",
+			status: "running",
+		},
+	],
+]);
+
 function renderOpener(sessionId: string):
 {
 	opener: BackgroundTasksOpener;
@@ -53,7 +71,7 @@ function renderOpener(sessionId: string):
 	render(
 		hosted(
 			host,
-			<SessionBackgroundTasksOpener sessionId={sessionId} running={new Map()}>
+			<SessionBackgroundTasksOpener sessionId={sessionId} running={RUNNING} launched={LAUNCHED}>
 				<Capture />
 			</SessionBackgroundTasksOpener>,
 		),
@@ -170,12 +188,14 @@ describe("SessionBackgroundTasksOpener", () =>
 		);
 	});
 
-	it("does a plain open with no focus", () =>
+	it("does a plain open with no focus, and hands on the launches it was given", () =>
 	{
 		const {opener, openPane} = renderOpener("s-plain");
 		opener.open();
 		expect(
 			{
+				running: opener.running,
+				launched: opener.launched,
 				calls: openPane.mock.calls,
 				finished: finishedExpanded("s-plain"),
 				pending: takePendingBackgroundTaskFocus("s-plain"),
@@ -183,6 +203,8 @@ describe("SessionBackgroundTasksOpener", () =>
 			},
 		).toStrictEqual(
 			{
+				running: RUNNING,
+				launched: LAUNCHED,
 				calls: [["background-tasks"]],
 				finished: undefined,
 				pending: null,
