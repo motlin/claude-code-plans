@@ -1,14 +1,24 @@
 // @vitest-environment jsdom
 
 import {readFileSync} from "node:fs";
+import {EditorView} from "@codemirror/view";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
-import {afterEach, describe, expect, it} from "vite-plus/test";
+import {Suspense} from "react";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {MARKDOWN_ROOT_CLASS} from "../src/components/markdown-article";
 import {MarkdownEditor} from "../src/components/markdown-editor";
+import * as richMarkdown from "../src/lib/rich-markdown";
 import {blockEnd, ruleStart} from "./css-rule";
 import {compileAll} from "./helpers/tailwind-design-system";
 import {markdownCss} from "./markdown-css";
+
+vi.mock(
+	import("../src/lib/rich-markdown"),
+	{
+		spy: true,
+	},
+);
 
 const MARKDOWN = `# Heading
 
@@ -89,10 +99,12 @@ async function addParagraph(markdown: string): Promise<
 	const saved: string[] = [];
 	const {container, unmount} = render(<MarkdownEditor markdown={markdown} onChange={(next) => saved.push(next)} />);
 	await act(async () => Promise.resolve());
-	const content = container.querySelector("[contenteditable]") as Element &
-	{
-		__lexicalEditor: LexicalEditor;
-	};
+	const content = container.querySelector<
+		Element &
+		{
+			__lexicalEditor: LexicalEditor;
+		}
+	>("[contenteditable]")!;
 	const shown = [...content.children].map((block) => `${block.tagName} ${block.textContent}`);
 	const editor = content.__lexicalEditor;
 	const state = editor.getEditorState().toJSON();
@@ -123,6 +135,60 @@ async function addParagraph(markdown: string): Promise<
 	unmount();
 	return {
 		shown,
+		saved,
+	};
+}
+
+/** Opens `markdown` as source, and gives its text and every text `onChange` gets as `Z` is typed at its end and undone. */
+async function typeInSource(markdown: string): Promise<
+{
+	shown: string;
+	richEditors: number;
+	saved: string[];
+}>
+{
+	const saved: string[] = [];
+	const {container, findByRole, unmount} = render(
+		<Suspense>
+			<MarkdownEditor markdown={markdown} onChange={(next) => saved.push(next)} />
+		</Suspense>,
+	);
+	const content = await findByRole(
+		"textbox",
+		{
+			name: "File contents",
+		},
+	);
+	const view = EditorView.findFromDOM(content)!;
+	const shown = view.state.sliceDoc();
+	const {length} = view.state.doc;
+	saved.length = 0;
+	act(() =>
+	{
+		view.dispatch(
+			{
+				changes:
+				{
+					from: length,
+					insert: "Z",
+				},
+			},
+		);
+		view.dispatch(
+			{
+				changes:
+				{
+					from: length,
+					to: length + 1,
+				},
+			},
+		);
+	});
+	const richEditors = container.querySelectorAll(".mdxeditor").length;
+	unmount();
+	return {
+		shown,
+		richEditors,
 		saved,
 	};
 }
@@ -342,6 +408,108 @@ describe("markdown editor", () =>
 				{
 					shown: ["P Body"],
 					saved: ["Body\n\nZ"],
+				},
+			},
+		);
+	});
+
+	it("holds only markdown it shows in full and writes back meaning the same", () =>
+	{
+		const held =
+		{
+			empty: "",
+			sample: MARKDOWN,
+			markers: "Head\n===\n\n+ a\n+ b\n\n1) c\n2) d\n\n__e__ _f_ ***g***\n\n---\n\n~~~ts title=x\nh\n~~~",
+			spacedList: "- a\n\n- b\n\n  c\n\n  > d",
+			tablePadding: "|a|b|\n|-|:-:|\n|`x\\|y`||",
+			markOrder: '**[a](b.md "c")**\n\n| **[d](e)** |\n|--|',
+			formats: "<u>a</u> <sup>b</sup> ~~c~~",
+			punctuation: "a * b_c {d} [e] ~5 &amp; \\*f\\* https://example.com/a_b",
+			lineBreaks: "a\r\nb\r\n\r\n```\r\nc\r\nd\r\n```\r\n",
+		};
+		const refused =
+		{
+			voidElement: "a <br> b",
+			placeholder: "a <crab> b",
+			autolink: "<https://example.com>",
+			image: "![pic](tide.png)",
+			imageInCell: "| a |\n|--|\n| ![pic](tide.png) |",
+			details: "<details>\n<summary>a</summary>\n\nb\n\n</details>\n\nc",
+			elementInCell: "| a |\n|--|\n| <kbd>b</kbd> |",
+			comment: "a\n\n<!-- b -->\n\nc",
+			commentInText: "a <!-- b --> c",
+			commentInCell: "| a |\n|--|\n| b <!-- c --> |",
+			footnote: "Text[^1]\n\n[^1]: Note",
+			definition: "a\n\n[b]: https://example.com",
+			memoryLink: "See [[other-memory]].",
+			hardBreak: "a  \nb",
+			indentedCode: "a\n\n    b",
+			mixedTasks: "- [x] a\n- b",
+			writtenNumbers: "1. a\n3. b",
+			textAfterNestedList: "- a\n  - b\n\n  c",
+		};
+		const decide = (files: Record<string, string>) =>
+			Object.fromEntries(
+				Object.entries(files).map(([name, markdown]) => [name, richMarkdown.holdsMarkdown(markdown)]),
+			);
+		const all = (files: object, value: boolean) =>
+			Object.fromEntries(Object.keys(files).map((name) => [name, value]));
+
+		expect(
+			{
+				held: decide(held),
+				refused: decide(refused),
+			},
+		).toStrictEqual(
+			{
+				held: all(held, true),
+				refused: all(refused, false),
+			},
+		);
+	});
+
+	it("edits a file it cannot hold as source, frontmatter and line breaks included", async () =>
+	{
+		const files =
+		{
+			unparsable: "a <br> b",
+			image: "![pic](tide.png)\n",
+			comment: "\uFEFF---\r\nname: x\r\n---\r\n\r\nBody <!-- note -->\r\n",
+		};
+		const results: Record<string, unknown> = {};
+		for (const [name, markdown] of Object.entries(files)) results[name] = await typeInSource(markdown);
+		// The check let it through, but the rich text editor reports that it cannot parse it.
+		vi.mocked(richMarkdown.holdsMarkdown).mockReturnValueOnce(true);
+		results["reported"] = await typeInSource(files.unparsable);
+
+		expect(results).toStrictEqual(
+			{
+				unparsable:
+				{
+					shown: "a <br> b",
+					richEditors: 0,
+					saved: ["a <br> bZ", "a <br> b"],
+				},
+				image:
+				{
+					shown: "![pic](tide.png)\n",
+					richEditors: 0,
+					saved: ["![pic](tide.png)\nZ", "![pic](tide.png)\n"],
+				},
+				comment:
+				{
+					shown: "---\r\nname: x\r\n---\r\n\r\nBody <!-- note -->\r\n",
+					richEditors: 0,
+					saved: [
+						"\uFEFF---\r\nname: x\r\n---\r\n\r\nBody <!-- note -->\r\nZ",
+						"\uFEFF---\r\nname: x\r\n---\r\n\r\nBody <!-- note -->\r\n",
+					],
+				},
+				reported:
+				{
+					shown: "a <br> b",
+					richEditors: 0,
+					saved: ["a <br> bZ", "a <br> b"],
 				},
 			},
 		);

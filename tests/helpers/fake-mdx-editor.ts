@@ -25,15 +25,7 @@ export function MDXEditor({
 	);
 }
 
-export const codeBlockPlugin = () => ({});
-export const codeMirrorPlugin = () => ({});
-export const headingsPlugin = () => ({});
-export const linkPlugin = () => ({});
-export const listsPlugin = () => ({});
 export const markdownShortcutPlugin = () => ({});
-export const quotePlugin = () => ({});
-export const tablePlugin = () => ({});
-export const thematicBreakPlugin = () => ({});
 export const toolbarPlugin = () => ({});
 
 export const BlockTypeSelect = () => null;

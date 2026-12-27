@@ -12,6 +12,7 @@ import
 	type RouterHistory,
 	RouterProvider,
 } from "@tanstack/react-router";
+import {EditorView} from "@codemirror/view";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -25,6 +26,13 @@ import {showLazyChunks} from "./helpers/lazy-chunks";
 import {traverseHistory} from "./helpers/traverse-history";
 
 vi.mock("@mdxeditor/editor", async () => import("./helpers/fake-mdx-editor"));
+
+const holdsMarkdown = vi.hoisted(() => vi.fn<(markdown: string) => boolean>(() => true));
+vi.mock("../src/lib/rich-markdown", () => (
+{
+	contentPlugins: () => [],
+	holdsMarkdown,
+}));
 
 const DISK = "\uFEFF# Alpha\r\n\r\nFirst draft.\r\n";
 const PAGES = [
@@ -62,6 +70,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	cleanup();
+	holdsMarkdown.mockReset();
 	history.destroy();
 	vi.unstubAllGlobals();
 });
@@ -377,6 +386,56 @@ describe("markdown edit pages", () =>
 				{
 					untouched: [],
 					puts: [[url, OPENED_ETAG, "\uFEFF# Alpha\r\n\r\nSecond draft.\r\n"]],
+				},
+			);
+		},
+	);
+
+	it.each(PAGES)(
+		"$path saves a file it edits as source, and asks before a reload drops unsaved text",
+		async ({path, url}) =>
+		{
+			holdsMarkdown.mockReturnValue(false);
+			const puts = stubFetch();
+			await renderPage(path);
+			const content = await screen.findByRole(
+				"textbox",
+				{
+					name: "File contents",
+				},
+			);
+			const opened = unloadAsks();
+			act(() =>
+			{
+				EditorView.findFromDOM(content)!.dispatch(
+					{
+						changes:
+						{
+							from: 0,
+							insert: "<br>",
+						},
+					},
+				);
+			});
+			await settle();
+			const edited = unloadAsks();
+			await clickSave();
+
+			expect(
+				{
+					opened,
+					edited,
+					saved: unloadAsks(),
+					asked: holdsMarkdown.mock.lastCall,
+					puts,
+				},
+			).toStrictEqual(
+				{
+					opened: false,
+					edited: true,
+					saved: false,
+					asked: ["# Alpha\r\n\r\nFirst draft.\r\n"],
+					puts: [[url, OPENED_ETAG, "\uFEFF<br># Alpha\r\n\r\nFirst draft.\r\n"]],
 				},
 			);
 		},

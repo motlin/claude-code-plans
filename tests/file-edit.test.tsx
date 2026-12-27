@@ -66,6 +66,11 @@ vi.mock("node:os", async () => (
 }));
 
 vi.mock("@mdxeditor/editor", async () => import("./helpers/fake-mdx-editor"));
+vi.mock("../src/lib/rich-markdown", () => (
+{
+	contentPlugins: () => [],
+	holdsMarkdown: () => true,
+}));
 
 vi.mock("../src/lib/clipboard", () => (
 {

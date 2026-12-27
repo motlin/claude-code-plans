@@ -1259,6 +1259,16 @@ export function renderMarkdownToHtml(markdown: string, options?: MarkdownRenderO
 	return getPlainMarkdownIt(options).render(markdown, toEnv(options));
 }
 
+/** What the preview of a file draws, with its `[[name]]` references as links. */
+export function previewTokens(markdown: string): Token[]
+{
+	const options =
+	{
+		mdLinkBase: "",
+	};
+	return getPlainMarkdownIt(options).parse(markdown, toEnv(options));
+}
+
 /** Render markdown to inline HTML without a paragraph wrapper. */
 export function renderInlineMarkdownToHtml(markdown: string, options?: MarkdownRenderOptions): string
 {

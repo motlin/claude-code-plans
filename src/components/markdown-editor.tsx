@@ -1,15 +1,7 @@
 import
 {
 	MDXEditor,
-	headingsPlugin,
-	listsPlugin,
-	quotePlugin,
-	thematicBreakPlugin,
 	markdownShortcutPlugin,
-	linkPlugin,
-	tablePlugin,
-	codeBlockPlugin,
-	codeMirrorPlugin,
 	toolbarPlugin,
 	BoldItalicUnderlineToggles,
 	BlockTypeSelect,
@@ -21,7 +13,11 @@ import
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
 import "./markdown-editor.css";
+import {useRef, useState} from "react";
 import {splitFrontmatter, withFormatOf} from "../lib/line-endings";
+import {contentPlugins, holdsMarkdown} from "../lib/rich-markdown";
+import {LazySourceEditor} from "./files/lazy-source-editor";
+import type {SourceEditorHandle} from "./files/source-editor";
 import {MARKDOWN_ROOT_CLASS} from "./markdown-article";
 
 interface Props
@@ -48,10 +44,59 @@ const EDITOR_MARKS_CLASS = [
 ].join(" ");
 
 /**
+ * Edits `markdown` as rich text, or as source when the rich text editor would hide, drop or change something in it. That
+ * is settled when the editor opens, so a file never switches under what was typed.
+ */
+export function MarkdownEditor({markdown, onChange}: Props)
+{
+	const [rich, setRich] = useState(() => holdsMarkdown(splitFrontmatter(markdown).body));
+	if (!rich) return <MarkdownSourceEditor markdown={markdown} onChange={onChange} />;
+	return (
+		<RichMarkdownEditor
+			markdown={markdown}
+			onChange={onChange}
+			onError={() =>
+			{
+				setRich(false);
+				onChange(markdown);
+			}}
+		/>
+	);
+}
+
+/** The whole file, frontmatter included, in the Files viewer's editor. */
+function MarkdownSourceEditor({markdown, onChange}: Props)
+{
+	const editorRef = useRef<SourceEditorHandle>(null);
+	return (
+		<div className="bg-surface-2 text-code">
+			<LazySourceEditor
+				ref={editorRef}
+				value={markdown}
+				language="markdown"
+				onChange={(dirty) =>
+				{
+					// Undefined while it unmounts, which reports a clean document but is not an edit.
+					const text = editorRef.current?.getValue();
+					if (text !== undefined) onChange(dirty ? text : markdown);
+				}}
+			/>
+		</div>
+	);
+}
+
+/**
  * MDXEditor writes LF and no byte order mark, and takes a frontmatter block for a rule and a heading. It gets only the
  * text after the block; `onChange` gets the whole text, with those of `markdown` put back.
  */
-export function MarkdownEditor({markdown, onChange}: Props)
+function RichMarkdownEditor({
+	markdown,
+	onChange,
+	onError,
+}: Props &
+{
+	onError: () => void;
+})
 {
 	return (
 		<div className="mdx-editor-wrapper [&_.mdxeditor]:bg-surface-2">
@@ -62,31 +107,10 @@ export function MarkdownEditor({markdown, onChange}: Props)
 				{
 					if (!initialMarkdownNormalize) onChange(withFormatOf(markdown, next));
 				}}
+				onError={onError}
 				plugins={[
-					headingsPlugin(),
-					listsPlugin(),
-					quotePlugin(),
-					thematicBreakPlugin(),
+					...contentPlugins(),
 					markdownShortcutPlugin(),
-					linkPlugin(),
-					tablePlugin(),
-					codeBlockPlugin(
-						{
-							defaultCodeBlockLanguage: "",
-						},
-					),
-					codeMirrorPlugin(
-						{
-							codeBlockLanguages:
-							{
-								ts: "TypeScript",
-								js: "JavaScript",
-								py: "Python",
-								sh: "Shell",
-								"": "Plain text",
-							},
-						},
-					),
 					toolbarPlugin(
 						{
 							toolbarContents: () => (
