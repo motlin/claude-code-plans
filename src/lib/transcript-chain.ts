@@ -16,6 +16,9 @@ import {isRecord} from "./narrow";
 
 type TranscriptRecord = Record<string, unknown>;
 
+/** How many records one step of `abandonedInSteps` visits: about a millisecond of work. */
+export const RECORDS_PER_STEP = 5000;
+
 export interface AbandonedCut
 {
 	/** The parent both the abandoned prompt and its replacement hang off. */
@@ -176,10 +179,15 @@ function messageAncestor(byUuid: Map<string, TranscriptRecord>, start: string): 
 	return undefined;
 }
 
-function findLeaf(byUuid: Map<string, TranscriptRecord>, records: TranscriptRecord[]): string | undefined
+function* findLeaf(
+	byUuid: Map<string, TranscriptRecord>,
+	records: TranscriptRecord[],
+): Generator<void, string | undefined>
 {
+	let visited = 0;
 	for (const record of records.toReversed())
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		if (record["type"] !== "last-prompt")
 		{
 			continue;
@@ -199,6 +207,7 @@ function findLeaf(byUuid: Map<string, TranscriptRecord>, records: TranscriptReco
 	}
 	for (const record of records.toReversed())
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		const uuid = stringField(record, "uuid");
 		if (uuid !== undefined && record["isSidechain"] !== true && isMessage(record))
 		{
@@ -210,6 +219,19 @@ function findLeaf(byUuid: Map<string, TranscriptRecord>, records: TranscriptReco
 
 export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
 {
+	const steps = abandonedInSteps(records);
+	let step = steps.next();
+	while (step.done !== true) step = steps.next();
+	return step.value;
+}
+
+/**
+ * `computeAbandoned`, pausing after every `RECORDS_PER_STEP` records it visits: a long transcript has hundreds of
+ * thousands, and a server that counts one after each append hands the event loop back at each pause.
+ */
+export function* abandonedInSteps(records: TranscriptRecord[]): Generator<void, AbandonedBranches>
+{
+	let visited = 0;
 	const byUuid = new Map<string, TranscriptRecord>();
 	/** Child uuids per parent uuid, in file order. */
 	const children = new Map<string, string[]>();
@@ -217,6 +239,7 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
 	const fileIndex = new Map<string, number>();
 	for (const [index, record] of records.entries())
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		const uuid = stringField(record, "uuid");
 		if (uuid === undefined || record["isSidechain"] === true)
 		{
@@ -240,9 +263,10 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
 	}
 
 	const chain = new Set<string>();
-	let uuid = findLeaf(byUuid, records);
+	let uuid = yield* findLeaf(byUuid, records);
 	while (uuid !== undefined && !chain.has(uuid))
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		const current = byUuid.get(uuid);
 		if (current === undefined)
 		{
@@ -273,6 +297,7 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
 	};
 	for (const [parentUuid, siblings] of children)
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		const prompts = siblings.filter((sibling) =>
 		{
 			const record = byUuid.get(sibling);
@@ -309,6 +334,7 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
 	// Terminal rewinds: each rewound checkpoint whose anchor is on the chain cuts the anchor's off-chain children written before it.
 	for (const [checkpointIndex, record] of records.entries())
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		if (record["type"] !== "last-prompt" || record["rewound"] !== true)
 		{
 			continue;
@@ -345,7 +371,7 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
 			);
 		}
 	}
-	const retracted = hideRetracted(records, hidden);
+	const retracted = yield* hideRetracted(records, hidden);
 	return {
 		hidden,
 		cuts,
@@ -365,11 +391,13 @@ export function computeAbandoned(records: TranscriptRecord[]): AbandonedBranches
  * answering them are hidden: the retry hangs off them and stays on the chain.
  * Sidechain rows count too, since a subagent file is all sidechain.
  */
-function hideRetracted(records: TranscriptRecord[], hidden: Set<string>): string[]
+function* hideRetracted(records: TranscriptRecord[], hidden: Set<string>): Generator<void, string[]>
 {
+	let visited = 0;
 	const retracted: string[] = [];
 	for (const record of records)
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		for (const uuid of retractedUuids(record))
 		{
 			if (!retracted.includes(uuid)) retracted.push(uuid);
@@ -379,6 +407,7 @@ function hideRetracted(records: TranscriptRecord[], hidden: Set<string>): string
 	const retractedSet = new Set(retracted);
 	for (const record of records)
 	{
+		if (++visited % RECORDS_PER_STEP === 0) yield;
 		const uuid = stringField(record, "uuid");
 		if (uuid === undefined) continue;
 		const parentUuid = stringField(record, "parentUuid");

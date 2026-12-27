@@ -1,4 +1,4 @@
-import {appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync} from "node:fs";
+import {appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {sql} from "drizzle-orm";
@@ -135,6 +135,46 @@ function appendedText(batch: number): string
 					input_tokens: 10,
 					output_tokens: 5,
 				},
+			},
+		},
+	];
+	return records.map((record) => `${JSON.stringify(record)}\n`).join("");
+}
+
+/** An Agent call and the result naming the subagent it started. */
+function agentCallText(name: string): string
+{
+	const records = [
+		{
+			type: "assistant",
+			message:
+			{
+				role: "assistant",
+				content: [
+					{
+						type: "tool_use",
+						id: `toolu_agent_${name}`,
+						name: "Agent",
+						input:
+						{
+							description: `Run ${name}`,
+						},
+					},
+				],
+			},
+		},
+		{
+			type: "user",
+			message:
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: `toolu_agent_${name}`,
+						content: `agentId: ${name}`,
+					},
+				],
 			},
 		},
 	];
@@ -288,35 +328,70 @@ describe(`live append to a ${SHAPE.name} transcript`, () =>
 		);
 	}, 600_000);
 
-	it("indexFile links subagents from the cached parse without reading the transcript again", async () =>
+	it("indexFile links only an append's subagents, from the cached parse without reading the transcript again", async () =>
 	{
 		const live = openDb();
 		const cache = createJsonlIndexCache();
-		await indexFile(
-			live.index,
-			file,
-			projectsDir,
-			undefined,
+		const subagentsDir = join(projectsDir, PROJECT, SESSION_ID, "subagents");
+		mkdirSync(
+			subagentsDir,
 			{
-				jsonlCache: cache,
+				recursive: true,
 			},
 		);
-		const appended = append(1);
-		const counters = await jsonlCounters(async () =>
+		const indexLive = async (path: string) =>
 			indexFile(
 				live.index,
-				file,
+				path,
 				projectsDir,
 				undefined,
 				{
 					jsonlCache: cache,
 				},
-			),
-		);
-		expect(counters).toStrictEqual(
+			);
+		/** Appends an Agent call and its result, and returns how many bytes that took. */
+		const startAgent = async (name: string): Promise<number> =>
+		{
+			const agentFile = join(subagentsDir, `agent-${name}.jsonl`);
+			writeFileSync(agentFile, appendedText(1));
+			await indexLive(agentFile);
+			const text = agentCallText(name);
+			appendFileSync(file, text);
+			return Buffer.byteLength(text);
+		};
+		await startAgent("first");
+		await startAgent("second");
+		await indexLive(file);
+		live.index.run(sql`CREATE TEMP TABLE subagent_writes(id TEXT NOT NULL)`);
+		live.index.run(sql`CREATE TEMP TRIGGER record_subagent_update AFTER UPDATE ON main.subagents BEGIN
+			INSERT INTO subagent_writes(id) VALUES (NEW.id);
+		END`);
+
+		const appended = await startAgent("third");
+		const counters = await jsonlCounters(async () => indexLive(file));
+		expect(
 			{
-				bytesRead: appended + SIGNATURE_BYTES,
-				fullScans: 0,
+				counters,
+				writes: live.index.all(sql`SELECT id FROM subagent_writes ORDER BY rowid`),
+				descriptions: live.index.all(sql`SELECT id, description FROM subagents ORDER BY id`),
+			},
+		).toStrictEqual(
+			{
+				counters:
+				{
+					bytesRead: appended + SIGNATURE_BYTES,
+					fullScans: 0,
+				},
+				writes: [
+					{
+						id: "agent-third",
+					},
+				],
+				descriptions: ["first", "second", "third"].map((name) => (
+				{
+					id: `agent-${name}`,
+					description: `Run ${name}`,
+				})),
 			},
 		);
 	}, 600_000);

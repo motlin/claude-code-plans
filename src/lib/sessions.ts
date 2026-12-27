@@ -1634,7 +1634,7 @@ export async function readSession(projectsDir: string, sessionId: string): Promi
 		projectName,
 		projectId: project,
 		messages,
-		messageCount: messageCounter.count(),
+		messageCount: await messageCounter.count(),
 		uuidToLine,
 	};
 	if (entrypoint !== undefined) detail.entrypoint = entrypoint;

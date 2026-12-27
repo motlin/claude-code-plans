@@ -12,6 +12,7 @@ import
 	isCountableMessageRecord,
 	mightBeCountableMessageLine,
 } from "../src/lib/message-count";
+import {RECORDS_PER_STEP} from "../src/lib/transcript-chain";
 import {readStructuredTranscript} from "../src/lib/structured-transcript";
 import {listSessions, readSession} from "../src/lib/sessions";
 import * as schema from "../src/lib/db/schema";
@@ -487,12 +488,12 @@ function writeForkedTranscript(records: Record<string, unknown>[] = forkedRecord
 
 describe("active-chain message counts", () =>
 {
-	it("counts only the records on the active chain", () =>
+	it("counts only the records on the active chain", async () =>
 	{
 		expect(
 			{
 				all: countMessageRecords(forkedRecords),
-				chain: countActiveChainMessages(forkedRecords),
+				chain: await countActiveChainMessages(forkedRecords),
 				visible: countMessageRecords(forkedRecords, new Set(["f-old", "f-old-reply"])),
 			},
 		).toStrictEqual(
@@ -500,6 +501,54 @@ describe("active-chain message counts", () =>
 				all: 6,
 				chain: EXPECTED_CHAIN_COUNT,
 				visible: EXPECTED_CHAIN_COUNT,
+			},
+		);
+	});
+
+	it("hands the event loop back while counting a long transcript, once per fixed number of records", async () =>
+	{
+		const replies = 20_000;
+		const records = [
+			...forkedRecords,
+			...Array.from(
+				{
+					length: replies,
+				},
+				(_, index) => (
+				{
+					type: "assistant",
+					uuid: `long-${index}`,
+					parentUuid: index === 0 ? "f-new-reply" : `long-${index - 1}`,
+					message:
+					{
+						role: "assistant",
+						content: "Still going",
+					},
+				}),
+			),
+		];
+		let turns = 0;
+		let nextTurn: NodeJS.Immediate | undefined;
+		const countTurn = (): void =>
+		{
+			turns++;
+			nextTurn = setImmediate(countTurn);
+		};
+		nextTurn = setImmediate(countTurn);
+		const chain = await countActiveChainMessages(records);
+		clearImmediate(nextTurn);
+
+		// Indexing the records and walking the chain each visit every record.
+		const leastTurns = Math.floor((2 * replies) / RECORDS_PER_STEP);
+		expect(
+			{
+				chain,
+				yieldedEnough: turns >= leastTurns,
+			},
+		).toStrictEqual(
+			{
+				chain: EXPECTED_CHAIN_COUNT + replies,
+				yieldedEnough: true,
 			},
 		);
 	});

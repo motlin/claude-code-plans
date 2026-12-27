@@ -1,5 +1,6 @@
 import {isRecord} from "./narrow";
-import {chainSkeleton, computeAbandoned} from "./transcript-chain";
+import {yieldToEventLoop} from "./cooperative-queue";
+import {abandonedInSteps, chainSkeleton} from "./transcript-chain";
 
 /**
  * The single definition of a "message" for session message counts.
@@ -20,7 +21,8 @@ import {chainSkeleton, computeAbandoned} from "./transcript-chain";
  * `newMessageCount`, and the client transcript view -- must count with this
  * predicate so the numbers always agree.
  *
- * Isomorphic: no Node-specific imports, usable in browser and server code.
+ * Isomorphic: no Node-specific imports, usable in browser and server code, except that
+ * `ActiveChainMessageCounter` yields with `setImmediate`, so only the server counts with it.
  */
 export function isCountableMessageRecord(record: unknown): boolean
 {
@@ -93,6 +95,7 @@ export function countMessageRecords(records: Iterable<unknown>, hidden?: Readonl
  * chain. The chain can only be known once the whole file is read (an appended
  * prompt can abandon an earlier branch), so it keeps each record's small
  * `chainSkeleton` and the countable records' uuids, and resolves on `count()`.
+ * That visits every record again, so it yields to the event loop along the way: add nothing until it settles.
  */
 export class ActiveChainMessageCounter
 {
@@ -107,16 +110,23 @@ export class ActiveChainMessageCounter
 		if (isCountableMessageRecord(record)) this.countable.push(uuidOf(record));
 	}
 
-	count(): number
+	async count(): Promise<number>
 	{
-		const {hidden} = computeAbandoned(this.skeletons);
+		const steps = abandonedInSteps(this.skeletons);
+		let step = steps.next();
+		while (step.done !== true)
+		{
+			await yieldToEventLoop();
+			step = steps.next();
+		}
+		const {hidden} = step.value;
 		if (hidden.size === 0) return this.countable.length;
 		return this.countable.filter((uuid) => uuid === undefined || !hidden.has(uuid)).length;
 	}
 }
 
 /** Count the messages of a whole transcript that sit on its active chain. */
-export function countActiveChainMessages(records: Iterable<unknown>): number
+export async function countActiveChainMessages(records: Iterable<unknown>): Promise<number>
 {
 	const counter = new ActiveChainMessageCounter();
 	for (const record of records) counter.add(record);

@@ -788,14 +788,30 @@ class SubagentLinkCollector
 
 function applySubagentLinks(db: IndexDb, links: readonly SubagentLink[], parentAgentId: string | null): void
 {
+	if (links.length === 0) return;
+	const descriptions = new Map<string, string | null>();
 	for (const {agentId, description} of links)
 	{
-		// COALESCE keeps existing parentAgentId so the root-session
-		// pass doesn't overwrite nested parent links.
-		db.run(
-			sql`UPDATE subagents SET parent_agent_id = COALESCE(parent_agent_id, ${parentAgentId}), description = COALESCE(${description}, description) WHERE id = ${agentId}`,
-		);
+		descriptions.set(agentId, description ?? descriptions.get(agentId) ?? null);
 	}
+	// One statement for all links, writing only the rows that differ: every append to a transcript passes every link in
+	// it, thousands in a long session, and a subagent indexed since the last pass may still lack its own.
+	// COALESCE keeps existing parentAgentId so the root-session
+	// pass doesn't overwrite nested parent links.
+	db.run(sql`
+		UPDATE subagents
+		SET parent_agent_id = COALESCE(parent_agent_id, ${parentAgentId}),
+			description = COALESCE(link.description, subagents.description)
+		FROM (
+			SELECT value ->> 0 AS agent_id, value ->> 1 AS description
+			FROM json_each(${JSON.stringify([...descriptions])})
+		) AS link
+		WHERE subagents.id = link.agent_id
+			AND (
+				(parent_agent_id IS NULL AND ${parentAgentId} IS NOT NULL)
+				OR (link.description IS NOT NULL AND link.description IS NOT subagents.description)
+			)
+	`);
 }
 
 /** Upstream `dT`'s cap on a described row's message, in UTF-16 units. */
@@ -1304,7 +1320,7 @@ async function persistSessionIndexState(
 	const {customTitle, aiTitle, bridged} = await state.titleRecords.finish(filePath);
 	const sessionCwd = state.anchoredSessionCwd ?? state.lastSessionCwd;
 	const {latestPrLink, forkedFromSessionId, forkedFromMessageUuid, sessionGitBranch} = state;
-	const messageCount = state.messages.count();
+	const messageCount = await state.messages.count();
 	// sessions.mtime_ms is the activity time every list sorts and stamps by.
 	const activityAt = state.lastRecordAt ?? fileStat.mtimeMs;
 	// The directory encoding is lossy (dots become dashes), so a recorded cwd that
