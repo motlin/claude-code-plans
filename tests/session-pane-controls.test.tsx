@@ -1083,11 +1083,14 @@ function stripTabs(): Array<[string, boolean]>
 		.map((tab): [string, boolean] => [tab.textContent, tab.getAttribute("aria-selected") === "true"]);
 }
 
-/** The strip's ARIA shape: the tablist's children, each tab's focus stop and set position, and each X. */
-/** Upstream's `view-tab-close`, a plain button and not a cds Button, laid out beside the tab instead of over it. */
-const TAB_CLOSE_CLASS =
-	"relative me-1.25 grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
+const CLOSABLE_TAB_CLASS =
+	"flex grow h-[var(--cds-h-control)] min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--upstream-radius)] ps-2.25 text-body text-secondary outline-none group-hover/tab:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary pe-7.25 ";
 
+/** Upstream's `view-tab-close`, a plain button and not a cds Button, laid over the end of its tab. */
+const TAB_CLOSE_CLASS =
+	"absolute end-1.25 top-1/2 grid size-5.5 -translate-y-1/2 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
+
+/** The strip's ARIA shape: the tablist's children, each tab's focus stop and set position, and each X beside its tab. */
 function stripStructure(): unknown
 {
 	const tablist = screen.getByRole("tablist");
@@ -1096,7 +1099,10 @@ function stripStructure(): unknown
 		const tab = box.querySelector("[role=tab]");
 		const close = box.querySelector("button");
 		return {
-			box: [box.getAttribute("role"), box.getAttribute("data-vtb-id")],
+			box: [box.getAttribute("role"), box.getAttribute("data-vtb-id"), box.classList.contains("relative")],
+			tabClass: tab?.className,
+			labelClass: tab?.querySelector("[data-vtb-label]")?.className,
+			closeIsLastInBox: close === box.lastElementChild,
 			tab: [
 				tab?.getAttribute("tabindex"),
 				tab?.getAttribute("aria-posinset"),
@@ -1881,7 +1887,10 @@ describe("SessionPaneControls", () =>
 					tabs: [["links", true]],
 					structure: [
 						{
-							box: ["presentation", "links"],
+							box: ["presentation", "links", true],
+							tabClass: CLOSABLE_TAB_CLASS,
+							labelClass: "min-w-0 max-w-31 truncate",
+							closeIsLastInBox: true,
 							tab: ["0", "1", "1", "Press Delete or Backspace to close the tab."],
 							close: [
 								"Close links",

@@ -293,15 +293,16 @@ function SidePanelLauncher({facts, actions}: {facts: SidePanelFacts; actions: La
 
 const NEW_TAB_LABEL = "New tab";
 
+/** The tab fills its box and takes its hover, so the X laid over its end stays inside the fill. */
 const TAB_CLASS =
-	"flex grow h-[var(--cds-h-control)] min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded-[var(--upstream-radius)] px-1.5 text-body text-secondary outline-none hover:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
+	"flex grow h-[var(--cds-h-control)] min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--upstream-radius)] ps-2.25 text-body text-secondary outline-none group-hover/tab:bg-fill-ghost-hover aria-selected:bg-fill-ghost-hover aria-selected:text-primary";
 
 /**
- * Upstream's `view-tab-close`: a plain button, not a cds Button. A 22px square 5px in from the tab's end, 2px less
- * round than the tab, in primary ink with a 16px X. Upstream lays it over the tab; ours sits beside it.
+ * Upstream's `view-tab-close`: a plain button, not a cds Button. A 22px square laid over the tab, 5px in from its end,
+ * 2px less round than the tab, in primary ink with a 16px X. The tab's end padding keeps the label clear of it.
  */
 const TAB_CLOSE_CLASS =
-	"relative me-1.25 grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
+	"absolute end-1.25 top-1/2 grid size-5.5 -translate-y-1/2 cursor-pointer place-items-center rounded-[calc(var(--upstream-radius)-2px)] text-primary before:absolute before:-inset-px hover:bg-fill-ghost-selected focus-visible:shadow-focus focus-visible:outline-hidden touch:before:-inset-1.25";
 
 const CLOSE_HINT = "Press Delete or Backspace to close the tab.";
 
@@ -1315,6 +1316,7 @@ function SidePanelStrip({
 						const rename = page?.rename;
 						const editing = rename !== undefined && renaming?.id === id;
 						const ownName = page?.name ?? "";
+						const showsClose = close !== undefined && !editing;
 						const hints = [
 							...(close === undefined ? [] : [hintId]),
 							...(menu.stepRows.length === 0 ? [] : [`${hintId}-move`]),
@@ -1373,16 +1375,7 @@ function SidePanelStrip({
 								{
 									onTabKeyDown(event, index, menu);
 								}}
-								className={`${TAB_CLASS} ${page?.preview === true ? "italic" : ""}`}
-								// The field also fills the room of the hidden X, past the tab's own cap.
-								style={
-									editing
-										?
-											{
-												maxWidth: "none",
-											}
-										: undefined
-								}
+								className={`${TAB_CLASS} ${showsClose ? "pe-7.25" : "pe-2.5"} ${page?.preview === true ? "italic" : ""}`}
 							>
 								{icon !== undefined && (
 									<span data-vtb-lead="" className="flex shrink-0">
@@ -1405,7 +1398,7 @@ function SidePanelStrip({
 										onCancel={endRenameByKey}
 									/>
 								) : (
-									<span data-vtb-label="true" className="min-w-0 truncate">
+									<span data-vtb-label="true" className="min-w-0 max-w-31 truncate">
 										{label}
 										{page?.preview === true && <span className="sr-only">, preview</span>}
 										{page?.status !== undefined && <span className="sr-only">, {page.status}</span>}
@@ -1433,7 +1426,7 @@ function SidePanelStrip({
 												minWidth,
 											}
 								}
-								className={`group/tab flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm ${editing ? "" : "has-[:focus-visible]:shadow-focus"} ${tabHidden ? "invisible" : ""}`}
+								className={`group/tab relative flex min-w-0 shrink-0 items-center rounded-[var(--upstream-radius)] data-dragging:z-[1] data-dragging:shadow-sm ${editing ? "" : "has-[:focus-visible]:shadow-focus"} ${tabHidden ? "invisible" : ""}`}
 							>
 								{page === null ? (
 									tabElement
@@ -1447,7 +1440,7 @@ function SidePanelStrip({
 										{tabElement}
 									</Tooltip>
 								)}
-								{close !== undefined && !editing && (
+								{showsClose && (
 									<button
 										type="button"
 										tabIndex={-1}
