@@ -126,6 +126,8 @@ import
 } from "./message-actions";
 import
 {
+	LONE_CODE_CELL_CLASS,
+	LONE_CODE_SCOPE_CLASS,
 	STEP_CARD_SCOPE_CLASS,
 	TURN_STATUS_CELLS_CLASS,
 	TURN_STATUS_CLASS,
@@ -8934,9 +8936,8 @@ const CARD_STYLE_TOOLS = new Set(["Bash", "Read", "Edit", "MultiEdit", "Notebook
 const ROW_BODY_TOOLS = new Set(["Bash"]);
 
 /**
- * Card-style tools whose body is source code. Upstream sits those on the page
- * color (`epitaxy-code-card`) instead of leaving them transparent; Bash, whose
- * body is terminal output, keeps the transparent card.
+ * Card-style tools whose body is source code: a path row over a code tile, both
+ * padded by the card's cell. Bash's renderer pads its own body.
  */
 const CODE_CARD_TOOLS = new Set(["Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
 
@@ -10036,15 +10037,18 @@ function ToolCallRow({
 		// A grouped step's scope holds the Suspense, so its padding waits for the renderer too.
 		if (nested) return <div className={bodyClass}>{rendered}</div>;
 		return isCardStyle ? (
-			<TurnStatusBodyPanel
-				marked={markedRow}
-				leaving={panelLeaving}
-				className="epitaxy-code-size group/body"
-				cardClassName={isCodeCard ? "code-card" : undefined}
-			>
-				{/* The renderer pads its own header and body, so its one cell adds no padding of its own. */}
-				<div className="relative flex min-w-0 flex-col">
-					<Suspense fallback={null}>{rendered}</Suspense>
+			<TurnStatusBodyPanel marked={markedRow} leaving={panelLeaving} className="epitaxy-code-size group/body">
+				{/* Bash's renderer pads its own header and body, so its one cell adds no padding of its own. */}
+				<div className={isCodeCard ? LONE_CODE_CELL_CLASS : "relative flex min-w-0 flex-col"}>
+					{isCodeCard ? (
+						<div className={LONE_CODE_SCOPE_CLASS}>
+							<div className="min-w-0 flex-1">
+								<Suspense fallback={null}>{rendered}</Suspense>
+							</div>
+						</div>
+					) : (
+						<Suspense fallback={null}>{rendered}</Suspense>
+					)}
 					<DebugLink sessionId={sessionId} uuid={member.sourceUuid} className="absolute top-1 right-1" />
 				</div>
 			</TurnStatusBodyPanel>

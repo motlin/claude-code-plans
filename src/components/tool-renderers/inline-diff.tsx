@@ -124,6 +124,8 @@ function inlineDiffView(
  *
  * `language` highlights the code in that language instead of the one the file name implies.
  *
+ * `tileGround` is the background of the code tile around it: the tile draws the ring, and the diff only paints that ground.
+ *
  * Its rows' height is reserved up front, so the transcript doesn't jump when
  * pierre draws them after the row has been measured.
  */
@@ -134,6 +136,7 @@ export function InlineDiff({
 	patch,
 	excerpt = true,
 	language,
+	tileGround,
 }: {
 	filePath: string;
 	oldStr: string;
@@ -141,8 +144,19 @@ export function InlineDiff({
 	patch?: readonly PatchHunk[] | undefined;
 	excerpt?: boolean;
 	language?: string | undefined;
+	tileGround?: string;
 })
 {
+	const hostStyle = useMemo<DiffHostStyle | undefined>(
+		() =>
+			tileGround === undefined
+				? undefined
+				:
+					{
+						"--cds-filediff-bg": tileGround,
+					},
+		[tileGround],
+	);
 	const view = useMemo(() =>
 	{
 		const drawn = inlineDiffView(filePath, oldStr, newStr, patch);
@@ -156,7 +170,15 @@ export function InlineDiff({
 	}, [filePath, oldStr, newStr, patch, language]);
 	if (view.kind === "tooLarge")
 	{
-		return <TooLargeDiff path={filePath} removed={view.removed} added={view.added} language={language} />;
+		return (
+			<TooLargeDiff
+				path={filePath}
+				removed={view.removed}
+				added={view.added}
+				language={language}
+				hostStyle={hostStyle}
+			/>
+		);
 	}
 	if (view.kind === "pure")
 	{
@@ -167,10 +189,17 @@ export function InlineDiff({
 				side={view.side}
 				excerpt={excerpt}
 				language={language}
+				hostStyle={hostStyle}
 			/>
 		);
 	}
-	return <ReservedFileDiff fileDiff={view.fileDiff} disableLineNumbers={!view.numbered} />;
+	return <ReservedFileDiff fileDiff={view.fileDiff} disableLineNumbers={!view.numbered} hostStyle={hostStyle} />;
+}
+
+/** The tile's ground, which the diff host paints instead of the transcript's surface. */
+interface DiffHostStyle extends CSSProperties
+{
+	"--cds-filediff-bg": string;
 }
 
 /** The code leading in px at the user's code font size, which every reserved row is tall. */
@@ -179,20 +208,28 @@ function useCodeLinePx(): number
 	return codeLeadingPx(useSettings().settings.codeFontSize ?? DEFAULT_CODE_FONT_SIZE);
 }
 
-function ReservedFileDiff({fileDiff, disableLineNumbers}: {fileDiff: FileDiffMetadata; disableLineNumbers: boolean})
+function ReservedFileDiff({
+	fileDiff,
+	disableLineNumbers,
+	hostStyle,
+}: {
+	fileDiff: FileDiffMetadata;
+	disableLineNumbers: boolean;
+	hostStyle: DiffHostStyle | undefined;
+})
 {
 	const linePx = useCodeLinePx();
 	// Upstream's `epitaxy-diff` hook class carries Settings ▸ Code font size into the diff; the cds FileDiff
-	// div (`Va`) inside it carries the host style.
+	// div (`Va`) inside it carries the host style. In a code tile the tile is the hook, and draws the one ring.
 	return (
 		<div
-			className="epitaxy-diff"
+			className={hostStyle === undefined ? "epitaxy-diff" : "text-code text-primary font-normal"}
 			style={
 			{
 				minHeight: reservePx(diffReserveRows(fileDiff, linePx), linePx),
 			}}
 		>
-			<InlineFileDiff fileDiff={fileDiff} disableLineNumbers={disableLineNumbers} />
+			<InlineFileDiff fileDiff={fileDiff} disableLineNumbers={disableLineNumbers} hostStyle={hostStyle} />
 		</div>
 	);
 }
@@ -203,21 +240,24 @@ function ReservedPureSideFile({
 	side,
 	excerpt,
 	language,
+	hostStyle,
 }: {
 	path: string;
 	content: string;
 	side: PureSide;
 	excerpt: boolean;
 	language: string | undefined;
+	hostStyle: DiffHostStyle | undefined;
 })
 {
 	const linePx = useCodeLinePx();
 	const reserveStyle = useMemo<CSSProperties>(
 		() => (
 		{
+			...hostStyle,
 			minHeight: reservePx(textReserveRows(content, linePx), linePx),
 		}),
-		[content, linePx],
+		[content, linePx, hostStyle],
 	);
 	return (
 		<PureSideFile
@@ -240,11 +280,13 @@ function TooLargeDiff({
 	removed,
 	added,
 	language,
+	hostStyle,
 }: {
 	path: string;
 	removed: string;
 	added: string;
 	language: string | undefined;
+	hostStyle: DiffHostStyle | undefined;
 })
 {
 	return (
@@ -259,6 +301,7 @@ function TooLargeDiff({
 				content={removed}
 				side="deletions"
 				language={language}
+				hostStyle={hostStyle}
 			/>
 			<TooLargeSide
 				label="Added text"
@@ -267,6 +310,7 @@ function TooLargeDiff({
 				content={added}
 				side="additions"
 				language={language}
+				hostStyle={hostStyle}
 			/>
 		</>
 	);
@@ -280,6 +324,7 @@ function TooLargeSide({
 	content,
 	side,
 	language,
+	hostStyle,
 }: {
 	label: string;
 	slot: string;
@@ -287,12 +332,20 @@ function TooLargeSide({
 	content: string;
 	side: PureSide;
 	language: string | undefined;
+	hostStyle: DiffHostStyle | undefined;
 })
 {
 	const scroll = useToolOutputScroll(slot);
 	return (
 		<div {...TOOL_OUTPUT_REGION} {...scroll} aria-label={label} className="max-h-[200px] overflow-y-auto">
-			<ReservedPureSideFile path={path} content={content} side={side} excerpt={false} language={language} />
+			<ReservedPureSideFile
+				path={path}
+				content={content}
+				side={side}
+				excerpt={false}
+				language={language}
+				hostStyle={hostStyle}
+			/>
 		</div>
 	);
 }

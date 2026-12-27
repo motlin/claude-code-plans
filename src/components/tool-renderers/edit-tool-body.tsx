@@ -1,14 +1,9 @@
+import {CODE_CARD_BG_FALLBACK, useCodeThemeBackground} from "../../hooks/use-code-theme-background";
 import type {ClientToolCall} from "./types";
+import {CodeStepBody} from "./code-step-body";
 import {InlineDiff} from "./inline-diff";
-import {CopyButton, PolicyDenialReason, TruncatedFilePathHeader} from "./shared";
-import
-{
-	TOOL_CODE_REGION,
-	TOOL_CODE_REGION_CLASSES,
-	TOOL_OUTPUT_CLAMP,
-	TOOL_OUTPUT_MASK,
-	TOOL_OUTPUT_REGION,
-} from "./tool-output-region";
+import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 
 /**
@@ -31,45 +26,36 @@ export function EditToolBody({
 {
 	const {result, isError} = toolCall;
 	const empty = oldStr === "" && newStr === "";
-	const codeScroll = useToolOutputScroll("code");
+	const tileGround = useCodeThemeBackground(CODE_CARD_BG_FALLBACK);
 	const errorScroll = useToolOutputScroll("error-details");
 
 	if (toolCall.blocked === true && empty)
 	{
-		return (
-			<div className="px-p6 py-p5">
-				<PolicyDenialReason call={toolCall} />
-			</div>
-		);
+		return <PolicyDenialReason call={toolCall} />;
 	}
 	if (empty)
 	{
 		return (
-			<div className="px-p6 py-p5">
-				<pre
-					{...TOOL_OUTPUT_REGION}
-					{...errorScroll}
-					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
-					style={TOOL_OUTPUT_MASK}
-				>
-					{result}
-				</pre>
-			</div>
+			<pre
+				{...TOOL_OUTPUT_REGION}
+				{...errorScroll}
+				className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
+				style={TOOL_OUTPUT_MASK}
+			>
+				{result}
+			</pre>
 		);
 	}
 
 	return (
 		<>
-			<div className="flex items-center gap-g3 px-p6 py-p5">
-				<TruncatedFilePathHeader filePath={filePath} />
-				<CopyButton text={newStr || oldStr} />
-			</div>
-
-			<div
-				{...TOOL_CODE_REGION}
-				{...codeScroll}
-				className={`${TOOL_OUTPUT_CLAMP} ${TOOL_CODE_REGION_CLASSES} text-code`}
-				style={TOOL_OUTPUT_MASK}
+			<CodeStepBody
+				header={
+					<>
+						<TruncatedFilePathHeader filePath={filePath} />
+						<ToolBodyCopyButton text={newStr || oldStr} />
+					</>
+				}
 			>
 				<InlineDiff
 					filePath={filePath}
@@ -77,17 +63,18 @@ export function EditToolBody({
 					newStr={newStr}
 					patch={toolCall.resultMeta?.patch}
 					language={language}
+					tileGround={tileGround}
 				/>
-			</div>
+			</CodeStepBody>
 
 			{toolCall.blocked === true && (
-				<div className="px-p6 pb-p8">
+				<div className="pt-xs">
 					<PolicyDenialReason call={toolCall} />
 				</div>
 			)}
 			{/* Error result text (shown below the diffs when the edit failed) */}
 			{isError && result && toolCall.blocked !== true && (
-				<div className="px-p6 pb-p8">
+				<div className="pt-xs">
 					<pre
 						{...TOOL_OUTPUT_REGION}
 						{...errorScroll}

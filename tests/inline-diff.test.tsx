@@ -352,9 +352,25 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 			]);
 		});
 		// Upstream reserves rows × the 19px code leading, so the row keeps its height while pierre draws.
+		// The code tile is the one ringed box: the diff in it reserves its height and paints the tile's ground.
 		expect(
-			[...container.querySelectorAll<HTMLElement>(".epitaxy-diff")].map((wrapper) => wrapper.style.minHeight),
-		).toStrictEqual(["57px"]);
+			{
+				reserved: [...container.querySelectorAll<HTMLElement>(".epitaxy-diff > .text-code")].map(
+					(wrapper) => wrapper.style.minHeight,
+				),
+				rings: container.querySelectorAll(".epitaxy-diff").length,
+				ground: container
+					.querySelector<HTMLElement>("[data-cds=FileDiff]")
+					?.style.getPropertyValue("--cds-filediff-bg")
+					.startsWith("light-dark("),
+			},
+		).toStrictEqual(
+			{
+				reserved: ["57px"],
+				rings: 1,
+				ground: true,
+			},
+		);
 	});
 
 	it("draws every hunk of a two-hunk patch with a separator between them", async () =>
@@ -850,10 +866,10 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 		{
 			const note = container.querySelector("p[data-find-omitted]");
 			if (!note?.parentElement) throw new Error("no note yet");
-			const [first, ...regions] = [...note.parentElement.children] as HTMLElement[];
+			const regions = [...note.parentElement.querySelectorAll<HTMLElement>(":scope > [role=group]")];
 			expect(
 				{
-					noteIsFirst: first === note,
+					noteIsFirst: note.parentElement.firstElementChild === note,
 					note:
 					{
 						className: note.className,

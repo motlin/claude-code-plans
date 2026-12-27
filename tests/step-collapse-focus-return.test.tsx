@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, waitFor} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {SessionChat} from "../src/components/session-chat";
 import {useStepCollapseFocusReturn} from "../src/hooks/use-step-collapse-focus-return";
@@ -390,7 +390,7 @@ describe("SessionChat root-level tool status focus return", () =>
 		);
 	});
 
-	it("does not return focus when a nested step collapses", () =>
+	it("does not return focus when a nested step collapses", async () =>
 	{
 		const {container} = render(chat([USER_PROMPT, ...toolCallRecords(3)]));
 		fireEvent.click(container.querySelector<HTMLElement>("[data-turn-status] > [data-cds-row-toggle]")!);
@@ -398,6 +398,11 @@ describe("SessionChat root-level tool status focus return", () =>
 		const step = groupPanel.querySelector<HTMLElement>('[role="button"][aria-expanded]')!;
 		fireEvent.click(step);
 		const stepBody = document.getElementById(step.getAttribute("aria-controls")!)!;
+		// The step's body mounts once its lazily loaded renderer arrives.
+		await waitFor(() =>
+		{
+			expect(stepBody.querySelector("div")).not.toBeNull();
+		});
 		focusableIn(stepBody).focus();
 		const calls = spyFocus();
 		act(() =>

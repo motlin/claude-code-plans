@@ -24,6 +24,14 @@ vi.mock("../src/components/tool-renderers/inline-diff", () => (
 	InlineDiff: () => <div data-testid="diff-view" />,
 }));
 
+/** Fixed code themes, so a tile's ground doesn't wait for them to load. */
+vi.mock("../src/hooks/use-code-theme-background", () => (
+{
+	CODE_CARD_BG_FALLBACK: undefined,
+	useCodeThemeBackground: () => "light-dark(#fff, #000)",
+	useCodeThemeVars: () => undefined,
+}));
+
 vi.mock("../src/hooks/use-shiki", () => (
 {
 	useHighlightedLines: () => null,
@@ -40,6 +48,22 @@ const MASKED_CAP =
 /** Upstream's 'Tool call input' region: the same mask under its max-h-40 clamp, at the default fade size. */
 const MASKED_INPUT_CAP =
 	"max-h-40 overflow-y-auto scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0";
+/** Upstream `ct`'s code tile: capped like the others, but unmasked, on its own ring and ground. */
+const CODE_TILE =
+{
+	classNames: [
+		"max-h-[400px] overflow-y-auto scroll-fade-size-10 active:scroll-py-0 epitaxy-diff epitaxy-code-card rounded-lg overflow-clip isolate scroll-pb-10",
+	],
+	maskImage: "",
+	background: "var(--code-fence-bg, light-dark(#fff, #000))",
+	stripColor: "var(--code-fence-bg, light-dark(#fff, #000))",
+	lastChild: '<div aria-hidden="true" class="scroll-fade-strip-bottom scroll-fade-size-10 print:hidden"></div>',
+	header:
+	{
+		className: "flex items-center gap-1 pb-xs",
+		findOmitted: "",
+	},
+};
 const MASK = "if(style(--scroll-fade-y-active: 0): none; else: revert-layer)";
 
 function toolCall(name: string, input: Record<string, unknown>, result?: string): ClientToolCall
@@ -62,6 +86,24 @@ function cappedElements(container: HTMLElement): HTMLElement[]
 function cappedClassNames(container: HTMLElement): string[]
 {
 	return cappedElements(container).map((element) => element.className);
+}
+
+function codeTile(container: HTMLElement)
+{
+	const [tile] = cappedElements(container);
+	const header = tile?.previousElementSibling;
+	return {
+		classNames: cappedClassNames(container),
+		maskImage: tile?.style.maskImage,
+		background: tile?.style.background,
+		stripColor: tile?.style.getPropertyValue("--scroll-fade-strip-color"),
+		lastChild: tile?.lastElementChild?.outerHTML,
+		header:
+		{
+			className: header?.className,
+			findOmitted: header?.getAttribute("data-find-omitted"),
+		},
+	};
 }
 
 afterEach(cleanup);
@@ -190,13 +232,13 @@ describe("expanded tool bodies cap at 400px", () =>
 
 		expect(
 			{
-				classNames: cappedClassNames(container),
+				tile: codeTile(container),
 				renderedLines: container.querySelectorAll("[data-content]").length,
 				expandButtons: container.querySelectorAll("button").length,
 			},
 		).toStrictEqual(
 			{
-				classNames: [`m-0 ${MASKED_CAP} isolate scroll-pb-10 font-mono text-code text-primary`],
+				tile: CODE_TILE,
 				renderedLines: 60,
 				expandButtons: 1,
 			},
@@ -217,7 +259,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} isolate scroll-pb-10 text-code`]);
+		expect(codeTile(container)).toStrictEqual(CODE_TILE);
 	});
 
 	it("caps the Write error body when the write failed", () =>
@@ -258,7 +300,7 @@ describe("expanded tool bodies cap at 400px", () =>
 			/>,
 		);
 
-		expect(cappedClassNames(container)).toStrictEqual([`${MASKED_CAP} isolate scroll-pb-10 text-code`]);
+		expect(codeTile(container)).toStrictEqual(CODE_TILE);
 	});
 
 	it("caps the Edit error body when the edit failed", () =>

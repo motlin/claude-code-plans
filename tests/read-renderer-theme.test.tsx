@@ -62,8 +62,7 @@ describe("Read body follows the active theme", () =>
 			},
 		).toStrictEqual(
 			{
-				preClassName:
-					"m-0 max-h-[400px] overflow-y-auto scroll-fade-size-10 scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 isolate scroll-pb-10 font-mono text-code text-primary",
+				preClassName: "m-0 font-mono text-code text-primary",
 				preBackgroundColor: "",
 				preColor: "",
 				gutterClassName: "min-h-[var(--upstream-leading-code)] select-none text-right text-secondary",
@@ -117,6 +116,16 @@ describe("Read body of a notebook", () =>
 				regionHtml: region.innerHTML,
 				gutters: container.querySelectorAll("[data-gutter]").length,
 				hasCellTag: container.textContent.includes("<cell"),
+				bodyClass: container.firstElementChild?.className,
+				columnClass: region.parentElement?.className,
+				pathRow:
+				{
+					className: region.previousElementSibling?.className,
+					findOmitted: region.previousElementSibling?.getAttribute("data-find-omitted"),
+				},
+				copyBesideColumn:
+					region.parentElement?.nextElementSibling?.querySelector('button[aria-label="Copy"]') instanceof
+					HTMLButtonElement,
 			},
 		).toStrictEqual(
 			{
@@ -145,6 +154,14 @@ describe("Read body of a notebook", () =>
 					'<div data-find-omitted="" class="text-secondary">... (12 more lines)</div>',
 				gutters: 0,
 				hasCellTag: false,
+				bodyClass: "flex w-full",
+				columnClass: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
+				pathRow:
+				{
+					className: "flex min-w-0",
+					findOmitted: "",
+				},
+				copyBesideColumn: true,
 			},
 		);
 	});

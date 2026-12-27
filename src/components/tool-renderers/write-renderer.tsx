@@ -1,17 +1,12 @@
+import {CODE_CARD_BG_FALLBACK, useCodeThemeBackground} from "../../hooks/use-code-theme-background";
 import {inputString} from "../../lib/tool-utils";
 import {Link} from "@tanstack/react-router";
 import {FileText} from "lucide-react";
 import type {ToolRendererProps} from "./types";
+import {CodeStepBody} from "./code-step-body";
 import {InlineDiff} from "./inline-diff";
-import {CopyButton, PolicyDenialReason, TruncatedFilePathHeader} from "./shared";
-import
-{
-	TOOL_CODE_REGION,
-	TOOL_CODE_REGION_CLASSES,
-	TOOL_OUTPUT_CLAMP,
-	TOOL_OUTPUT_MASK,
-	TOOL_OUTPUT_REGION,
-} from "./tool-output-region";
+import {PolicyDenialReason, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
+import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 import {toMdSlug} from "../../lib/md-slug";
 
@@ -24,60 +19,50 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 	const {result, isError} = toolCall;
 	const planFile = filePath.match(PLAN_RE)?.[1];
 	const copyText = content ?? result ?? filePath;
-	const codeScroll = useToolOutputScroll("code");
+	const tileGround = useCodeThemeBackground(CODE_CARD_BG_FALLBACK);
 	const errorScroll = useToolOutputScroll("error-details");
 
 	if (!content && toolCall.blocked === true)
 	{
-		return (
-			<div className="px-p6 py-p5">
-				<PolicyDenialReason call={toolCall} />
-			</div>
-		);
+		return <PolicyDenialReason call={toolCall} />;
 	}
 	if (!content)
 	{
 		return (
-			<div className="px-p6 py-p5">
-				<pre
-					{...TOOL_OUTPUT_REGION}
-					{...errorScroll}
-					className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
-					style={TOOL_OUTPUT_MASK}
-				>
-					{result}
-				</pre>
-			</div>
+			<pre
+				{...TOOL_OUTPUT_REGION}
+				{...errorScroll}
+				className={`${TOOL_OUTPUT_CLAMP} text-code font-mono whitespace-pre-wrap break-all ${isError ? "text-danger-ink" : "text-secondary"}`}
+				style={TOOL_OUTPUT_MASK}
+			>
+				{result}
+			</pre>
 		);
 	}
 
 	return (
 		<>
-			{/* Header: smart-truncated file path + hover copy button */}
-			<div className="flex items-center gap-g3 px-p6 py-p5">
-				<TruncatedFilePathHeader filePath={filePath} />
-				{planFile !== undefined && (
-					<Link
-						to="/plan/$filename"
-						params={
-						{
-							filename: toMdSlug(planFile),
-						}}
-						className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 hover:underline shrink-0"
-					>
-						<FileText size={12} />
-						Plan
-					</Link>
-				)}
-				<CopyButton text={copyText} />
-			</div>
-
-			{/* Body: the real diff against the old file when the result carries it, else the new file's lines */}
-			<div
-				{...TOOL_CODE_REGION}
-				{...codeScroll}
-				className={`${TOOL_OUTPUT_CLAMP} ${TOOL_CODE_REGION_CLASSES} text-code`}
-				style={TOOL_OUTPUT_MASK}
+			{/* The real diff against the old file when the result carries it, else the new file's lines */}
+			<CodeStepBody
+				header={
+					<>
+						<TruncatedFilePathHeader filePath={filePath} />
+						{planFile !== undefined && (
+							<Link
+								to="/plan/$filename"
+								params={
+								{
+									filename: toMdSlug(planFile),
+								}}
+								className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 hover:underline shrink-0"
+							>
+								<FileText size={12} />
+								Plan
+							</Link>
+						)}
+						<ToolBodyCopyButton text={copyText} />
+					</>
+				}
 			>
 				<InlineDiff
 					filePath={filePath}
@@ -85,17 +70,18 @@ export function WriteRenderer({toolCall}: ToolRendererProps)
 					newStr={content}
 					patch={toolCall.resultMeta?.patch}
 					excerpt={false}
+					tileGround={tileGround}
 				/>
-			</div>
+			</CodeStepBody>
 
 			{toolCall.blocked === true && (
-				<div className="px-p6 pb-p8">
+				<div className="pt-xs">
 					<PolicyDenialReason call={toolCall} />
 				</div>
 			)}
 			{/* Error result text (shown below diff when write failed) */}
 			{isError && result && toolCall.blocked !== true && (
-				<div className="px-p6 pb-p8">
+				<div className="pt-xs">
 					<pre
 						{...TOOL_OUTPUT_REGION}
 						{...errorScroll}

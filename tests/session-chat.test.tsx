@@ -792,6 +792,10 @@ function toolCallRecords(
 	];
 }
 
+/** A lone code step's body scope inside its padded card cell. */
+const LONE_CODE_SCOPE =
+	"flex min-w-0 items-start gap-xs font-sans text-body font-normal text-secondary not-italic py-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] [--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px]";
+
 describe("SessionChat tool card chrome", () =>
 {
 	it("mounts the correct tool card surface only after its row expands", async () =>
@@ -862,25 +866,24 @@ describe("SessionChat tool card chrome", () =>
 			{
 				lightOutline: readToken(extractBlock(styles, ":root"), "--card-outline"),
 				darkOutline: readToken(extractBlock(styles, ".dark"), "--card-outline"),
-				lightCodeCardBg: readToken(extractBlock(styles, ":root"), "--code-card-bg"),
-				darkCodeCardBg: readToken(extractBlock(styles, ".dark"), "--code-card-bg"),
 				outlineRing: styles.includes("box-shadow: inset 0 0 0 1px var(--card-outline);"),
-				codeCardFill: styles.includes("background-color: var(--code-card-bg);"),
 				collapsedCards,
 				bashCard: toolCardClassNames(bash),
 				editCard: toolCardClassNames(edit),
 				notebookCard: toolCardClassNames(notebook),
 				readCard: toolCardClassNames(read),
+				codeCells: [edit, notebook, read].map((container) =>
+				{
+					const cell = container.querySelector("[data-turn-status-panel] > div > div");
+					return [cell?.className, cell?.firstElementChild?.className];
+				}),
 				fillsAnyCardWithT1: bash.querySelector(".bg-t1") !== null || edit.querySelector(".bg-t1") !== null,
 			},
 		).toStrictEqual(
 			{
 				lightOutline: "#00000014",
 				darkOutline: "#ffffff0a",
-				lightCodeCardBg: "hsl(60 14% 99%)",
-				darkCodeCardBg: "#151515",
 				outlineRing: true,
-				codeCardFill: true,
 				collapsedCards:
 				{
 					bash: [],
@@ -889,9 +892,15 @@ describe("SessionChat tool card chrome", () =>
 					read: [],
 				},
 				bashCard: [TURN_STATUS_CARD_CLASS],
-				editCard: [`${TURN_STATUS_CARD_CLASS} code-card`],
-				notebookCard: [`${TURN_STATUS_CARD_CLASS} code-card`],
-				readCard: [`${TURN_STATUS_CARD_CLASS} code-card`],
+				editCard: [TURN_STATUS_CARD_CLASS],
+				notebookCard: [TURN_STATUS_CARD_CLASS],
+				readCard: [TURN_STATUS_CARD_CLASS],
+				codeCells: Array.from(
+					{
+						length: 3,
+					},
+					() => ["relative min-w-0 px-md py-sm", LONE_CODE_SCOPE],
+				),
 				fillsAnyCardWithT1: false,
 			},
 		);
