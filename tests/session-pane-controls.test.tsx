@@ -3395,11 +3395,12 @@ describe("SessionPaneControls", () =>
 			),
 		);
 		await settle();
-		const fromChat = [groups()];
+		document.getElementById("live-announcer")?.remove();
+		const fromChat = [[groups(), announced()]];
 		for (let count = 0; count < 3; count++)
 		{
 			await pressClosePane();
-			fromChat.push(groups());
+			fromChat.push([groups(), announced()]);
 		}
 		cleanup();
 		localStorage.clear();
@@ -3416,8 +3417,11 @@ describe("SessionPaneControls", () =>
 			],
 		);
 		await settle();
+		document.getElementById("live-announcer")?.remove();
 		await pressClosePane(tabNamed("files"));
-		const fromGroup = groups();
+		const fromGroup = [[groups(), announced()]];
+		await pressClosePane(tabNamed("terminal"));
+		fromGroup.push([groups(), announced()]);
 		cleanup();
 		localStorage.clear();
 		showPanel(["links", "files"], "files");
@@ -3767,19 +3771,32 @@ describe("SessionPaneControls", () =>
 				},
 				fromChat: [
 					[
-						["", ["files", "links"], true],
-						["terminal", ["terminal"], false],
+						[
+							["", ["files", "links"], true],
+							["terminal", ["terminal"], false],
+						],
+						"",
 					],
 					[
-						["", ["files"], true],
-						["terminal", ["terminal"], false],
+						[
+							["", ["files"], true],
+							["terminal", ["terminal"], false],
+						],
+						"Closed links",
 					],
-					[["", ["terminal"], true]],
-					[],
+					[[["", ["terminal"], true]], "Closed files"],
+					// The panel goes with its last tab, which is not announced.
+					[[], "Closed files"],
 				],
 				fromGroup: [
-					["", ["links"], true],
-					["terminal", ["terminal"], false],
+					[
+						[
+							["", ["links"], true],
+							["terminal", ["terminal"], false],
+						],
+						"Closed files",
+					],
+					[[["", ["links"], true]], "Closed terminal"],
 				],
 				whileExpanded: [
 					[
@@ -4285,6 +4302,19 @@ describe("SessionPaneControls", () =>
 			await settle();
 			return facts();
 		};
+		const pressAndHear = async (name: string) => (
+		{
+			...(await press(name)),
+			announced: announced(),
+		});
+		const closeByShortcut = async () =>
+		{
+			await pressClosePane();
+			return {
+				...facts(),
+				announced: announced(),
+			};
+		};
 		const requestPane = async () =>
 		{
 			rerender(host("background-tasks"));
@@ -4305,7 +4335,9 @@ describe("SessionPaneControls", () =>
 			tileAgain: await press("Open agent"),
 			tileRequested: await requestPane(),
 			tileOnceMore: await press("Open agent"),
-			tileClosed: await press("Close"),
+			tileClosed: await pressAndHear("Close"),
+			tileReopened: await press("Open agent"),
+			tileClosedByShortcut: await closeByShortcut(),
 			tabReopened: await press("Toggle background-tasks"),
 			tab: await press("Open agent"),
 			tabBehind: await press("Toggle terminal"),
@@ -4406,7 +4438,18 @@ describe("SessionPaneControls", () =>
 				tileAgain: agentTile,
 				tileRequested: listTile,
 				tileOnceMore: agentTile,
-				tileClosed: closed,
+				// Upstream announces the close of its shortcut and palette row, not that of a header's Close button.
+				tileClosed:
+				{
+					...closed,
+					announced: "",
+				},
+				tileReopened: agentTile,
+				tileClosedByShortcut:
+				{
+					...closed,
+					announced: `Closed ${agent}`,
+				},
 				tabReopened:
 				{
 					...closed,
