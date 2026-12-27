@@ -17,7 +17,13 @@ import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "v
 import {SessionGroups} from "../src/components/sidebar/session-groups";
 import {DEFAULT_SESSION_LIST_PREFS} from "../src/lib/session-groups";
 import {ToastProvider} from "../src/components/toast";
-import {RecentSessionsResponse, recentSessionsInfiniteQueryOptions, sessionQueryKeys} from "../src/lib/api/sessions";
+import
+{
+	RecentSessionsResponse,
+	recentSessionsInfiniteQueryOptions,
+	recentSessionsQueryOptions,
+	sessionQueryKeys,
+} from "../src/lib/api/sessions";
 import type {SessionBucket} from "../src/lib/session-state";
 import {resetClickGuards} from "../src/lib/sidebar-click-guard";
 import {resetFamilyHeadsStore, useFamilyHeads} from "../src/lib/sidebar-family-heads-store";
@@ -892,6 +898,7 @@ describe("sidebar session families", () =>
 				heads: ["c1"],
 				nested: ["Grandchild one"],
 				toasts: [],
+				detachedInCompactList: ["c1"],
 			},
 		},
 		{
@@ -902,6 +909,7 @@ describe("sidebar session families", () =>
 				heads: ["h1"],
 				nested: ["Child one", "Grandchild one"],
 				toasts: ["Couldn’t detach the session. Try again."],
+				detachedInCompactList: [],
 			},
 		},
 	])("takes a detached row out of its family at once and $outcome", async ({ok, settled}) =>
@@ -953,21 +961,50 @@ describe("sidebar session families", () =>
 			),
 		);
 		await flush();
-		const listRequestsBeforeAnswer = listAnswers.length;
-		await act(async () =>
+		const answerLists = async (from: number) =>
 		{
-			listAnswers[0]?.(
-				Response.json(
-					{
-						sessions: FAMILY,
-						nextCursor: null,
-					},
-				),
-			);
-			await Promise.resolve();
-		});
-		await flush();
+			await act(async () =>
+			{
+				for (const answerList of listAnswers.slice(from))
+				{
+					answerList(
+						Response.json(
+							{
+								sessions: FAMILY,
+								nextCursor: null,
+							},
+						),
+					);
+				}
+				await Promise.resolve();
+			});
+			await flush();
+		};
+		const listRequestsBeforeAnswer = listAnswers.length;
+		await answerLists(0);
 		const pending = families();
+
+		// These requests start after the click, but the server reads them before it saves the detach.
+		const compactList = recentSessionsQueryOptions(5);
+		const detachedInCompactList = () =>
+			queryClient
+				.getQueryData(compactList.queryKey)
+				?.sessions.filter((session) => session.detachedFromParentAt !== undefined)
+				.map((session) => session.id);
+		void queryClient.invalidateQueries(
+			{
+				queryKey: sessionQueryKeys.recentLists(),
+			},
+		);
+		void queryClient.query(compactList);
+		await flush();
+		const listRequestsWhilePending = listAnswers.length;
+		await answerLists(listRequestsBeforeAnswer);
+		const pendingAfterRefetch =
+		{
+			...families(),
+			detachedInCompactList: detachedInCompactList(),
+		};
 		await act(async () =>
 		{
 			answer(
@@ -988,14 +1025,21 @@ describe("sidebar session families", () =>
 			{
 				detachCalls,
 				listRequestsBeforeAnswer,
-				listsReadAgain: listAnswers.length > listRequestsBeforeAnswer,
+				listRequestsWhilePending,
+				listsReadAgain: listAnswers.length > listRequestsWhilePending,
 				pending,
-				settled: families(),
+				pendingAfterRefetch,
+				settled:
+				{
+					...families(),
+					detachedInCompactList: detachedInCompactList(),
+				},
 			},
 		).toStrictEqual(
 			{
 				detachCalls: ["PUT"],
 				listRequestsBeforeAnswer: 1,
+				listRequestsWhilePending: 3,
 				// Either way the lists are read again afterwards, in place of the answer that was dropped.
 				listsReadAgain: true,
 				pending:
@@ -1003,6 +1047,13 @@ describe("sidebar session families", () =>
 					heads: ["c1"],
 					nested: ["Grandchild one"],
 					toasts: [],
+				},
+				pendingAfterRefetch:
+				{
+					heads: ["c1"],
+					nested: ["Grandchild one"],
+					toasts: [],
+					detachedInCompactList: ["c1"],
 				},
 				settled,
 			},

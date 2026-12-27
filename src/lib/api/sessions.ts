@@ -572,10 +572,13 @@ export const recentSessionsQueryOptions = (limit: number, status: SessionStatusF
 	queryOptions(
 		{
 			queryKey: sessionQueryKeys.recent(limit, status),
-			queryFn: async () =>
-				apiFetch(
-					`/api/sessions/recent?limit=${limit}${status === "active" ? "" : `&status=${status}`}`,
-					RecentSessionsResponse,
+			queryFn: async ({client}) =>
+				withPendingDetaches(
+					client,
+					await apiFetch(
+						`/api/sessions/recent?limit=${limit}${status === "active" ? "" : `&status=${status}`}`,
+						RecentSessionsResponse,
+					),
 				),
 			staleTime: Infinity,
 			gcTime: Infinity,
@@ -633,13 +636,16 @@ export const recentSessionsInfiniteQueryOptions = (
 	infiniteQueryOptions(
 		{
 			queryKey: sessionQueryKeys.recentInfinite(limit, status),
-			queryFn: async ({pageParam}) =>
+			queryFn: async ({client, pageParam}) =>
 			{
 				const cursor = pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : "";
 				const statusParam = status === "active" ? "" : `&status=${status}`;
-				return apiFetch(
-					`/api/sessions/recent?limit=${limit}${cursor}${statusParam}&live=1`,
-					RecentSessionsResponse,
+				return withPendingDetaches(
+					client,
+					await apiFetch(
+						`/api/sessions/recent?limit=${limit}${cursor}${statusParam}&live=1`,
+						RecentSessionsResponse,
+					),
 				);
 			},
 			initialPageParam: null as string | null,
@@ -1299,35 +1305,52 @@ export async function requestSessionArchived(qc: QueryClient, sessionId: string,
 	refetchSessionLists(qc);
 }
 
-/**
- * Show a session as detached, or back in its family, in every cached recent list: the lists that draw families.
- * Drops any list refetch in flight, so the caller must refetch the lists once its request settles.
- */
-export function setCachedSessionDetached(qc: QueryClient, sessionId: string, detached: boolean): void
-{
-	const update = <
-		Page extends
-		{
-			sessions: SessionListItem[];
-		},
-	>(
-		page: Page,
-	): Page => (
+/** Sessions whose detach the server has yet to confirm, held per QueryClient like the lists they are shown in. */
+const pendingDetaches = new WeakMap<QueryClient, Set<string>>();
+
+/** A list page with one session shown as detached, or back in its family. */
+function withSessionDetached<
+	Page extends
 	{
+		sessions: SessionListItem[];
+	},
+>(page: Page, sessionId: string, detached: boolean): Page
+{
+	return {
 		...page,
 		sessions: page.sessions.map((session) =>
 		{
 			if (session.id !== sessionId) return session;
-			const {detachedFromParentAt: _previous, ...attached} = session;
+			const {detachedFromParentAt = new Date().toISOString(), ...attached} = session;
 			return detached
 				?
 					{
 						...attached,
-						detachedFromParentAt: new Date().toISOString(),
+						detachedFromParentAt,
 					}
 				: attached;
 		}),
-	});
+	};
+}
+
+/** A list page as fetched, with every pending detach applied: the server may have read it before saving them. */
+function withPendingDetaches(
+	qc: QueryClient,
+	page: z.infer<typeof RecentSessionsResponse>,
+): z.infer<typeof RecentSessionsResponse>
+{
+	return [...(pendingDetaches.get(qc) ?? [])].reduce(
+		(current, sessionId) => withSessionDetached(current, sessionId, true),
+		page,
+	);
+}
+
+/**
+ * Show a session as detached, or back in its family, in every cached recent list: the lists that draw families.
+ * Drops any list refetch in flight, so the caller must refetch the lists once its request settles.
+ */
+function setCachedSessionDetached(qc: QueryClient, sessionId: string, detached: boolean): void
+{
 	// A refetch in flight may have read the lists before the change. The cancel reverts them at once, so it goes first.
 	void qc.cancelQueries(
 		{
@@ -1345,9 +1368,9 @@ export function setCachedSessionDetached(qc: QueryClient, sessionId: string, det
 				?
 					{
 						...data,
-						pages: data.pages.map((page) => update(page)),
+						pages: data.pages.map((page) => withSessionDetached(page, sessionId, detached)),
 					}
-				: update(data);
+				: withSessionDetached(data, sessionId, detached);
 		},
 	);
 }
@@ -1363,6 +1386,34 @@ export async function requestSessionDetached(qc: QueryClient, sessionId: string)
 		},
 	);
 	refetchSessionLists(qc);
+}
+
+/**
+ * Detach a session, showing it at the top level at once, in lists fetched while the request is pending too.
+ * When the request fails, the session returns to its family and the error is thrown.
+ */
+export async function detachSessionAtOnce(qc: QueryClient, sessionId: string): Promise<void>
+{
+	const pending = pendingDetaches.get(qc) ?? new Set<string>();
+	pendingDetaches.set(qc, pending);
+	pending.add(sessionId);
+	setCachedSessionDetached(qc, sessionId, true);
+	try
+	{
+		await requestSessionDetached(qc, sessionId);
+		pending.delete(sessionId);
+	}
+	catch (error)
+	{
+		pending.delete(sessionId);
+		setCachedSessionDetached(qc, sessionId, false);
+		void qc.invalidateQueries(
+			{
+				queryKey: sessionQueryKeys.recentLists(),
+			},
+		);
+		throw error;
+	}
 }
 
 function refetchSessionLists(qc: QueryClient): void

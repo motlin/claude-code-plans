@@ -2,7 +2,7 @@ import {useQueryClient} from "@tanstack/react-query";
 import {useCallback} from "react";
 
 import {useToast} from "../components/toast-context";
-import {requestSessionDetached, sessionQueryKeys, setCachedSessionDetached} from "../lib/api/sessions";
+import {detachSessionAtOnce} from "../lib/api/sessions";
 
 const DETACH_FAILED_MESSAGE = "Couldn’t detach the session. Try again.";
 
@@ -17,15 +17,8 @@ export function useSessionDetach(sessionId: string): () => void
 
 	return useCallback(() =>
 	{
-		setCachedSessionDetached(qc, sessionId, true);
-		requestSessionDetached(qc, sessionId).catch(() =>
+		detachSessionAtOnce(qc, sessionId).catch(() =>
 		{
-			setCachedSessionDetached(qc, sessionId, false);
-			void qc.invalidateQueries(
-				{
-					queryKey: sessionQueryKeys.recentLists(),
-				},
-			);
 			toast(
 				{
 					kind: "error",
