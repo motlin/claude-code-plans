@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import {EditorView} from "@codemirror/view";
 import {describe, expect, it} from "vite-plus/test";
 
 import {captureDomGlobals, restoreDomGlobals} from "./dom-globals";
@@ -33,6 +34,8 @@ describe("restoreDomGlobals", () =>
 			},
 		);
 		Reflect.set(document, "startViewTransition", () => undefined);
+		// CodeMirror keeps its style set on document and the set's <style> in the head.
+		new EditorView().destroy();
 		Reflect.set(globalThis, "ResizeObserver", () => undefined);
 		Object.defineProperty(
 			globalThis,
@@ -59,6 +62,7 @@ describe("restoreDomGlobals", () =>
 					Object.hasOwn(navigator, "clipboard"),
 					Object.hasOwn(document, "startViewTransition"),
 					Object.hasOwn(globalThis, "ResizeObserver"),
+					[...document.head.querySelectorAll("style")].some(({textContent}) => textContent.includes(".ͼ")),
 				],
 			},
 		).toStrictEqual(
@@ -66,7 +70,7 @@ describe("restoreDomGlobals", () =>
 				offsetParent,
 				innerHeight,
 				requestAnimationFrame: true,
-				added: [false, false, false, false, false],
+				added: [false, false, false, false, false, false],
 			},
 		);
 	});

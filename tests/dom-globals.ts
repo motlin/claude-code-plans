@@ -113,10 +113,24 @@ export function captureDomGlobals(): void
 	globalThis.ccbOriginalDom = [...domOwners().map((owner) => snapshot(owner)), snapshot(globalThis, GLOBAL_NAMES)];
 }
 
+/**
+ * Removes the `<style>` of the style set CodeMirror keeps on `document`, known by the ͼ that starts its class names.
+ * Restoring drops the set, so the next file's editor starts a second sheet, which goes ahead of a leftover one and loses
+ * to its base rules.
+ */
+function removeCodeMirrorStyles(): void
+{
+	for (const style of document.head.querySelectorAll("style"))
+	{
+		if (style.textContent.includes(".ͼ")) style.remove();
+	}
+}
+
 /** Puts back every DOM property a file overrode, deleted or added by hand, as a fresh worker would start the next file. */
 export function restoreDomGlobals(): void
 {
 	captureDomGlobals();
+	removeCodeMirrorStyles();
 	for (const {owner, descriptors, accessorValues, keys} of globalThis.ccbOriginalDom ?? [])
 	{
 		for (const key of keys ?? new Set([...descriptors.keys(), ...Reflect.ownKeys(owner)]))
