@@ -329,10 +329,10 @@ function TaskDetail({
 					aria-label={`Command for ${title}`}
 					className={TASK_PRE}
 				>
-					<span aria-hidden="true" className="select-none">
-						$&nbsp;
+					<span aria-hidden="true" data-find-omitted="" className="select-none">
+						{task.shell === "powershell" ? ">" : "$"}&nbsp;
 					</span>
-					<CommandTokens command={task.command} />
+					<CommandTokens command={task.command} language={task.shell ?? "shellscript"} />
 				</pre>
 			)}
 			{task.command !== null && (

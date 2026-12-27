@@ -25,6 +25,8 @@ export interface BackgroundTask
 	kind: BackgroundTaskKind;
 	description: string;
 	command: string | null;
+	/** The shell the command is written for, when it is not Bash. */
+	shell?: "powershell" | undefined;
 	status: BackgroundTaskStatus;
 	/** TaskOutput/BashOutput output, Monitor events, or an agent's result. */
 	output: string | null;
@@ -636,6 +638,10 @@ export function extractBackgroundTasks(
 							kind,
 							description: label ?? "",
 							command,
+							...(name === "PowerShell" &&
+							{
+								shell: "powershell",
+							}),
 							status: "running",
 							output: null,
 							summary: null,

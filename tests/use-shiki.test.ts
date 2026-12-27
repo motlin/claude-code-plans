@@ -9,6 +9,12 @@ const shikiMocks = vi.hoisted(() =>
 	{
 		name: "typescript",
 		scopeName: "source.test.typescript",
+		aliases: ["ts", "cts", "mts"],
+	} as LanguageRegistration;
+	const powerShellRegistration =
+	{
+		name: "powershell",
+		scopeName: "source.test.powershell",
 	} as LanguageRegistration;
 	const cppRegistration =
 	{
@@ -31,9 +37,12 @@ const shikiMocks = vi.hoisted(() =>
 		type: "dark",
 		settings: [],
 	};
-	const loadLanguage = vi.fn<HighlighterCore["loadLanguage"]>(async () =>
+	const loadLanguage = vi.fn<HighlighterCore["loadLanguage"]>(async (...registrations) =>
 	{
-		loadedLanguages.push("typescript", "ts", "cts", "mts");
+		for (const {name, aliases = []} of registrations.flat() as LanguageRegistration[])
+		{
+			loadedLanguages.push(name, ...aliases);
+		}
 		return Promise.resolve();
 	});
 	const highlighter =
@@ -55,6 +64,7 @@ const shikiMocks = vi.hoisted(() =>
 		importedLanguages,
 		loadLanguage,
 		loadedLanguages,
+		powerShellRegistration,
 		typeScriptRegistration,
 	};
 });
@@ -87,6 +97,14 @@ vi.mock("shiki/langs/typescript.mjs", () =>
 	};
 });
 
+vi.mock("shiki/langs/powershell.mjs", () =>
+{
+	shikiMocks.importedLanguages.push("powershell");
+	return {
+		default: [shikiMocks.powerShellRegistration],
+	};
+});
+
 vi.mock("shiki/langs/cpp.mjs", () =>
 {
 	shikiMocks.importedLanguages.push("cpp");
@@ -112,6 +130,7 @@ describe("requestLanguage", () =>
 
 		expect(duplicateRequest).toBe(firstRequest);
 		await firstRequest;
+		await requestLanguage("powershell");
 		unsubscribe();
 
 		expect(
@@ -133,10 +152,10 @@ describe("requestLanguage", () =>
 						},
 					],
 				],
-				importedLanguages: ["typescript"],
-				languageLoadCalls: [[[shikiMocks.typeScriptRegistration]]],
-				loadedLanguages: ["typescript", "ts", "cts", "mts"],
-				notifiedVersions: [1, 2],
+				importedLanguages: ["typescript", "powershell"],
+				languageLoadCalls: [[[shikiMocks.typeScriptRegistration]], [[shikiMocks.powerShellRegistration]]],
+				loadedLanguages: ["typescript", "ts", "cts", "mts", "powershell"],
+				notifiedVersions: [1, 2, 3],
 			},
 		);
 	});

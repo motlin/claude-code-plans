@@ -359,6 +359,12 @@ describe("teammate indexing", () =>
 			};
 		};
 
+		const serveTask =
+		{
+			...launchedTask("toolu_serve", "toolu_serve", "./serve.sh"),
+			shell: "powershell",
+		};
+
 		expect([
 			await append([textOnly]),
 			await append([textOnly, readAndGrep]),
@@ -407,17 +413,14 @@ describe("teammate indexing", () =>
 				pendingCommand: null,
 				toolCallCount: 5,
 				latestToolName: "PowerShell",
-				backgroundTasks: [launchedTask("toolu_serve", "toolu_serve", "./serve.sh")],
+				backgroundTasks: [serveTask],
 				broadcasts: [sessionId],
 			},
 			{
 				pendingCommand: null,
 				toolCallCount: 6,
 				latestToolName: "Bash",
-				backgroundTasks: [
-					launchedTask("toolu_serve", "toolu_serve", "./serve.sh"),
-					launchedTask("bslow1", "toolu_slow", "./slow.sh"),
-				],
+				backgroundTasks: [serveTask, launchedTask("bslow1", "toolu_slow", "./slow.sh")],
 				broadcasts: [sessionId],
 			},
 		]);

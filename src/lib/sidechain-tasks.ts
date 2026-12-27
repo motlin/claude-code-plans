@@ -123,6 +123,7 @@ export const SidechainTasksSchema = z.array(
 			kind: z.enum(["bash", "agent", "monitor", "workflow", "task"]),
 			description: z.string(),
 			command: z.string().nullable(),
+			shell: z.literal("powershell").optional(),
 			status: z.enum(["running", "completed", "failed", "stopped"]),
 			output: z.string().nullable(),
 			summary: z.string().nullable(),

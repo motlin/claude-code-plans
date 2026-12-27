@@ -212,7 +212,7 @@ function regionSummary(name: string)
 		tag: region.tagName,
 		text: region.textContent,
 		className: region.className,
-		prompt: region.querySelector('[aria-hidden="true"]')?.textContent ?? null,
+		prompt: region.querySelector('[aria-hidden="true"]')?.outerHTML ?? null,
 	};
 }
 
@@ -1340,7 +1340,7 @@ describe("BackgroundTasksList", () =>
 					tag: "PRE",
 					text: "$ gh pr checks 42 --watch",
 					className: TASK_PRE,
-					prompt: "$ ",
+					prompt: '<span aria-hidden="true" data-find-omitted="" class="select-none">$&nbsp;</span>',
 				},
 				output:
 				{
@@ -1349,6 +1349,38 @@ describe("BackgroundTasksList", () =>
 					className: TASK_PRE,
 					prompt: null,
 				},
+			},
+		);
+	});
+
+	it("shows a PowerShell task's command behind upstream's > prompt", () =>
+	{
+		render(
+			<BackgroundTasksList
+				groups={
+				{
+					running: [
+						task(
+							{
+								id: "bfab1list",
+								description: "List files",
+								command: "Get-ChildItem",
+								shell: "powershell",
+							},
+						),
+					],
+					finished: [],
+				}}
+			/>,
+		);
+		fireEvent.click(opener("List files"));
+
+		expect(regionSummary("Command for List files")).toStrictEqual(
+			{
+				tag: "PRE",
+				text: ">\u{a0}Get-ChildItem",
+				className: TASK_PRE,
+				prompt: '<span aria-hidden="true" data-find-omitted="" class="select-none">&gt;&nbsp;</span>',
 			},
 		);
 	});

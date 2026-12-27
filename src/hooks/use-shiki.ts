@@ -61,6 +61,7 @@ const loadErlang = async () => import("shiki/langs/erlang.mjs");
 const loadHcl = async () => import("shiki/langs/hcl.mjs");
 const loadIni = async () => import("shiki/langs/ini.mjs");
 const loadDotenv = async () => import("shiki/langs/dotenv.mjs");
+const loadPowerShell = async () => import("shiki/langs/powershell.mjs");
 const loadFish = async () => import("shiki/langs/fish.mjs");
 
 const shikiLanguageLoaders: Record<string, DynamicImportLanguageRegistration> =
@@ -104,6 +105,7 @@ const shikiLanguageLoaders: Record<string, DynamicImportLanguageRegistration> =
 	mjs: loadJavaScript,
 	mts: loadTypeScript,
 	php: loadPhp,
+	powershell: loadPowerShell,
 	py: loadPython,
 	python: loadPython,
 	r: loadR,

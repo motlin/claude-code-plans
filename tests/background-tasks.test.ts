@@ -13,7 +13,7 @@ import
 	type TeammateCandidate,
 } from "../src/lib/background-tasks";
 import type {JsonValue} from "../src/lib/hook-events";
-import {mergeSidechainTasks} from "../src/lib/sidechain-tasks";
+import {mergeSidechainTasks, SidechainTasksSchema} from "../src/lib/sidechain-tasks";
 
 type TranscriptRecord = Record<string, JsonValue>;
 
@@ -392,10 +392,10 @@ describe("extractBackgroundTasks", () =>
 
 	it("lists the tasks a background agent launched under that agent, settled by either transcript or by the agent's end, listed or not", () =>
 	{
-		const launch = (id: string, taskId: string, at: string): TranscriptRecord[] => [
+		const launch = (id: string, taskId: string, at: string, tool = "Bash"): TranscriptRecord[] => [
 			toolUse(
 				id,
-				"Bash",
+				tool,
 				{
 					command: `./${taskId}.sh`,
 					description: `Run ${taskId}`,
@@ -424,13 +424,13 @@ describe("extractBackgroundTasks", () =>
 				},
 			);
 		const enveloped = notification(notice("b1", "toolu_b1"), "2026-09-28T10:03:30.000Z");
-		const sidechainTasks = mergeSidechainTasks([
+		const launchedTasks = mergeSidechainTasks([
 			{
 				agentTaskId: "afab1review",
 				records: [
 					...launch("toolu_b1", "b1", "2026-09-28T10:03:00.000Z"),
 					...launch("toolu_b2", "b2", "2026-09-28T10:03:01.000Z"),
-					...launch("toolu_b3", "b3", "2026-09-28T10:03:02.000Z"),
+					...launch("toolu_b3", "b3", "2026-09-28T10:03:02.000Z", "PowerShell"),
 					// The CLI wraps a notification that wakes an agent in a notice that it is not user input.
 					{
 						...enveloped,
@@ -443,6 +443,8 @@ describe("extractBackgroundTasks", () =>
 				],
 			},
 		]);
+		// The index stores them as JSON.
+		const sidechainTasks = SidechainTasksSchema.parse(JSON.parse(JSON.stringify(launchedTasks)));
 		const settledChild = (
 			id: string,
 			toolUseId: string,
@@ -457,7 +459,11 @@ describe("extractBackgroundTasks", () =>
 		});
 		const b1 = settledChild("b1", "toolu_b1", "2026-09-28T10:03:00.000Z", "2026-09-28T10:03:30.000Z");
 		const b2 = settledChild("b2", "toolu_b2", "2026-09-28T10:03:01.000Z", "2026-09-28T10:04:00.000Z");
-		const b3 = child("b3", "toolu_b3", "2026-09-28T10:03:02.000Z");
+		const b3: BackgroundTask =
+		{
+			...child("b3", "toolu_b3", "2026-09-28T10:03:02.000Z"),
+			shell: "powershell",
+		};
 		const records = [...AGENT_RECORDS, notification(notice("b2", "toolu_b2"), "2026-09-28T10:04:00.000Z")];
 		const live =
 		{
@@ -1089,9 +1095,21 @@ describe("extractBackgroundTasks", () =>
 		}
 	});
 
-	it.each(["Bash", "PowerShell"])(
-		"lists a %s command launched in the background, or moved there by its time limit or to deliver a message, until its notice",
-		(tool) =>
+	it.each([
+		{
+			tool: "Bash",
+			shell: {},
+		},
+		{
+			tool: "PowerShell",
+			shell:
+			{
+				shell: "powershell",
+			},
+		},
+	] as const)(
+		"lists a $tool command launched in the background, or moved there by its time limit or to deliver a message, until its notice",
+		({tool, shell}) =>
 		{
 			const timedOut = [
 				toolUse(
@@ -1168,6 +1186,7 @@ describe("extractBackgroundTasks", () =>
 					toolUseId: "toolu_slow",
 					description: "Run the slow script",
 					command: "./slow.sh",
+					...shell,
 					outputFile: "/tmp/fab/tasks/bslow1.output",
 					startedAt: "2026-09-28T10:00:00.000Z",
 				},
@@ -1178,6 +1197,7 @@ describe("extractBackgroundTasks", () =>
 					toolUseId: "toolu_watch",
 					description: "./watch.sh",
 					command: "./watch.sh",
+					...shell,
 					outputFile: "/tmp/fab/tasks/bwatch1.output",
 					startedAt: "2026-09-28T10:03:00.000Z",
 				},
@@ -1188,6 +1208,7 @@ describe("extractBackgroundTasks", () =>
 					toolUseId: "toolu_serve",
 					description: "Serve the fabricated app",
 					command: "./serve.sh",
+					...shell,
 					startedAt: "2026-09-28T10:03:30.000Z",
 				},
 			);
