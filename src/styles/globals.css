@@ -5058,9 +5058,14 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
    select or react to hover, and its head never sticks. Layered below utilities so a cell's h-auto and hidden win. */
 @layer components
 {
+	/* Not `start`: that is the initial value, and browsers centre a `th` whose parent has it. */
 	.cds-table-head
 	{
-		text-align: start;
+		text-align: left;
+	}
+	.cds-table-head:where(:dir(rtl))
+	{
+		text-align: right;
 	}
 	.cds-table-head:where([data-cds-divider="border"]) th
 	{

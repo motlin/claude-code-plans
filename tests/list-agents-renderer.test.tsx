@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import {readFileSync} from "node:fs";
+
 import {cleanup, render} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
@@ -7,6 +9,7 @@ import {AgentNameContext} from "../src/components/agent-name-context";
 import {FallbackRenderer} from "../src/components/tool-renderers/fallback-renderer";
 import {ListAgentsRenderer} from "../src/components/tool-renderers/list-agents-renderer";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
+import {parseCssRules} from "./helpers/css-rules";
 
 vi.mock("../src/hooks/use-shiki", () => (
 {
@@ -75,6 +78,9 @@ describe("ListAgentsRenderer (upstream Ci / CC)", () =>
 				region: container.querySelector('[role="group"]')?.getAttribute("aria-label"),
 				table: [table?.getAttribute("aria-label"), table?.parentElement?.className, table?.className],
 				heads: [...container.querySelectorAll("thead th")].map((th) => [th.textContent, th.className]),
+				headAlignment: parseCssRules(readFileSync("src/styles/globals.css", "utf8")).filter(
+					(rule) => rule.selector.startsWith(".cds-table-head") && "text-align" in rule.declarations,
+				),
 				headings: [...container.querySelectorAll('th[scope="rowgroup"]')].map((th) => [
 					th.textContent,
 					th.className,
@@ -105,6 +111,24 @@ describe("ListAgentsRenderer (upstream Ci / CC)", () =>
 					["Name", head],
 					["Status", `${head} w-48`],
 					["Type", `${head} w-36 hidden @md:table-cell`],
+				],
+				headAlignment: [
+					{
+						selector: ".cds-table-head",
+						atRules: ["@layer components"],
+						declarations:
+						{
+							"text-align": "left",
+						},
+					},
+					{
+						selector: ".cds-table-head:where(:dir(rtl))",
+						atRules: ["@layer components"],
+						declarations:
+						{
+							"text-align": "right",
+						},
+					},
 				],
 				headings: [
 					["Subagents 1", `${head} text-start`, "2"],
