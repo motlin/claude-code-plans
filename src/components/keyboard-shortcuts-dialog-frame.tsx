@@ -13,7 +13,6 @@ import {DIALOG_PAD} from "./ui/dialog-pad";
 import {DialogHeader} from "./ui/dialog-header";
 import {DialogPopup} from "./ui/dialog-popup";
 import {Skeleton, SkeletonGroup} from "./ui/skeleton";
-import {holdForReason} from "./ui/skeleton-hold";
 import {useLayerClass} from "./ui/layer-depth";
 
 /**
@@ -79,12 +78,13 @@ const ROW_WIDTHS = [176, 132, 208, 152, 120, 188];
 
 /**
  * Upstream `OV`: the list body's skeleton, a search-field bar and three sections of six iconless rows
- * (`Skeleton.Rows rows:[6,6,6]`) in a decorative group that fills the popup.
+ * (`Skeleton.Rows rows:[6,6,6]`) in a group that fills the popup, held for the delayed reveal and then announced as
+ * "Loading".
  */
 export function KeyboardShortcutsBodySkeleton()
 {
 	return (
-		<SkeletonGroup hold={holdForReason("loading")} className="min-h-0 flex-1 overflow-hidden">
+		<SkeletonGroup hold="delayed" status className="min-h-0 flex-1 overflow-hidden">
 			<Skeleton decorative className="my-1 h-7 w-full" />
 			{[0, 1, 2].map((section) => (
 				<div key={section} className="mt-5">

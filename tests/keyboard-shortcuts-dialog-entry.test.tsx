@@ -140,7 +140,7 @@ describe("deferred Keyboard shortcuts dialog", () =>
 		);
 	});
 
-	it("draws the body skeleton at once as a decorative SkeletonGroup of a field and three sections of six rows", () =>
+	it("holds the body skeleton for the delayed reveal as an announced SkeletonGroup of a field and three sections of six rows", () =>
 	{
 		const {container} = render(<KeyboardShortcutsBodySkeleton />);
 		const group = container.firstElementChild!;
@@ -148,11 +148,15 @@ describe("deferred Keyboard shortcuts dialog", () =>
 		expect(
 			{
 				group: (group.cloneNode() as Element).outerHTML,
+				label: group.firstElementChild!.outerHTML,
+				barsHidden: group.lastElementChild!.getAttribute("aria-hidden"),
 				bars: [...group.querySelectorAll<HTMLElement>("[data-cds='Skeleton']")].map((bar) => bar.style.width),
 			},
 		).toStrictEqual(
 			{
-				group: '<div data-cds="SkeletonGroup" data-motion="wave" data-hold="none" data-hold-reason="predicted-slow" data-shown="" aria-hidden="true" class="min-h-0 flex-1 overflow-hidden"></div>',
+				group: '<div data-cds="SkeletonGroup" data-motion="wave" data-hold="delayed" role="status" class="min-h-0 flex-1 overflow-hidden"></div>',
+				label: '<span class="sr-only" data-skeleton-label="true"></span>',
+				barsHidden: "true",
 				bars: [
 					"",
 					...Array.from(
