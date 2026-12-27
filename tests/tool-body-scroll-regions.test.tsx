@@ -350,7 +350,7 @@ describe("expanded tool bodies expose labelled, focusable scroll regions", () =>
 			).container,
 		);
 		cleanup();
-		const terminal = regions(render(<TerminalOutput content="hello" />).container);
+		const terminal = regions(render(<TerminalOutput slot="stdout" content="hello" />).container);
 		cleanup();
 		const edit = regions(
 			render(

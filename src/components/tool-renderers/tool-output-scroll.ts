@@ -3,7 +3,7 @@ import {createContext, useCallback, useContext, type RefCallback, type UIEvent} 
 /** The session's tool region scroll offsets, keyed `callId.slot.top` and `callId.slot.left`; an absent key is 0. */
 export const ToolOutputScrollStoreContext = createContext<Map<string, number> | null>(null);
 
-/** The id of the call whose body is rendering, which scopes its regions' scroll offsets. */
+/** The id of the call whose body is rendering, or a `!command`'s transcript entry, which scopes its regions' scroll offsets. */
 export const ToolCallIdContext = createContext<string | null>(null);
 
 function remember(store: Map<string, number>, key: string, offset: number)

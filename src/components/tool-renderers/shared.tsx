@@ -268,9 +268,9 @@ export function ErrorBorder({isError, children}: {isError?: boolean | undefined;
  * Output of a local `!command`. Upstream has no badge and no filled code slab:
  * failure reads as danger-red body text, so the exit code renders as one more line of
  * the same mono `text-code` type and the output takes the Bash card's body
- * treatment — wrapped, and capped at 400px with its own scroller.
+ * treatment — wrapped, and capped at 400px with its own scroller, whose offsets are kept under `slot`.
  */
-export function TerminalOutput({content}: {content: string})
+export function TerminalOutput({content, slot}: {content: string; slot: "stdout" | "stderr"})
 {
 	// Extract exit code if present at the start of the content
 	const exitCodeMatch = content.match(/^Exit code (\d+)\n?/);
@@ -278,7 +278,7 @@ export function TerminalOutput({content}: {content: string})
 	const contentWithoutExitCode = exitCodeMatch ? content.replace(/^Exit code \d+\n?/, "") : content;
 	const inkClass = exitCode !== null && exitCode !== 0 ? "text-danger-ink" : "text-secondary";
 	const secrets = useSecretReveal([contentWithoutExitCode]);
-	const scroll = useToolOutputScroll("details");
+	const scroll = useToolOutputScroll(slot);
 	const exitLine = exitCode !== null && <div className={inkClass}>Exit code {exitCode}</div>;
 
 	return (

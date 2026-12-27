@@ -91,7 +91,17 @@ function toolCallRecords(count: number): unknown[]
 	];
 }
 
-/** One Bash call with its output. */
+/** One added line, as a file's reported hunk. */
+const ADDED_HUNK =
+{
+	oldStart: 0,
+	oldLines: 0,
+	newStart: 1,
+	newLines: 1,
+	lines: ["+example line"],
+};
+
+/** One Bash call long enough for the command frame, with its output and the two files it changed. */
 function bashCallRecords(): unknown[]
 {
 	return [
@@ -109,7 +119,7 @@ function bashCallRecords(): unknown[]
 						name: "Bash",
 						input:
 						{
-							command: "example-command",
+							command: Array(11).fill("example-command").join("\n"),
 						},
 					},
 				],
@@ -129,6 +139,48 @@ function bashCallRecords(): unknown[]
 						content: "example output",
 					},
 				],
+			},
+			toolUseResult:
+			{
+				stdout: "example output",
+				stderr: "",
+				interrupted: false,
+				bashEditDiff:
+				{
+					files: ["/example/a.txt", "/example/b.txt"].map((filePath) => (
+					{
+						filePath,
+						hunks: [ADDED_HUNK],
+						created: true,
+					})),
+					moreFiles: 0,
+				},
+			},
+		},
+	];
+}
+
+/** One `!command` entry and the entry holding its output. */
+function shellCommandRecords(uuid: string): unknown[]
+{
+	return [
+		{
+			type: "user",
+			uuid,
+			message:
+			{
+				role: "user",
+				content: "<bash-input>example-command</bash-input>",
+			},
+		},
+		{
+			type: "user",
+			uuid: `${uuid}-output`,
+			parentUuid: uuid,
+			message:
+			{
+				role: "user",
+				content: "<bash-stdout>example output</bash-stdout><bash-stderr>example error</bash-stderr>",
 			},
 		},
 	];
@@ -205,28 +257,36 @@ describe("SessionChat tool row expansion across remounts", () =>
 		expect(container.querySelector('[role="button"][aria-expanded]')?.getAttribute("aria-expanded")).toBe("false");
 	});
 
-	it("keeps a Bash output's scroll position after its row unmounts and remounts, within its session", async () =>
+	it("keeps a Bash body's scroll positions after its row unmounts and remounts, within its session", async () =>
 	{
 		const tools = [USER_PROMPT, ...bashCallRecords()];
 		const {container, rerender} = render(chat("s1", tools));
 		const toggle = () => container.querySelector('[role="button"][aria-expanded]')!;
-		const output = () => container.querySelector("[data-bash-output]");
+		const regions = () => [
+			...container.querySelectorAll(
+				'[aria-label="Command"], [data-bash-output], [data-bash-edit-file] > :last-child',
+			),
+		];
+		const offsets = () => regions().map((region) => region.scrollTop);
 		fireEvent.click(toggle());
 		// The Bash renderer is a lazy chunk.
 		await waitFor(() =>
 		{
-			expect(output()).not.toBeNull();
+			expect(regions()).toHaveLength(4);
 		});
-		output()!.scrollTop = 120;
-		fireEvent.scroll(output()!);
+		regions().forEach((region, index) =>
+		{
+			region.scrollTop = 120 + index;
+			fireEvent.scroll(region);
+		});
 		rerender(chat("s1", [USER_PROMPT]));
-		const unmounted = output();
+		const unmounted = offsets();
 		rerender(chat("s1", tools));
-		const remounted = output()!.scrollTop;
+		const remounted = offsets();
 		fireEvent.click(toggle());
-		const collapsed = output();
+		const collapsed = offsets();
 		fireEvent.click(toggle());
-		const reopened = output()!.scrollTop;
+		const reopened = offsets();
 		rerender(chat("s2", tools));
 		fireEvent.click(toggle());
 		expect(
@@ -235,15 +295,43 @@ describe("SessionChat tool row expansion across remounts", () =>
 				remounted,
 				collapsed,
 				reopened,
-				otherSession: output()!.scrollTop,
+				otherSession: offsets(),
 			},
 		).toStrictEqual(
 			{
-				unmounted: null,
-				remounted: 120,
-				collapsed: null,
-				reopened: 120,
-				otherSession: 0,
+				unmounted: [],
+				remounted: [120, 121, 122, 123],
+				collapsed: [],
+				reopened: [120, 121, 122, 123],
+				otherSession: [0, 0, 0, 0],
+			},
+		);
+	});
+
+	it("keeps a !command's stdout and stderr scroll positions apart, per entry, after its row remounts", () =>
+	{
+		const commands = [USER_PROMPT, ...["b1", "b2"].flatMap(shellCommandRecords)];
+		const {container, rerender} = render(chat("s1", commands));
+		const regions = () => [...container.querySelectorAll("pre")];
+		const offsets = () => regions().map((region) => region.scrollTop);
+		[120, 60].forEach((top, index) =>
+		{
+			const region = regions()[index]!;
+			region.scrollTop = top;
+			fireEvent.scroll(region);
+		});
+		rerender(chat("s1", [USER_PROMPT]));
+		const unmounted = offsets();
+		rerender(chat("s1", commands));
+		expect(
+			{
+				unmounted,
+				remounted: offsets(),
+			},
+		).toStrictEqual(
+			{
+				unmounted: [],
+				remounted: [120, 60, 0, 0],
 			},
 		);
 	});

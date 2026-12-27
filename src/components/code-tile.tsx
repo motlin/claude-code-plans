@@ -1,6 +1,7 @@
 import {lazy, type ReactNode, Suspense} from "react";
 import {CODE_CARD_BG_FALLBACK, useCodeThemeBackground, useCodeThemeVars} from "../hooks/use-code-theme-background";
 import {normalizeTileCode} from "../lib/code-tile";
+import {useToolOutputScroll} from "./tool-renderers/tool-output-scroll";
 
 const CodeTileFile = lazy(async () =>
 	import("./code-tile-file").then((module) => (
@@ -71,9 +72,11 @@ const COMMAND_FRAME_REGION =
  */
 export function CommandFrame({children}: {children: ReactNode})
 {
+	const scroll = useToolOutputScroll("bash-command");
 	return (
 		<div
 			{...COMMAND_FRAME_REGION}
+			{...scroll}
 			className="max-h-[calc(var(--code-leading,var(--upstream-leading-code))*10.5)] overflow-y-auto"
 		>
 			{children}

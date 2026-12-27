@@ -27,7 +27,7 @@ describe("TerminalOutput", () =>
 {
 	it("renders a failing exit code as inline danger-red text beside a danger-red Bash-style body", () =>
 	{
-		const {container} = render(<TerminalOutput content={"Exit code 1\nboom"} />);
+		const {container} = render(<TerminalOutput slot="stdout" content={"Exit code 1\nboom"} />);
 
 		expect(layout(container)).toStrictEqual(
 			{
@@ -42,7 +42,7 @@ describe("TerminalOutput", () =>
 
 	it("renders output without an exit code as a secondary-ink Bash-style body", () =>
 	{
-		const {container} = render(<TerminalOutput content={"Compiled 42 modules"} />);
+		const {container} = render(<TerminalOutput slot="stdout" content={"Compiled 42 modules"} />);
 
 		expect(layout(container)).toStrictEqual(
 			{
@@ -57,7 +57,7 @@ describe("TerminalOutput", () =>
 
 	it("keeps a zero exit code in secondary ink because it is not a failure", () =>
 	{
-		const {container} = render(<TerminalOutput content={"Exit code 0\nall good"} />);
+		const {container} = render(<TerminalOutput slot="stdout" content={"Exit code 0\nall good"} />);
 
 		expect(layout(container)).toStrictEqual(
 			{
@@ -72,7 +72,7 @@ describe("TerminalOutput", () =>
 
 	it("draws no exit-code pill and no filled code slab", () =>
 	{
-		const {container} = render(<TerminalOutput content={"Exit code 127\ncommand not found"} />);
+		const {container} = render(<TerminalOutput slot="stdout" content={"Exit code 127\ncommand not found"} />);
 		const html = container.innerHTML;
 
 		expect(

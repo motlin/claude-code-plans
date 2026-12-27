@@ -45,7 +45,7 @@ describe("TerminalOutput secrets", () =>
 {
 	it("masks a token and reveals it with the toggle", () =>
 	{
-		const {container} = render(<TerminalOutput content={`Exit code 0\nexport GH=${FAKE_GH}`} />);
+		const {container} = render(<TerminalOutput slot="stdout" content={`Exit code 0\nexport GH=${FAKE_GH}`} />);
 		const masked =
 		{
 			text: container.querySelector("pre")!.textContent,
@@ -88,7 +88,7 @@ describe("TerminalOutput secrets", () =>
 
 	it("has no toggle without secrets", () =>
 	{
-		const {container} = render(<TerminalOutput content="all fine" />);
+		const {container} = render(<TerminalOutput slot="stdout" content="all fine" />);
 		expect(toggleState(container)).toBe(null);
 	});
 });

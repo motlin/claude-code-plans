@@ -7067,7 +7067,11 @@ function UserEntry({
 			<UserTurn
 				text={bash.command}
 				turnKey={line.turnKey ?? line.uuid}
-				trailing={<BashCard bash={bash} line={line} outputUuid={outputLine?.uuid} sessionId={sessionId} />}
+				trailing={
+					<ToolCallIdContext value={line.uuid ?? null}>
+						<BashCard bash={bash} line={line} outputUuid={outputLine?.uuid} sessionId={sessionId} />
+					</ToolCallIdContext>
+				}
 			/>
 		);
 	}
@@ -8159,7 +8163,7 @@ function BashCard({
 			)}
 			{stdout && (
 				<div className="mt-1 relative">
-					<TerminalOutput content={stdout} />
+					<TerminalOutput slot="stdout" content={stdout} />
 					<DebugLink
 						sessionId={sessionId}
 						uuid={outputUuid ?? line.uuid}
@@ -8169,7 +8173,7 @@ function BashCard({
 			)}
 			{stderr && (
 				<div className="mt-1 border-l-2 border-danger-000 bg-danger-000/10 rounded-r relative">
-					<TerminalOutput content={stderr} />
+					<TerminalOutput slot="stderr" content={stderr} />
 					{!stdout && (
 						<DebugLink
 							sessionId={sessionId}

@@ -2,6 +2,8 @@
 
 import {cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, expect, it} from "vite-plus/test";
+import {CommandFrame} from "../src/components/code-tile";
+import {TerminalOutput} from "../src/components/tool-renderers/shared";
 import
 {
 	ToolCallIdContext,
@@ -88,6 +90,31 @@ it("remembers a region's scroll offsets per call and slot, and forgets them at t
 
 	scrollTo(remounted.region, 0, 0);
 	expect(Object.fromEntries(store)).toStrictEqual({});
+});
+
+it("keeps the command frame and each terminal output under its own slot", () =>
+{
+	const store = new Map<string, number>();
+	const {container} = render(
+		<ToolOutputScrollStoreContext value={store}>
+			<ToolCallIdContext value="t1">
+				<CommandFrame>example-command</CommandFrame>
+				<TerminalOutput slot="stdout" content="example output" />
+				<TerminalOutput slot="stderr" content="example error" />
+			</ToolCallIdContext>
+		</ToolOutputScrollStoreContext>,
+	);
+	[...container.querySelectorAll('[role="group"]')].forEach((region, index) =>
+	{
+		scrollTo(region, 120 + index, 0);
+	});
+	expect(Object.fromEntries(store)).toStrictEqual(
+		{
+			"t1.bash-command.top": 120,
+			"t1.stdout.top": 121,
+			"t1.stderr.top": 122,
+		},
+	);
 });
 
 it("leaves a region outside the transcript alone", () =>

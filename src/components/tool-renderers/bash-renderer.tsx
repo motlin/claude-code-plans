@@ -331,6 +331,17 @@ function hunkSide(file: BashEditFile, drop: "+" | "-"): string
 		.join("\n");
 }
 
+/** One changed file's diff scroller, whose offsets are kept under its own slot. */
+function BashEditDiffRegion({slot, children}: {slot: string; children: ReactNode})
+{
+	const scroll = useToolOutputScroll(slot);
+	return (
+		<div {...scroll} className="max-h-[400px] overflow-y-auto text-code">
+			{children}
+		</div>
+	);
+}
+
 /**
  * The files a command changed on disk (`bashEditDiff`), a local adaptation since upstream draws none: each file's
  * header, with upstream Changes' "New file" / "Deleted file" note, over the Edit renderer's numbered diff, then a
@@ -354,14 +365,14 @@ function BashEditDiffs({diff}: {diff: BashEditDiff})
 						)}
 					</div>
 					{file.patch !== undefined && (
-						<div className="max-h-[400px] overflow-y-auto text-code">
+						<BashEditDiffRegion slot={`bash-edit-diff.${file.filePath}`}>
 							<InlineDiff
 								filePath={file.filePath}
 								oldStr={hunkSide(file, "+")}
 								newStr={hunkSide(file, "-")}
 								patch={file.patch}
 							/>
-						</div>
+						</BashEditDiffRegion>
 					)}
 				</div>
 			))}
