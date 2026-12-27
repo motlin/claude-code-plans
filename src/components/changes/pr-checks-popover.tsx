@@ -3,10 +3,13 @@ import {type ReactNode, useRef, useState} from "react";
 
 import {refreshGhStatus} from "../../lib/api/sessions";
 import {type PrCheckCounts, prCiSummary, type PrCiStatus} from "../../lib/pr-ci-status";
+import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
 import type {GhStatus, PrCheckRuns, PrStatusWithCheckRuns} from "../../lib/pr-status";
 import {openablePrUrl} from "../../lib/pr-url";
+import {CopyLinkItem, OpenLinkItem} from "../pr-link-context-menu";
 import {CdsButton} from "../ui/button";
 import {Icon} from "../ui/icon";
+import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
 import {OverflowTooltip} from "../ui/overflow-tooltip";
 import {PopoverContent, PopoverRoot, PopoverTitle, PopoverTrigger} from "../ui/popover";
 import {Spinner} from "../ui/spinner";
@@ -66,8 +69,26 @@ function CountRow({icon, label, count}: {icon: ReactNode; label: string; count: 
 	);
 }
 
-/** Upstream `qr`: a row that opens `url`, or plain text without one. */
-function FailedRow({icon, url, children}: {icon?: ReactNode; url: string | undefined; children: ReactNode})
+/** Upstream `pt`: whether a check's link is on GitHub, or on the PR's own host, such as a GitHub Enterprise one. */
+function isForgeLink(url: string, checksUrl: string): boolean
+{
+	// A status context's link is free text, so it may not parse.
+	const hostname = URL.parse(url)?.hostname;
+	return hostname === "github.com" || hostname === new URL(checksUrl).hostname;
+}
+
+/** Upstream `qr`: a row that opens `url` and has a right-click menu for it, or plain text without one. */
+function FailedRow({
+	icon,
+	url,
+	checksUrl,
+	children,
+}: {
+	icon?: ReactNode;
+	url: string | undefined;
+	checksUrl: string;
+	children: ReactNode;
+})
 {
 	const label = (
 		<span className="flex min-w-0 items-center gap-sm">
@@ -75,11 +96,15 @@ function FailedRow({icon, url, children}: {icon?: ReactNode; url: string | undef
 			{children}
 		</span>
 	);
-	return (
-		<li>
-			{url === undefined ? (
+	if (url === undefined)
+		return (
+			<li>
 				<div className={`${ROW_CLASS} overflow-hidden`}>{label}</div>
-			) : (
+			</li>
+		);
+	return (
+		<ContextMenu>
+			<ContextMenuTrigger render={<li />}>
 				<a
 					href={url}
 					target="_blank"
@@ -89,8 +114,12 @@ function FailedRow({icon, url, children}: {icon?: ReactNode; url: string | undef
 					{label}
 					<Icon name="ArrowUpRight" size="xs" className="shrink-0 text-secondary" />
 				</a>
-			)}
-		</li>
+			</ContextMenuTrigger>
+			<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
+				<CopyLinkItem url={url} />
+				<OpenLinkItem url={url}>{isForgeLink(url, checksUrl) ? "Open on GitHub" : "Open link"}</OpenLinkItem>
+			</MenuContent>
+		</ContextMenu>
 	);
 }
 
@@ -124,7 +153,7 @@ function FailedList({
 				{shown.map(({name, url}, index) => (
 					// A status context's link is free text, so only a web address becomes a link.
 					// oxlint-disable-next-line react/no-array-index-key -- two checks can share a name and link
-					<FailedRow key={index} icon={FAILED_ICON} url={openablePrUrl(url)}>
+					<FailedRow key={index} icon={FAILED_ICON} url={openablePrUrl(url)} checksUrl={checksUrl}>
 						<span className="sr-only">Failed </span>
 						<OverflowTooltip side="right" className="flex min-w-0">
 							<bdi>{name}</bdi>
@@ -132,7 +161,7 @@ function FailedList({
 					</FailedRow>
 				))}
 				{more > 0 && (
-					<FailedRow url={checksUrl}>
+					<FailedRow url={checksUrl} checksUrl={checksUrl}>
 						<span className="text-secondary">{more} more</span>
 					</FailedRow>
 				)}

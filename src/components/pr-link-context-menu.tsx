@@ -1,4 +1,4 @@
-import {type ComponentProps, useState} from "react";
+import {type ComponentProps, type ReactNode, useState} from "react";
 
 import {writeClipboardText} from "../lib/clipboard";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../lib/native-context-menu";
@@ -6,6 +6,46 @@ import {openablePrUrl, prHostLabel} from "../lib/pr-url";
 import {useToast} from "./toast-context";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "./ui/menu";
 import {Tooltip} from "./ui/tooltip";
+
+/** A link menu's row that opens `url` in a new tab. */
+export function OpenLinkItem({url, children}: {url: string; children: ReactNode})
+{
+	return (
+		<MenuItem
+			onSelect={() =>
+			{
+				window.open(url, "_blank", "noopener");
+			}}
+		>
+			{children}
+		</MenuItem>
+	);
+}
+
+/** Upstream `tm`: a link menu's row that copies `url`, silent when the copy fails. */
+export function CopyLinkItem({url}: {url: string})
+{
+	const toast = useToast();
+	return (
+		<MenuItem
+			onSelect={() =>
+			{
+				void writeClipboardText(url).then((copied) =>
+				{
+					if (copied)
+						toast(
+							{
+								kind: "success",
+								message: "Link copied to clipboard.",
+							},
+						);
+				});
+			}}
+		>
+			Copy link
+		</MenuItem>
+	);
+}
 
 /**
  * Upstream `vr` (`Og`): a PR link's right-click menu, Open on {host} │ Copy link at the pointer, and its tooltip,
@@ -23,7 +63,6 @@ export function PrLinkContextMenu({
 })
 {
 	const [open, setOpen] = useState(false);
-	const toast = useToast();
 	const url = openablePrUrl(prUrl);
 	return (
 		<ContextMenu open={open} onOpenChange={setOpen} disabled={url === undefined}>
@@ -34,33 +73,9 @@ export function PrLinkContextMenu({
 			</ContextMenuTrigger>
 			{url !== undefined && (
 				<MenuContent popupProps={SUPPRESS_NATIVE_MENU_POPUP_PROPS}>
-					<MenuItem
-						onSelect={() =>
-						{
-							window.open(url, "_blank", "noopener");
-						}}
-					>
-						Open on {prHostLabel(url)}
-					</MenuItem>
+					<OpenLinkItem url={url}>Open on {prHostLabel(url)}</OpenLinkItem>
 					<MenuSeparator />
-					<MenuItem
-						onSelect={() =>
-						{
-							// Upstream `tm` stays silent when the copy fails.
-							void writeClipboardText(url).then((copied) =>
-							{
-								if (copied)
-									toast(
-										{
-											kind: "success",
-											message: "Link copied to clipboard.",
-										},
-									);
-							});
-						}}
-					>
-						Copy link
-					</MenuItem>
+					<CopyLinkItem url={url} />
 				</MenuContent>
 			)}
 		</ContextMenu>

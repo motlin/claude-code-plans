@@ -5504,6 +5504,11 @@ describe("ChangesPane PR chip", () =>
 					name: "linkless",
 					bucket: "fail",
 				},
+				{
+					name: "malformed",
+					bucket: "fail",
+					url: "https://[",
+				},
 			]),
 			withRuns([]),
 			withRuns(runs("cancel", 2)),
@@ -5536,7 +5541,7 @@ describe("ChangesPane PR chip", () =>
 				["2 more", `${URL_56}/checks`],
 				"2 in progress, 10 passed",
 			],
-			["Failed status", "Failed linkless"],
+			["Failed status", "Failed linkless", ["Failed malformed", "https://["]],
 			["No checks reported yet."],
 			["Checks cancelled."],
 			["Passed2", "Some checks aren’t shown. Open on GitHub for the full list."],
@@ -5608,11 +5613,32 @@ describe("ChangesPane PR chip", () =>
 		]);
 	});
 
-	it("opens the PR's checks page from the popover, which takes focus", async () =>
+	it("opens the PR's checks page from the popover, which takes focus, and a check's link from its right-click menu", async () =>
 	{
 		const open = vi.fn<typeof window.open>(() => null);
 		vi.stubGlobal("open", open);
-		const {popup} = await openChecks(DRAFT_56);
+		const githubCheck = "https://github.com/o/r/actions/runs/1";
+		const {view, popup} = await openChecks(
+			{
+				...DRAFT_56,
+				checkRuns:
+				{
+					truncated: false,
+					runs: [
+						{
+							name: "on GitHub",
+							bucket: "fail",
+							url: githubCheck,
+						},
+						{
+							name: "linkless",
+							bucket: "fail",
+						},
+						...runs("fail", 2),
+					],
+				},
+			},
+		);
 		await waitFor(() =>
 		{
 			expect(document.activeElement).toBe(popup);
@@ -5626,7 +5652,82 @@ describe("ChangesPane PR chip", () =>
 			),
 		);
 
-		expect(open.mock.calls).toStrictEqual([[`${URL_56}/checks`, "_blank", "noopener"]]);
+		const linklessPrevented = !fireEvent.contextMenu(within(popup).getByText("linkless"));
+		const menuFromLinkless = screen.queryByRole("menu");
+		const menus: string[][] = [];
+		/** Picks a row once the menu has taken focus, and waits for it to close, as a person would. */
+		const pick = async (name: string) =>
+		{
+			await waitFor(() =>
+			{
+				expect(screen.getByRole("menu").contains(document.activeElement)).toBe(true);
+			});
+			fireEvent.click(
+				screen.getByRole(
+					"menuitem",
+					{
+						name,
+					},
+				),
+			);
+			await waitFor(() =>
+			{
+				expect(screen.queryByRole("menu")).toBe(null);
+			});
+		};
+		menus.push(openChipMenu(within(popup).getByText("on GitHub")));
+		const insidePrevented = !fireEvent.contextMenu(screen.getAllByRole("menuitem")[0]!);
+		await pick("Open on GitHub");
+		menus.push(openChipMenu(within(popup).getByText("fail-0")));
+		await pick("Open link");
+		menus.push(openChipMenu(within(popup).getByText("1 more")));
+		await pick("Open on GitHub");
+		clipboard.write.mockResolvedValueOnce(true);
+		openChipMenu(within(popup).getByText("fail-0"));
+		await pick("Copy link");
+		const toast = await screen.findByText("Link copied to clipboard.");
+		const popoverStaysOpen = popup.isConnected && popup.hasAttribute("data-open");
+		view.unmount();
+
+		const counted = await openChecks(DRAFT_56);
+		const countPrevented = !fireEvent.contextMenu(within(counted.popup).getByText("Passed"));
+
+		expect(
+			{
+				opened: open.mock.calls,
+				linklessPrevented,
+				menuFromLinkless,
+				menus,
+				insidePrevented,
+				copied: clipboard.write.mock.calls.at(-1),
+				toast: toast.textContent,
+				popoverStaysOpen,
+				countPrevented,
+				menuFromCount: screen.queryByRole("menu"),
+			},
+		).toStrictEqual(
+			{
+				opened: [
+					[`${URL_56}/checks`, "_blank", "noopener"],
+					[githubCheck, "_blank", "noopener"],
+					["https://example.com/fail/0", "_blank", "noopener"],
+					[`${URL_56}/checks`, "_blank", "noopener"],
+				],
+				linklessPrevented: false,
+				menuFromLinkless: null,
+				menus: [
+					["Copy link", "Open on GitHub"],
+					["Copy link", "Open link"],
+					["Copy link", "Open on GitHub"],
+				],
+				insidePrevented: true,
+				copied: ["https://example.com/fail/0"],
+				toast: "Link copied to clipboard.",
+				popoverStaysOpen: true,
+				countPrevented: false,
+				menuFromCount: null,
+			},
+		);
 	});
 
 	it("draws each CI status with upstream's glyph", () =>
