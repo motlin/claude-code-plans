@@ -52,6 +52,13 @@ function base58FitsUuid(id: string): boolean
 	return value <= MAX_UUID_VALUE;
 }
 
+/** The UUID or base58 id an artifact or frame path ends in, without its vanity prefix. */
+function artifactPathId(pathname: string): string | undefined
+{
+	const id = TASK_ARTIFACT_PATH.exec(pathname)?.[1];
+	return id === undefined || (id.length === 22 && !base58FitsUuid(id)) ? undefined : id;
+}
+
 /**
  * Upstream's `_0`/`KY`/`DG`: whether a URL is an https claude.ai (or preview.claude.ai) artifact
  * or frame URL with no credentials and a path matching `iP`. Query and hash are ignored.
@@ -74,9 +81,7 @@ function isTaskArtifactUrl(url: string): boolean
 		parsed.password !== ""
 	)
 		return false;
-	const id = TASK_ARTIFACT_PATH.exec(parsed.pathname)?.[1];
-	if (id === undefined) return false;
-	return id.length !== 22 || base58FitsUuid(id);
+	return artifactPathId(parsed.pathname) !== undefined;
 }
 
 /** Upstream's `uj`: task types whose descriptions never get artifact links. */
@@ -150,7 +155,10 @@ export function stepDescriptionSegments(
 	return hasInvisibleChars(description) ? undefined : taskDescriptionSegments(description, taskType);
 }
 
-/** An artifact URL a notice names: its href as written and the artifact's id. */
+/**
+ * An artifact URL a notice names: its href as written and the artifact's id, without a vanity
+ * prefix. A slug that holds no UUID or base58 id is its own id.
+ */
 export interface NoticeArtifact
 {
 	href: string;
@@ -171,7 +179,7 @@ export function noticeArtifactSegments(text: string): Array<string | NoticeArtif
 		segments.push(
 			{
 				href,
-				id: artifact.id,
+				id: artifactPathId(new URL(artifact.url).pathname) ?? artifact.id,
 			},
 		);
 		cursor = match.index + href.length;

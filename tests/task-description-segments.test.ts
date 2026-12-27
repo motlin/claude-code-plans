@@ -232,6 +232,9 @@ describe("noticeArtifactSegments", () =>
 			href: second,
 			id: secondId,
 		};
+		const prefixed = `https://claude.ai/artifact/my-page-${UUID}`;
+		const prefixedBase58 = "https://claude.ai/code/artifact/my-page-1A2b3C4d5E6f7G8h9J1k2L";
+		const slug = "https://claude.ai/artifact/my-page";
 		expect(
 			{
 				one: noticeArtifactSegments(`Monitor for ${first} didn't resume: gone`),
@@ -239,6 +242,9 @@ describe("noticeArtifactSegments", () =>
 				otherUrl: noticeArtifactSegments("See https://example.com/docs for more"),
 				mixed: noticeArtifactSegments(`https://example.com/docs then ${first}`),
 				plain: noticeArtifactSegments("Compacted while idle"),
+				prefixed: noticeArtifactSegments(prefixed),
+				prefixedBase58: noticeArtifactSegments(prefixedBase58),
+				slug: noticeArtifactSegments(slug),
 			},
 		).toStrictEqual(
 			{
@@ -247,6 +253,24 @@ describe("noticeArtifactSegments", () =>
 				otherUrl: ["See https://example.com/docs for more"],
 				mixed: ["https://example.com/docs then ", firstArtifact],
 				plain: ["Compacted while idle"],
+				prefixed: [
+					{
+						href: prefixed,
+						id: UUID,
+					},
+				],
+				prefixedBase58: [
+					{
+						href: prefixedBase58,
+						id: "1A2b3C4d5E6f7G8h9J1k2L",
+					},
+				],
+				slug: [
+					{
+						href: slug,
+						id: "my-page",
+					},
+				],
 			},
 		);
 	});
