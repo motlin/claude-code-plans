@@ -1560,6 +1560,190 @@ describe("toolResultMetaFrom", () =>
 			},
 		);
 	});
+
+	it("keeps the note a Read or Write result with nothing to show gets, when it reports the call's own file", () =>
+	{
+		const readNote = (type: string, file: Record<string, unknown>) =>
+			toolResultMetaFrom(
+				{
+					type,
+					file:
+					{
+						filePath: "/tmp/fake.txt",
+						...file,
+					},
+				},
+				{
+					name: "Read",
+					input:
+					{
+						file_path: "/tmp/fake.txt",
+					},
+				},
+			);
+		const readText = (content: string, startLine: number, totalLines: number, filePath = "/tmp/fake.txt") =>
+			readNote(
+				"text",
+				{
+					filePath,
+					content,
+					numLines: 1,
+					startLine,
+					totalLines,
+				},
+			);
+		const writeEmpty = (type: "create" | "update", filePath = "/tmp/fake.txt") =>
+			toolResultMetaFrom(
+				{
+					type,
+					filePath,
+					content: "",
+					structuredPatch: [],
+				},
+				{
+					name: "Write",
+					input:
+					{
+						file_path: "/tmp/fake.txt",
+						content: "",
+					},
+				},
+			);
+		const readFile = (startLine: number, totalLines: number, filePath = "/tmp/fake.txt") => (
+		{
+			filePath,
+			startLine,
+			numLines: 1,
+			totalLines,
+			endsWithNewline: false,
+		});
+		expect(
+			{
+				empty: readText("", 1, 1),
+				emptyNoLineNumbers: readNote(
+					"text",
+					{
+						content: "",
+					},
+				),
+				pastEnd: readText("", 50, 3),
+				blankInside: readText("", 2, 3),
+				text: readText("a", 1, 1),
+				otherFile: readText("", 1, 1, "/tmp/other.txt"),
+				unchanged: readNote("file_unchanged", {}),
+				unchangedOtherFile: readNote(
+					"file_unchanged",
+					{
+						filePath: "/tmp/other.txt",
+					},
+				),
+				pdf: readNote(
+					"pdf",
+					{
+						base64: "ZmFrZQ==",
+						originalSize: 577,
+					},
+				),
+				pdfPages: readNote(
+					"parts",
+					{
+						originalSize: 577,
+						count: 1,
+					},
+				),
+				pdfNoSize: readNote("pdf", {}),
+				createdEmpty: writeEmpty("create"),
+				createdEmptyOtherFile: writeEmpty("create", "/tmp/other.txt"),
+				emptied: writeEmpty("update"),
+			},
+		).toStrictEqual(
+			{
+				empty:
+				{
+					readFile: readFile(1, 1),
+					fileNote:
+					{
+						kind: "empty",
+					},
+				},
+				emptyNoLineNumbers:
+				{
+					fileNote:
+					{
+						kind: "empty",
+					},
+				},
+				pastEnd:
+				{
+					readFile: readFile(50, 3),
+					fileNote:
+					{
+						kind: "past-end",
+					},
+				},
+				blankInside:
+				{
+					readFile: readFile(2, 3),
+				},
+				text:
+				{
+					readFile: readFile(1, 1),
+				},
+				otherFile:
+				{
+					readFile: readFile(1, 1, "/tmp/other.txt"),
+				},
+				unchanged:
+				{
+					fileNote:
+					{
+						kind: "unchanged",
+					},
+				},
+				unchangedOtherFile: undefined,
+				pdf:
+				{
+					fileNote:
+					{
+						kind: "pdf",
+						bytes: 577,
+					},
+				},
+				pdfPages:
+				{
+					fileNote:
+					{
+						kind: "pdf",
+						bytes: 577,
+						pages: 1,
+					},
+				},
+				pdfNoSize:
+				{
+					fileNote:
+					{
+						kind: "pdf",
+					},
+				},
+				createdEmpty:
+				{
+					writeType: "create",
+					fileNote:
+					{
+						kind: "created-empty",
+					},
+				},
+				createdEmptyOtherFile:
+				{
+					writeType: "create",
+				},
+				emptied:
+				{
+					writeType: "update",
+				},
+			},
+		);
+	});
 });
 
 describe("toolResultMetaFrom AskUserQuestion results", () =>

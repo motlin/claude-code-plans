@@ -27,6 +27,19 @@ import {inputFilePath} from "./tool-utils";
 /** The runtime twin: a newer CLI's extra result key must not drop the answers. */
 const LenientAskUserQuestionResultSchema = /* @__PURE__ */ toLenient(AskUserQuestionResultSchema);
 
+/** Why a Read or Write that succeeded has no text to show, for the one line upstream draws in place of its code. */
+export type FileNote =
+	|
+	  {
+			kind: "unchanged" | "empty" | "past-end" | "created-empty";
+	  }
+	|
+	  {
+			kind: "pdf";
+			bytes?: number;
+			pages?: number;
+	  };
+
 /**
  * What a tool row needs from the call's `toolUseResult`, pulled out through
  * strict schemas when the transcript is read so the label can depend on the
@@ -75,6 +88,8 @@ export interface ToolResultMeta
 	timedOut?: true;
 	/** The lines a Read result reports it returned, for upstream's range suffix. */
 	readFile?: ReadFileLines;
+	/** Why a Read or Write of the call's own file has no text to show. */
+	fileNote?: FileNote;
 	/** The tools a ToolSearch result's `matches` loaded. */
 	loadedTools?: readonly string[];
 	/**
@@ -274,6 +289,8 @@ function fileEditMeta(result: FileEditToolUseResult, call: ToolResultCall | unde
 	const patchStats = reported ? patchLineStats(result.structuredPatch) : null;
 	if (patchStats !== null) meta.patchStats = patchStats;
 	if (reported && validPatch(result.structuredPatch)) meta.patch = result.structuredPatch;
+	const fileNote = fileNoteFrom(result, call);
+	if (fileNote !== undefined) meta.fileNote = fileNote;
 	return Object.keys(meta).length > 0 ? meta : undefined;
 }
 
@@ -313,6 +330,67 @@ function readFileLines(file: unknown): ReadFileLines | undefined
 				numLines,
 				endsWithNewline,
 			};
+}
+
+/** The note for a Read result's `file` block, by the result's `type`. */
+function readFileNote(type: unknown, file: Record<string, unknown>): FileNote | undefined
+{
+	switch (type)
+	{
+		case "file_unchanged":
+			return {
+				kind: "unchanged",
+			};
+		case "text":
+		{
+			if (file["content"] !== "") return undefined;
+			const {startLine, totalLines} = file;
+			if (typeof startLine === "number" && typeof totalLines === "number")
+			{
+				if (startLine > totalLines)
+					return {
+						kind: "past-end",
+					};
+				if (totalLines > 1) return undefined;
+			}
+			return {
+				kind: "empty",
+			};
+		}
+		case "pdf":
+		case "parts":
+		{
+			const note: FileNote =
+			{
+				kind: "pdf",
+			};
+			if (typeof file["originalSize"] === "number") note.bytes = file["originalSize"];
+			if (typeof file["count"] === "number") note.pages = file["count"];
+			return note;
+		}
+		default:
+			return undefined;
+	}
+}
+
+/** Upstream's note for a Read or Write with nothing to show, once the result names the file its call asked for. */
+function fileNoteFrom(toolUseResult: object, call: ToolResultCall | undefined): FileNote | undefined
+{
+	if (call === undefined || !isRecord(toolUseResult)) return undefined;
+	const requestedPath = call.input["file_path"];
+	if (call.name === "Write")
+	{
+		const {type, content, filePath} = toolUseResult;
+		return type === "create" && content === "" && filePath === requestedPath
+			?
+				{
+					kind: "created-empty",
+				}
+			: undefined;
+	}
+	if (call.name !== "Read") return undefined;
+	const {type, file} = toolUseResult;
+	return isRecord(file) && file["filePath"] === requestedPath ? readFileNote(type, file) : undefined;
 }
 
 /** Upstream's completed-but-failed task call: a TaskGet with `task: null`, a TaskUpdate with `success: false`. */
@@ -370,15 +448,14 @@ export function toolResultMetaFrom(toolUseResult: unknown, call?: ToolResultCall
 		return {
 			loadedTools: toolUseResult.matches.filter((match): match is string => typeof match === "string"),
 		};
-	if ("type" in toolUseResult && toolUseResult.type === "text" && "file" in toolUseResult)
+	if ("type" in toolUseResult && "file" in toolUseResult)
 	{
-		const readFile = readFileLines(toolUseResult.file);
-		return readFile === undefined
-			? undefined
-			:
-				{
-					readFile,
-				};
+		const meta: ToolResultMeta = {};
+		const readFile = toolUseResult.type === "text" ? readFileLines(toolUseResult.file) : undefined;
+		if (readFile !== undefined) meta.readFile = readFile;
+		const fileNote = fileNoteFrom(toolUseResult, call);
+		if (fileNote !== undefined) meta.fileNote = fileNote;
+		return Object.keys(meta).length > 0 ? meta : undefined;
 	}
 	if ("gitOperation" in toolUseResult || "bashEditDiff" in toolUseResult) return bashMeta(toolUseResult);
 	if ("filePath" in toolUseResult)
