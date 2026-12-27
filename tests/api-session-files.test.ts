@@ -1,10 +1,13 @@
-import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {encodeFilePath} from "../src/lib/api/file";
 import {folderMentionsUrl, SessionFilesResponseSchema, sessionFilesQueryOptions} from "../src/lib/api/session-files";
+import {resolveFileAccessRoots} from "../src/lib/config";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
 import * as schema from "../src/lib/db/schema";
+import {handleRevealInFinder} from "../src/lib/open-in-finder";
 import {fuzzyFilePaths, gitCheckIgnored, listDir, walkWorkspace, WorkspacePathError} from "../src/lib/workspace-files";
 import
 {
@@ -12,6 +15,7 @@ import
 	handleSessionFilesRequest,
 	type SessionFilesHandlerDependencies,
 } from "../src/lib/workspace-files-handler";
+import {handleFileRequest, handleFileWrite} from "../src/routes/api/file.$";
 import {runGit} from "./git-fixture";
 
 const SESSION_ID = "session-files-100";
@@ -34,7 +38,7 @@ function insertSession(cwd: string | null): void
 			{
 				id: "project-files-100",
 				name: "example",
-				projectPath: "/example",
+				projectPath: cwd,
 				updatedAt: 0,
 			},
 		)
@@ -122,6 +126,7 @@ beforeEach(() =>
 
 afterEach(() =>
 {
+	vi.unstubAllEnvs();
 	db.close();
 	rmSync(
 		base,
@@ -381,10 +386,11 @@ describe("fuzzyFilePaths", () =>
 
 describe("GET /api/sessions/$id/files", () =>
 {
-	it("lists the working directory root", async () =>
+	it("lists the working directory root of a project that is not a git repository", async () =>
 	{
 		insertSession(root);
-		expect(await request({})).toStrictEqual(
+		const accessRoots = await resolveFileAccessRoots(db.index, join(base, "no-config.json"));
+		expect(await request({}, accessRoots)).toStrictEqual(
 			{
 				status: 200,
 				body:
@@ -393,6 +399,125 @@ describe("GET /api/sessions/$id/files", () =>
 					dir: "",
 					entries: rootEntries(),
 					partial: false,
+				},
+			},
+		);
+	});
+
+	it("refuses to list, read, save or reveal in Desktop, Downloads, ~/projects and home, but not in a folder inside", async () =>
+	{
+		const home = join(base, "home");
+		vi.stubEnv("HOME", home);
+		const configPath = join(base, "no-config.json");
+		insertSession(null);
+		const attempt = async (cwd: string): Promise<unknown> =>
+		{
+			mkdirSync(
+				cwd,
+				{
+					recursive: true,
+				},
+			);
+			const path = join(cwd, "note.txt");
+			writeFileSync(path, "before");
+			db.index
+				.update(schema.projects)
+				.set(
+					{
+						projectPath: cwd,
+					},
+				)
+				.run();
+			db.index
+				.update(schema.sessions)
+				.set(
+					{
+						cwd,
+					},
+				)
+				.run();
+			const roots = await resolveFileAccessRoots(db.index, configPath);
+			const url = `http://127.0.0.1:7526/api/file/${encodeFilePath(path)}`;
+			const revealed: string[] = [];
+			const list = await request({}, roots);
+			const read = await handleFileRequest(new Request(url), encodeFilePath(path), configPath, roots);
+			const save = await handleFileWrite(
+				new Request(
+					url,
+					{
+						method: "PUT",
+						body: "after",
+					},
+				),
+				encodeFilePath(path),
+				configPath,
+				roots,
+			);
+			const reveal = await handleRevealInFinder(
+				new Request(
+					"http://127.0.0.1:7526/api/reveal-in-finder",
+					{
+						method: "POST",
+						body: JSON.stringify(
+							{
+								path,
+							},
+						),
+					},
+				),
+				{
+					rejectRequest: () => null,
+					resolveRoots: async () => Promise.resolve(roots),
+					configPath,
+					revealPath: async (revealedPath) =>
+					{
+						revealed.push(revealedPath);
+						return Promise.resolve();
+					},
+				},
+			);
+			return {
+				list: list.status,
+				read: read.status,
+				save: save.status,
+				reveal: reveal.status,
+				revealed,
+				disk: readFileSync(path, "utf8"),
+			};
+		};
+		const refused =
+		{
+			list: 403,
+			read: 403,
+			save: 403,
+			reveal: 403,
+			revealed: [],
+			disk: "before",
+		};
+		const inside = join(home, "Desktop", "plain");
+
+		expect(
+			{
+				desktop: await attempt(join(home, "Desktop")),
+				downloads: await attempt(join(home, "Downloads")),
+				projects: await attempt(join(home, "projects")),
+				home: await attempt(home),
+				inside: await attempt(inside),
+			},
+		).toStrictEqual(
+			{
+				desktop: refused,
+				downloads: refused,
+				projects: refused,
+				home: refused,
+				inside:
+				{
+					list: 200,
+					read: 200,
+					save: 204,
+					reveal: 200,
+					revealed: [join(inside, "note.txt")],
+					disk: "after",
 				},
 			},
 		);

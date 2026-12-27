@@ -409,8 +409,9 @@ export async function resolveFileSearchRoots(
  * The roots a file may be read, written, linked or revealed under: explicit
  * `file_roots`, or every indexed project folder. Unlike the search roots,
  * which keep only the narrowest repositories so indexing skips umbrella repos,
- * a project that contains another project stays a root here, so a session's
- * own folder never counts as outside it.
+ * a project that contains another project, or is not a git repository, stays a
+ * root here, so a session's own folder never counts as outside it.
+ * {@link dropPersonalFolders} lists the plain folders that are still refused.
  */
 export async function resolveFileAccessRoots(
 	indexDatabase: BetterSQLite3Database<typeof schema>,
@@ -423,10 +424,34 @@ export async function resolveFileAccessRoots(
 		return resolveFileRootsCached(configuredRoots.filter(isGitRepository));
 	}
 
-	return resolveFileRootsCached(
-		listFileSearchProjectPathsFromDb(indexDatabase).filter(isGitRepository),
-		"inferred-widest",
+	return resolveFileRootsCached(listFileSearchProjectPathsFromDb(indexDatabase), "inferred-widest");
+}
+
+/**
+ * Drop each project folder that is not a git repository and is, or contains,
+ * the home folder, ~/Desktop, ~/Downloads or ~/projects: a session run there
+ * must not open everything inside. Compares real paths, which also carry the
+ * on-disk letter case. A project inside one of them is kept, so this runs
+ * before overlapping roots collapse into the widest.
+ */
+async function dropPersonalFolders(projectPaths: readonly string[]): Promise<string[]>
+{
+	const home = homedir();
+	const personalFolders = (
+		await Promise.all(
+			[home, join(home, "Desktop"), join(home, "Downloads"), join(home, "projects")].map(resolveRealDirectory),
+		)
+	).filter((folder) => folder !== null);
+	const kept = await Promise.all(
+		projectPaths.map(async (projectPath) =>
+		{
+			if (isGitRepository(projectPath)) return projectPath;
+			const resolvedPath = await resolveRealDirectory(projectPath);
+			if (resolvedPath === null) return null;
+			return personalFolders.some((folder) => isContainedPath(folder, resolvedPath)) ? null : resolvedPath;
+		}),
 	);
+	return kept.filter((projectPath) => projectPath !== null);
 }
 
 /** Real paths of the home, filesystem root and temporary directories, which are never inferred as roots. */
@@ -475,7 +500,8 @@ export function clearFileRootsCache(): void
 /**
  * `resolveDirectoryRoots` memoized per exact input. "explicit" keeps the
  * widest roots as configured; "inferred" drops broad roots and keeps the
- * narrowest repositories; "inferred-widest" drops broad roots and keeps the widest.
+ * narrowest repositories; "inferred-widest" drops broad roots and personal
+ * folders and keeps the widest.
  */
 async function resolveFileRootsCached(
 	roots: readonly string[],
@@ -496,7 +522,9 @@ async function resolveFileRootsCached(
 		mode === "explicit"
 			? resolveDirectoryRoots(roots)
 			: resolveBroadRoots().then(async (broadRoots) =>
-					resolveDirectoryRoots(roots, broadRoots, mode === "inferred" ? "narrowest" : "widest"),
+					mode === "inferred"
+						? resolveDirectoryRoots(roots, broadRoots, "narrowest")
+						: resolveDirectoryRoots(await dropPersonalFolders(roots), broadRoots, "widest"),
 				);
 	fileRootsCache.set(
 		key,

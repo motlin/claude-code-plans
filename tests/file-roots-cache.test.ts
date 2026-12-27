@@ -48,6 +48,7 @@ beforeEach(() =>
 afterEach(() =>
 {
 	vi.useRealTimers();
+	vi.unstubAllEnvs();
 	db.close();
 	rmSync(
 		fixtureDirectory,
@@ -175,6 +176,104 @@ describe("file root resolution cache", () =>
 				after: [otherRoot, repositoryRoot],
 				nestedSearch: [otherRoot, nestedRoot],
 				nestedAccess: [otherRoot, repositoryRoot],
+			},
+		);
+	});
+
+	it("accesses plain project folders, but never Desktop, Downloads, ~/projects or what holds them", async () =>
+	{
+		const home = join(fixtureDirectory, "home");
+		vi.stubEnv("HOME", home);
+		const folder = (...segments: string[]): string =>
+		{
+			const path = join(home, ...segments);
+			mkdirSync(
+				path,
+				{
+					recursive: true,
+				},
+			);
+			return path;
+		};
+		const desktop = folder("Desktop");
+		const downloads = folder("Downloads");
+		const projects = folder("projects");
+		const plain = folder("plain");
+		const plainInDesktop = folder("Desktop", "plain");
+		const repositoryInProjects = folder("projects", "repository");
+		folder("projects", "repository", ".git");
+		const linkedDesktop = join(fixtureDirectory, "linked-desktop");
+		symlinkSync(desktop, linkedDesktop);
+		const accessRoots = async (...projectPaths: string[]): Promise<string[]> =>
+		{
+			db.index.delete(schema.projects).run();
+			db.index
+				.insert(schema.projects)
+				.values(
+					projectPaths.map((projectPath) => (
+					{
+						id: projectPath,
+						name: "Example",
+						projectPath,
+						updatedAt: 1,
+					})),
+				)
+				.run();
+			return resolveFileAccessRoots(db.index, configPath);
+		};
+
+		const actual =
+		{
+			desktop: await accessRoots(desktop),
+			downloads: await accessRoots(downloads),
+			projects: await accessRoots(projects),
+			// Another letter case: the same folder on a case-insensitive disk, a missing one elsewhere.
+			letterCase: await accessRoots(join(home, "desktop"), join(home, "DOWNLOADS"), join(home, "Projects")),
+			symlink: await accessRoots(linkedDesktop),
+			home: await accessRoots(home),
+			homeParent: await accessRoots(fixtureDirectory),
+			together: await accessRoots(
+				fixtureDirectory,
+				home,
+				desktop,
+				downloads,
+				projects,
+				linkedDesktop,
+				plain,
+				plainInDesktop,
+				repositoryInProjects,
+			),
+		};
+		// Configured roots and the search roots still take only git repositories.
+		const search = await resolveFileSearchRoots(db.index, configPath);
+		writeFileSync(
+			configPath,
+			JSON.stringify(
+				{
+					file_roots: [plain, repositoryInProjects],
+				},
+			),
+		);
+		const configured = await resolveFileAccessRoots(db.index, configPath);
+
+		expect(
+			{
+				...actual,
+				search,
+				configured,
+			},
+		).toStrictEqual(
+			{
+				desktop: [],
+				downloads: [],
+				projects: [],
+				letterCase: [],
+				symlink: [],
+				home: [],
+				homeParent: [],
+				together: [plainInDesktop, plain, repositoryInProjects],
+				search: [repositoryInProjects],
+				configured: [repositoryInProjects],
 			},
 		);
 	});
