@@ -21,17 +21,12 @@ export function AutoArchiveHoldLine({sessionId, hold, taskStop}: AutoArchiveHold
 		// Upstream `QSe`.
 		return (
 			<div
+				data-transcript-keeps-pin=""
 				data-find-omitted=""
 				className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 text-footnote"
 			>
-				<span
-					id={sentenceId}
-					role="status"
-					aria-live="polite"
-					aria-atomic="true"
-					className="min-w-0 text-secondary"
-				>
-					{autoArchiveHoldCopy(hold)}
+				<span role="status" aria-live="polite" aria-atomic="true" className="min-w-0 text-secondary">
+					<span id={sentenceId}>{autoArchiveHoldCopy(hold)}</span>
 				</span>
 				{taskStop !== null && (
 					<StopTasksAndArchive

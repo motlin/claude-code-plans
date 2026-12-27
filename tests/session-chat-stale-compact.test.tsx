@@ -266,6 +266,7 @@ describe("SessionChat auto-archive hold line", () =>
 				tag: line.tagName,
 				text: line.textContent,
 				className: line.className,
+				keepsPin: line.getAttribute("data-transcript-keeps-pin"),
 				inLastReply:
 					line.closest("[data-record-index]") ===
 					Array.from(container.querySelectorAll("[data-record-index]")).at(-1),
@@ -275,6 +276,7 @@ describe("SessionChat auto-archive hold line", () =>
 				tag: "DIV",
 				text: copy,
 				className: "max-w-full text-footnote min-w-0 text-secondary",
+				keepsPin: null,
 				inLastReply: true,
 			},
 		]);
@@ -295,14 +297,17 @@ describe("SessionChat auto-archive hold line", () =>
 		return {
 			className: line.className,
 			findOmitted: line.hasAttribute("data-find-omitted"),
+			keepsPin: line.getAttribute("data-transcript-keeps-pin"),
 			sentence: sentence.textContent,
+			statusId: sentence.id,
 			button:
 				button === null
 					? null
 					:
 						{
 							text: button.textContent,
-							describedBySentence: button.getAttribute("aria-describedby") === sentence.id,
+							describedBySentence:
+								button.getAttribute("aria-describedby") === sentence.firstElementChild?.id,
 							shrinks: !button.classList.contains("shrink-0"),
 							disabled: button.disabled,
 						},
@@ -322,7 +327,9 @@ describe("SessionChat auto-archive hold line", () =>
 		{
 			className: "flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 text-footnote",
 			findOmitted: true,
+			keepsPin: "",
 			sentence,
+			statusId: "",
 		};
 		const control: SessionTaskStop =
 		{
