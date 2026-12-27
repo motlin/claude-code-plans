@@ -46,6 +46,7 @@ export const Route = createFileRoute("/api/sessions/$id")(
 							await import("../../lib/db/viewed-state");
 						const {readSession, resolveSessionFilePath} = await import("../../lib/sessions");
 						const {readSessionProvenance} = await import("../../lib/session-provenance");
+						const {servedSessionLiveness} = await import("../../lib/session-served-liveness");
 						const {readConfig} = await import("../../lib/config");
 						const {homedir} = await import("node:os");
 						const {join} = await import("node:path");
@@ -145,6 +146,17 @@ export const Route = createFileRoute("/api/sessions/$id")(
 										}
 									: {}),
 							};
+							const parentRow = index
+								.select(
+									{
+										mtimeMs: sessions.mtimeMs,
+									},
+								)
+								.from(sessions)
+								.where(eq(sessions.id, subagent.sessionId))
+								.get();
+							const parentLive = await servedSessionLiveness(subagent.sessionId, parentRow?.mtimeMs);
+							if (parentLive !== undefined) detail.live = parentLive;
 							return Response.json(
 								SessionDetailResponse.parse(detail),
 								{
@@ -277,6 +289,8 @@ export const Route = createFileRoute("/api/sessions/$id")(
 						if (detail.messageCount === 0)
 							detail.messageCount = (await readSession(PROJECTS_DIR, id))?.messageCount ?? 0;
 						Object.assign(detail, await provenancePromise);
+						const live = await servedSessionLiveness(id, sessionRow.mtimeMs);
+						if (live !== undefined) detail.live = live;
 
 						return Response.json(
 							SessionDetailResponse.parse(detail),

@@ -299,10 +299,11 @@ async function renderSessionPage(
 		hiddenUuids: ["u2"],
 		cuts: [cut],
 	},
+	servedDetail: SessionDetailData = detail,
 )
 {
 	const queryClient = newQueryClient();
-	queryClient.setQueryData(sessionDetailQueryOptions(SESSION_ID).queryKey, detail);
+	queryClient.setQueryData(sessionDetailQueryOptions(SESSION_ID).queryKey, servedDetail);
 	queryClient.setQueryData(
 		transcriptQueryOptions(SESSION_ID).queryKey,
 		{
@@ -462,6 +463,78 @@ describe("session page opened before its session is indexed", () =>
 				titlebarsBefore: 0,
 				skeletonsAfter: 0,
 				replies: 1,
+			},
+		);
+	});
+});
+
+describe("session page of a session in no loaded list", () =>
+{
+	it("settles an unanswered call once the server says no Claude is open, and not before", async () =>
+	{
+		const unanswered =
+		{
+			type: "assistant",
+			uuid: "a2",
+			parentUuid: "a1",
+			sessionId: SESSION_ID,
+			timestamp: "2026-09-28T10:00:06.000Z",
+			message:
+			{
+				id: "msg_2",
+				type: "message",
+				role: "assistant",
+				model: "claude-opus-4-1",
+				content: [
+					{
+						type: "tool_use",
+						id: "toolu_read",
+						name: "Read",
+						input:
+						{
+							file_path: "/tmp/test/example.txt",
+						},
+					},
+				],
+			},
+		};
+		const outcome = async (answer: Pick<SessionDetailData, "live">) =>
+		{
+			await renderSessionPage(
+				{
+					records: [...records.slice(0, 2), unanswered],
+					hiddenUuids: [],
+					cuts: [],
+				},
+				{
+					...detail,
+					...answer,
+				},
+			);
+			const text = document.querySelector("[data-tool-row]")?.textContent.match(/Stopped|running/)?.[0];
+			cleanup();
+			return text;
+		};
+
+		expect(
+			{
+				ended: await outcome(
+					{
+						live: false,
+					},
+				),
+				live: await outcome(
+					{
+						live: true,
+					},
+				),
+				unknown: await outcome({}),
+			},
+		).toStrictEqual(
+			{
+				ended: "Stopped",
+				live: "running",
+				unknown: "running",
 			},
 		);
 	});

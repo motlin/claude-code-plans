@@ -24,6 +24,8 @@ export interface RegistrySessionState
 }
 
 const live = hmrPersist("sessionRegistryLive", () => new Map<string, RegistrySessionState>());
+/** The registry directory `live` was read from; while empty (unread or unreadable), a session missing from `live` may still run. */
+const readDir = hmrPersist("sessionRegistryReadDir", () => new Set<string>());
 
 /** How often registered pids are probed for death, which writes no file the watcher could see. */
 const LIVENESS_POLL_MS = 10_000;
@@ -51,9 +53,17 @@ export function getRegistrySessionStates(): RegistrySessionState[]
 	return [...live.values()];
 }
 
+/** Whether the registry has been read, waiting out a read under way, so a session it doesn't list has no CLI in it. */
+export async function sessionRegistryRead(): Promise<boolean>
+{
+	await monitor?.queue;
+	return readDir.size > 0;
+}
+
 export function clearSessionRegistry(): void
 {
 	live.clear();
+	readDir.clear();
 }
 
 /** A CLI that registered but has not written its first status yet sits at its prompt: idle since it started. */
@@ -128,7 +138,10 @@ export async function refreshSessionRegistry(
 ): Promise<Set<string>>
 {
 	const entries = await readSessionRegistry(dir);
-	return applyEntries(await liveRegistryEntries(entries, probe));
+	const changed = applyEntries(await liveRegistryEntries(entries ?? [], probe));
+	readDir.clear();
+	if (entries !== null) readDir.add(dir);
+	return changed;
 }
 
 /**

@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/sessions/peer-senders")(
 								.map((socket) => socket.trim())
 								.filter(Boolean),
 						);
-						const entries = (await readSessionRegistry()).filter(
+						const entries = ((await readSessionRegistry()) ?? []).filter(
 							(entry) =>
 								entry.messagingSocketPath !== undefined && sockets.has(entry.messagingSocketPath),
 						);

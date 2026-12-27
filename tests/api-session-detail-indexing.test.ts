@@ -1,8 +1,12 @@
 import {mkdirSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
+import {eq} from "drizzle-orm";
+import {markSessionActive, markSessionEnded} from "../src/lib/active-session-store";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
+import {sessions, subagents} from "../src/lib/db/schema";
 import type {PrStatusWithCheckRuns} from "../src/lib/pr-status";
+import {clearSessionRegistry, refreshSessionRegistry} from "../src/lib/session-registry-store";
 import {addClient, removeClient} from "../src/lib/sse-broadcast";
 import {connectEvents} from "../src/lib/sse-connect-events";
 import {Route} from "../src/routes/api/sessions.$id";
@@ -323,6 +327,123 @@ describe("GET /api/sessions/$id during the first index build", () =>
 						data: tails,
 					},
 				],
+			},
+		);
+	});
+
+	it("says whether the session has a Claude open, for its subagents too, and nothing while it cannot know", async () =>
+	{
+		const agentId = "agent-a1";
+		const registryDir = join(state.home, "registry");
+		mkdirSync(registryDir);
+		const readRegistry = async (dir = registryDir) =>
+			refreshSessionRegistry(
+				dir,
+				{
+					isAlive: () => true,
+					readStartTimes: async () => Promise.resolve(null),
+				},
+			);
+		const live = async () =>
+		{
+			const answers: unknown[] = [];
+			for (const id of [sessionId, agentId])
+			{
+				const body = (await getDetail(id, true)) as
+				{
+					live?: boolean;
+				} | null;
+				answers.push(body?.live);
+			}
+			return answers;
+		};
+		clearSessionRegistry();
+		onTestFinished(() =>
+		{
+			clearSessionRegistry();
+			markSessionEnded(sessionId);
+		});
+		await getDetail(sessionId, true);
+		db.index
+			.insert(subagents)
+			.values(
+				{
+					id: agentId,
+					sessionId,
+					projectId,
+					filePath: `/tmp/test/${agentId}.jsonl`,
+					mtimeMs: 1_000,
+				},
+			)
+			.run();
+
+		const lastRecordAt = (mtimeMs: number) =>
+			db.index
+				.update(sessions)
+				.set(
+					{
+						mtimeMs,
+					},
+				)
+				.where(eq(sessions.id, sessionId))
+				.run();
+
+		await readRegistry();
+		lastRecordAt(Date.now());
+		const recentTranscript = await live();
+		lastRecordAt(1_000);
+		const closed = await live();
+		await readRegistry(join(state.home, "missing"));
+		const unreadableRegistry = await live();
+		clearSessionRegistry();
+		const unreadRegistry = await live();
+		markSessionActive(
+			sessionId,
+			{
+				cwd: "/tmp/test",
+			},
+		);
+		const hooked = await live();
+		markSessionEnded(sessionId);
+		writeFileSync(
+			join(registryDir, "4242.json"),
+			JSON.stringify(
+				{
+					pid: 4242,
+					sessionId,
+					cwd: "/tmp/test",
+					startedAt: 946_598_400_000,
+					procStart: "Fri Dec 31 00:00:00 1999",
+					version: "2.0.0",
+					kind: "interactive",
+					entrypoint: "cli",
+					pidDomain: "darwin",
+					status: "idle",
+					updatedAt: 946_598_401_000,
+					statusUpdatedAt: 946_598_401_000,
+				},
+			),
+		);
+		await readRegistry();
+		const registered = await live();
+
+		expect(
+			{
+				recentTranscript,
+				closed,
+				unreadableRegistry,
+				unreadRegistry,
+				hooked,
+				registered,
+			},
+		).toStrictEqual(
+			{
+				recentTranscript: [undefined, undefined],
+				closed: [false, false],
+				unreadableRegistry: [undefined, undefined],
+				unreadRegistry: [undefined, undefined],
+				hooked: [true, true],
+				registered: [true, true],
 			},
 		);
 	});

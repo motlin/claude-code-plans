@@ -2,63 +2,26 @@ import {useQuery} from "@tanstack/react-query";
 
 import {herdrPanesQueryOptions, type HerdrPaneIndexData} from "../lib/api/herdr";
 import {questionAnswerRoute, type QuestionAnswerRoute} from "../lib/question-answer-route";
-import {sessionProcessLive, type SessionSummaryState} from "../lib/session-state";
+import {sessionLiveness} from "../lib/session-state";
 import {useCachedSessionSummary} from "./use-claude-events";
-
-/** Whether the session's CLI still runs, from its hooks or the session list; null while neither knows. */
-export function sessionLiveness({
-	hookActive,
-	summary,
-}: {
-	hookActive: boolean;
-	summary:
-		|
-		  {
-				state: SessionSummaryState;
-		  }
-		| undefined;
-}): boolean | null
-{
-	return !hookActive && summary === undefined
-		? null
-		: sessionProcessLive(
-				{
-					hookActive,
-					summaryState: summary?.state ?? null,
-				},
-			);
-}
 
 /**
  * Where the session's question cards send an answer, from its herdr pane and
- * whether its CLI still runs (hooks saw it start, or the registry-backed session
- * list gives it a live state). Unknown liveness or panes keep the cards read-only.
+ * whether its CLI still runs (`sessionLiveness`). Unknown liveness or panes keep the cards read-only.
  */
 export function sessionAnswerRoute({
 	sessionId,
-	hookActive,
-	summary,
+	live,
 	herdr,
 }: {
 	sessionId: string;
-	hookActive: boolean;
-	summary:
-		|
-		  {
-				state: SessionSummaryState;
-		  }
-		| undefined;
+	live: boolean | null;
 	herdr: HerdrPaneIndexData | undefined;
 }): QuestionAnswerRoute
 {
 	return questionAnswerRoute(
 		{
-			live: sessionLiveness(
-				{
-					hookActive,
-					summary,
-				},
-			),
+			live,
 			hasLivePane: herdr === undefined ? null : herdr.panes.some((pane) => pane.sessionId === sessionId),
 			writesEnabled: herdr?.writesEnabled ?? false,
 		},
@@ -73,8 +36,13 @@ export function useQuestionAnswerRoute(sessionId: string): QuestionAnswerRoute
 	return sessionAnswerRoute(
 		{
 			sessionId,
-			hookActive: false,
-			summary,
+			live: sessionLiveness(
+				{
+					hookActive: false,
+					summaryState: summary?.state,
+					servedLive: undefined,
+				},
+			),
 			herdr,
 		},
 	);

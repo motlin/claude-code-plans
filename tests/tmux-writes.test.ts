@@ -1193,11 +1193,7 @@ describe("answer routing for tmux sessions", () =>
 				sessionAnswerRoute(
 					{
 						sessionId: SESSION_ID,
-						hookActive: true,
-						summary:
-						{
-							state: "waiting",
-						},
+						live: true,
 						herdr:
 						{
 							...herdr,

@@ -168,6 +168,8 @@ export const SessionDetailResponse = z
 			canonicalRoutePending: z.literal(true).optional(),
 			imageRoots: z.array(z.string()),
 			archived: z.boolean(),
+			/** Whether the session (a subagent's parent session) has a Claude open; absent while the server can't tell. */
+			live: z.boolean().optional(),
 			/** What keeps the session although it is due for auto-archiving, drawn as the transcript's closing line. */
 			autoArchiveHold: AutoArchiveHoldSchema.optional(),
 			summary: z.string().nullable(),

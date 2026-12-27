@@ -10,10 +10,12 @@ interface SubagentPaneRegistration
 	subagents: readonly Subagent[];
 	/** Each subagent's prompt, from the parent transcript window's `Agent` calls. */
 	prompts: ReadonlyMap<string, string>;
+	/** Whether the session has a Claude open; null while unknown. */
+	sessionLive: boolean | null;
 }
 
 /** Registers the `subagents` pane kind (Side panel ▸ Subagents) while mounted. */
-export function useRegisterSubagentPane({sessionId, subagents, prompts}: SubagentPaneRegistration): void
+export function useRegisterSubagentPane({sessionId, subagents, prompts, sessionLive}: SubagentPaneRegistration): void
 {
 	useEffect(
 		() =>
@@ -24,10 +26,16 @@ export function useRegisterSubagentPane({sessionId, subagents, prompts}: Subagen
 					resetKey: sessionId,
 					header: "custom",
 					render: (chrome) => (
-						<SubagentPane sessionId={sessionId} subagents={subagents} prompts={prompts} chrome={chrome} />
+						<SubagentPane
+							sessionId={sessionId}
+							subagents={subagents}
+							prompts={prompts}
+							sessionLive={sessionLive}
+							chrome={chrome}
+						/>
 					),
 				},
 			),
-		[sessionId, subagents, prompts],
+		[sessionId, subagents, prompts, sessionLive],
 	);
 }

@@ -89,6 +89,7 @@ export function useRegisterBackgroundTasksPane(
 	groups: BackgroundTaskGroups,
 	subagents: readonly Subagent[],
 	prompts: ReadonlyMap<string, string>,
+	sessionLive: boolean | null,
 	workflowRuns?: readonly SessionWorkflowRun[],
 	stop: BackgroundTaskStop | null = null,
 	loops: readonly SessionLoop[] = NO_LOOPS,
@@ -152,6 +153,7 @@ export function useRegisterBackgroundTasksPane(
 						agentId={agentId}
 						model={subagents.find(({id}) => id === agentId)?.model ?? null}
 						prompt={prompts.get(agentId)}
+						sessionLive={sessionLive}
 						chrome={chrome}
 						onBack={() =>
 						{
@@ -161,5 +163,5 @@ export function useRegisterBackgroundTasksPane(
 				),
 			},
 		);
-	}, [agent, sessionId, subagents, prompts]);
+	}, [agent, sessionId, subagents, prompts, sessionLive]);
 }

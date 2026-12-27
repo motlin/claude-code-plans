@@ -129,19 +129,23 @@ class FakeObserver
 	}
 }
 
-function Harness()
+function Harness({sessionLive}: {sessionLive: boolean | null})
 {
 	useRegisterSubagentPane(
 		{
 			sessionId: SESSION_ID,
 			subagents: SUBAGENTS,
 			prompts: PROMPTS,
+			sessionLive,
 		},
 	);
 	return null;
 }
 
-function renderPane(transcripts: ReadonlyMap<string, TranscriptData> = new Map()): void
+function renderPane(
+	transcripts: ReadonlyMap<string, TranscriptData> = new Map(),
+	sessionLive: boolean | null = null,
+): void
 {
 	const queryClient = new QueryClient(
 		{
@@ -165,7 +169,7 @@ function renderPane(transcripts: ReadonlyMap<string, TranscriptData> = new Map()
 					{
 					}}
 				>
-					<Harness />
+					<Harness sessionLive={sessionLive} />
 				</TileHost>
 			</SettingsProvider>
 		</QueryClientProvider>,
@@ -420,6 +424,68 @@ describe("Subagent pane", () =>
 			},
 		);
 	});
+
+	it("settles the agent's unanswered call only once its session is known to have no Claude open", () =>
+	{
+		const records = [
+			{
+				type: "assistant",
+				uuid: "agent-read",
+				message:
+				{
+					id: "msg-agent-read",
+					role: "assistant",
+					content: [
+						{
+							type: "tool_use",
+							id: "toolu_read",
+							name: "Read",
+							input:
+							{
+								file_path: "/tmp/test/example.txt",
+							},
+						},
+					],
+				},
+			},
+		];
+		const outcome = (sessionLive: boolean | null) =>
+		{
+			saveSubagentPaneAgent(SESSION_ID, "agent-a1");
+			renderPane(
+				new Map([
+					[
+						"agent-a1",
+						{
+							...EMPTY_TRANSCRIPT,
+							records,
+						},
+					],
+				]),
+				sessionLive,
+			);
+			const text = pane()
+				.querySelector("[data-tool-row]")
+				?.textContent.match(/Stopped|running/)?.[0];
+			cleanup();
+			return text;
+		};
+
+		expect(
+			{
+				ended: outcome(false),
+				live: outcome(true),
+				unknown: outcome(null),
+			},
+		).toStrictEqual(
+			{
+				ended: "Stopped",
+				live: "running",
+				unknown: "running",
+			},
+		);
+	});
+
 	// Upstream's agent pane renders the same TurnStatus transcript as the main chat, so a
 	// failed row reads "Reading … Failed", never the classic danger "Failed to read".
 	it("draws a failed Read in the agent's activity with the transcript's running shape", () =>

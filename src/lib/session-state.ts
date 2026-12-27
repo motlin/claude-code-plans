@@ -165,19 +165,21 @@ export function resolveMainState({hook, registry, turnEndedAt = null}: MainState
 }
 
 /**
- * Whether the session's process still runs: hooks saw it start, or the session
- * list gives it any state but ended (the CLI registry reports live processes
- * even when no hooks are installed).
+ * Whether the session's process still runs: hooks saw it start, else its row in a loaded session list, else what the
+ * server sent with the session page's data. Null while none of them knows, which must never read as ended.
  */
-export function sessionProcessLive({
+export function sessionLiveness({
 	hookActive,
 	summaryState,
+	servedLive,
 }: {
 	hookActive: boolean;
-	summaryState: SessionSummaryState | null;
-}): boolean
+	summaryState: SessionSummaryState | undefined;
+	servedLive: boolean | undefined;
+}): boolean | null
 {
-	return hookActive || (summaryState !== null && isLiveSessionState(summaryState));
+	if (hookActive) return true;
+	return summaryState === undefined ? (servedLive ?? null) : isLiveSessionState(summaryState);
 }
 
 /** A live CLI's Remote Control bridge: `on` while its registry entry carries a bridge session, `off` once torn down. */

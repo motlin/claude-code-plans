@@ -118,7 +118,7 @@ function Panes({shown}: {shown: PaneKind[]})
 			jumpTargetWindow: JUMP_TARGET_WINDOW,
 		},
 	);
-	useRegisterBackgroundTasksPane(SESSION, NO_BACKGROUND_TASKS, NO_SUBAGENTS, NO_PROMPTS);
+	useRegisterBackgroundTasksPane(SESSION, NO_BACKGROUND_TASKS, NO_SUBAGENTS, NO_PROMPTS, null);
 	useRegisterTerminalPane(
 		SESSION,
 		{

@@ -9,7 +9,7 @@ import
 	compareByUrgency,
 	displayState,
 	resolveMainState,
-	sessionProcessLive,
+	sessionLiveness,
 	resolveSessionBucket,
 	stateForEvent,
 	waitHeat,
@@ -17,6 +17,7 @@ import
 	type DisplayState,
 	type SessionBucketResolution,
 	type SessionBucketSignals,
+	type SessionSummaryState,
 } from "../src/lib/session-state";
 import {isAwaitingPermission} from "../src/lib/permission-card";
 
@@ -1058,41 +1059,43 @@ describe("resolveMainState", () =>
 	});
 });
 
-describe("sessionProcessLive", () =>
+describe("sessionLiveness", () =>
 {
-	it("counts a session live from its hooks or from any non-ended state its registry gives it", () =>
+	it("reads the hooks, then the session list, then the server's own answer, and stays unknown without any", () =>
 	{
-		expect([
-			sessionProcessLive(
+		const liveness = (
+			hookActive: boolean,
+			summaryState: SessionSummaryState | undefined,
+			servedLive: boolean | undefined,
+		) =>
+			sessionLiveness(
 				{
-					hookActive: true,
-					summaryState: null,
+					hookActive,
+					summaryState,
+					servedLive,
 				},
-			),
-			sessionProcessLive(
-				{
-					hookActive: false,
-					summaryState: "waiting",
-				},
-			),
-			sessionProcessLive(
-				{
-					hookActive: false,
-					summaryState: "idle",
-				},
-			),
-			sessionProcessLive(
-				{
-					hookActive: false,
-					summaryState: "ended",
-				},
-			),
-			sessionProcessLive(
-				{
-					hookActive: false,
-					summaryState: null,
-				},
-			),
-		]).toStrictEqual([true, true, true, false, false]);
+			);
+
+		expect(
+			{
+				hooks: liveness(true, "ended", false),
+				waiting: liveness(false, "waiting", false),
+				idle: liveness(false, "idle", undefined),
+				ended: liveness(false, "ended", true),
+				servedLive: liveness(false, undefined, true),
+				servedEnded: liveness(false, undefined, false),
+				unknown: liveness(false, undefined, undefined),
+			},
+		).toStrictEqual(
+			{
+				hooks: true,
+				waiting: true,
+				idle: true,
+				ended: false,
+				servedLive: true,
+				servedEnded: false,
+				unknown: null,
+			},
+		);
 	});
 });

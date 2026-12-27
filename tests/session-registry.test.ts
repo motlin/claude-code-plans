@@ -267,9 +267,9 @@ describe("readSessionRegistry", () =>
 		]);
 	});
 
-	it("returns nothing for a missing directory", async () =>
+	it("returns null for a directory it cannot read", async () =>
 	{
-		expect(await readSessionRegistry(join(dir, "missing"))).toStrictEqual([]);
+		expect(await readSessionRegistry(join(dir, "missing"))).toStrictEqual(null);
 	});
 });
 

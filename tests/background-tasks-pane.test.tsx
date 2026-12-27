@@ -231,7 +231,7 @@ function RegisteredPane({
 	stop: BackgroundTaskStop;
 })
 {
-	useRegisterBackgroundTasksPane(sessionId, groups, NO_SUBAGENTS, PROMPTS, undefined, stop);
+	useRegisterBackgroundTasksPane(sessionId, groups, NO_SUBAGENTS, PROMPTS, null, undefined, stop);
 	const definition = usePaneDefinitions().get("background-tasks");
 	if (definition === undefined) return null;
 	return (

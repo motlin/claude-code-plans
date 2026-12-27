@@ -126,7 +126,7 @@ import {ApprovalDockContext, type ApprovalDock} from "./approval-dock-context";
 import {pendingQuestionCard} from "./pending-question-card";
 import {useApprovalPresentation} from "../hooks/use-approval-presentation";
 import {ComposerNoticeProvider, ComposerNoticeRegion} from "./composer-notice-region";
-import {sessionProcessLive} from "../lib/session-state";
+import {sessionLiveness} from "../lib/session-state";
 import {openSideChat} from "../lib/side-chat-store";
 import {sessionComposerFastMode} from "../lib/session-fast-mode";
 import {sessionAdvisorModel} from "../lib/advisor";
@@ -364,7 +364,7 @@ import {extractOutputFiles, homeOf, mentionOutputFiles} from "../lib/session-out
 import {createSessionCommands} from "../lib/session-commands";
 import {useIdlePrefetch} from "../hooks/use-idle-prefetch";
 import {getSessionPromptBehavior} from "./session-prompt-behavior";
-import {sessionAnswerRoute, sessionLiveness} from "../hooks/use-question-answer-route";
+import {sessionAnswerRoute} from "../hooks/use-question-answer-route";
 import {useLiveHerdrPrompt} from "./use-live-herdr-prompt";
 import {runShellCommandInPane} from "../lib/composer-shell-command";
 import {useHerdrReconnecting} from "../hooks/use-herdr-reconnecting";
@@ -1154,12 +1154,15 @@ function SessionView({
 		pendingCall !== null &&
 		pendingCall.name !== "Workflow" &&
 		pendingAgentDescription(pendingCall, subagentLookup) === null;
-	const processLive = sessionProcessLive(
+	// The transcript, the subagent panes and the Background tasks panel all settle from this one answer.
+	const liveness = sessionLiveness(
 		{
 			hookActive: isActive,
-			summaryState: sessionSummaryState,
+			summaryState: sessionSummary?.state,
+			servedLive: data.live,
 		},
 	);
+	const processLive = liveness === true;
 	const backgroundTasks = useMemo(
 		() =>
 			extractBackgroundTasks(
@@ -1207,6 +1210,7 @@ function SessionView({
 			sessionId,
 			subagents,
 			prompts: agentPrompts,
+			sessionLive: liveness,
 		},
 	);
 	const statusline = useStatusline(sessionId);
@@ -1391,15 +1395,9 @@ function SessionView({
 	const answerRoute = sessionAnswerRoute(
 		{
 			sessionId,
-			hookActive: isActive,
-			summary: sessionSummary,
+			// A subagent's transcript can't be resumed, so its parent session's end never offers a fork.
+			live: data.parentSessionId === undefined ? liveness : null,
 			herdr,
-		},
-	);
-	const answerLiveness = sessionLiveness(
-		{
-			hookActive: isActive,
-			summary: sessionSummary,
 		},
 	);
 	const submitAnswer = useCallback(
@@ -1523,6 +1521,7 @@ function SessionView({
 		visibleBackgroundTasks,
 		subagents,
 		agentPrompts,
+		liveness,
 		workflowRuns,
 		backgroundTaskStop,
 		sessionLoops,
@@ -1850,10 +1849,10 @@ function SessionView({
 		{
 			sessionId,
 			answerRoute,
-			sessionLive: answerLiveness,
+			sessionLive: liveness,
 			submitAnswer,
 		}),
-		[sessionId, answerRoute, answerLiveness, submitAnswer],
+		[sessionId, answerRoute, liveness, submitAnswer],
 	);
 	const planApprovalCtx: PlanApprovalContextValue = useMemo(
 		() => (
@@ -3907,7 +3906,7 @@ function SessionView({
 																												transcriptMode
 																											}
 																											sessionLive={
-																												answerLiveness
+																												liveness
 																											}
 																											runningToolUseIds={
 																												runningToolUseIds

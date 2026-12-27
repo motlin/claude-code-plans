@@ -62,7 +62,15 @@ function SubagentPrompt({prompt}: {prompt: string})
 	);
 }
 
-function SubagentActivity({agentId, hasPrompt}: {agentId: string; hasPrompt: boolean})
+function SubagentActivity({
+	agentId,
+	hasPrompt,
+	sessionLive,
+}: {
+	agentId: string;
+	hasPrompt: boolean;
+	sessionLive: boolean | null;
+})
 {
 	const transcript = useQuery(transcriptQueryOptions(agentId)).data;
 	const processed = useMemo(
@@ -86,6 +94,7 @@ function SubagentActivity({agentId, hasPrompt}: {agentId: string; hasPrompt: boo
 			sessionId={agentId}
 			lines={lines}
 			toolResultMap={processed.toolResultMap}
+			sessionLive={sessionLive}
 			shouldScrollToEnd={false}
 			followPress="secondary"
 		/>
@@ -99,6 +108,7 @@ export function SubagentView({
 	agentId,
 	model,
 	prompt,
+	sessionLive,
 	chrome,
 	onBack,
 }: {
@@ -110,6 +120,8 @@ export function SubagentView({
 	/** Null when the agent is not indexed or names none. */
 	model: string | null;
 	prompt: string | undefined;
+	/** Whether the session that launched the agent has a Claude open; null while unknown. */
+	sessionLive: boolean | null;
 	chrome: PaneChrome;
 	onBack: () => void;
 })
@@ -139,7 +151,7 @@ export function SubagentView({
 				<div className="flex flex-col gap-3 px-3 pt-1 pb-4">
 					{modelName !== null && <p className="text-xs text-t6">Model {modelName}</p>}
 					{prompt !== undefined && <SubagentPrompt key={agentId} prompt={prompt} />}
-					<SubagentActivity agentId={agentId} hasPrompt={prompt !== undefined} />
+					<SubagentActivity agentId={agentId} hasPrompt={prompt !== undefined} sessionLive={sessionLive} />
 				</div>
 			</div>
 		</>
@@ -151,10 +163,11 @@ interface SubagentPaneProps
 	sessionId: string;
 	subagents: readonly Subagent[];
 	prompts: ReadonlyMap<string, string>;
+	sessionLive: boolean | null;
 	chrome: PaneChrome;
 }
 
-export function SubagentPane({sessionId, subagents, prompts, chrome}: SubagentPaneProps)
+export function SubagentPane({sessionId, subagents, prompts, sessionLive, chrome}: SubagentPaneProps)
 {
 	const [agentId, setAgentId] = useState<string | null>(
 		() => takePendingSubagentFocus(sessionId) ?? loadSubagentPaneAgent(sessionId),
@@ -179,6 +192,7 @@ export function SubagentPane({sessionId, subagents, prompts, chrome}: SubagentPa
 				agentId={agent.id}
 				model={agent.model}
 				prompt={prompts.get(agent.id)}
+				sessionLive={sessionLive}
 				chrome={chrome}
 				onBack={() =>
 				{

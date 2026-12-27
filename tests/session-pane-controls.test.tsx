@@ -1028,7 +1028,7 @@ const NO_PROMPTS: ReadonlyMap<string, string> = new Map();
 /** Registers the real Background tasks pane, and opens it at an agent's transcript as a transcript row does. */
 function AgentOpener()
 {
-	useRegisterBackgroundTasksPane("side-panel", NO_TASKS, [], NO_PROMPTS);
+	useRegisterBackgroundTasksPane("side-panel", NO_TASKS, [], NO_PROMPTS, null);
 	const opener = useBackgroundTasksOpener();
 	return (
 		<button

@@ -85,13 +85,13 @@ function describeDriftIssues(raw: unknown, issues: readonly z.core.$ZodIssue[]):
 }
 
 /**
- * Every valid registry file in `dir`. A stale tail left by an in-place rewrite is ignored;
+ * Every valid registry file in `dir`, or null when the directory cannot be read. A stale tail left by an in-place rewrite is ignored;
  * unreadable or torn files are skipped quietly; one that parses but fails the strict schema is reported as drift.
  */
 export async function readSessionRegistry(
 	dir: string = SESSION_REGISTRY_DIR,
 	reportDrift: (name: string, message: string) => void = warnDriftOnce,
-): Promise<SessionRegistryEntry[]>
+): Promise<SessionRegistryEntry[] | null>
 {
 	let names: string[];
 	try
@@ -100,7 +100,7 @@ export async function readSessionRegistry(
 	}
 	catch
 	{
-		return [];
+		return null;
 	}
 	const entries = await Promise.all(
 		names.filter(isRegistryFileName).map(async (name) =>
