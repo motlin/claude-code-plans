@@ -3,6 +3,7 @@ import {isKeyOf, isRecord} from "./narrow";
 import {maskSecrets} from "./secret-mask";
 import {groupWordCase, groupWords, isBenignToolError, peerSendKey} from "./tool-labels";
 import {inputFilePath} from "./tool-utils";
+import {decodeXmlEntities, PERSISTED_TAGS_RE} from "./xml-entities";
 
 /**
  * Minimal shape needed by summarizeToolCalls, categorize, and diffStatsForCall.
@@ -162,6 +163,14 @@ export function cleanPromptText(text: string): string
 const BASH_INPUT_RE = /^\s*<bash-input>([\s\S]*?)<\/bash-input>\s*$/;
 const BASH_OUTPUT_RE = /^\s*<bash-stdout>([\s\S]*?)<\/bash-stdout>\s*<bash-stderr>([\s\S]*?)<\/bash-stderr>\s*$/;
 
+/** A `!` command's output as the command printed it, without blank edges, as upstream's `Lo` cleans it. */
+function cleanBashOutput(tagged: string): string
+{
+	const text = PERSISTED_TAGS_RE.test(tagged) ? tagged.replace(PERSISTED_TAGS_RE, "$1") : decodeXmlEntities(tagged);
+	// Leading blank lines go; the first line with text keeps its indent.
+	return text.trimEnd().replace(/^\s*[^\S \t]/, "");
+}
+
 export function parseBashInput(text: string):
 {
 	command: string;
@@ -172,7 +181,7 @@ export function parseBashInput(text: string):
 		? null
 		:
 			{
-				command,
+				command: command.trim(),
 			};
 }
 
@@ -185,8 +194,8 @@ export function parseBashOutput(text: string):
 	const [, stdout, stderr] = text.match(BASH_OUTPUT_RE) ?? [];
 	if (stdout === undefined || stderr === undefined) return null;
 	return {
-		stdout,
-		stderr,
+		stdout: cleanBashOutput(stdout),
+		stderr: cleanBashOutput(stderr),
 	};
 }
 

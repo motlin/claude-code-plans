@@ -342,8 +342,8 @@ describe("buildTerminalLines", () =>
 		expect(
 			buildTerminalLines(
 				[
-					user("b1", "<bash-input>ls</bash-input>"),
-					user("b2", "<bash-stdout>a\nb</bash-stdout><bash-stderr></bash-stderr>"),
+					user("b1", "<bash-input> ls </bash-input>"),
+					user("b2", "<bash-stdout>\na &lt;b&gt;\n&amp;&amp;\n</bash-stdout><bash-stderr></bash-stderr>"),
 				],
 				new Map(),
 			),
@@ -357,9 +357,9 @@ describe("buildTerminalLines", () =>
 				interrupted: false,
 				rejected: false,
 				isError: false,
-				resultSummary: "a",
+				resultSummary: "a <b>",
 				resultExtraLineCount: 1,
-				resultFullText: "a\nb",
+				resultFullText: "a <b>\n&&",
 			},
 		]);
 	});

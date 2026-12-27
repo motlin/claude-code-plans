@@ -3,6 +3,7 @@
 
 import {isRecord} from "./narrow";
 import {SIZE} from "./tool-output-shape";
+import {PERSISTED_TAGS_RE} from "./xml-entities";
 
 /** The background task a command became. */
 export interface BashBackgroundLaunch
@@ -108,8 +109,6 @@ function backgroundView(text: string, result: Record<string, unknown> | undefine
 	};
 }
 
-/** The tags around a saved output's message; `stripResultTags` has usually removed them already. */
-const PERSISTED_TAGS_RE = /^<persisted-output>\n([\s\S]*?\n)<\/persisted-output>/;
 /** Upstream `w`: the header above a saved output's preview. */
 const SAVED_RE = new RegExp(
 	String.raw`^(?:<remote-control-device-report/>\n)?Output (?:too large \((?<total>${SIZE})\)\. Full output|exceeded the ${SIZE} persist limit; only the first ${SIZE} were) saved to: (?<path>[^\n]+)\n\nPreview \((?:first (?<shown>${SIZE})|[^)\n]+)\):\n`,
@@ -118,6 +117,7 @@ const SAVED_RE = new RegExp(
 /** The preview of the output the CLI saved to `path`, or undefined when the text is not the CLI's message about it. */
 function savedView(text: string, path: string, holdsOutputEnd: boolean): BashOutputView | undefined
 {
+	// `stripResultTags` has usually removed the tags already.
 	const message = text.replace(PERSISTED_TAGS_RE, "$1");
 	const header = SAVED_RE.exec(message);
 	const total = header?.groups?.["total"];
