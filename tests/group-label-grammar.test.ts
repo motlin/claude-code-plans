@@ -378,6 +378,43 @@ describe("group label: tool categories", () =>
 			expected: "Ran a command, creating a worktree, 1 failed",
 		},
 		{
+			calls: [
+				tool(
+					"Monitor",
+					{
+						command: "echo one",
+						description: "Say one",
+					},
+				),
+				tool(
+					"Monitor",
+					{
+						command: "echo two",
+						description: "Say two",
+					},
+				),
+			],
+			expected: "Started watching 2 times",
+		},
+		{
+			calls: [
+				bash(),
+				bash(),
+				bash(),
+				{
+					...tool(
+						"Monitor",
+						{
+							command: "echo one",
+							description: "Say one",
+						},
+					),
+					isError: true,
+				},
+			],
+			expected: "Ran 3 commands, watching, 1 failed",
+		},
+		{
 			calls: [tool("PowerShell"), bash()],
 			expected: "Ran 2 commands",
 		},

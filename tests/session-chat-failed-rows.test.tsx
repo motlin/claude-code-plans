@@ -352,6 +352,86 @@ describe("failed transcript rows read the running shape", () =>
 		);
 	});
 
+	it("names what a Monitor watches, and never its command", () =>
+	{
+		const described = failed(
+			"Monitor",
+			{
+				command: "echo ok",
+				description: "Say ok once",
+			},
+		);
+		const undescribed = failed(
+			"Monitor",
+			{
+				command: "echo ok",
+			},
+		);
+		const settled = (monitor: Call): Call => (
+		{
+			...monitor,
+			result: "Monitor started",
+			isError: false,
+		});
+		const read = (monitor: Call, grouped: boolean) => (
+		{
+			...failedRow(monitor, grouped),
+			metaClass: failedMetaClass(monitor, grouped),
+		});
+		expect(
+			{
+				done: read(settled(described), false),
+				doneUndescribed: read(settled(undescribed), false),
+				failed: read(described, false),
+				failedGrouped: read(described, true),
+				failedUndescribed: read(undescribed, false),
+			},
+		).toStrictEqual(
+			{
+				done:
+				{
+					label: "Started watching",
+					meta: "Say ok once",
+					outcome: undefined,
+					outcomeClass: undefined,
+					metaClass: "truncate min-w-0 text-body text-secondary",
+				},
+				doneUndescribed:
+				{
+					label: "Started watching",
+					meta: undefined,
+					outcome: undefined,
+					outcomeClass: undefined,
+					metaClass: undefined,
+				},
+				failed:
+				{
+					label: "Watching",
+					meta: "Say ok once",
+					outcome: "Failed",
+					outcomeClass: DANGER,
+					metaClass: "truncate min-w-0 text-body text-primary",
+				},
+				failedGrouped:
+				{
+					label: "Watching Say ok once",
+					meta: undefined,
+					outcome: "Failed",
+					outcomeClass: DANGER,
+					metaClass: "text-primary",
+				},
+				failedUndescribed:
+				{
+					label: "Watching",
+					meta: undefined,
+					outcome: "Failed",
+					outcomeClass: DANGER,
+					metaClass: undefined,
+				},
+			},
+		);
+	});
+
 	it("draws a failed MCP call with Using", () =>
 	{
 		const mcp = failed(

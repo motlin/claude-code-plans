@@ -9578,8 +9578,10 @@ function ToolCallRow({
 		: `shrink-0 -ms-1 ${ink} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}${isTurnStatus ? ` ${TURN_STATUS_CHEVRON_SIZE_CLASS}` : ""}`;
 	// A failed call whose param is its own description keeps that description as
 	// written ("Rebase and push X"); upstream past-tenses it only on success.
-	// A workflow keeps its name instead.
-	const failedDescription = status === null || isWorkflow ? null : getToolDescription(call.name, call.input);
+	// A workflow keeps its name instead, and a Monitor its verb: "Watching <description>".
+	const isMonitor = call.name === "Monitor";
+	const failedDescription =
+		status === null || isWorkflow || isMonitor ? null : getToolDescription(call.name, call.input);
 	// Upstream's failed step (`state=failed`) reads the running verb ("Reading a.ts · Failed"),
 	// or a Bash or Agent call's description as written.
 	const failed = call.isError === true && status === "Failed";
@@ -9618,7 +9620,7 @@ function ToolCallRow({
 	const rawParam =
 		RENDERER_HANDLES_PARAM.has(call.name) || isPhraseLabel || benignError
 			? ""
-			: META_ONLY_TOOLS.has(call.name)
+			: META_ONLY_TOOLS.has(call.name) || isMonitor
 				? (toolRowLabel.meta ?? "")
 				: isFileParam
 					? (call.param.split("/").pop() ?? call.param)

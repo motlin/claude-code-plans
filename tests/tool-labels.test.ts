@@ -1271,7 +1271,7 @@ describe("toolLabel", () =>
 			{
 				ReportFindings: "Reported review findings",
 				TaskOutput: "Read task output",
-				Monitor: "Started watching background command",
+				Monitor: "Started watching",
 				LSP: "Inspected code",
 				ListMcpResourcesTool: "Listed resources",
 				ReadMcpResourceTool: "Read resource",
@@ -2048,6 +2048,21 @@ describe("runningToolLabel", () =>
 					),
 				),
 				mcp: runningToolLabel(call("mcp__github__get_me")),
+				monitor: runningToolLabel(
+					call(
+						"Monitor",
+						{
+							command: "echo ok",
+							description: "Say ok once",
+						},
+					),
+				),
+				monitorInvalid: runningToolLabel(
+					{
+						...call("Monitor"),
+						invalidInput: true,
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -2155,6 +2170,15 @@ describe("runningToolLabel", () =>
 				mcp:
 				{
 					verb: "Using github: get me",
+				},
+				monitor:
+				{
+					verb: "Watching",
+					meta: "Say ok once",
+				},
+				monitorInvalid:
+				{
+					verb: "Using Monitor",
 				},
 			},
 		);
@@ -3438,7 +3462,7 @@ describe("failed verbs", () =>
 				},
 				monitor:
 				{
-					verb: "Started watching background command",
+					verb: "Started watching",
 					failedVerb: "Failed to start watching",
 				},
 				workflow:

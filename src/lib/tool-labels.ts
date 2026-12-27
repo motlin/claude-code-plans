@@ -513,10 +513,6 @@ const FIXED_LABELS: Record<
 	{
 		verb: "Reported back",
 	},
-	Monitor:
-	{
-		verb: "Started watching background command",
-	},
 	CronList:
 	{
 		verb: "Listed scheduled prompts",
@@ -824,6 +820,18 @@ function exitWorktreeLabel(call: ToolLabelCall): ToolLabel
 			};
 }
 
+/** Upstream names what a Monitor watches by its description alone, never its command. */
+function monitorLabel(input: Record<string, unknown>): ToolLabel
+{
+	const description = stringInput(input, "description")?.trim() ?? "";
+	return withMeta(
+		{
+			verb: "Started watching",
+		},
+		description === "" ? null : description,
+	);
+}
+
 function scheduleWakeupLabel(input: Record<string, unknown>): ToolLabel
 {
 	if (input["stop"] === true)
@@ -1033,6 +1041,7 @@ function progressiveOfPast(verb: string): string
 const RUNNING_VERBS: Readonly<Record<string, string>> =
 {
 	EnterPlanMode: "Making a plan",
+	Monitor: "Watching",
 	TodoWrite: "Updating todos",
 };
 
@@ -1046,7 +1055,9 @@ export function runningToolLabel(call: ToolLabelCall): RunningToolLabel
 			recipientDescription: call.recipientDescription,
 		},
 	);
-	const verb = RUNNING_VERBS[call.name] ?? (call.name === "Write" ? "Writing" : progressiveOfPast(done.verb));
+	// A call whose input could not be read is named generically ("Used Monitor"), so it takes that verb's progressive.
+	const runningVerb = call.invalidInput === true ? undefined : RUNNING_VERBS[call.name];
+	const verb = runningVerb ?? (call.name === "Write" ? "Writing" : progressiveOfPast(done.verb));
 	const running: RunningToolLabel =
 	{
 		verb,
@@ -1342,6 +1353,8 @@ function baseToolLabel(call: ToolLabelCall): ToolLabel
 			return enterWorktreeLabel(input);
 		case "ExitWorktree":
 			return exitWorktreeLabel(call);
+		case "Monitor":
+			return monitorLabel(input);
 		case "ScheduleWakeup":
 			return scheduleWakeupLabel(input);
 		case "CronCreate":

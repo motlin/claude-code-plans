@@ -57,20 +57,15 @@ const MONITOR_INPUT =
 
 describe("ReportFindings, Monitor and TaskOutput labels", () =>
 {
-	it("labels each row with the upstream verb", () =>
+	it("labels each row with the upstream verb, and a Monitor with its description", () =>
 	{
 		const labels = (name: string, input: Record<string, unknown>) =>
-		{
-			const {verb} = toolLabel(
+			toolLabel(
 				{
 					name,
 					input,
 				},
 			);
-			return {
-				verb,
-			};
-		};
 
 		expect(
 			{
@@ -80,7 +75,26 @@ describe("ReportFindings, Monitor and TaskOutput labels", () =>
 						findings: [CONFIRMED_FINDING],
 					},
 				),
-				monitor: labels("Monitor", MONITOR_INPUT),
+				monitor: labels(
+					"Monitor",
+					{
+						...MONITOR_INPUT,
+						description: " wait for dev server ",
+					},
+				),
+				monitorBlank: labels(
+					"Monitor",
+					{
+						...MONITOR_INPUT,
+						description: "  ",
+					},
+				),
+				monitorUndescribed: labels(
+					"Monitor",
+					{
+						command: "echo ok",
+					},
+				),
 				taskOutput: labels(
 					"TaskOutput",
 					{
@@ -98,7 +112,16 @@ describe("ReportFindings, Monitor and TaskOutput labels", () =>
 				},
 				monitor:
 				{
-					verb: "Started watching background command",
+					verb: "Started watching",
+					meta: "wait for dev server",
+				},
+				monitorBlank:
+				{
+					verb: "Started watching",
+				},
+				monitorUndescribed:
+				{
+					verb: "Started watching",
 				},
 				taskOutput:
 				{
