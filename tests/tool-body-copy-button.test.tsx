@@ -34,7 +34,7 @@ afterEach(() =>
 
 /** Upstream `he` (`ge`'s hover-reveal wrapper); `duration-snap` and `ease-snap` are local @utility ports. */
 const REVEAL =
-	"opacity-0 group-hover/body:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-snap group-hover/body:duration-snap group-hover/body:delay-100 group-has-[:focus-visible]/body:duration-snap focus-within:duration-snap starting:opacity-0 motion-reduce:transition-none pointer-coarse:transition-none [@media(hover:none)]:transition-none";
+	"flex opacity-0 group-hover/body:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity duration-fast ease-snap group-hover/body:duration-snap group-hover/body:delay-100 group-has-[:focus-visible]/body:duration-snap focus-within:duration-snap starting:opacity-0 motion-reduce:transition-none pointer-coarse:transition-none [@media(hover:none)]:transition-none";
 
 function shape(container: HTMLElement)
 {
@@ -81,12 +81,12 @@ describe("ToolBodyCopyButton (upstream `ge`)", () =>
 		);
 	});
 
-	it("is always visible in a shrink-0 wrapper, at the base size without compact", () =>
+	it("is always visible in a flex shrink-0 wrapper, at the base size without compact", () =>
 	{
 		const {container} = render(<ToolBodyCopyButton alwaysVisible text="a" />);
 		const {wrapper, attrs, anatomy} = shape(container);
 		expect([wrapper, attrs.size, anatomy]).toStrictEqual([
-			"shrink-0",
+			"flex shrink-0",
 			null,
 			restingCdsButton("ghost", "", "default", undefined, true),
 		]);

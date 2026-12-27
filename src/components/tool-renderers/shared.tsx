@@ -512,7 +512,7 @@ export function CopyButton({
 
 /** Upstream `he`: the tool-body Copy's hover reveal on its `group/body`, at upstream's fast-in, snap-out timing. */
 const TOOL_BODY_COPY_REVEAL =
-	"opacity-0 group-hover/body:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-snap group-hover/body:duration-snap group-hover/body:delay-100 group-has-[:focus-visible]/body:duration-snap focus-within:duration-snap starting:opacity-0 motion-reduce:transition-none pointer-coarse:transition-none [@media(hover:none)]:transition-none";
+	"flex opacity-0 group-hover/body:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity duration-fast ease-snap group-hover/body:duration-snap group-hover/body:delay-100 group-has-[:focus-visible]/body:duration-snap focus-within:duration-snap starting:opacity-0 motion-reduce:transition-none pointer-coarse:transition-none [@media(hover:none)]:transition-none";
 
 /** Upstream `ge`'s copied / failed hold. */
 const TOOL_BODY_COPY_RESET_MS = 1200;
@@ -579,7 +579,7 @@ export function ToolBodyCopyButton({
 	const label = state === "copied" ? "Copied" : state === "failed" ? "Couldn\u2019t copy" : restLabel;
 	const icon = state === "copied" ? "Check" : state === "failed" ? "Warning" : "Copy";
 	return (
-		<div className={alwaysVisible ? "shrink-0" : TOOL_BODY_COPY_REVEAL}>
+		<div className={alwaysVisible ? "flex shrink-0" : TOOL_BODY_COPY_REVEAL}>
 			<Tooltip content={label}>
 				<CdsButton
 					variant="ghost"

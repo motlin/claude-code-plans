@@ -225,12 +225,12 @@ describe("BashRenderer code card", () =>
 			{
 				writes: writeText.mock.calls,
 				runningWrapper: wrappers[1],
-				finishedVisible: wrappers[0] === "shrink-0",
+				finishedVisible: wrappers[0] === "flex shrink-0",
 			},
 		).toStrictEqual(
 			{
 				writes: [["git status"], ["git status"], ["git status"]],
-				runningWrapper: "shrink-0",
+				runningWrapper: "flex shrink-0",
 				finishedVisible: false,
 			},
 		);
@@ -366,7 +366,7 @@ describe("BashRenderer code card", () =>
 				...before,
 				outer: container.firstElementChild?.className,
 				header: container.textContent.includes("Bash"),
-				alwaysVisible: wrapper === "shrink-0",
+				alwaysVisible: wrapper === "flex shrink-0",
 				writes: writeText.mock.calls,
 			},
 		).toStrictEqual(
