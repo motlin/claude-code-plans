@@ -7,7 +7,7 @@ import {LoadingStatus} from "../session-skeleton";
  * Upstream's `Zc` (shared-20): the loading frame's tiles, laid out like the loaded session's by the saved flexes and
  * row floors, with the skeleton in the chat's tile and every pane an empty seat. An expanded pane is the only tile.
  */
-export function PendingTiles({layout, phone, chat}: {layout: PaneLayoutState; phone: boolean; chat: ReactNode})
+export function PendingTiles({layout, chat}: {layout: PaneLayoutState; chat: ReactNode})
 {
 	if (layout.expanded !== null)
 	{
@@ -38,11 +38,7 @@ export function PendingTiles({layout, phone, chat}: {layout: PaneLayoutState; ph
 					flex: 1,
 				}}
 				parentDirection="row"
-				chat={
-					<div className={phone ? "h-full" : `absolute inset-y-0 w-full min-w-[320px] ${anchorClass}`}>
-						{chat}
-					</div>
-				}
+				chat={<div className={`absolute inset-y-0 w-full min-w-[320px] ${anchorClass}`}>{chat}</div>}
 			/>
 		</div>
 	);

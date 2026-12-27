@@ -177,7 +177,7 @@ const RESIZE_STEP_PX = 16;
 const RESIZE_STEP_LARGE_PX = 64;
 /**
  * Below 640px upstream keeps the split: a side pane holds its 280px minimum
- * beside the chat, which squeezes down to 100px (measured at 386x741, 2026-10-30).
+ * beside the chat, whose slot goes down to 100px (measured at 386x741, 2026-10-30) while its shell keeps 320px.
  */
 const PHONE_PANE_MIN_CLASS = "min-w-[280px]";
 const PHONE_CHAT_MIN_CLASS = "min-w-[100px]";
@@ -1536,7 +1536,7 @@ function NodeView({
 	// On desktop the inline min-width (the resolved floor) replaces min-w-0; the inline min-height overrides min-h-0.
 	const slotClass = `relative min-h-0 ${phone ? phoneMin : host.phone ? "min-w-0" : ""}`.trimEnd();
 	// Upstream tile `Q` layers: the chat wrap at z-index 0 under its overflowing shell, panes at 1 above it.
-	const layered = !host.phone && tileIdsOf(host.layout.root).length > 1;
+	const layered = tileIdsOf(host.layout.root).length > 1;
 	if (node.kind === "stack")
 	{
 		// Upstream ft's `P`: a stack whose every tile is hidden or dropped merges rt; no `inert`, its tiles carry their own.
@@ -1579,9 +1579,10 @@ function NodeView({
 		const hidden = host.hidden.has("chat");
 		// Upstream's line-mode tile shell (`Zy(8, !0)`): 8px at the bottom only, flush with the sidebar and the end edge
 		// in every layout. Not on a phone until a live 390px read shows upstream insets there.
-		const line = lineShell(host);
+		const padded = !host.phone;
 		// Upstream's `.tiles-shell[data-tile-overflow-anchor]`: pinned to the chat's outer edge at the full slot
-		// width but never under 320px, so a narrower slot slides the shell under the neighbouring pane.
+		// width but never under 320px, so a narrower slot slides the shell under the neighbouring pane. Upstream has
+		// no width or pointer condition on it, so a phone gets it too.
 		const anchor = leftEdgeTiles(host.flowRoot).has("chat") ? "left" : "right";
 		// Upstream `vFe`/ca67f2c9d: under a drawn overlay the chat carries the shift vars and its shell is clipped.
 		const drawn = host.overlay?.drawn ?? null;
@@ -1601,9 +1602,9 @@ function NodeView({
 				aheadKey={aheadKey}
 				// Upstream's chat slot is the `tile-slot` container in every mode, so a phone-width slot still narrows the
 				// session outline's --chat-gutter to 16px.
-				className={`${slotClass} @container/tile-slot${line ? " z-0" : ""}`}
+				className={`${slotClass} @container/tile-slot z-0`}
 				style={
-					line
+					padded
 						?
 							{
 								...style,
@@ -1615,36 +1616,28 @@ function NodeView({
 				}
 				hidden={hidden}
 				weight={node.flex}
-				shellClassName={
-					line
-						? `absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)]${
-								drawn === null ? "" : " tiles-under-overlay"
-							}`
-						: "contents"
-				}
+				shellClassName={`absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)]${
+					drawn === null ? "" : " tiles-under-overlay"
+				}`}
 				shellStyle={
-					line
+				{
+					[anchor]: 0,
+					...(padded
 						?
 							{
-								[anchor]: 0,
 								padding: CHAT_SHELL_PADDING,
-								"--tile-overflow-min": `${CHAT_OVERFLOW_MIN_PX}px`,
-								...reserve,
 							}
-						: undefined
-				}
+						: {}),
+					"--tile-overflow-min": `${CHAT_OVERFLOW_MIN_PX}px`,
+					...reserve,
+				}}
+				overflowAnchor={anchor}
 				{...(drawn === null
 					? {}
 					:
 						{
 							"data-pane-overlay": "",
 						})}
-				{...(line
-					?
-						{
-							overflowAnchor: anchor,
-						}
-					: {})}
 			/>
 		);
 	}
@@ -2027,19 +2020,12 @@ const BELOW_WIDE_ROW_STYLE =
 	top: "var(--wide-title-row-h)",
 } as const satisfies CSSProperties;
 
-/** Whether the chat gets upstream's line-mode shell: always on desktop. */
-function lineShell(host: InternalHost): boolean
-{
-	return !host.phone;
-}
-
 /** The chat tile's content: its Move grip (once a pane shares the row) above the transcript. */
 function ChatTileContent({host, chat}: {host: InternalHost; chat: ReactNode})
 {
 	const tiles = tileIdsOf(host.flowRoot).length;
-	const line = lineShell(host);
 	const root = host.flowRoot;
-	const besidePane = line && chatBesidePane(root);
+	const besidePane = !host.phone && chatBesidePane(root);
 	const attributes = useMemo<ChatPanelAttributes>(
 		() =>
 			besidePane

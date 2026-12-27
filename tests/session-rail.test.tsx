@@ -84,11 +84,33 @@ const unregisters: Array<() => void> = [];
 const DOCKED_COLUMN_CLASS =
 	"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full";
 
+/** The loading frame's chat shell: at least 320px wide, pinned to its outer edge, at every viewport width. */
+const PENDING_CHAT_SHELL_CLASS = "absolute inset-y-0 w-full min-w-[320px] left-0";
+
 /** The loading frame's tiles for a session saved with one narrow pane: chat 2 : pane 1. */
 const SEATS_BESIDE_PANE = [
 	["chat", "2 1 0px", "100px"],
 	["links", "1 1 0px", "280px"],
 ];
+
+/** Matches only the phone sheet's media query, until afterEach unstubs it. */
+function stubPhoneViewport()
+{
+	vi.stubGlobal(
+		"matchMedia",
+		vi.fn((query: string) => (
+		{
+			matches: query === PHONE_SHEET_QUERY,
+			media: query,
+			onchange: null,
+			addEventListener: () => undefined,
+			removeEventListener: () => undefined,
+			addListener: () => undefined,
+			removeListener: () => undefined,
+			dispatchEvent: () => false,
+		})),
+	);
+}
 
 /** Upstream's `uo` card, with local's explicit border color. */
 const OVERLAY_CARD_CLASS =
@@ -355,23 +377,7 @@ describe("session rail toggle", () =>
 
 describe("session rail on a phone", () =>
 {
-	beforeEach(() =>
-	{
-		vi.stubGlobal(
-			"matchMedia",
-			vi.fn((query: string) => (
-			{
-				matches: query === PHONE_SHEET_QUERY,
-				media: query,
-				onchange: null,
-				addEventListener: () => undefined,
-				removeEventListener: () => undefined,
-				addListener: () => undefined,
-				removeListener: () => undefined,
-				dispatchEvent: () => false,
-			})),
-		);
-	});
+	beforeEach(stubPhoneViewport);
 
 	it("keeps the toggle in the trail and opens the rail as an overlay card over the transcript", async () =>
 	{
@@ -904,6 +910,7 @@ describe("session rail fit by chat-panel width", () =>
 			const frame =
 			{
 				seats: seats(),
+				chatShell: document.querySelector('[data-pending-tile="chat"] > div')?.className,
 				skeleton: screen.queryAllByTestId("session-skeleton").length,
 				tileDocked: document.querySelector("[data-session-tile]")?.hasAttribute("data-session-rail-docked"),
 				column:
@@ -941,6 +948,17 @@ describe("session rail fit by chat-panel width", () =>
 		};
 		const withPane = openPane(defaultPaneLayout(), "links");
 
+		/** A phone's loading frame beside a saved pane, with the shell that holds the chat's skeleton. */
+		const pendingPhone = async () =>
+		{
+			stubPhoneViewport();
+			savePaneLayout("rail-session", withPane);
+			const {seats: tiles, chatShell} = await pendingFrame(390);
+			return {
+				tiles,
+				chatShell,
+			};
+		};
 		const pendingExpanded = async () =>
 		{
 			savePaneLayout("rail-session", expandPane(withPane, "links"));
@@ -959,12 +977,14 @@ describe("session rail fit by chat-panel width", () =>
 				paneUnder800: await columns(withPane, 799),
 				paneAt800: await columns(withPane, 800),
 				paneExpanded: await pendingExpanded(),
+				phone: await pendingPhone(),
 			},
 		).toStrictEqual(
 			{
 				wide:
 				{
 					seats: [["chat", "1 1 0px", "100px"]],
+					chatShell: PENDING_CHAT_SHELL_CLASS,
 					skeleton: 1,
 					tileDocked: true,
 					column:
@@ -981,6 +1001,7 @@ describe("session rail fit by chat-panel width", () =>
 				narrow:
 				{
 					seats: [["chat", "1 1 0px", "100px"]],
+					chatShell: PENDING_CHAT_SHELL_CLASS,
 					skeleton: 1,
 					tileDocked: false,
 					column: null,
@@ -1003,6 +1024,11 @@ describe("session rail fit by chat-panel width", () =>
 					tiles: [["links", "1 1 0px", "280px"]],
 					skeleton: 0,
 					column: null,
+				},
+				phone:
+				{
+					tiles: SEATS_BESIDE_PANE,
+					chatShell: PENDING_CHAT_SHELL_CLASS,
 				},
 			},
 		);

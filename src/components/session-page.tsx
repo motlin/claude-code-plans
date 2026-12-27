@@ -558,7 +558,7 @@ function PendingSessionFrame(props: PendingSessionFrameProps)
 	const fit = useSessionRailFitState(layout.root.children.length > 1);
 	return (
 		<SessionRailFitContext.Provider value={fit}>
-			<PendingSessionFrameBody {...props} layout={layout} phone={phone} measureRef={fit.measureRef} />
+			<PendingSessionFrameBody {...props} layout={layout} measureRef={fit.measureRef} />
 		</SessionRailFitContext.Provider>
 	);
 }
@@ -568,12 +568,10 @@ function PendingSessionFrameBody({
 	sessionId,
 	title,
 	layout,
-	phone,
 	measureRef,
 }: PendingSessionFrameProps &
 {
 	layout: PaneLayoutState;
-	phone: boolean;
 	measureRef: (node: HTMLElement | null) => void;
 })
 {
@@ -582,7 +580,7 @@ function PendingSessionFrameBody({
 		<SessionSkeleton
 			title={title}
 			tileRef={measureRef}
-			tiles={(chat) => <PendingTiles layout={layout} phone={phone} chat={chat} />}
+			tiles={(chat) => <PendingTiles layout={layout} chat={chat} />}
 			rail={
 				railDocked ? (
 					<RailColumn sessionId={sessionId}>

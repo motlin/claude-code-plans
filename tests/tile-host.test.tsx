@@ -4466,6 +4466,7 @@ describe("TileHost on a phone", () =>
 			fixed: ["fixed", "h-dvh"].some((name) => slot.classList.contains(name)),
 			paneMin: slot.classList.contains("min-w-[280px]"),
 			sticky: slot.classList.contains("sticky"),
+			layer: [...slot.classList].filter((name) => name.startsWith("z-")),
 			separators: screen.queryAllByRole("separator").map((separator) => (
 			{
 				hairline: separator.classList.contains("w-px"),
@@ -4483,10 +4484,35 @@ describe("TileHost on a phone", () =>
 			fixed: slot.classList.contains("fixed"),
 			chatMin: slot.classList.contains("min-w-[100px]"),
 			container: slot.classList.contains("@container/tile-slot"),
+			layer: [...slot.classList].filter((name) => name.startsWith("z-")),
+			shell: chatShellState(slot),
 		};
 	}
 
-	it("keeps the pane beside the chat at its 280px minimum, squeezing the chat to 100px, below 640px", () =>
+	/** Upstream's `.tiles-shell[data-tile-overflow-anchor]`, whose text rules carry no width or pointer condition. */
+	function chatShellState(slot: Element)
+	{
+		const shell = slot.querySelector<HTMLElement>(":scope > .tiles-shell");
+		if (shell === null) throw new Error("chat shell missing");
+		return {
+			className: shell.className,
+			anchor: shell.getAttribute("data-tile-overflow-anchor"),
+			left: shell.style.left,
+			right: shell.style.right,
+			overflowMin: shell.style.getPropertyValue("--tile-overflow-min"),
+		};
+	}
+
+	const LEFT_CHAT_SHELL =
+	{
+		className: "tiles-shell absolute inset-y-0 w-full min-w-[320px] bg-[var(--tile-shell-ground)]",
+		anchor: "left",
+		left: "0px",
+		right: "",
+		overflowMin: "320px",
+	};
+
+	it("keeps the pane beside the chat at its 280px minimum below 640px, with the 320px chat sliding under it", () =>
 	{
 		mockViewport(390);
 		renderHost("session-phone");
@@ -4505,6 +4531,7 @@ describe("TileHost on a phone", () =>
 					fixed: false,
 					paneMin: true,
 					sticky: false,
+					layer: ["z-[1]"],
 					separators: [
 						{
 							hairline: true,
@@ -4518,6 +4545,8 @@ describe("TileHost on a phone", () =>
 					fixed: false,
 					chatMin: true,
 					container: true,
+					layer: ["z-0"],
+					shell: LEFT_CHAT_SHELL,
 				},
 			},
 		);
@@ -4532,7 +4561,7 @@ describe("TileHost on a phone", () =>
 		]);
 	});
 
-	it("leaves the phone chat slot without upstream's line-mode shell inset until a live 390px read confirms it", () =>
+	it("keeps the phone's unpadded chat shell, without upstream's 8px foot, until a live 390px read confirms it", () =>
 	{
 		mockViewport(390);
 		renderHost("session-phone");
@@ -4541,12 +4570,14 @@ describe("TileHost on a phone", () =>
 		const slot = document.querySelector<HTMLElement>("[data-tile-slot=chat]");
 		expect(
 			{
-				padding: slot?.style.padding,
+				padding: slot?.querySelector<HTMLElement>(":scope > .tiles-shell")?.style.padding,
+				tilesPadding: slot?.style.getPropertyValue("--tiles-padding"),
 				ground: slot?.style.getPropertyValue("--tile-shell-ground"),
 			},
 		).toStrictEqual(
 			{
 				padding: "",
+				tilesPadding: "",
 				ground: "",
 			},
 		);
@@ -4691,6 +4722,7 @@ describe("TileHost on a phone", () =>
 				fixed: false,
 				paneMin: false,
 				sticky: false,
+				layer: [],
 				separators: [],
 			},
 		);
@@ -5004,6 +5036,7 @@ describe("TileHost on a phone", () =>
 					fixed: false,
 					paneMin: false,
 					sticky: false,
+					layer: ["z-[1]"],
 					separators: [
 						{
 							hairline: true,
@@ -5017,6 +5050,8 @@ describe("TileHost on a phone", () =>
 					fixed: false,
 					chatMin: false,
 					container: true,
+					layer: ["z-0"],
+					shell: LEFT_CHAT_SHELL,
 				},
 			},
 		);
