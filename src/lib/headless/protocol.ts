@@ -89,18 +89,24 @@ export interface DialogResult
 // Lenient at runtime: the CLI adds fields freely, and an unknown frame is ignored.
 const RecordSchema = z.record(z.string(), z.unknown());
 
+/** A malformed detail counts as absent, so it never loses the ask. */
+const OptionalDetailSchema = z.string().optional().catch(undefined);
+
+/** A flag that makes an ask more cautious: null counts as unset, and any other non-boolean as set. */
+const CautionFlagSchema = z.boolean().nullish().catch(true);
+
 const CanUseToolSchema = z.looseObject(
 	{
 		subtype: z.literal("can_use_tool"),
 		tool_name: z.string(),
 		input: RecordSchema,
-		permission_suggestions: z.array(z.unknown()).optional(),
-		tool_use_id: z.string().optional(),
-		default_to_no: z.boolean().optional(),
-		suppress_always_allow_rule: z.boolean().optional(),
-		decision_reason: z.string().optional(),
-		decision_reason_type: z.string().optional(),
-		decision_reason_code: z.string().optional(),
+		permission_suggestions: z.array(z.unknown()).optional().catch(undefined),
+		tool_use_id: OptionalDetailSchema,
+		default_to_no: CautionFlagSchema,
+		suppress_always_allow_rule: CautionFlagSchema,
+		decision_reason: OptionalDetailSchema,
+		decision_reason_type: OptionalDetailSchema,
+		decision_reason_code: OptionalDetailSchema,
 		// Only its presence counts.
 		auto_modes_check_raised: z.unknown().optional(),
 	},

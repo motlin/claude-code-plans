@@ -1,5 +1,6 @@
 import {describe, expect, it} from "vite-plus/test";
 
+import {parseHeadlessLine} from "../src/lib/headless/protocol";
 import {makeSession} from "./helpers/fake-headless-cli";
 
 describe("HeadlessSession protocol", () =>
@@ -266,6 +267,123 @@ describe("HeadlessSession protocol", () =>
 		]);
 		expect(session.status).toBe("working");
 		expect(session.pendingToolRequests()).toStrictEqual([]);
+	});
+
+	it.each([
+		[
+			{
+				default_to_no: null,
+			},
+			{},
+		],
+		[
+			{
+				default_to_no: "yes",
+			},
+			{
+				defaultToNo: true,
+				noAutoCheckRaised: true,
+			},
+		],
+		[
+			{
+				suppress_always_allow_rule: null,
+			},
+			{},
+		],
+		[
+			{
+				suppress_always_allow_rule: 1,
+			},
+			{
+				suggestions: null,
+				suppressAlways: true,
+			},
+		],
+		[
+			{
+				decision_reason: null,
+			},
+			{
+				decisionReason: null,
+			},
+		],
+		[
+			{
+				default_to_no: true,
+				decision_reason_type: null,
+			},
+			{
+				defaultToNo: true,
+				noAutoCheckRaised: true,
+			},
+		],
+		[
+			{
+				default_to_no: true,
+				decision_reason_code: 7,
+			},
+			{
+				defaultToNo: true,
+				noAutoCheckRaised: true,
+			},
+		],
+		[
+			{
+				permission_suggestions: "all",
+			},
+			{
+				suggestions: null,
+			},
+		],
+		[
+			{
+				tool_use_id: 7,
+			},
+			{
+				toolUseId: null,
+			},
+		],
+	])("keeps a can_use_tool ask whose optional detail is malformed: %j", (malformed, expected) =>
+	{
+		const line = JSON.stringify(
+			{
+				type: "control_request",
+				request_id: "cli-perm-1",
+				request:
+				{
+					subtype: "can_use_tool",
+					tool_name: "Bash",
+					input:
+					{
+						command: "ls",
+					},
+					permission_suggestions: ["rule-1"],
+					tool_use_id: "toolu_bash",
+					decision_reason: "Reason 1",
+					...malformed,
+				},
+			},
+		);
+
+		expect(parseHeadlessLine(line)).toStrictEqual(
+			{
+				type: "can_use_tool",
+				requestId: "cli-perm-1",
+				toolName: "Bash",
+				input:
+				{
+					command: "ls",
+				},
+				suggestions: ["rule-1"],
+				toolUseId: "toolu_bash",
+				defaultToNo: false,
+				noAutoCheckRaised: false,
+				suppressAlways: false,
+				decisionReason: "Reason 1",
+				...expected,
+			},
+		);
 	});
 
 	it("drops a pending request the CLI withdraws with control_cancel_request", () =>
