@@ -197,7 +197,7 @@ describe("WorkflowAgentCells", () =>
 			/>,
 		);
 
-		expect(hover(container, cell(container, "1"))).toBe("Running Explore b · worktree");
+		expect(hover(container, cell(container, "1"))).toBe("RunningExplore b · worktree");
 	});
 
 	it("tips the ghost cell with More agents may appear", () =>

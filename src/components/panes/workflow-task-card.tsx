@@ -365,7 +365,7 @@ function AgentRow({agent, stopped}: {agent: WorkflowAgentEntry; stopped: boolean
 			<AgentLabel agent={agent} />
 			{agent.error ? (
 				<span className={`flex justify-end ${ERROR_SPAN}`}>
-					<Tooltip content={agent.error} multiline>
+					<Tooltip content={agent.error} multiline keepLines>
 						<span
 							// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- upstream's error is a tab stop that reaches its popover
 							tabIndex={0}

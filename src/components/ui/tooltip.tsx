@@ -58,7 +58,8 @@ function widenOffset(sideClass: string): string
 /** How far inside the viewport's top and bottom a cursor-tracking tooltip stays. */
 const TRACK_CURSOR_INSET_PX = 8;
 
-const TOOLTIP_ROW_CLASS = "inline-flex items-center gap-2";
+/** The label row of the `description` box. */
+const DESCRIBED_ROW_CLASS = "inline-flex items-center gap-2";
 
 /** Pointer moves the innermost tooltip anchor already took, so an enclosing anchor knows the pointer is over a nested trigger. */
 const claimedMoves = new WeakSet<Event>();
@@ -163,6 +164,7 @@ export function Tooltip({
 	delay = OPEN_DELAY_MS,
 	sideOffset = 4,
 	maxWidth,
+	keepLines = false,
 	lineClamp = false,
 	className,
 	children,
@@ -178,17 +180,19 @@ export function Tooltip({
 	secondary?: TooltipRow | readonly TooltipRow[] | undefined;
 	/** A muted second line under the label row, e.g. Hide sidebar ⌘B / Drag to resize. */
 	description?: string | undefined;
-	/** Muted text after the label on the same row, e.g. a tab's folder after its file name. */
+	/** A muted 11px line under the label, e.g. a tab's folder under its file name. */
 	detail?: string | undefined;
 	/** Opens only when this holds for the anchor at hover time, e.g. only when a truncated name overflows. */
 	openWhen?: ((anchor: HTMLElement) => boolean) | undefined;
 	side?: keyof typeof SIDE_CLASS;
 	/** `start` lines the tip up with the anchor's start edge (upstream's Home next-step rows); default centred. */
 	align?: TooltipAlign;
-	/** Put `detail` on its own 11px line under the label, as upstream's Home next-step row tooltip does. */
+	/** Let a tip with a `detail` grow to 480px, as upstream's Home next-step row tooltip does. */
 	stacked?: boolean;
-	/** Wrap long content and break it at its newlines, e.g. a timestamp followed by per-turn details. */
+	/** Use upstream's 6px-padded 240px box for wrapping content. Newlines collapse unless `keepLines` is set. */
 	multiline?: boolean;
+	/** Break the content at its newlines (upstream callers' own `whitespace-pre-line`), e.g. a StackedMeter's rows. */
+	keepLines?: boolean;
 	/** Clamp the content to three lines, keeping its whitespace, as upstream's settled workflow status tip does. */
 	lineClamp?: boolean;
 	/**
@@ -489,36 +493,16 @@ export function Tooltip({
 				? STACKED_DETAIL_TOOLTIP_CLASS
 				: description === undefined
 					? secondaryRows.length === 0
-						? multiline
+						? multiline || detail !== undefined
 							? MULTILINE_TOOLTIP_CLASS
 							: TOOLTIP_CLASS
 						: ACTION_ROWS_TOOLTIP_CLASS
 					: STACKED_TOOLTIP_CLASS;
 	/** Upstream's one-line box: its label breaks long words, and its shortcut stays on a wrapped label's first line. */
 	const singleLine = variantClass === TOOLTIP_CLASS;
-	const label = (
-		<>
-			{singleLine && content !== null ? (
-				<span className="min-w-0 break-words">{content}</span>
-			) : lineClamp ? (
-				<span className="line-clamp-3 whitespace-pre-wrap">{content}</span>
-			) : (
-				content
-			)}
-			{detail !== undefined && (
-				<>
-					{" "}
-					<span data-tooltip-detail className="text-[var(--tooltip-description-ink)]">
-						{detail}
-					</span>
-				</>
-			)}
-			{shortcut !== undefined && (
-				<TooltipShortcut keys={shortcut} className={singleLine ? "self-start" : undefined} />
-			)}
-		</>
-	);
-	const tooltipClass = maxWidth === undefined ? variantClass : variantClass.replace(/max-w-\[[^\]]+\]/, maxWidth);
+	const text = lineClamp ? <span className="line-clamp-3 whitespace-pre-wrap">{content}</span> : content;
+	const cappedClass = maxWidth === undefined ? variantClass : variantClass.replace(/max-w-\[[^\]]+\]/, maxWidth);
+	const tooltipClass = keepLines ? cappedClass.replace("whitespace-normal", "whitespace-pre-line") : cappedClass;
 	/** Upstream balances every tip without a primary shortcut (`!a && gp`); the shrinkwrap then hugs the shorter lines. */
 	const balanceClass = shortcut === undefined ? " text-balance" : "";
 
@@ -535,31 +519,30 @@ export function Tooltip({
 		>
 			{/* Upstream's `div.cds-dark-scope.contents`; a span here because the tip can sit inside a paragraph. */}
 			<span className="contents" data-dark-scope="">
-				{stackedDetail ? (
+				{singleLine ? (
+					<TooltipLabel content={text} shortcut={shortcut} shortcutClass="self-start" />
+				) : description === undefined ? (
 					<>
-						<span className="inline-flex min-w-0 items-center gap-2">
-							<span className="min-w-0 break-words">{content}</span>
-						</span>
-						<span className="break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]">
-							{detail}
-						</span>
-					</>
-				) : description === undefined && secondaryRows.length === 0 ? (
-					label
-				) : (
-					<>
-						<span className={TOOLTIP_ROW_CLASS}>{label}</span>
+						<TooltipLine content={text} shortcut={shortcut} />
 						{secondaryRows.map((row) => (
-							<span key={row.content} className={TOOLTIP_ROW_CLASS}>
-								{row.content}
-								<TooltipShortcut keys={row.shortcut} />
-							</span>
+							<TooltipLine key={row.content} content={row.content} shortcut={row.shortcut} />
 						))}
-						{description !== undefined && (
-							<span className="text-[11px]/[14px] text-[var(--tooltip-description-ink)]">
-								{description}
+						{detail !== undefined && (
+							<span
+								data-tooltip-detail
+								className="break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]"
+							>
+								{detail}
 							</span>
 						)}
+					</>
+				) : (
+					<>
+						<span className={DESCRIBED_ROW_CLASS}>
+							{text}
+							{shortcut !== undefined && <TooltipShortcut keys={shortcut} />}
+						</span>
+						<span className="text-[11px]/[14px] text-[var(--tooltip-description-ink)]">{description}</span>
 					</>
 				)}
 			</span>
@@ -687,6 +670,36 @@ function trackedStyle(top: number, placement: TooltipPlacement | undefined): CSS
 				top: `${top}px`,
 				transform: `translateX(${shiftX}px)`,
 			};
+}
+
+/** A tip's text, breaking words too long for the box, and its shortcut. */
+function TooltipLabel({
+	content,
+	shortcut,
+	shortcutClass,
+}: {
+	content: ReactNode;
+	shortcut: string | undefined;
+	shortcutClass?: string;
+})
+{
+	return (
+		<>
+			{content !== null && <span className="min-w-0 break-words">{content}</span>}
+			{shortcut !== undefined && <TooltipShortcut keys={shortcut} className={shortcutClass} />}
+		</>
+	);
+}
+
+/** One row of upstream's `qg` box; left out when it would be empty, so a lone `detail` gets no gap above it. */
+export function TooltipLine({content, shortcut}: {content: ReactNode; shortcut?: string | undefined})
+{
+	if (content === null && shortcut === undefined) return null;
+	return (
+		<span className="inline-flex min-w-0 items-center gap-2">
+			<TooltipLabel content={content} shortcut={shortcut} />
+		</span>
+	);
 }
 
 function TooltipShortcut({keys, className}: {keys: string; className?: string | undefined})

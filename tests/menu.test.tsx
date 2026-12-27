@@ -1830,7 +1830,7 @@ describe("MenuItem with a tooltip", () =>
 				{
 					side: tip.getAttribute("data-side"),
 					text: tip.textContent,
-					wraps: classes.includes("whitespace-pre-line") && !classes.includes("whitespace-nowrap"),
+					wraps: classes.includes("whitespace-normal") && classes.includes("max-w-[240px]"),
 					description: item.querySelector("[data-menu-item-description]")?.textContent,
 				},
 			).toStrictEqual(

@@ -544,7 +544,7 @@ export function StackedMeter({
 	);
 	if (!hasRows || lgReadout) return meter;
 	const tipped = (
-		<Tooltip multiline maxWidth="max-w-none" content={wholeTip}>
+		<Tooltip multiline keepLines maxWidth="max-w-none" content={wholeTip}>
 			{meter}
 		</Tooltip>
 	);

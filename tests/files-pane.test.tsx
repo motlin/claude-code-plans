@@ -2130,7 +2130,7 @@ describe("Files pane tabs", () =>
 					"Press Delete or Backspace to close the tab.",
 					"Press Control+Shift+Left Arrow or Right Arrow to move the tab.",
 				],
-				tooltip: "a.ts src",
+				tooltip: "a.tssrc",
 				activated: [
 					["file:/repo/src/a.ts", "false", "a.ts"],
 					["file:/repo/b.ts", "true", "b.ts, preview"],
@@ -2440,7 +2440,7 @@ describe("Files pane tabs", () =>
 			},
 		).toStrictEqual(
 			{
-				tooltip: "plan.md .llm",
+				tooltip: "plan.md.llm",
 				folderMuted: ".llm",
 				descriptions: [
 					"Press Delete or Backspace to close the file",

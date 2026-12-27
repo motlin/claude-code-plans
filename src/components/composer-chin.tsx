@@ -292,7 +292,7 @@ export function UsageRing({
 	}));
 	return (
 		<PopoverRoot open={open} onOpenChange={onOpenChange}>
-			<Tooltip content={formatUsageTooltipRows(usage, now).join("\n")} multiline>
+			<Tooltip content={formatUsageTooltipRows(usage, now).join("\n")} multiline keepLines>
 				<PopoverTrigger
 					data-cds="Button"
 					aria-label={formatUsageAriaLabel(usage, now)}

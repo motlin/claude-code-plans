@@ -1499,7 +1499,7 @@ describe("sidebar SessionGroups", () =>
 					vi.advanceTimersByTime(ms);
 				});
 				const tip = screen.queryByRole("tooltip");
-				return tip && [tip.textContent, tip.dataset["side"], tip.classList.contains("max-w-[320px]")];
+				return tip && [tip.textContent, tip.dataset["side"], tip.classList.contains("max-w-[240px]")];
 			};
 			fireEvent.pointerEnter(showMore);
 			const early = tooltipAfter(349);

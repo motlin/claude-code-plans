@@ -205,7 +205,7 @@ describe("WorktreeToggleChip", () =>
 				toggleParentIsChip: true,
 				label: "sr-only",
 				name: "Worktree",
-				tooltip: "Worktree Work in an isolated copy of the repository",
+				tooltip: "WorktreeWork in an isolated copy of the repository",
 				detail: "Work in an isolated copy of the repository",
 			},
 		],

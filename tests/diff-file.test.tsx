@@ -1958,7 +1958,7 @@ describe("DiffFileHeader Viewed check (upstream c44d00c7f Mo/jo/go)", () =>
 				notched: true,
 				tip:
 				{
-					text: "Mark as viewed Changed since you viewed it",
+					text: "Mark as viewedChanged since you viewed it",
 					side: "bottom",
 				},
 			},

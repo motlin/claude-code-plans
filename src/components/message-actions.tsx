@@ -416,7 +416,7 @@ function MessageTime({
 	const absolute = formatTimestamp(timestamp);
 	const tooltip = [absolute ?? timestamp, ...details].join("\n");
 	return (
-		<Tooltip content={tooltip} multiline>
+		<Tooltip content={tooltip} multiline keepLines>
 			<time
 				// Keyed so the fade replays when the row starts settling.
 				key={settling ? "settling" : "rest"}

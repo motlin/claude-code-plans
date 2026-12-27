@@ -10,7 +10,7 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {Tooltip, TooltipGroup} from "../src/components/ui/tooltip";
 import {useInTooltipGroup} from "../src/components/ui/tooltip-group-context";
 import * as tooltipClasses from "../src/components/ui/tooltip-classes";
-import {TOOLTIP_CLASS} from "../src/components/ui/tooltip-classes";
+import {MULTILINE_TOOLTIP_CLASS, REASON_TOOLTIP_CLASS, TOOLTIP_CLASS} from "../src/components/ui/tooltip-classes";
 import {lastInputSeams} from "../src/lib/last-input";
 import {ruleStart} from "./css-rule";
 
@@ -46,6 +46,20 @@ function scopes(tooltip: HTMLElement)
 		darkScope: child.getAttribute("data-dark-scope"),
 	}));
 }
+
+/** The scope's children: each row's classes and markup, with a shortcut's keycaps reduced to their text. */
+function lines(tooltip: HTMLElement)
+{
+	return [...tooltip.firstElementChild!.children].map((line) => (
+	{
+		className: line.className,
+		parts: [...line.children].map((part) => [part.className.split(" ").slice(0, 2).join(" "), part.textContent]),
+		text: line.textContent,
+	}));
+}
+
+const ROW_CLASS = "inline-flex min-w-0 items-center gap-2";
+const DETAIL_CLASS = "break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]";
 
 const DARK_SCOPE = [
 	{
@@ -154,11 +168,7 @@ describe("<Tooltip> box", () =>
 			{
 				className: tooltip.className,
 				scopes: scopes(tooltip),
-				rows: [...tooltip.firstElementChild!.children].map((row) => (
-				{
-					className: row.className,
-					text: row.textContent,
-				})),
+				rows: lines(tooltip),
 			},
 		).toStrictEqual(
 			{
@@ -167,14 +177,129 @@ describe("<Tooltip> box", () =>
 				scopes: DARK_SCOPE,
 				rows: [
 					{
-						className: "inline-flex items-center gap-2",
+						className: ROW_CLASS,
+						parts: [
+							["min-w-0 break-words", "Send"],
+							["inline-flex shrink-0", "⏎Enter"],
+						],
 						text: "Send⏎Enter",
 					},
 					{
-						className: "inline-flex items-center gap-2",
+						className: ROW_CLASS,
+						parts: [
+							["min-w-0 break-words", "Fork with this prompt"],
+							["inline-flex shrink-0", "⌥Option⌘Command⏎Enter"],
+						],
 						text: "Fork with this prompt⌥Option⌘Command⏎Enter",
 					},
 				],
+			},
+		);
+	});
+
+	it("breaks long words in the multiline and detail boxes, with the shortcut on the label's row and the detail below it (upstream qg)", () =>
+	{
+		vi.useFakeTimers();
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+			"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+		);
+		const button = <button type="button">Go</button>;
+		const opened = (element: ReactElement) =>
+		{
+			render(element);
+			const tooltip = openTooltip();
+			const result =
+			{
+				box: tooltip.className
+					.split(" ")
+					.filter((c) => /^(flex|inline-flex|flex-col|items-|gap-|min-h-|max-w-|whitespace-|py-)/.test(c)),
+				lines: lines(tooltip),
+				clamped: tooltip.querySelector(".line-clamp-3")?.parentElement?.className ?? null,
+			};
+			cleanup();
+			return result;
+		};
+		const box = ["flex", "max-w-[240px]", "flex-col", "gap-0.5", "py-1.5", "whitespace-normal"];
+		const row = (...parts: [string, string][]) => (
+		{
+			className: ROW_CLASS,
+			parts,
+			text: parts.map(([, text]) => text).join(""),
+		});
+
+		expect(
+			{
+				multiline: opened(
+					<Tooltip content="A long held reason" multiline shortcut="cmd+h">
+						{button}
+					</Tooltip>,
+				),
+				keepLines: opened(
+					<Tooltip content={"one\ntwo"} multiline keepLines>
+						{button}
+					</Tooltip>,
+				),
+				lineClamp: opened(
+					<Tooltip content="A long summary" multiline lineClamp>
+						{button}
+					</Tooltip>,
+				),
+				detail: opened(
+					<Tooltip content="file.ts" detail="src/a/long/folder">
+						{button}
+					</Tooltip>,
+				),
+				detailOnly: opened(
+					<Tooltip content={null} detail="A chapter summary">
+						{button}
+					</Tooltip>,
+				),
+			},
+		).toStrictEqual(
+			{
+				multiline:
+				{
+					box,
+					lines: [row(["min-w-0 break-words", "A long held reason"], ["inline-flex shrink-0", "⌘CommandH"])],
+					clamped: null,
+				},
+				keepLines:
+				{
+					box: [...box.slice(0, -1), "whitespace-pre-line"],
+					lines: [row(["min-w-0 break-words", "one\ntwo"])],
+					clamped: null,
+				},
+				lineClamp:
+				{
+					box,
+					lines: [row(["min-w-0 break-words", "A long summary"])],
+					clamped: "min-w-0 break-words",
+				},
+				detail:
+				{
+					box,
+					lines: [
+						row(["min-w-0 break-words", "file.ts"]),
+						{
+							className: DETAIL_CLASS,
+							parts: [],
+							text: "src/a/long/folder",
+						},
+					],
+					clamped: null,
+				},
+				detailOnly:
+				{
+					box,
+					lines: [
+						{
+							className: DETAIL_CLASS,
+							parts: [],
+							text: "A chapter summary",
+						},
+					],
+					clamped: null,
+				},
 			},
 		);
 	});
@@ -306,14 +431,20 @@ describe('<Tooltip variant="reason">', () =>
 			{
 				className: tooltip.className,
 				scopes: scopes(tooltip),
-				text: tooltip.textContent,
+				lines: lines(tooltip),
 			},
 		).toStrictEqual(
 			{
 				className:
 					"pointer-events-none absolute z-50 flex w-max max-w-[240px] flex-col gap-0.5 rounded-r5 bg-[var(--tooltip-bg)] px-2 py-1.5 text-[13px]/[18px] text-[var(--tooltip-fg)] shadow-[0_1px_2px_rgb(11_11_11/0.06),0_2px_8px_rgb(11_11_11/0.08)] dark:shadow-panel-sm-cds whitespace-normal text-balance bottom-full left-1/2 mb-1 -translate-x-1/2",
 				scopes: DARK_SCOPE,
-				text: "Choose an option or skip this question",
+				lines: [
+					{
+						className: ROW_CLASS,
+						parts: [["min-w-0 break-words", "Choose an option or skip this question"]],
+						text: "Choose an option or skip this question",
+					},
+				],
 			},
 		);
 	});
@@ -1160,13 +1291,14 @@ describe("tooltip white-space (upstream's portalled popup always computes normal
 		).toStrictEqual(
 			{
 				ACTION_ROWS_TOOLTIP_CLASS: ["whitespace-normal"],
-				MULTILINE_TOOLTIP_CLASS: ["whitespace-pre-line"],
+				MULTILINE_TOOLTIP_CLASS: ["whitespace-normal"],
 				REASON_TOOLTIP_CLASS: ["whitespace-normal"],
 				STACKED_DETAIL_TOOLTIP_CLASS: ["whitespace-normal"],
 				STACKED_TOOLTIP_CLASS: ["whitespace-normal"],
 				TOOLTIP_CLASS: ["whitespace-normal"],
 			},
 		);
+		expect(MULTILINE_TOOLTIP_CLASS).toBe(REASON_TOOLTIP_CLASS);
 	});
 
 	it("wraps a tip anchored inside a nowrap ancestor", () =>

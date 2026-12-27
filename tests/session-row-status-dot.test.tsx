@@ -173,9 +173,9 @@ describe("SessionRowStatusDot glyph", () =>
 				hover:
 				{
 					textAt300ms: null,
-					text: "Unread response Click to mark as read",
+					text: "Unread responseClick to mark as read",
 					detail: "Click to mark as read",
-					detailClass: "text-[var(--tooltip-description-ink)]",
+					detailClass: "break-words text-[11px]/[14px] text-[var(--tooltip-description-ink)]",
 					describedBy: true,
 				},
 			},

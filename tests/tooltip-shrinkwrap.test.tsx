@@ -265,12 +265,12 @@ describe("hand-rolled tooltip popups shrinkwrap", () =>
 		const tooltip = screen.getByRole("tooltip");
 		expect(
 			{
-				text: tooltip.textContent,
+				html: tooltip.innerHTML,
 				width: tooltip.style.maxWidth,
 			},
 		).toStrictEqual(
 			{
-				text: "Outside this session’s folders",
+				html: '<span class="inline-flex min-w-0 items-center gap-2"><span class="min-w-0 break-words">Outside this session’s folders</span></span>',
 				width: "150px",
 			},
 		);
