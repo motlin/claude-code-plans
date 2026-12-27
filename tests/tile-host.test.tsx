@@ -27,7 +27,7 @@ import {hookStatusQueryOptions} from "../src/lib/api/hooks";
 import {generateHooksConfig, hookInstallStatus} from "../src/lib/hook-config";
 import {saveChangesScope, saveSidePanelTabs} from "../src/lib/pane-layout";
 import {TileContentHosts} from "../src/lib/tile-content-hosts";
-import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
+import {PHONE_SCREENS_QUERY, PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import {longhandStyle} from "./helpers/longhand-style";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
@@ -4444,7 +4444,7 @@ describe("TileHost on a phone", () =>
 			"matchMedia",
 			vi.fn((query: string) => (
 			{
-				matches: query === PHONE_SHEET_QUERY ? width < 640 : false,
+				matches: (query === PHONE_SHEET_QUERY && width < 640) || (query === PHONE_SCREENS_QUERY && width < 600),
 				media: query,
 				onchange: null,
 				addEventListener: () => undefined,
@@ -4512,9 +4512,229 @@ describe("TileHost on a phone", () =>
 		overflowMin: "320px",
 	};
 
-	it("keeps the pane beside the chat at its 280px minimum below 640px, with the 320px chat sliding under it", () =>
+	/** The scroller of full-height screens, or its `display: contents` stand-in while the tiles share one row. */
+	function screensState()
+	{
+		const viewport = document.querySelector<HTMLElement>("[data-tiles-viewport]");
+		const box = viewport?.parentElement;
+		return {
+			scroller: box?.parentElement?.className,
+			box: box?.className,
+			height: box?.style.height,
+			direction: viewport?.getAttribute("data-tile-stack"),
+			tiles: Array.from(viewport?.children ?? []).map((child) =>
+				child instanceof HTMLElement && !child.matches("[role=separator]")
+					? [child.getAttribute("data-tile-slot") ?? "stack", child.style.flex]
+					: "divider",
+			),
+			moveGrips: document.querySelectorAll(".tiles-drag-handle").length,
+		};
+	}
+
+	const SCREENS =
+	{
+		scroller: "h-full overflow-y-auto [&_[data-tile-divider]]:invisible",
+		box: "relative",
+		height: "200%",
+		direction: "column",
+		tiles: [["chat", "1 1 0px"], "divider", ["plan", "1 1 0px"]],
+		moveGrips: 0,
+	};
+
+	it("stacks the chat and the pane as equal full-height screens below 600px, with no divider or Move grip", () =>
 	{
 		mockViewport(390);
+		renderHost("session-phone");
+		const alone = screensState();
+		openTestPane();
+		const stacked =
+		{
+			screens: screensState(),
+			pane: paneSlotState(),
+			chat: chatSlotState(),
+		};
+		fireEvent.click(
+			screen.getByRole(
+				"button",
+				{
+					name: "Expand",
+				},
+			),
+		);
+		const {scroller, height} = screensState();
+
+		expect(
+			{
+				alone,
+				stacked,
+				expanded:
+				{
+					scroller,
+					height,
+				},
+			},
+		).toStrictEqual(
+			{
+				alone:
+				{
+					scroller: "contents",
+					box: "contents",
+					height: "",
+					direction: "row",
+					tiles: [["chat", "1 1 0px"]],
+					moveGrips: 0,
+				},
+				stacked:
+				{
+					screens: SCREENS,
+					pane:
+					{
+						phone: true,
+						fixed: false,
+						paneMin: false,
+						sticky: false,
+						layer: ["z-[1]"],
+						separators: [
+							{
+								hairline: false,
+								ruled: false,
+								gap: false,
+							},
+						],
+					},
+					chat:
+					{
+						fixed: false,
+						chatMin: false,
+						container: true,
+						layer: ["z-0"],
+						shell: LEFT_CHAT_SHELL,
+					},
+				},
+				expanded:
+				{
+					scroller: "contents",
+					height: "",
+				},
+			},
+		);
+	});
+
+	it("scrolls to an opened pane, and back to a chat that needs input by its button, Escape or typing", async () =>
+	{
+		mockViewport(390);
+		const screenHeight = 700;
+		vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement)
+		{
+			const slots = Array.from(document.querySelectorAll("[data-tile-slot]"));
+			const index = slots.indexOf(this);
+			const scroller = document.querySelector("[data-tiles-viewport]")?.parentElement?.parentElement;
+			return DOMRect.fromRect(
+				{
+					x: 0,
+					y: index === -1 ? 0 : index * screenHeight - (scroller?.scrollTop ?? 0),
+					width: 390,
+					height: screenHeight,
+				},
+			);
+		});
+		render(
+			<TileHost sessionId="session-phone" needsInput>
+				<ChatContent />
+			</TileHost>,
+		);
+		const scroller = document.querySelector("[data-tiles-viewport]")!.parentElement!.parentElement!;
+		const jump = () =>
+			document.querySelector<HTMLElement>('[aria-label="Needs your input. Scroll to the request"]');
+		const state = () => (
+		{
+			top: scroller.scrollTop,
+			jump: jump()?.hasAttribute("inert") === false,
+			pointsUp: jump()?.querySelector(".lucide-chevron-up") !== null,
+		});
+		const showPane = async () =>
+		{
+			openTestPane();
+			await vi.waitFor(() =>
+			{
+				expect(state()).toStrictEqual(
+					{
+						top: screenHeight,
+						jump: true,
+						pointsUp: true,
+					},
+				);
+			});
+		};
+		const chatShown =
+		{
+			top: 0,
+			jump: false,
+			pointsUp: true,
+		};
+
+		await showPane();
+		fireEvent.click(jump()!);
+		const byButton = state();
+
+		// Opening a pane that is already open scrolls to it again.
+		await showPane();
+		const stopped = vi.fn<() => void>();
+		document.addEventListener("keydown", stopped);
+		fireEvent.keyDown(
+			document.body,
+			{
+				key: "Escape",
+			},
+		);
+		document.removeEventListener("keydown", stopped);
+		const byEscape = state();
+
+		await showPane();
+		// A send from an unseen composer only shows it.
+		prompt().focus();
+		scroller.scrollTop = screenHeight;
+		const sent = fireEvent.keyDown(
+			prompt(),
+			{
+				key: "Enter",
+			},
+		);
+		const byEnter = state();
+		scroller.scrollTop = screenHeight;
+		const typed = fireEvent.keyDown(
+			prompt(),
+			{
+				key: "a",
+			},
+		);
+
+		expect(
+			{
+				byButton,
+				byEscape,
+				escapeReachedThePage: stopped.mock.calls.length,
+				byEnter,
+				enterDelivered: sent,
+				byTyping: state(),
+				typedDelivered: typed,
+			},
+		).toStrictEqual(
+			{
+				byButton: chatShown,
+				byEscape: chatShown,
+				escapeReachedThePage: 0,
+				byEnter: chatShown,
+				enterDelivered: false,
+				byTyping: chatShown,
+				typedDelivered: true,
+			},
+		);
+	});
+
+	it("keeps the pane beside the chat at its 280px minimum from 600px to 640px, with the 320px chat sliding under it", () =>
+	{
+		mockViewport(620);
 		renderHost("session-phone");
 		openTestPane();
 
@@ -4661,9 +4881,9 @@ describe("TileHost on a phone", () =>
 				name: "Test pane",
 			},
 		);
-		const wrappers = Array.from(document.querySelectorAll<HTMLElement>("[data-tile-stack=column]")).map(
-			(stack) => stack.parentElement!,
-		);
+		const wrappers = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-tiles-viewport] [data-tile-stack=column]"),
+		).map((stack) => stack.parentElement!);
 		// Upstream ft: a fully hidden stack merges rt into its style but never takes `inert`; its tiles carry their own.
 		const wrapperState = (wrapper: HTMLElement) => (
 		{
@@ -4811,7 +5031,7 @@ describe("TileHost on a phone", () =>
 		);
 	});
 
-	it("stacks a second pane under the first in one 280px column below 640px, Changes included", () =>
+	it("splits one screen between a second pane and the first, Changes included", () =>
 	{
 		mockViewport(390);
 		const unregisterChanges = registerPane(
@@ -4862,8 +5082,8 @@ describe("TileHost on a phone", () =>
 			),
 		);
 
-		const root = document.querySelector("[data-tile-stack=row]");
-		const column = document.querySelector("[data-tile-stack=column]");
+		const root = document.querySelector("[data-tiles-viewport]");
+		const column = root?.querySelector("[data-tile-stack=column]");
 		expect(
 			{
 				rootChildren: Array.from(root?.children ?? []).map((child) =>
@@ -4893,13 +5113,26 @@ describe("TileHost on a phone", () =>
 					"changes",
 				],
 				columnPhone: true,
-				columnMin: true,
+				columnMin: false,
 			},
 		);
 		unregisterChanges();
 	});
 
-	it("reflows a saved three-column layout into one stacked side column below 640px without overwriting it", () =>
+	it.each([
+		{
+			shape: "one screen per saved column below 600px",
+			width: 390,
+			rootChildren: ["chat", "divider", "stack", "divider", "changes"],
+			column: ["files", "divider", "plan"],
+		},
+		{
+			shape: "one stacked side column from 600px to 640px",
+			width: 620,
+			rootChildren: ["chat", "divider", "stack"],
+			column: ["files", "divider", "plan", "divider", "changes"],
+		},
+	])("shows a saved three-column layout as $shape without overwriting it", ({width, rootChildren, column: tiles}) =>
 	{
 		const unregisterFiles = registerPane(
 			"files",
@@ -4960,12 +5193,12 @@ describe("TileHost on a phone", () =>
 			},
 		);
 		localStorage.setItem("ccb.paneLayout.v1", saved);
-		mockViewport(390);
+		mockViewport(width);
 		renderHost("session-phone");
 		fireEvent.pointerDown(screen.getByText("Files body"));
 
-		const root = document.querySelector("[data-tile-stack=row]");
-		const column = document.querySelector("[data-tile-stack=column]");
+		const root = document.querySelector("[data-tiles-viewport]");
+		const column = root?.querySelector("[data-tile-stack=column]");
 		expect(
 			{
 				rootChildren: Array.from(root?.children ?? []).map((child) =>
@@ -4978,8 +5211,8 @@ describe("TileHost on a phone", () =>
 			},
 		).toStrictEqual(
 			{
-				rootChildren: ["chat", "divider", "stack"],
-				column: ["files", "divider", "plan", "divider", "changes"],
+				rootChildren,
+				column: tiles,
 				stored:
 				{
 					"session-phone":

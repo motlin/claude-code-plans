@@ -41,7 +41,7 @@ import
 	savePaneLayout,
 } from "../src/lib/pane-layout";
 import {trackHardLoadLocation} from "../src/lib/hard-load-location";
-import {PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
+import {PHONE_SCREENS_QUERY, PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import
 {
 	RAIL_SECTIONS_STORAGE_KEY,
@@ -93,14 +93,14 @@ const SEATS_BESIDE_PANE = [
 	["links", "1 1 0px", "280px"],
 ];
 
-/** Matches only the phone sheet's media query, until afterEach unstubs it. */
+/** Matches only the phone's media queries, until afterEach unstubs them. */
 function stubPhoneViewport()
 {
 	vi.stubGlobal(
 		"matchMedia",
 		vi.fn((query: string) => (
 		{
-			matches: query === PHONE_SHEET_QUERY,
+			matches: query === PHONE_SHEET_QUERY || query === PHONE_SCREENS_QUERY,
 			media: query,
 			onchange: null,
 			addEventListener: () => undefined,
@@ -911,6 +911,9 @@ describe("session rail fit by chat-panel width", () =>
 			{
 				seats: seats(),
 				chatShell: document.querySelector('[data-pending-tile="chat"] > div')?.className,
+				screens:
+					document.querySelector<HTMLElement>('[data-pending-tile="chat"]')?.parentElement?.parentElement
+						?.style.height,
 				skeleton: screen.queryAllByTestId("session-skeleton").length,
 				tileDocked: document.querySelector("[data-session-tile]")?.hasAttribute("data-session-rail-docked"),
 				column:
@@ -953,10 +956,11 @@ describe("session rail fit by chat-panel width", () =>
 		{
 			stubPhoneViewport();
 			savePaneLayout("rail-session", withPane);
-			const {seats: tiles, chatShell} = await pendingFrame(390);
+			const {seats: tiles, chatShell, screens} = await pendingFrame(390);
 			return {
 				tiles,
 				chatShell,
+				screens,
 			};
 		};
 		const pendingExpanded = async () =>
@@ -985,6 +989,7 @@ describe("session rail fit by chat-panel width", () =>
 				{
 					seats: [["chat", "1 1 0px", "100px"]],
 					chatShell: PENDING_CHAT_SHELL_CLASS,
+					screens: "100%",
 					skeleton: 1,
 					tileDocked: true,
 					column:
@@ -1002,6 +1007,7 @@ describe("session rail fit by chat-panel width", () =>
 				{
 					seats: [["chat", "1 1 0px", "100px"]],
 					chatShell: PENDING_CHAT_SHELL_CLASS,
+					screens: "100%",
 					skeleton: 1,
 					tileDocked: false,
 					column: null,
@@ -1027,8 +1033,12 @@ describe("session rail fit by chat-panel width", () =>
 				},
 				phone:
 				{
-					tiles: SEATS_BESIDE_PANE,
+					tiles: [
+						["chat", "1 1 0px", "100px"],
+						["links", "1 1 0px", "280px"],
+					],
 					chatShell: PENDING_CHAT_SHELL_CLASS,
+					screens: "200%",
 				},
 			},
 		);

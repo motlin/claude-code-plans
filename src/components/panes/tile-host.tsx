@@ -23,7 +23,9 @@ import {X} from "lucide-react";
 
 import {useCodeThemeVars} from "../../hooks/use-code-theme-background";
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
+import {useTileScreens, type AskedForTile} from "../../hooks/use-tile-screens";
 import {popTaskAgent} from "../../lib/background-task-focus";
+import {NeedsInputButton} from "../needs-input-button";
 import {codeSurfaceStyle} from "./code-surface";
 import {PaneChromeHeader} from "./deferred-pane-status";
 import {PaneCornersContext} from "./pane-corners-context";
@@ -42,6 +44,8 @@ import
 	movePaneToEdge,
 	paneAtEdge,
 	fitPhoneLayout,
+	phoneScreens,
+	type PhoneScreens,
 	focusNeighbour,
 	focusPane,
 	hiddenWhileExpanded,
@@ -105,7 +109,7 @@ import
 	type KeyboardPreviewSide,
 	type TileDropTarget,
 } from "../../lib/tile-drop";
-import {usePhoneSheet} from "../../lib/use-phone-sheet";
+import {usePhoneScreens, usePhoneSheet} from "../../lib/use-phone-sheet";
 import {announce} from "../../lib/live-announcer";
 import
 {
@@ -176,8 +180,8 @@ const TILE_GAP_PX = 12;
 const RESIZE_STEP_PX = 16;
 const RESIZE_STEP_LARGE_PX = 64;
 /**
- * Below 640px upstream keeps the split: a side pane holds its 280px minimum
- * beside the chat, whose slot goes down to 100px (measured at 386x741, 2026-10-30) while its shell keeps 320px.
+ * From 600px to 640px a phone keeps the split: a side pane holds its 280px minimum beside the chat, whose slot goes
+ * down to 100px while its shell keeps 320px. Narrower, each takes a full-height screen (`phoneScreens`).
  */
 const PHONE_PANE_MIN_CLASS = "min-w-[280px]";
 const PHONE_CHAT_MIN_CLASS = "min-w-[100px]";
@@ -311,6 +315,8 @@ interface InternalHost
 	/** Upstream's `hQ` slot for the chat tile while the wide title row is on, else null. */
 	wideRow: WideTitleRowSlot | null;
 	phone: boolean;
+	/** The root row's children are full-height screens in a vertical scroller, with nothing to resize or drag. */
+	stacked: boolean;
 	/** The root row, measured when a pane opens so Changes can be sized to its minimum. */
 	rootRef: RefObject<HTMLDivElement | null>;
 	rootSize:
@@ -1220,7 +1226,8 @@ function PaneSurface({
 	const isExpanded = host.expanded === kind;
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	// An expanded pane covers the main area, so it meets both top corners.
-	const topLeft = isExpanded || topCornerTile(host.layout.root, "start") === kind;
+	// So does each of a phone's screens at the top left (upstream `isTopLeft`).
+	const topLeft = isExpanded || host.stacked || topCornerTile(host.layout.root, "start") === kind;
 	const topRight = isExpanded || topCornerTile(host.layout.root, "end") === kind;
 	const corners = useMemo(
 		() => (
@@ -1242,7 +1249,9 @@ function PaneSurface({
 
 	// Upstream renders no drag-line affordance on a hidden tile.
 	const moveHandle =
-		isExpanded || host.hidden.has(kind) ? null : <MoveHandle tileId={kind} title={definition.title} host={host} />;
+		isExpanded || host.stacked || host.hidden.has(kind) ? null : (
+			<MoveHandle tileId={kind} title={definition.title} host={host} />
+		);
 	// Upstream joins the pane's target ids into `resetOn`, so pointing the pane elsewhere clears a crash.
 	const crashResetKey = `${kind}:${definition.resetKey ?? ""}`;
 
@@ -1532,7 +1541,7 @@ function NodeView({
 		: resolvedStyle(node, path, parentDirection, host.resolved);
 	const phone = isRootChild && host.phone;
 	const holdsChat = tileIdsOf(node).includes("chat");
-	const phoneMin = holdsChat ? PHONE_CHAT_MIN_CLASS : PHONE_PANE_MIN_CLASS;
+	const phoneMin = host.stacked ? "min-w-0" : holdsChat ? PHONE_CHAT_MIN_CLASS : PHONE_PANE_MIN_CLASS;
 	// On desktop the inline min-width (the resolved floor) replaces min-w-0; the inline min-height overrides min-h-0.
 	const slotClass = `relative min-h-0 ${phone ? phoneMin : host.phone ? "min-w-0" : ""}`.trimEnd();
 	// Upstream tile `Q` layers: the chat wrap at z-index 0 under its overflowing shell, panes at 1 above it.
@@ -2040,7 +2049,7 @@ function ChatTileContent({host, chat}: {host: InternalHost; chat: ReactNode})
 	const belowRow = host.under !== null && host.wideRow?.overChat === true;
 	return (
 		<>
-			{!host.hidden.has("chat") && tiles > 1 && (
+			{!host.hidden.has("chat") && !host.stacked && tiles > 1 && (
 				// Keep the chat's Move grip above its titlebar while the transcript scrolls.
 				<div className="sticky top-0 z-20 h-0" style={belowRow ? BELOW_WIDE_ROW_STYLE : undefined}>
 					<MoveHandle tileId="chat" title="Chat" host={host} />
@@ -2370,6 +2379,7 @@ export function TileHost({
 	requestedPane,
 	onRequestedPaneHandled,
 	wideTitleRow = WIDE_TITLE_ROW,
+	needsInput = false,
 	children,
 }: {
 	/** Null for the new-session home, which upstream's bare /code also renders as the lone chat tile. */
@@ -2379,6 +2389,8 @@ export function TileHost({
 	onRequestedPaneHandled?: (() => void) | undefined;
 	/** The wide title row variant (upstream `__gb__2285377532`); defaults to the local switch. */
 	wideTitleRow?: WideTitleRowVariant | null;
+	/** A card in the chat waits for an answer, so a phone showing a pane offers the way back to it. */
+	needsInput?: boolean;
 	children: ReactNode;
 })
 {
@@ -2415,14 +2427,54 @@ export function TileHost({
 		storedSide?.groups ?? NO_GROUPS,
 	);
 	const phone = usePhoneSheet();
-	// A phone shows saved desktop columns stacked in one side column, and edits made there keep the saved columns.
-	const layout = useMemo(() => (phone ? fitPhoneLayout(savedLayout) : savedLayout), [phone, savedLayout]);
+	const narrow = usePhoneScreens();
+	// A 600-640px phone shows saved desktop columns stacked in one side column, and edits made there keep the saved
+	// columns. Narrower, the saved layout itself is drawn as screens, one per column.
+	const merged = phone && !narrow;
+	const layout = useMemo(() => (merged ? fitPhoneLayout(savedLayout) : savedLayout), [merged, savedLayout]);
+	const {root: drawnRoot, screens} = useMemo<PhoneScreens>(
+		() =>
+			narrow
+				? phoneScreens(layout)
+				:
+					{
+						root: layout.root,
+						screens: 1,
+					},
+		[narrow, layout],
+	);
+	const stacked = screens > 1;
+	const [askedFor, setAskedFor] = useState<AskedForTile | null>(null);
+	const askFor = useCallback((tileId: PaneId) =>
+	{
+		setAskedFor(
+			{
+				tileId,
+			},
+		);
+	}, []);
+	const {scrollerRef, chatIs, showChat, onFocus, onScroll} = useTileScreens(screens, sessionId, askedFor);
+	const showJump = stacked && needsInput && chatIs !== null;
+	const jumpRef = useRef<HTMLDivElement>(null);
+	// The jump button takes focus along when it goes: to the chat's cell, which opens no keyboard.
+	useLayoutEffect(() =>
+	{
+		if (showJump || jumpRef.current?.contains(document.activeElement) !== true) return;
+		const cell = scrollerRef.current?.querySelector<HTMLElement>('[data-tile-slot="chat"] > .tiles-shell');
+		if (cell === null || cell === undefined) return;
+		if (!cell.hasAttribute("tabindex")) cell.tabIndex = -1;
+		cell.focus(
+			{
+				preventScroll: true,
+			},
+		);
+	}, [showJump, scrollerRef]);
 	const update = useCallback(
 		(fn: LayoutUpdate) =>
 		{
-			saveUpdate(phone ? (state) => updatePhoneView(state, fn) : fn);
+			saveUpdate(merged ? (state) => updatePhoneView(state, fn) : fn);
 		},
-		[phone, saveUpdate],
+		[merged, saveUpdate],
 	);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const rootSize = useElementSize(rootRef);
@@ -2673,15 +2725,15 @@ export function TileHost({
 	const flowRoot = useMemo<StackNode>(
 		() =>
 			overlaid === null
-				? layout.root
+				? drawnRoot
 				:
 					{
-						...layout.root,
-						children: layout.root.children.filter(
+						...drawnRoot,
+						children: drawnRoot.children.filter(
 							(child) => child.kind !== "tile" || child.tileId !== overlaid,
 						),
 					},
-		[layout.root, overlaid],
+		[drawnRoot, overlaid],
 	);
 
 	// Upstream recomputes the edges against out-of-flow neighbours, so an expanded tile leaves every shell without them.
@@ -3129,6 +3181,7 @@ export function TileHost({
 			under,
 			wideRow,
 			phone,
+			stacked,
 			rootRef,
 			rootSize,
 			resolved,
@@ -3160,6 +3213,7 @@ export function TileHost({
 			under,
 			wideRow,
 			phone,
+			stacked,
 			rootSize,
 			resolved,
 			collapse,
@@ -3176,6 +3230,7 @@ export function TileHost({
 			setSide(tabs);
 			if (!sideShown)
 			{
+				askFor("launcher");
 				const widthPx = fitWidth();
 				// The tiles come back in the reverse of the order the toggle hid them, each beside the one it sat by.
 				update((state) =>
@@ -3220,7 +3275,9 @@ export function TileHost({
 			{
 				if (sideTabOpen(kind) || !openKinds.includes(kind))
 				{
-					showWith(pickTab(side, kind, at));
+					const picked = pickTab(side, kind, at);
+					showWith(picked);
+					askFor(tileOfTab(picked, kind));
 					return;
 				}
 				// Upstream's pane list only focuses a pane that already has its own tile, and an empty panel goes.
@@ -3228,10 +3285,13 @@ export function TileHost({
 				if (rest === null) closeWhole();
 				else setSide(rest);
 				update(openWithMemory(kind, fitWidth()));
+				askFor(kind);
 			},
 			addTab: (kind) =>
 			{
-				showWith(pickTab(side, kind));
+				const picked = pickTab(side, kind);
+				showWith(picked);
+				askFor(tileOfTab(picked, kind));
 			},
 			selectTab: (tab) =>
 			{
@@ -3262,11 +3322,15 @@ export function TileHost({
 			expanded: layout.expanded !== null,
 			tearOut:
 			{
-				move: moveTornTab,
+				move: (tab, point) =>
+				{
+					if (!stacked) moveTornTab(tab, point);
+				},
 				end: endTearOut,
 			},
 			dragTile: (tile, press, point) =>
 			{
+				if (stacked) return;
 				if (layout.expanded === null)
 				{
 					startTileDrag(tile, press);
@@ -3298,6 +3362,8 @@ export function TileHost({
 		endTearOut,
 		startTileDrag,
 		collapse,
+		askFor,
+		stacked,
 	]);
 
 	const api = useMemo<PaneHostApi>(
@@ -3311,6 +3377,8 @@ export function TileHost({
 			openPane: (kind, options) =>
 			{
 				dropPushedViews([kind]);
+				if (options?.unprompted !== true)
+					askFor(side !== null && sideTabOpen(kind) ? tileOfTab(side, kind) : kind);
 				// A pane that is a side panel tab shows there instead of opening a tile of its own.
 				if (sideTabOpen(kind))
 				{
@@ -3373,6 +3441,7 @@ export function TileHost({
 					return;
 				}
 				const widthPx = fitWidth();
+				askFor(kind);
 				update((state) => togglePane(state, kind, openWithMemory(kind, widthPx)));
 			},
 		}),
@@ -3391,6 +3460,7 @@ export function TileHost({
 			definitions,
 			beginClose,
 			dropPushedViews,
+			askFor,
 		],
 	);
 	const openRequestedPane = useEffectEvent((kind: PaneId) =>
@@ -3489,13 +3559,46 @@ export function TileHost({
 													})}
 											className="relative h-full w-full"
 										>
-											<StackView
-												stack={layout.root}
-												path={[]}
-												orderKey=""
-												aheadKey=""
-												host={internal}
-											/>
+											{/* Upstream `tr`/`nr`: both boxes are always there, so switching to screens remounts no tile. */}
+											<div
+												ref={scrollerRef}
+												className={
+													stacked
+														? "h-full overflow-y-auto [&_[data-tile-divider]]:invisible"
+														: "contents"
+												}
+												onFocus={onFocus}
+												onScroll={onScroll}
+											>
+												<div
+													className={stacked ? "relative" : "contents"}
+													style={
+														stacked
+															?
+																{
+																	height: `${screens * 100}%`,
+																}
+															: undefined
+													}
+												>
+													<StackView
+														stack={drawnRoot}
+														path={[]}
+														orderKey=""
+														aheadKey=""
+														host={internal}
+													/>
+												</div>
+												{stacked && (
+													<div ref={jumpRef} className="sticky bottom-0 h-0">
+														<NeedsInputButton
+															visible={showJump}
+															pointsUp={chatIs !== "below"}
+															onClick={showChat}
+														/>
+													</div>
+												)}
+											</div>
 											{/* The lifted header sits outside the chat slot, so the row carries the overlay mark and the titlebar
 					    shift itself for the trail's code-clear-of-overlay rule, and is the lifted-start-row container under
 					    which the trail drops its start pad at 12rem. */}

@@ -1422,9 +1422,45 @@ export function togglePane(
 	return closePanes(state, shown);
 }
 
+/** The root to draw, and how many full-height screens it is: one unless its tiles are stacked as screens. */
+export interface PhoneScreens
+{
+	root: StackNode;
+	screens: number;
+}
+
 /**
- * The layout a phone shows: a saved layout with more than one side column
- * (from desktop) can't fit below 640px, so its panes stack in tree order in
+ * Upstream cc43287c9 `Ett`: below 600px a root row is drawn as a column of equal full-height screens, one per child.
+ * It is for drawing only: every edit goes to the row itself, so saved columns and flexes stay as they are. An expanded
+ * pane or a lone chat stays as it is, and so does a root that is already a column.
+ */
+export function phoneScreens({root, expanded}: PaneLayoutState): PhoneScreens
+{
+	if (expanded !== null || root.direction !== "row" || root.children.length < 2)
+	{
+		return {
+			root,
+			screens: 1,
+		};
+	}
+	return {
+		root:
+		{
+			...root,
+			direction: "column",
+			children: root.children.map((child) => (
+			{
+				...child,
+				flex: 1,
+			})),
+		},
+		screens: root.children.length,
+	};
+}
+
+/**
+ * The layout a 600-640px phone shows: a saved layout with more than one side column
+ * (from desktop) can't fit there, so its panes stack in tree order in
  * one side column beside the chat, the shape opening them fresh on a phone
  * builds. A layout that already fits is returned as is.
  */

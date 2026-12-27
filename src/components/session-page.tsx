@@ -317,11 +317,12 @@ import
 {
 	defaultPaneLayout,
 	fitPhoneLayout,
+	phoneScreens,
 	loadPaneLayout,
 	type PaneKind,
 	type PaneLayoutState,
 } from "../lib/pane-layout";
-import {usePhoneSheet} from "../lib/use-phone-sheet";
+import {usePhoneScreens, usePhoneSheet} from "../lib/use-phone-sheet";
 import type {PromptContext} from "../lib/panes-in-view";
 import type {QuestionAnswer} from "../lib/hook-events";
 import
@@ -550,15 +551,31 @@ function PendingSessionFrame(props: PendingSessionFrameProps)
 	// The saved layout is in localStorage, which the server render and hydration can't read.
 	const hydrated = useHydrated();
 	const phone = usePhoneSheet();
-	const layout = useMemo(() =>
+	const narrow = usePhoneScreens();
+	const {layout, screens} = useMemo(() =>
 	{
 		const saved = hydrated ? loadPaneLayout(sessionId) : defaultPaneLayout();
-		return phone ? fitPhoneLayout(saved) : saved;
-	}, [hydrated, phone, sessionId]);
+		if (!narrow)
+		{
+			return {
+				layout: phone ? fitPhoneLayout(saved) : saved,
+				screens: 1,
+			};
+		}
+		const drawn = phoneScreens(saved);
+		return {
+			layout:
+			{
+				...saved,
+				root: drawn.root,
+			},
+			screens: drawn.screens,
+		};
+	}, [hydrated, narrow, phone, sessionId]);
 	const fit = useSessionRailFitState(layout.root.children.length > 1);
 	return (
 		<SessionRailFitContext.Provider value={fit}>
-			<PendingSessionFrameBody {...props} layout={layout} measureRef={fit.measureRef} />
+			<PendingSessionFrameBody {...props} layout={layout} screens={screens} measureRef={fit.measureRef} />
 		</SessionRailFitContext.Provider>
 	);
 }
@@ -568,10 +585,12 @@ function PendingSessionFrameBody({
 	sessionId,
 	title,
 	layout,
+	screens,
 	measureRef,
 }: PendingSessionFrameProps &
 {
 	layout: PaneLayoutState;
+	screens: number;
 	measureRef: (node: HTMLElement | null) => void;
 })
 {
@@ -580,7 +599,7 @@ function PendingSessionFrameBody({
 		<SessionSkeleton
 			title={title}
 			tileRef={measureRef}
-			tiles={(chat) => <PendingTiles layout={layout} chat={chat} />}
+			tiles={(chat) => <PendingTiles layout={layout} screens={screens} chat={chat} />}
 			rail={
 				railDocked ? (
 					<RailColumn sessionId={sessionId}>
@@ -1747,6 +1766,11 @@ function SessionView({
 		[approvalDecision, approvalDockSlot, transcriptQuestionId],
 	);
 	const approvalPresentation = approvalDecision === "dock" && approvalDockSlot !== null ? "dock" : "card";
+	const waitsForInput =
+		pendingQuestion !== null ||
+		pendingPermission !== null ||
+		dockedPlan !== null ||
+		(sessionSummaryState === "waiting" && unansweredHookQuestion !== undefined && unansweredHookQuestion !== null);
 	// Upstream's `RC($_(placement) ? id : undefined)`: while the cluster lists the queued requests, their lone
 	// transcript rows give way to it.
 	const queuedCallIds = useMemo(
@@ -3159,6 +3183,7 @@ function SessionView({
 								</span>
 								<TileHost
 									sessionId={sessionId}
+									needsInput={waitsForInput}
 									onExpandWithoutPane={toggleChromeHidden}
 									requestedPane={requestedPane}
 									onRequestedPaneHandled={onRequestedPaneHandled}
@@ -3402,13 +3427,7 @@ function SessionView({
 																	anchorRef={scrollAnchorRef}
 																	// A docked card is already on screen: the plain scroll-to-bottom pill shows.
 																	needsInput={
-																		approvalPresentation === "card" &&
-																		(pendingQuestion !== null ||
-																			pendingPermission !== null ||
-																			dockedPlan !== null ||
-																			(sessionSummaryState === "waiting" &&
-																				unansweredHookQuestion !== undefined &&
-																				unansweredHookQuestion !== null))
+																		approvalPresentation === "card" && waitsForInput
 																	}
 																>
 																	{!chromeHidden &&

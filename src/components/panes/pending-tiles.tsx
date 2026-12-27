@@ -6,8 +6,9 @@ import {LoadingStatus} from "../session-skeleton";
 /**
  * Upstream's `Zc` (shared-20): the loading frame's tiles, laid out like the loaded session's by the saved flexes and
  * row floors, with the skeleton in the chat's tile and every pane an empty seat. An expanded pane is the only tile.
+ * On a phone `layout` and `screens` come from `phoneScreens`: a column of full-height screens showing the first one.
  */
-export function PendingTiles({layout, chat}: {layout: PaneLayoutState; chat: ReactNode})
+export function PendingTiles({layout, screens, chat}: {layout: PaneLayoutState; screens: number; chat: ReactNode})
 {
 	if (layout.expanded !== null)
 	{
@@ -30,16 +31,24 @@ export function PendingTiles({layout, chat}: {layout: PaneLayoutState; chat: Rea
 	// Upstream's overflow shell: a chat narrower than 320px keeps that width and slides under its neighbour.
 	const anchorClass = leftEdgeTiles(layout.root).has("chat") ? "left-0" : "right-0";
 	return (
-		<div className="flex h-full overflow-clip">
-			<PendingNode
-				node={
+		<div className={`h-full overflow-clip${screens > 1 ? " [&_[data-tile-divider]]:invisible" : ""}`}>
+			<div
+				className="flex"
+				style={
 				{
-					...layout.root,
-					flex: 1,
+					height: `${screens * 100}%`,
 				}}
-				parentDirection="row"
-				chat={<div className={`absolute inset-y-0 w-full min-w-[320px] ${anchorClass}`}>{chat}</div>}
-			/>
+			>
+				<PendingNode
+					node={
+					{
+						...layout.root,
+						flex: 1,
+					}}
+					parentDirection="row"
+					chat={<div className={`absolute inset-y-0 w-full min-w-[320px] ${anchorClass}`}>{chat}</div>}
+				/>
+			</div>
 		</div>
 	);
 }
@@ -73,6 +82,7 @@ function PendingNode({node, parentDirection, chat}: {node: LayoutNode; parentDir
 					{index > 0 && (
 						<div
 							aria-hidden="true"
+							data-tile-divider=""
 							className={`shrink-0 ${isRow ? "w-px bg-seam" : "h-px bg-border-line"}`}
 						/>
 					)}

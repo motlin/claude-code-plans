@@ -3,6 +3,9 @@ import {useSyncExternalStore} from "react";
 /** claude.ai/code turns the sidebar into a full-screen sheet below 40rem (640px). */
 export const PHONE_SHEET_QUERY = "(width < 40rem)";
 
+/** Upstream cc43287c9 `Ett`: below 600px the tiles of a row become full-height screens. */
+export const PHONE_SCREENS_QUERY = "(width < 600px)";
+
 /** claude.ai/code's Settings dialog switches to its phone layout (tab strip, no search) at ≤767px (`T`). */
 export const SETTINGS_PHONE_QUERY = "(max-width: 767px)";
 
@@ -50,6 +53,12 @@ export function useMediaQuery(query: string): boolean
 export function usePhoneSheet(): boolean
 {
 	return useMediaQuery(PHONE_SHEET_QUERY);
+}
+
+/** True while the window is too narrow for tiles side by side, so each takes a full-height screen. */
+export function usePhoneScreens(): boolean
+{
+	return useMediaQuery(PHONE_SCREENS_QUERY);
 }
 
 /**

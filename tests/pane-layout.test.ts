@@ -39,6 +39,7 @@ import
 	tileFloor,
 	fitOpenedLayout,
 	fitPhoneLayout,
+	phoneScreens,
 	openPane,
 	overlayTile,
 	settleOverlay,
@@ -1484,6 +1485,65 @@ describe("resizeDivider", () =>
 			);
 		},
 	);
+});
+
+describe("phoneScreens", () =>
+{
+	it("draws a root row as equal full-height screens, and leaves a lone, expanded or already stacked layout alone", () =>
+	{
+		const column = layout([tile("chat", 2), tile("files", 1)], "chat");
+		const untouched = [
+			defaultPaneLayout(),
+			{
+				...THREE_PANES,
+				expanded: "files" as const,
+			},
+			{
+				...column,
+				root:
+				{
+					...column.root,
+					direction: "column" as const,
+				},
+			},
+		];
+
+		expect(
+			{
+				row: phoneScreens(THREE_PANES),
+				untouched: untouched.map((state) =>
+				{
+					const {root, screens} = phoneScreens(state);
+					return {
+						same: root === state.root,
+						screens,
+					};
+				}),
+			},
+		).toStrictEqual(
+			{
+				row:
+				{
+					root:
+					{
+						...THREE_PANES.root,
+						direction: "column",
+						children: THREE_PANES.root.children.map((child) => (
+						{
+							...child,
+							flex: 1,
+						})),
+					},
+					screens: THREE_PANES.root.children.length,
+				},
+				untouched: untouched.map(() => (
+				{
+					same: true,
+					screens: 1,
+				})),
+			},
+		);
+	});
 });
 
 describe("fitPhoneLayout", () =>
