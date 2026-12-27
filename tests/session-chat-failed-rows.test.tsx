@@ -199,6 +199,26 @@ function readFailedRow<T>(target: Call, grouped: boolean, read: (row: Element | 
 	return parts;
 }
 
+/** The call's row, and what its body shows once its disclosure, if it has one, is clicked. */
+function openedRow(target: Call, grouped: boolean)
+{
+	return readFailedRow(target, grouped, (row) =>
+	{
+		const toggle = row?.querySelector<HTMLElement>("[aria-expanded]");
+		const parts = partsOf(row);
+		const closed = toggle?.getAttribute("aria-expanded");
+		if (toggle) fireEvent.click(toggle);
+		const error = row?.querySelector(".text-danger-ink");
+		return {
+			...parts,
+			closed,
+			open: toggle?.getAttribute("aria-expanded"),
+			error: error?.textContent,
+			input: error?.nextElementSibling?.textContent,
+		};
+	});
+}
+
 const DANGER = "shrink-0 text-body text-danger";
 
 describe("failed transcript rows read the running shape", () =>
@@ -446,6 +466,69 @@ describe("failed transcript rows read the running shape", () =>
 				meta: undefined,
 				outcome: "Failed",
 				outcomeClass: DANGER,
+			},
+		);
+	});
+
+	it("opens a failed TaskStop to its error and input, alone and grouped, and a successful one not at all", () =>
+	{
+		const missing: Call =
+		{
+			id: "failed",
+			name: "TaskStop",
+			input:
+			{
+				task_id: "task-404",
+			},
+			result: "<tool_use_error>No task found with ID: task-404</tool_use_error>",
+			isError: true,
+		};
+		const stopped: Call =
+		{
+			...missing,
+			result: "Successfully stopped task: task-404",
+			isError: false,
+		};
+		const failedParts =
+		{
+			outcome: "Failed",
+			outcomeClass: DANGER,
+			closed: "false",
+			open: "true",
+			error: "No task found with ID: task-404",
+			input: "task_id: task-404",
+		};
+		expect(
+			{
+				lone: openedRow(missing, false),
+				grouped: openedRow(missing, true),
+				successful: openedRow(stopped, false),
+			},
+		).toStrictEqual(
+			{
+				lone:
+				{
+					label: "Stopping task",
+					meta: "task-404",
+					...failedParts,
+				},
+				grouped:
+				{
+					label: "Stopping task task-404",
+					meta: undefined,
+					...failedParts,
+				},
+				successful:
+				{
+					label: "Stopped task",
+					meta: "task-404",
+					outcome: undefined,
+					outcomeClass: undefined,
+					closed: undefined,
+					open: undefined,
+					error: undefined,
+					input: undefined,
+				},
 			},
 		);
 	});

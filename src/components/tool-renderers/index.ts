@@ -147,7 +147,6 @@ const registry: Record<string, ComponentType<ToolRendererProps>> =
 	TodoWrite: TaskChecklistRenderer,
 	WebSearch: WebSearchRenderer,
 	SendMessage: SendMessageRenderer,
-	TaskStop: TaskChecklistRenderer,
 	CronCreate: CronCreateRenderer,
 	Skill: SkillRenderer,
 	WebFetch: WebFetchRenderer,

@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from "@storybook/react-vite";
-import {TaskChecklistRenderer} from "../../../components/tool-renderers/task-checklist-renderer";
+import {FallbackRenderer} from "../../../components/tool-renderers/fallback-renderer";
 import type {ClientToolCall} from "../../../components/tool-renderers/types";
 
 function makeToolCall(
@@ -21,8 +21,8 @@ function makeToolCall(
 const meta =
 {
 	title: "Session Detail/Tool Renderers/TaskStopRenderer",
-	component: TaskChecklistRenderer,
-} satisfies Meta<typeof TaskChecklistRenderer>;
+	component: FallbackRenderer,
+} satisfies Meta<typeof FallbackRenderer>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

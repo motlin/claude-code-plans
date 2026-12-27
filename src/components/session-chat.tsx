@@ -8897,10 +8897,12 @@ const CODE_BODY_TOOLS = new Set(["Read", "Edit", "MultiEdit", "NotebookEdit", "W
 const NON_EXPANDING_TOOLS = new Set(["EnterPlanMode"]);
 
 /** Task tools draw upstream's checklist; a call whose list is empty has nothing to disclose. */
-const TASK_CHECKLIST_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList", "TaskStop"]);
+const TASK_CHECKLIST_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
 function rendersEmptyBody(call: ClientToolCall): boolean
 {
+	// Upstream's stop call says all it has in its row, unless it failed: then it opens to its error and Input.
+	if (call.name === "TaskStop") return call.isError !== true;
 	return TASK_CHECKLIST_TOOLS.has(call.name) && taskChecklist(call.name, call.input).length === 0;
 }
 
