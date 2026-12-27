@@ -275,20 +275,25 @@ function trackAnimationFrames(win: Window): Set<number>
 	const pending = new Set<number>();
 	const request = win.requestAnimationFrame.bind(win);
 	const cancel = win.cancelAnimationFrame.bind(win);
+	// jsdom numbers frames from 1, as the tests' requestAnimationFrame stubs do, and Base UI's enqueueFocus keeps the last
+	// id it was given in its module and cancels it on its next call. An id a stub gave it in one file would cancel whichever
+	// frame a later file's test is waiting for under the same number, so number real frames out of the stubs' reach.
+	const firstId = 1_000_000;
 	win.requestAnimationFrame = (callback) =>
 	{
-		const id = request((time) =>
-		{
-			pending.delete(id);
-			callback(time);
-		});
+		const id =
+			firstId +
+			request((time) =>
+			{
+				pending.delete(id);
+				callback(time);
+			});
 		pending.add(id);
 		return id;
 	};
 	win.cancelAnimationFrame = (id) =>
 	{
-		pending.delete(id);
-		cancel(id);
+		if (pending.delete(id)) cancel(id - firstId);
 	};
 	win.ccbPendingAnimationFrames = pending;
 	return pending;

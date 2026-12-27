@@ -68,7 +68,9 @@ describe("jsdom test setup", () =>
 			vi.useRealTimers();
 		});
 
-		it("still runs an animation frame in the next test", async () =>
+		// Base UI's enqueueFocus cancels the last frame id it was given, kept in its module, so an id a stubbed
+		// requestAnimationFrame handed it in one file (1, 2, ...) reaches the real cancelAnimationFrame in a later one.
+		it("still runs an animation frame in the next test, whatever frame ids an earlier file's stub left to cancel", async () =>
 		{
 			const ran = await new Promise<string>((resolve) =>
 			{
@@ -76,6 +78,7 @@ describe("jsdom test setup", () =>
 				{
 					resolve("ran");
 				});
+				for (let stubId = 1; stubId <= 1000; stubId++) window.cancelAnimationFrame(stubId);
 				window.setTimeout(() =>
 				{
 					resolve("never ran");
