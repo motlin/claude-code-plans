@@ -248,6 +248,10 @@ if (typeof window !== "undefined")
 	{
 		cleanup();
 	});
+	// Registered after cleanup, so it runs before it: an act() a timed-out test left open would only queue the unmount.
+	const {captureActScope, closeAbandonedActScopes} = await import("./react-act-scope");
+	captureActScope();
+	afterEach(closeAbandonedActScopes);
 	// A file that patches a DOM prototype, document, navigator or a DOM global by hand (an offsetParent getter, a deleted
 	// native, an animate or ResizeObserver jsdom lacks) would hand the patch to the next file in a shared-dom worker.
 	// Remember the DOM as this setup leaves it before any file runs, and put it back after each file.

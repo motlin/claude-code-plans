@@ -1,7 +1,29 @@
 // @vitest-environment jsdom
 
 import {AnimationFrame} from "@base-ui/utils/useAnimationFrame";
-import {describe, expect, it, vi} from "vite-plus/test";
+import {act, fireEvent, render, waitFor} from "@testing-library/react";
+import {createElement, useEffect, useState} from "react";
+import {afterAll, describe, expect, it, vi} from "vite-plus/test";
+
+function Counter()
+{
+	const [count, setCount] = useState(0);
+	const [effect, setEffect] = useState("effect pending");
+	useEffect(() =>
+	{
+		setEffect("effect ran");
+	}, []);
+	return createElement(
+		"button",
+		{
+			onClick: () =>
+			{
+				setCount(count + 1);
+			},
+		},
+		`${count}, ${effect}`,
+	);
+}
 
 describe("jsdom test setup", () =>
 {
@@ -85,6 +107,73 @@ describe("jsdom test setup", () =>
 				}, 200);
 			});
 			expect(ran).toBe("ran");
+		});
+	});
+
+	// Vitest doesn't stop a timed-out test's body, so what it was awaiting is still open while the next tests run.
+	describe("React's act scope after a timed-out test", () =>
+	{
+		let testsRan = false;
+		let abandonedWait: Promise<void> | undefined;
+
+		// End the wait here: it puts the act environment back when it ends, which must not happen inside a later file.
+		afterAll(async () =>
+		{
+			testsRan = true;
+			await abandonedWait;
+		});
+
+		it.fails(
+			"times out inside an act that never ends",
+			{
+				timeout: 20,
+			},
+			async () =>
+			{
+				render(createElement(Counter));
+				await act(async () =>
+				{
+					await new Promise<void>(() => {});
+				});
+			},
+		);
+
+		it.fails(
+			"times out inside a waitFor, which turns the act environment off",
+			{
+				timeout: 20,
+			},
+			async () =>
+			{
+				abandonedWait = waitFor(() =>
+				{
+					expect(testsRan).toBe(true);
+				});
+				await abandonedWait;
+			},
+		);
+
+		it("renders, runs effects and handles events in the next test", () =>
+		{
+			const actEnvironment: unknown = Reflect.get(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+			render(createElement(Counter));
+			const rendered = document.body.textContent;
+			// Not getByRole: with the act scope stuck there is no button, and the comparison below should say so.
+			for (const button of document.querySelectorAll("button")) fireEvent.click(button);
+
+			expect(
+				{
+					actEnvironment,
+					rendered,
+					clicked: document.body.textContent,
+				},
+			).toStrictEqual(
+				{
+					actEnvironment: true,
+					rendered: "0, effect ran",
+					clicked: "1, effect ran",
+				},
+			);
 		});
 	});
 });
