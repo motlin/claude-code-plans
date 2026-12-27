@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {cleanup, render} from "@testing-library/react";
+import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
 import {TOOL_OUTPUT_CLAMP} from "../src/components/tool-renderers/tool-output-region";
@@ -73,11 +73,50 @@ describe("Read body follows the active theme", () =>
 		);
 	});
 
-	it("highlights tokens with the resolved theme rather than forcing dark", () =>
+	it("highlights with the resolved theme rather than forcing dark, and copies, the code without its line numbers", async () =>
 	{
-		render(<ReadRenderer toolCall={readToolCall} />);
+		const writeText = vi.fn<Clipboard["writeText"]>(async (_text: string) => {});
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				value:
+				{
+					writeText,
+				},
+				configurable: true,
+			},
+		);
+		const {getByRole} = render(
+			<ReadRenderer
+				toolCall={
+				{
+					...readToolCall,
+					result: "1→const alice = 100;\n2→const bob = 200;",
+				}}
+			/>,
+		);
+		const copy = getByRole(
+			"button",
+			{
+				name: "Copy",
+			},
+		);
+		fireEvent.click(copy);
+		await act(async () => {});
 
-		expect(useHighlightedLines.mock.calls).toStrictEqual([["const alice = 100;", "typescript"]]);
+		const code = "const alice = 100;\nconst bob = 200;";
+		expect(
+			{
+				highlighted: useHighlightedLines.mock.calls,
+				copied: writeText.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				highlighted: [[code, "typescript"]],
+				copied: [[code]],
+			},
+		);
 	});
 });
 

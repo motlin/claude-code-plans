@@ -115,7 +115,7 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 				<>
 					<TruncatedFilePathHeader filePath={filePath} />
 					<SecretRevealButton {...secrets} />
-					<ToolBodyCopyButton text={code} />
+					<ToolBodyCopyButton text={cleanCode} />
 				</>
 			}
 		>
