@@ -4117,6 +4117,7 @@ describe("the session approval slot", () =>
 							persistent: false,
 							auto: false,
 							autoWithheld: false,
+							reason: null,
 						},
 					},
 					planId: null,

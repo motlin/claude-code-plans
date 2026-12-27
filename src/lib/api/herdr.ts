@@ -306,6 +306,7 @@ const HerdrPermissionDialogResponse = z.strictObject(
 				persistent: z.boolean(),
 				auto: z.boolean(),
 				autoWithheld: z.boolean(),
+				reason: z.string().nullable(),
 			},
 		),
 	},

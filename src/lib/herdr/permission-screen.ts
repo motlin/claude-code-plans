@@ -33,6 +33,8 @@ export interface PermissionDialogShape
 	auto: boolean;
 	/** The ask's flags rule out switching to Auto; `auto: false` alone only means the dialog has no row for it. */
 	autoWithheld: boolean;
+	/** Why Claude is asking, in the ask's own words; null when it gives none. Not read off a pane's screen yet. */
+	reason: string | null;
 }
 
 const QUESTION_PREFIX = "Do you want to";
@@ -385,5 +387,6 @@ export function permissionDialogShape(dialog: PermissionDialogRows): PermissionD
 		persistent: dialog.indexed && dialog.rows.some((row) => row.kind === "persistent"),
 		auto: dialog.indexed && dialog.rows.some((row) => row.kind === "auto"),
 		autoWithheld: false,
+		reason: null,
 	};
 }

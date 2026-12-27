@@ -220,6 +220,7 @@ function permissionDialog(session: HeadlessSession): Response
 		persistent: !pending.defaultToNo && (pending.suggestions?.length ?? 0) > 0,
 		auto: !withheld,
 		autoWithheld: withheld,
+		reason: pending.decisionReason,
 	};
 	return Response.json(
 		{

@@ -573,6 +573,7 @@ describe("withHeadlessSessions", () =>
 					command: "npm test",
 				},
 				permission_suggestions: [SUGGESTION],
+				decision_reason: "Test reason",
 			},
 		);
 
@@ -595,6 +596,7 @@ describe("withHeadlessSessions", () =>
 					persistent: true,
 					auto: true,
 					autoWithheld: false,
+					reason: "Test reason",
 				},
 			},
 		);
@@ -630,6 +632,7 @@ describe("withHeadlessSessions", () =>
 				persistent: true,
 				auto: true,
 				autoWithheld: false,
+				reason: null,
 			},
 		},
 		{
@@ -646,6 +649,7 @@ describe("withHeadlessSessions", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: true,
+				reason: null,
 			},
 		},
 		{
@@ -662,6 +666,7 @@ describe("withHeadlessSessions", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: true,
+				reason: null,
 			},
 		},
 		{
@@ -678,6 +683,7 @@ describe("withHeadlessSessions", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: true,
+				reason: null,
 			},
 		},
 		{
@@ -694,6 +700,7 @@ describe("withHeadlessSessions", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: true,
+				reason: null,
 			},
 		},
 		{
@@ -709,6 +716,39 @@ describe("withHeadlessSessions", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: true,
+				reason: null,
+			},
+		},
+		{
+			name: "a reason over 1000 characters",
+			flags:
+			{
+				decision_reason: "x".repeat(1001),
+			},
+			dialog:
+			{
+				denyFirst: false,
+				allowStaysPrimary: false,
+				persistent: true,
+				auto: true,
+				autoWithheld: false,
+				reason: "x".repeat(1000),
+			},
+		},
+		{
+			name: "a blank reason",
+			flags:
+			{
+				decision_reason: " \n ",
+			},
+			dialog:
+			{
+				denyFirst: false,
+				allowStaysPrimary: false,
+				persistent: true,
+				auto: true,
+				autoWithheld: false,
+				reason: null,
 			},
 		},
 	])("reads $name into the card's dialog shape", async ({flags, dialog}) =>

@@ -4555,6 +4555,7 @@ describe("PermissionCard", () =>
 						persistent: false,
 						auto: false,
 						autoWithheld: false,
+						reason: null,
 					}}
 					onDecision={async () =>
 					{
@@ -5087,6 +5088,7 @@ describe("PermissionCard", () =>
 			persistent: false,
 			auto: false,
 			autoWithheld: false,
+			reason: null,
 		} as const;
 
 		function actions()
@@ -5166,6 +5168,7 @@ describe("PermissionCard", () =>
 						persistent: false,
 						auto: true,
 						autoWithheld: false,
+						reason: null,
 					},
 				},
 			);
@@ -5187,6 +5190,7 @@ describe("PermissionCard", () =>
 						persistent: true,
 						auto: false,
 						autoWithheld: false,
+						reason: null,
 					},
 				},
 			);
@@ -5341,6 +5345,7 @@ describe("PermissionCard", () =>
 							persistent: true,
 							auto: false,
 							autoWithheld: false,
+							reason: null,
 						},
 					},
 				);
@@ -8575,6 +8580,7 @@ describe("PermissionCard Allow and switch to Auto, as upstream's approval_card a
 		persistent: true,
 		auto: true,
 		autoWithheld: false,
+		reason: null,
 	};
 
 	beforeEach(() =>

@@ -231,6 +231,7 @@ describe("HeadlessSession protocol", () =>
 				defaultToNo: false,
 				noAutoCheckRaised: false,
 				suppressAlways: false,
+				decisionReason: null,
 			},
 		]);
 

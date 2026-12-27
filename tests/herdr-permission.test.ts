@@ -1257,6 +1257,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: true,
 				auto: true,
 				autoWithheld: false,
+				reason: null,
 			},
 		},
 		{
@@ -1269,6 +1270,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: false,
+				reason: null,
 			},
 		},
 		{
@@ -1281,6 +1283,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: false,
 				auto: true,
 				autoWithheld: false,
+				reason: null,
 			},
 		},
 		{
@@ -1293,6 +1296,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: false,
+				reason: null,
 			},
 		},
 		{
@@ -1305,6 +1309,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: true,
 				auto: false,
 				autoWithheld: false,
+				reason: null,
 			},
 		},
 	])("reads $name as $dialog", async ({screen, dialog}) =>
@@ -1343,6 +1348,7 @@ describe("herdr permission dialog shape", () =>
 							persistent: false,
 							auto: false,
 							autoWithheld: false,
+							reason: null,
 						},
 					},
 					status: 200,

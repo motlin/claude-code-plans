@@ -139,6 +139,7 @@ const NO_PERSISTENT_SHAPE =
 	persistent: false,
 	auto: false,
 	autoWithheld: false,
+	reason: null,
 } as const;
 
 const NOT_PENDING =
