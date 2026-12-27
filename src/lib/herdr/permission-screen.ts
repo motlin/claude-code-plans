@@ -33,8 +33,18 @@ export interface PermissionDialogShape
 	auto: boolean;
 	/** The ask's flags rule out switching to Auto; `auto: false` alone only means the dialog has no row for it. */
 	autoWithheld: boolean;
-	/** Why Claude is asking, in the ask's own words; null when it gives none. Not read off a pane's screen yet. */
+	/** Why Claude is asking, in the ask's own words; null when it gives none. A pane's is read only for Bash. */
 	reason: string | null;
+}
+
+/** Upstream's limit on a reason, in characters. */
+const REASON_LIMIT = 1000;
+
+/** An ask's reason as upstream keeps it: blank counts as none, and a long one is cut. */
+export function normalizeReason(text: string): string | null
+{
+	const reason = text.trim().slice(0, REASON_LIMIT);
+	return reason === "" ? null : reason;
 }
 
 const QUESTION_PREFIX = "Do you want to";
@@ -378,8 +388,39 @@ export function permissionDialogSteps(
 	return null;
 }
 
-/** The card shape of a dialog read off the screen. */
-export function permissionDialogShape(dialog: PermissionDialogRows): PermissionDialogShape
+const DIALOG_DIVIDER = /^\s*─+\s*$/u;
+const SECTION_DIVIDER = /^\s*╌+\s*$/u;
+const BASH_TITLE = "Bash command";
+/** What the CLI prints beside a reason, or in place of one: its default line and where to change the rule or hook. */
+const NOT_REASON_LINES: ReadonlySet<string> = new Set([
+	"",
+	"This command requires approval",
+	"/permissions to update rules",
+	"settings.json to update hooks",
+]);
+
+/**
+ * Why the CLI is asking, from the lines a Bash dialog prints between its command and its question. Null for any
+ * other tool, and without the `╌` row that ends the command, so command text is never read as a reason.
+ */
+export function permissionDialogReason(screen: string): string | null
+{
+	const lines = screen.split("\n");
+	const dialog = lines.slice(0, Math.max(lines.findLastIndex(isQuestionLine), 0));
+	const title = dialog.findLastIndex((line) => DIALOG_DIVIDER.test(line)) + 1;
+	const commandEnd = dialog.findLastIndex((line) => SECTION_DIVIDER.test(line));
+	if (dialog[title]?.trim() !== BASH_TITLE || commandEnd < title) return null;
+	return normalizeReason(
+		dialog
+			.slice(commandEnd + 1)
+			.map((line) => line.replace(/^\s*│/u, "").trim())
+			.filter((line) => !NOT_REASON_LINES.has(line))
+			.join(" "),
+	);
+}
+
+/** The card shape of a dialog read off `screen`. */
+export function permissionDialogShape(dialog: PermissionDialogRows, screen: string): PermissionDialogShape
 {
 	return {
 		denyFirst: dialog.rows[0]?.kind === "no" || !dialog.indexed,
@@ -387,6 +428,6 @@ export function permissionDialogShape(dialog: PermissionDialogRows): PermissionD
 		persistent: dialog.indexed && dialog.rows.some((row) => row.kind === "persistent"),
 		auto: dialog.indexed && dialog.rows.some((row) => row.kind === "auto"),
 		autoWithheld: false,
-		reason: null,
+		reason: permissionDialogReason(screen),
 	};
 }

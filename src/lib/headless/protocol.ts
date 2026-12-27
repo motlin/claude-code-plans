@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {normalizeReason} from "../herdr/permission-screen";
 
 /**
  * The host side of Claude Code's stream-json control protocol (`claude -p
@@ -266,9 +267,6 @@ export type HeadlessEvent =
 			type: "ignored";
 	  };
 
-/** Upstream's limit on a reason, in characters. */
-const DECISION_REASON_LIMIT = 1000;
-
 const TERMINAL_TASK_STATUSES = new Set(["completed", "failed", "killed"]);
 
 /** Upstream's rule for a default-to-no ask that auto mode's check did not hand over. */
@@ -280,13 +278,6 @@ function noAutoCheckRaised(request: z.infer<typeof CanUseToolSchema>): boolean
 		request.decision_reason_code !== "classifier_transcript_too_long" &&
 		request.auto_modes_check_raised === undefined
 	);
-}
-
-/** The ask's reason as upstream keeps it: blank counts as none, and a long one is cut. */
-function decisionReason(request: z.infer<typeof CanUseToolSchema>): string | null
-{
-	const reason = request.decision_reason?.trim().slice(0, DECISION_REASON_LIMIT) ?? "";
-	return reason === "" ? null : reason;
 }
 
 /** Classify one stdout line; malformed or unknown lines are `ignored`. */
@@ -322,7 +313,7 @@ export function parseHeadlessLine(line: string): HeadlessEvent
 				defaultToNo: canUseTool.data.default_to_no === true,
 				noAutoCheckRaised: noAutoCheckRaised(canUseTool.data),
 				suppressAlways,
-				decisionReason: decisionReason(canUseTool.data),
+				decisionReason: normalizeReason(canUseTool.data.decision_reason ?? ""),
 			};
 		}
 		const dialog = UserDialogSchema.safeParse(incoming.data.request);

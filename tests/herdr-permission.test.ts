@@ -1283,7 +1283,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: false,
 				auto: true,
 				autoWithheld: false,
-				reason: null,
+				reason: "Contains Unicode whitespace",
 			},
 		},
 		{
@@ -1296,7 +1296,7 @@ describe("herdr permission dialog shape", () =>
 				persistent: false,
 				auto: false,
 				autoWithheld: false,
-				reason: null,
+				reason: "Permission rule Bash(npm run build) requires confirmation for this command.",
 			},
 		},
 		{

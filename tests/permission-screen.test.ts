@@ -5,6 +5,7 @@ import
 {
 	parseOutsideReadFirstPrompt,
 	parsePermissionDialog,
+	permissionDialogReason,
 	permissionDialogSteps,
 	showsPermissionQuestion,
 	type PermissionDialogRows,
@@ -308,6 +309,76 @@ describe("parsePermissionDialog", () =>
 	])("refuses $name", ({screen}) =>
 	{
 		expect(parsePermissionDialog(screen)).toBeNull();
+	});
+});
+
+describe("permissionDialogReason", () =>
+{
+	it.each([
+		{
+			name: "BASH_FULL",
+			screen: BASH_FULL,
+			expected: null,
+		},
+		{
+			name: "BASH_ASK_RULE",
+			screen: BASH_ASK_RULE,
+			expected: "Permission rule Bash(npm run build) requires confirmation for this command.",
+		},
+		{
+			name: "BASH_HOOK_ASK",
+			screen: BASH_HOOK_ASK,
+			expected:
+				"Hook PreToolUse:Bash requires confirmation for this command: spike hook asks for this [settings]",
+		},
+		{
+			name: "BASH_UNICODE_WHITESPACE",
+			screen: BASH_UNICODE_WHITESPACE,
+			expected: "Contains Unicode whitespace",
+		},
+		{
+			name: "BASH_WITHHELD",
+			screen: BASH_WITHHELD,
+			expected: "Parser aborted (timeout, resource limit, or over-length)",
+		},
+		{
+			name: "a reason over the limit, cut",
+			screen: BASH_UNICODE_WHITESPACE.replace("Contains Unicode whitespace", "x".repeat(1001)),
+			expected: "x".repeat(1000),
+		},
+		{
+			name: "BASH_ASK_RULE without its ╌ rows, whose command could pass for a reason",
+			screen: BASH_ASK_RULE.replaceAll(/^╌+\n/gmu, ""),
+			expected: null,
+		},
+		{
+			name: "BASH_COMPOUND_ADD_DIR",
+			screen: BASH_COMPOUND_ADD_DIR,
+			expected: null,
+		},
+		{
+			name: "EDIT_HOOK_ASK",
+			screen: EDIT_HOOK_ASK,
+			expected: null,
+		},
+		{
+			name: "EDIT_CLAUDE_MD",
+			screen: EDIT_CLAUDE_MD,
+			expected: null,
+		},
+		{
+			name: "WEBFETCH",
+			screen: WEBFETCH,
+			expected: null,
+		},
+		{
+			name: "CLASSIFIER_FALLBACK",
+			screen: CLASSIFIER_FALLBACK,
+			expected: null,
+		},
+	])("reads the reason of $name", ({screen, expected}) =>
+	{
+		expect(permissionDialogReason(screen)).toStrictEqual(expected);
 	});
 });
 

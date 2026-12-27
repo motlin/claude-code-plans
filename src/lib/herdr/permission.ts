@@ -427,7 +427,7 @@ async function answerAllowAuto(
 {
 	const screen = await dependencies.readScreen(sessionId, paneId);
 	const dialog = screen.ok ? parsePermissionDialog(screen.value) : null;
-	if (!screen.ok || dialog === null || permissionDialogShape(dialog).denyFirst)
+	if (!screen.ok || dialog === null || permissionDialogShape(dialog, screen.value).denyFirst)
 	{
 		return Response.json(
 			DIALOG_MISMATCH,
@@ -667,7 +667,7 @@ export async function handleHerdrPermissionDialog(
 	if (rows !== null)
 		return Response.json(
 			{
-				dialog: permissionDialogShape(rows),
+				dialog: permissionDialogShape(rows, screen.value),
 			},
 		);
 	if (parseOutsideReadFirstPrompt(screen.value) !== null)
