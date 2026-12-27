@@ -588,7 +588,52 @@ export async function scanFileContentRoots(
 	}
 }
 
-export async function indexSessionsIndex(db: IndexDb, projectDir: string, project: string): Promise<void>
+/** The primary transcripts on disk across every project folder. */
+interface TranscriptsOnDisk
+{
+	paths: Set<string>;
+	sessionIds: Set<string>;
+}
+
+/** Lists each project folder once. Null when a folder can't be read, as then no transcript is known to be gone. */
+async function listTranscriptsOnDisk(
+	projectsDir: string,
+	readDirectory: ReadDirectory = readdir,
+): Promise<TranscriptsOnDisk | null>
+{
+	const paths = new Set<string>();
+	try
+	{
+		for (const project of await readDirectory(projectsDir))
+		{
+			const projectPath = join(projectsDir, project);
+			if (!(await stat(projectPath)).isDirectory()) continue;
+			for (const file of await readDirectory(projectPath))
+			{
+				if (file.endsWith(".jsonl")) paths.add(join(projectPath, file));
+			}
+		}
+	}
+	catch
+	{
+		return null;
+	}
+	return {
+		paths,
+		sessionIds: new Set(Array.from(paths, (path) => basename(path, ".jsonl"))),
+	};
+}
+
+/**
+ * Index the sessions a project's sessions-index.json names. Claude Code leaves entries there for transcripts it has
+ * deleted; skip those by the rule pruneDeletedSessions deletes by, or they would be listed until a full scan ends.
+ */
+export async function indexSessionsIndex(
+	db: IndexDb,
+	projectDir: string,
+	project: string,
+	getTranscriptsOnDisk = async () => listTranscriptsOnDisk(dirname(projectDir)),
+): Promise<void>
 {
 	const indexPath = join(projectDir, "sessions-index.json");
 	let fileStat: Awaited<ReturnType<typeof stat>>;
@@ -634,9 +679,13 @@ export async function indexSessionsIndex(db: IndexDb, projectDir: string, projec
 
 	persistProject(db, project, projectPath, fileStat.mtimeMs);
 
+	const onDisk = await getTranscriptsOnDisk();
+
 	// Upsert sessions
 	for (const entry of result.data.entries)
 	{
+		if (onDisk && !onDisk.paths.has(entry.fullPath) && !onDisk.sessionIds.has(entry.sessionId)) continue;
+
 		const fp = await resolveFirstPrompt(entry.firstPrompt, entry.fullPath);
 		const summ = entry.summary;
 		const branch = normalizeGitBranch(entry.gitBranch);
@@ -3086,12 +3135,18 @@ export async function fullScan(
 		// skip the expensive subagent re-link) is an in-memory lookup.
 		const knownMtimes = loadIndexedFileMtimes(indexDb);
 		const onDiskPaths = new Set<string>();
+		// Listed at most once per scan, and only when some sessions-index.json changed.
+		let transcriptsOnDisk: Promise<TranscriptsOnDisk | null> | undefined;
+		const getTranscriptsOnDisk = async () =>
+			(transcriptsOnDisk ??= listTranscriptsOnDisk(projectsDir, readDirectory));
 
 		for (const {project, projectPath} of projects)
 		{
 			signal?.throwIfAborted();
 			// Index sessions-index.json
-			await step(`sessions-index ${projectPath}`, async () => indexSessionsIndex(indexDb, projectPath, project));
+			await step(`sessions-index ${projectPath}`, async () =>
+				indexSessionsIndex(indexDb, projectPath, project, getTranscriptsOnDisk),
+			);
 
 			// Discover session JSONL files with their mtimes, newest first.
 			let files: string[];

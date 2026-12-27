@@ -188,51 +188,90 @@ describe("indexer", () =>
 		]);
 	});
 
-	it("indexes sessions-index.json", async () =>
+	it("indexes the sessions-index.json entries whose transcript is still in some project folder", async () =>
 	{
-		const projectDir = join(testDir, "-Users-craig-projects-app");
-		mkdirSync(
-			projectDir,
-			{
-				recursive: true,
-			},
-		);
+		const project = "-Users-craig-projects-app";
+		const projectDir = join(testDir, project);
+		const otherProjectDir = join(testDir, "-Users-craig-projects-other");
+		const fileMtime = Date.parse("2000-01-01T00:00:00.000Z");
+		for (const directory of [projectDir, otherProjectDir])
+		{
+			mkdirSync(
+				directory,
+				{
+					recursive: true,
+				},
+			);
+		}
+		writeFileSync(join(testDir, "not-a-project.txt"), "");
+		writeFileSync(join(projectDir, "abc-123.jsonl"), "");
+		writeFileSync(join(otherProjectDir, "moved-456.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
 				{
 					sessionId: "abc-123",
 					fullPath: join(projectDir, "abc-123.jsonl"),
-					fileMtime: Date.now(),
+					fileMtime,
 					firstPrompt: "Fix the login bug",
 					summary: "Fixed auth issue",
 					messageCount: 5,
 					projectPath: "/Users/craig/projects/app",
 				},
 				{
-					sessionId: "def-456",
-					fullPath: join(projectDir, "def-456.jsonl"),
-					fileMtime: Date.now() - 60000,
+					sessionId: "moved-456",
+					fullPath: join(projectDir, "moved-456.jsonl"),
+					fileMtime,
 					firstPrompt: "Add tests",
 					messageCount: 3,
+				},
+				{
+					sessionId: "deleted-789",
+					fullPath: join(projectDir, "deleted-789.jsonl"),
+					fileMtime,
+					firstPrompt: "Transcript is gone",
+					messageCount: 2,
 				},
 			]),
 		);
 
-		await indexSessionsIndex(db.index, projectDir, "-Users-craig-projects-app");
+		await indexSessionsIndex(db.index, projectDir, project);
 
 		const projects = db.index.select().from(schema.projects).all();
 		expect(projects.map((p) => p.name)).toStrictEqual(["app"]);
 
-		const sessions = db.index.select().from(schema.sessions).all();
-		expect(sessions.length).toBe(2);
-
-		const abc = sessions.find((s) => s.id === "abc-123");
-		if (!abc) throw new Error("Expected session abc-123");
-		expect(abc.title).toBe("Fixed auth issue");
-		// indexSessionsIndex no longer trusts the sessions-index messageCount;
-		// indexJsonlFile owns the canonical count, so a fresh row starts at 0.
-		expect(abc.messageCount).toBe(0);
+		expect(
+			db.index
+				.select(
+					{
+						id: schema.sessions.id,
+						projectId: schema.sessions.projectId,
+						title: schema.sessions.title,
+						messageCount: schema.sessions.messageCount,
+						filePath: schema.sessions.filePath,
+					},
+				)
+				.from(schema.sessions)
+				.orderBy(schema.sessions.id)
+				.all(),
+		).toStrictEqual([
+			{
+				id: "abc-123",
+				projectId: project,
+				title: "Fixed auth issue",
+				// indexSessionsIndex no longer trusts the sessions-index messageCount;
+				// indexJsonlFile owns the canonical count, so a fresh row starts at 0.
+				messageCount: 0,
+				filePath: join(projectDir, "abc-123.jsonl"),
+			},
+			{
+				id: "moved-456",
+				projectId: project,
+				title: "Add tests",
+				messageCount: 0,
+				filePath: join(projectDir, "moved-456.jsonl"),
+			},
+		]);
 	});
 
 	it("takes the project path from the entry whose cwd encodes to the project id, not a subdirectory session listed first", async () =>
@@ -244,6 +283,8 @@ describe("indexer", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "root-1.jsonl"), "");
+		writeFileSync(join(projectDir, "sub-1.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -294,6 +335,7 @@ describe("indexer", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "abc-123.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -328,6 +370,7 @@ describe("indexer", () =>
 		);
 
 		// Create session in DB first (so plan links have a session to reference)
+		writeFileSync(join(projectDir, "sess-1.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -401,6 +444,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "sess-plan-mode.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -472,6 +516,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "sess-dup.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -600,6 +645,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "sess-linked.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -743,6 +789,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "sess-no-plans.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -795,6 +842,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "sess-no-path.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -846,6 +894,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "titled-sess.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -1295,6 +1344,7 @@ describe("indexer", () =>
 
 		const oldMtime = Date.now() - 86_400_000; // 1 day ago
 
+		writeFileSync(join(projectDir, "mtime-sess.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -3599,6 +3649,7 @@ describe("indexer", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "idx-cwd-1.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -3630,6 +3681,7 @@ describe("indexer", () =>
 		);
 
 		// Create session via index first (no cwd)
+		writeFileSync(join(projectDir, "update-cwd.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -3720,6 +3772,7 @@ describe("indexer", () =>
 		);
 
 		// Create session via index first (no gitBranch)
+		writeFileSync(join(projectDir, "update-branch.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -3850,6 +3903,7 @@ describe("indexer", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "detached-index-sess.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -5688,6 +5742,7 @@ describe("message content FTS", () =>
 			},
 		);
 
+		writeFileSync(join(projectDir, "fts-sess-1.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([

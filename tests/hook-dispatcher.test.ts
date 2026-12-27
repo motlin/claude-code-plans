@@ -519,6 +519,7 @@ describe("dispatchHookEvent", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "abc-123.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -598,6 +599,7 @@ describe("dispatchHookEvent", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "abc-123.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -710,6 +712,7 @@ describe("dispatchHookEvent", () =>
 					recursive: true,
 				},
 			);
+			writeFileSync(join(projectDir, `${sessionId}.jsonl`), "");
 			writeFileSync(
 				join(projectDir, "sessions-index.json"),
 				makeSessionsIndex([
@@ -784,6 +787,7 @@ describe("dispatchHookEvent", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "session-test-100.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -2190,6 +2194,7 @@ describe("dispatchHookEvent", () =>
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, "sub-456.jsonl"), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
@@ -4454,6 +4459,7 @@ describe("dispatchHookEvent re-broadcasts the session summary when a working hoo
 				recursive: true,
 			},
 		);
+		writeFileSync(join(projectDir, `${sessionId}.jsonl`), "");
 		writeFileSync(
 			join(projectDir, "sessions-index.json"),
 			makeSessionsIndex([
