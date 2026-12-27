@@ -4,9 +4,10 @@ import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {SettingsProvider} from "../src/components/settings-provider";
-import {CDS_BUTTON_DISABLED} from "../src/components/ui/cds-button-disabled";
 import {ToolApprovalNotifyTip} from "../src/components/tool-approval-notify-tip";
+import {optInSessionNotifications} from "../src/lib/notify-sessions";
 import {resetNotifyTipTriggers} from "../src/lib/notify-tip";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 
 const SESSION = "session-test-100";
@@ -95,6 +96,23 @@ function tip()
 					name: "Turn on",
 				},
 			) !== null,
+	};
+}
+
+function turnOnState()
+{
+	const button = screen.getByRole(
+		"button",
+		{
+			name: "Turn on",
+			hidden: true,
+		},
+	);
+	return {
+		...cdsButtonAnatomy(button),
+		busy: button.getAttribute("aria-busy"),
+		ariaDisabled: button.getAttribute("aria-disabled"),
+		disabled: button.hasAttribute("disabled"),
 	};
 }
 
@@ -411,62 +429,75 @@ describe("tool-approval notify tip", () =>
 		);
 	});
 
-	it("marks Turn on busy, not disabled-looking, while it registers, with upstream's cds Button disabled look otherwise", async () =>
+	it("draws Turn on as upstream's ghost xs cds Button, busy but still focusable while it registers", async () =>
 	{
-		let grant: (permission: NotificationPermission) => void = () =>
-		{
-		};
-		stubNotification(
-			"granted",
-			new Promise((resolve) =>
-			{
-				grant = resolve;
-			}),
-		);
+		stubNotification("granted", Promise.resolve("granted"));
 		await renderTip();
 		leaveAndReturn();
-		const button = screen.getByRole(
-			"button",
-			{
-				name: "Turn on",
-			},
-		);
-		const state = () => (
-		{
-			busy: button.getAttribute("aria-busy"),
-			disabled: button.hasAttribute("disabled"),
-		});
-		const offer = state();
+		const offer = turnOnState();
 		act(() =>
 		{
-			fireEvent.click(button);
+			fireEvent.click(screen.getByText("Turn on"));
 		});
-		const registering = state();
-		act(() =>
-		{
-			grant("granted");
-		});
+		const registering = turnOnState();
 		await act(async () => {});
 
 		expect(
 			{
 				offer,
 				registering,
-				disabledLook: button.className.split(" ").filter((name) => name.includes("disabled")),
 			},
 		).toStrictEqual(
 			{
 				offer:
 				{
+					...restingCdsButton("ghost", "Turn on", "xs"),
 					busy: null,
+					ariaDisabled: null,
 					disabled: false,
 				},
 				registering:
 				{
+					...restingCdsButton("ghost", "Turn on", "xs"),
+					// The spinner overlay
+					others: 1,
 					busy: "true",
+					ariaDisabled: "true",
+					disabled: false,
+				},
+			},
+		);
+	});
+
+	it("keeps Turn on mounted but disabled when the session is opted in while the tip shows", async () =>
+	{
+		stubNotification("granted", Promise.resolve("granted"));
+		await renderTip();
+		leaveAndReturn();
+		act(() =>
+		{
+			optInSessionNotifications(SESSION);
+		});
+
+		expect(
+			{
+				tip: tip(),
+				button: turnOnState(),
+			},
+		).toStrictEqual(
+			{
+				tip:
+				{
+					text: null,
+					turnOn: false,
+				},
+				button:
+				{
+					...restingCdsButton("ghost", "Turn on", "xs"),
+					busy: null,
+					ariaDisabled: null,
 					disabled: true,
 				},
-				disabledLook: CDS_BUTTON_DISABLED.split(" "),
 			},
 		);
 	});

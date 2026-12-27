@@ -12,7 +12,7 @@ import
 } from "../lib/notify-tip";
 import {useSessionNotifyOptedIn} from "../lib/notify-sessions";
 import {useSettings} from "./settings-context";
-import {CDS_BUTTON_DISABLED} from "./ui/cds-button-disabled";
+import {CdsButton} from "./ui/button";
 
 type TipPhase = "idle" | "popup" | "registering" | "on" | "gone" | "blocked";
 type TipState = "offer" | "asking" | "on" | "blocked";
@@ -48,9 +48,6 @@ const TIP_LOOK =
 		tone: "text-danger",
 	},
 } as const;
-
-/** Upstream's ghost xs cds Button: busy while registering (no disabled look), disabled while hidden. */
-const TURN_ON_CLASS = `inline-flex h-6 cursor-pointer items-center gap-1 rounded-r5 px-2 text-footnote text-primary hover:bg-alpha-2 ${CDS_BUTTON_DISABLED}`;
 
 /** Upstream's mapping from the tip's phase to the line it shows; null keeps it mounted but invisible. */
 function tipState(phase: TipPhase, offer: boolean): TipState | null
@@ -182,16 +179,15 @@ function NotifyTip({
 						</span>
 						{isOffer && (
 							<span className="flex shrink-0" aria-hidden={hidden}>
-								<button
-									type="button"
-									disabled={hidden || busy}
-									aria-busy={busy ? true : undefined}
+								<CdsButton
+									variant="ghost"
+									size="xs"
+									busy={busy}
+									disabled={hidden}
 									onClick={() => void onTurnOn()}
-									className={TURN_ON_CLASS}
 								>
-									{busy && <Loader2 aria-hidden="true" className="size-3 animate-spin" />}
 									Turn on
-								</button>
+								</CdsButton>
 							</span>
 						)}
 					</div>
