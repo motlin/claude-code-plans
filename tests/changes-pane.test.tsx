@@ -6,8 +6,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {disposeHighlighter} from "@pierre/diffs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {CiGlyph} from "../src/components/changes/changes-header-pr-chip";
 import {ChangesPane, ChangesPaneView} from "../src/components/changes/changes-pane";
+import {CiGlyph} from "../src/components/changes/ci-glyph";
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {GoToFile} from "../src/components/changes/go-to-file";
 import {isLargeDiff} from "../src/components/changes/large-diff";
@@ -35,7 +35,7 @@ import {onFileOpenRequest} from "../src/lib/file-open-requests";
 import {registerComposer, takeContextChips} from "../src/lib/context-attach";
 import {installLocalStorage} from "./fake-storage";
 import {sessionDetailQueryOptions, type SessionDetailData} from "../src/lib/api/sessions";
-import type {PrStatus} from "../src/lib/pr-status";
+import type {PrStatus, PrStatusWithCheckRuns} from "../src/lib/pr-status";
 import {type DiffMarkScope, fileMarkStatus, setFileMarked} from "../src/lib/diff-file-marks";
 import {clearDiffComments, openDiffCommentDraft, saveDiffComment} from "../src/lib/diff-comments";
 import {clearDiffScrollTarget, diffScrollTarget, scrollToDiffLine} from "../src/lib/diff-scroll-target";
@@ -54,6 +54,7 @@ import
 	toStoreFindings,
 	unanchoredFindingIds,
 } from "../src/lib/review-findings-store";
+import {cdsButtonRootClass} from "../src/components/ui/cds-button";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 
 const reviewApi = vi.hoisted(() => (
@@ -5115,7 +5116,7 @@ describe("ChangesPane PR chip", () =>
 
 	const URL_56 = "https://github.com/o/r/pull/56";
 
-	function detailWith(prStatus: PrStatus | undefined): SessionDetailData
+	function detailWith(prStatus: PrStatusWithCheckRuns | undefined): SessionDetailData
 	{
 		return {
 			title: "PR chip",
@@ -5151,7 +5152,7 @@ describe("ChangesPane PR chip", () =>
 		};
 	}
 
-	function renderWithPr(prStatus: PrStatus | undefined, file: SessionDiffFile = GREET_FILE)
+	function renderWithPr(prStatus: PrStatusWithCheckRuns | undefined, file: SessionDiffFile = GREET_FILE)
 	{
 		const queryClient = new QueryClient(
 			{
@@ -5239,7 +5240,7 @@ describe("ChangesPane PR chip", () =>
 		const link = chipLink();
 		const room = view.container.querySelector("[data-chip-room]");
 		const ci = screen.getByRole(
-			"img",
+			"button",
 			{
 				name: "CI: all checks passed",
 			},
@@ -5254,7 +5255,13 @@ describe("ChangesPane PR chip", () =>
 				number: link.querySelector("bdi")?.textContent,
 				room: room?.getAttribute("data-chip-room"),
 				roomAfterScope: room?.previousElementSibling?.hasAttribute("data-diff-scope-label"),
-				ci: ci.className,
+				ci:
+				{
+					haspopup: ci.getAttribute("aria-haspopup"),
+					tabIndex: ci.getAttribute("tabindex"),
+					className: ci.className,
+					text: ci.textContent,
+				},
 				ciFollowsLink: ci.previousElementSibling?.contains(link),
 			},
 		).toStrictEqual(
@@ -5266,7 +5273,13 @@ describe("ChangesPane PR chip", () =>
 				number: "#56",
 				room: "number",
 				roomAfterScope: true,
-				ci: "-me-2 inline-flex size-6 shrink-0 items-center justify-center",
+				ci:
+				{
+					haspopup: "dialog",
+					tabIndex: "-1",
+					className: cdsButtonRootClass("ghost", "sm", false, "-me-1.5 tabular-nums text-secondary"),
+					text: "",
+				},
 				ciFollowsLink: true,
 			},
 		);
@@ -5304,7 +5317,7 @@ describe("ChangesPane PR chip", () =>
 		]);
 	});
 
-	it("labels failing and in-progress checks, hides CI on a merged or closed PR, and draws a conflicting or reviewed PR as one", () =>
+	it("labels failing and in-progress checks, keeps a plain mark on another forge, hides CI on a merged or closed PR, and draws a conflicting or reviewed PR as one", () =>
 	{
 		const labels = [
 			{
@@ -5324,6 +5337,10 @@ describe("ChangesPane PR chip", () =>
 					failed: 0,
 					pending: 1,
 				},
+			},
+			{
+				...DRAFT_56,
+				url: "https://gitlab.example.com/o/r/-/merge_requests/56",
 			},
 			{
 				...DRAFT_56,
@@ -5351,14 +5368,13 @@ describe("ChangesPane PR chip", () =>
 		].map((pr) =>
 		{
 			const view = renderWithPr(pr);
-			const found = screen
-				.queryAllByRole("img")
-				.filter((img) => img.getAttribute("aria-label")?.startsWith("CI:"))
-				.map((img) => [
-					img.getAttribute("aria-label"),
-					img.querySelector("svg")?.classList[1] ??
-						img.querySelector<HTMLElement>('[data-cds="Pulse"]')?.style.background,
-				]);
+			const found = [...view.container.querySelectorAll('[aria-label^="CI:"]')].map((ci) => [
+				ci.getAttribute("role") ?? ci.tagName,
+				ci.getAttribute("aria-label"),
+				ci.querySelector("svg")?.classList[1] ??
+					ci.querySelector<HTMLElement>('[data-cds="Pulse"]')?.style.background,
+				ci.querySelector("span.text-footnote.text-secondary")?.textContent,
+			]);
 			const link = view.container.querySelector("[data-chip-room] a");
 			const icon = link?.querySelector("svg");
 			const result = [link?.getAttribute("aria-label"), icon?.classList[1], icon?.style.color, found];
@@ -5371,13 +5387,19 @@ describe("ChangesPane PR chip", () =>
 				"#56 · Draft",
 				"lucide-git-pull-request-draft",
 				"var(--color-git-draft)",
-				[["CI: checks failing", "lucide-x"]],
+				[["BUTTON", "CI: 1 check failing", "lucide-x", "1"]],
 			],
 			[
 				"#56 · Draft",
 				"lucide-git-pull-request-draft",
 				"var(--color-git-draft)",
-				[["CI: checks in progress", "var(--cds-text-secondary)"]],
+				[["BUTTON", "CI: checks in progress", "var(--cds-text-secondary)", "1/2"]],
+			],
+			[
+				"#56 · Draft",
+				"lucide-git-pull-request-draft",
+				"var(--color-git-draft)",
+				[["img", "CI: all checks passed", "var(--color-git-added)", undefined]],
 			],
 			["#56 · Merged", "lucide-git-merge", "var(--color-git-merged)", []],
 			["#56 · Closed", "lucide-git-pull-request-closed", "var(--color-git-closed)", []],
@@ -5385,21 +5407,153 @@ describe("ChangesPane PR chip", () =>
 				"#56 · Merge conflicts",
 				"lucide-git-merge-conflict",
 				"var(--color-git-conflicting)",
-				[["CI: all checks passed", "var(--color-git-added)"]],
+				[["BUTTON", "CI: all checks passed", "var(--color-git-added)", undefined]],
 			],
 			[
 				"#56 · Approved",
 				"lucide-circle-check",
 				"var(--color-git-opened)",
-				[["CI: all checks passed", "var(--color-git-added)"]],
+				[["BUTTON", "CI: all checks passed", "var(--color-git-added)", undefined]],
 			],
 			[
 				"#56 · Changes requested",
 				"lucide-circle-x",
 				"var(--color-git-closed)",
-				[["CI: all checks passed", "var(--color-git-added)"]],
+				[["BUTTON", "CI: all checks passed", "var(--color-git-added)", undefined]],
 			],
 		]);
+	});
+
+	type CheckRun = NonNullable<PrStatusWithCheckRuns["checkRuns"]>["runs"][number];
+
+	function runs(bucket: CheckRun["bucket"], count: number): CheckRun[]
+	{
+		return Array.from(
+			{
+				length: count,
+			},
+			(_, index) => (
+			{
+				name: `${bucket}-${index}`,
+				bucket,
+				url: `https://example.com/${bucket}/${index}`,
+			}),
+		);
+	}
+
+	/** Opens the checks popover and reads its lines under the header, a link as `[text, href]`. */
+	async function openChecks(pr: PrStatusWithCheckRuns)
+	{
+		const view = renderWithPr(pr);
+		fireEvent.click(view.container.querySelector('[aria-label^="CI:"]')!);
+		const popup = await screen.findByRole(
+			"dialog",
+			{
+				name: "Checks",
+			},
+		);
+		const [, ...body] = popup.firstElementChild!.children;
+		const lines = body
+			.flatMap((part) => (part.matches(".flex-col") ? [...part.children] : [part]))
+			.map((line) =>
+			{
+				const link = line.querySelector("a");
+				return link === null ? line.textContent : [link.textContent, link.getAttribute("href")];
+			});
+		return {
+			view,
+			popup,
+			lines,
+		};
+	}
+
+	it("lists the checks in a popover", async () =>
+	{
+		const {checks: _checks, ...unchecked} = DRAFT_56;
+		const withRuns = (list: CheckRun[], truncated = false): PrStatusWithCheckRuns => (
+		{
+			...DRAFT_56,
+			checkRuns:
+			{
+				truncated,
+				runs: list,
+			},
+		});
+		const bodies: unknown[] = [];
+		for (const pr of [
+			withRuns([...runs("pending", 1), ...runs("pass", 2), ...runs("skipping", 1)]),
+			withRuns([...runs("fail", 5), ...runs("pending", 2), ...runs("pass", 10)]),
+			withRuns([
+				{
+					name: "status",
+					bucket: "fail",
+					// oxlint-disable-next-line no-script-url -- a status context's link is free text
+					url: "javascript:alert(1)",
+				},
+				{
+					name: "linkless",
+					bucket: "fail",
+				},
+			]),
+			withRuns([]),
+			withRuns(runs("cancel", 2)),
+			withRuns(runs("pass", 2), true),
+			{
+				...DRAFT_56,
+				checks:
+				{
+					passed: 1,
+					failed: 2,
+					pending: 0,
+				},
+				// Counts a cancelled check as failing, so the popover never reads it.
+				failingChecks: ["cancelled check"],
+			},
+			unchecked,
+		])
+		{
+			const {view, lines} = await openChecks(pr);
+			bodies.push(lines);
+			view.unmount();
+		}
+
+		expect(bodies).toStrictEqual([
+			["In progress1", "Passed2", "Skipped1"],
+			[
+				["Failed fail-0", "https://example.com/fail/0"],
+				["Failed fail-1", "https://example.com/fail/1"],
+				["Failed fail-2", "https://example.com/fail/2"],
+				["2 more", `${URL_56}/checks`],
+				"2 in progress, 10 passed",
+			],
+			["Failed status", "Failed linkless"],
+			["No checks reported yet."],
+			["Checks cancelled."],
+			["Passed2", "Some checks aren’t shown. Open on GitHub for the full list."],
+			["Failed2", "Passed1"],
+			["CI checks unavailable."],
+		]);
+	});
+
+	it("opens the PR's checks page from the popover, which takes focus", async () =>
+	{
+		const open = vi.fn<typeof window.open>(() => null);
+		vi.stubGlobal("open", open);
+		const {popup} = await openChecks(DRAFT_56);
+		await waitFor(() =>
+		{
+			expect(document.activeElement).toBe(popup);
+		});
+		fireEvent.click(
+			within(popup).getByRole(
+				"button",
+				{
+					name: "Open checks on GitHub",
+				},
+			),
+		);
+
+		expect(open.mock.calls).toStrictEqual([[`${URL_56}/checks`, "_blank", "noopener"]]);
 	});
 
 	it("draws each CI status with upstream's glyph", () =>
@@ -5503,7 +5657,7 @@ describe("ChangesPane PR chip", () =>
 		const link = chipLink();
 		const ciPrevented = !fireEvent.contextMenu(
 			screen.getByRole(
-				"img",
+				"button",
 				{
 					name: "CI: all checks passed",
 				},

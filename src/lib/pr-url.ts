@@ -19,3 +19,12 @@ export function prHostLabel(url: string): string
 		return "GitHub";
 	}
 }
+
+const PULL_PATH = /^\/[^/]+\/[^/]+\/pull\/\d+$/;
+
+/** The checks page of a PR whose path is `/owner/repo/pull/N`, on any host; undefined for another forge's. */
+export function prChecksUrl(url: string): string | undefined
+{
+	const parsed = URL.parse(url);
+	return parsed !== null && PULL_PATH.test(parsed.pathname) ? `${parsed.origin}${parsed.pathname}/checks` : undefined;
+}

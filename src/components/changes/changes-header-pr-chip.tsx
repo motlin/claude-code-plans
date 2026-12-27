@@ -1,71 +1,33 @@
 import {useRef} from "react";
 
-import {assertNever} from "../../lib/assert-never";
-import {prGlyph, type PrStatus} from "../../lib/pr-status";
+import {PR_CI_LABELS, prCiSummary} from "../../lib/pr-ci-status";
+import {prGlyph, type PrStatusWithCheckRuns} from "../../lib/pr-status";
 import type {PullRequestSummary} from "../branch-strip-model";
 import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
 import {GIT_PR_STATE_LABELS} from "../git-pr-state-labels";
-import {openablePrUrl} from "../../lib/pr-url";
+import {openablePrUrl, prChecksUrl} from "../../lib/pr-url";
 import {PrLinkContextMenu} from "../pr-link-context-menu";
 import {cdsButtonClass} from "../ui/cds-button";
 import {Icon} from "../ui/icon";
-import {Pulse} from "../ui/pulse";
+import {CiGlyph} from "./ci-glyph";
+import {PrChecksPopover} from "./pr-checks-popover";
 import {CHIP_ROOM_CLASS, usePrChipRoom} from "./pr-chip-room";
 
-type PrChecks = NonNullable<PrStatus["checks"]>;
-
-type CiStatus = "passed" | "failed" | "pending" | "skipped" | "unavailable";
-
-const CI_LABELS =
+/**
+ * Upstream `Zp`: the checks button of an open or draft PR, or a bare CI mark when the forge's PR pages aren't
+ * GitHub's. A merged or closed PR shows neither.
+ */
+function ChipCi({status, url}: {status: PrStatusWithCheckRuns | undefined; url: string})
 {
-	failed: "CI: checks failing",
-	pending: "CI: checks in progress",
-	passed: "CI: all checks passed",
-} as const;
-
-function ciStatus(checks: PrChecks): keyof typeof CI_LABELS
-{
-	if (checks.failed > 0) return "failed";
-	if (checks.pending > 0) return "pending";
-	return "passed";
-}
-
-/** Upstream `vn`: the bare CI mark. The caller names it. */
-export function CiGlyph({status}: {status: CiStatus})
-{
-	switch (status)
-	{
-		case "passed":
-			return <Pulse animate={false} color="var(--color-git-added)" />;
-		case "failed":
-			// The box keeps the dot's 6px footprint; the X overflows it.
-			return (
-				<span
-					aria-hidden="true"
-					className="flex size-[calc(0.375rem*var(--cds-rem-scale,1))] shrink-0 items-center justify-center"
-				>
-					<Icon name="X" size="xs" className="me-0.5 shrink-0 text-git-removed" />
-				</span>
-			);
-		case "pending":
-			return <Pulse animate={false} color="var(--cds-text-secondary)" className="df-tab-dot-running" />;
-		case "skipped":
-		case "unavailable":
-			return <Pulse hollow animate={false} color="var(--upstream-alpha-5)" className="forced-colors:border" />;
-		default:
-			return assertNever(status);
-	}
-}
-
-/** Upstream `Zp`'s plain CI glyph: none for a merged or closed PR. */
-function ChipCi({status}: {status: PrStatus | undefined})
-{
-	if (status?.checks === undefined || status.state === "merged" || status.state === "closed") return null;
-	const ci = ciStatus(status.checks);
+	if (status === undefined || status.state === "merged" || status.state === "closed") return null;
+	const checksUrl = prChecksUrl(url);
+	if (checksUrl !== undefined) return <PrChecksPopover pr={status} checksUrl={checksUrl} />;
+	if (status.checks === undefined) return null;
+	const ci = prCiSummary(status).status;
 	return (
 		<span
 			role="img"
-			aria-label={CI_LABELS[ci]}
+			aria-label={PR_CI_LABELS[ci]}
 			className="-me-2 inline-flex size-6 shrink-0 items-center justify-center"
 		>
 			<CiGlyph status={ci} />
@@ -122,7 +84,7 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 						</span>
 					</a>
 				</PrLinkContextMenu>
-				<ChipCi status={status} />
+				<ChipCi status={status} url={url} />
 			</span>
 		</span>
 	);
@@ -130,7 +92,7 @@ function ChipParts({pr, url, afterBadge}: {pr: PullRequestSummary; url: string; 
 
 /**
  * Upstream `jC` → `FC` → `IC`: the Changes header's PR chip, a ghost link to the PR with its state glyph, `#N` while
- * there is room, and the CI glyph. Locally a click always opens the PR on its forge: there is no PR pane.
+ * there is room, and the CI checks button. Locally a click always opens the PR on its forge: there is no PR pane.
  * Keyed by session and PR, so a new PR starts from fresh fit state.
  */
 export function ChangesHeaderPrChip({
