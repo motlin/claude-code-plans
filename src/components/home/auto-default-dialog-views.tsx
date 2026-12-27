@@ -51,7 +51,7 @@ function AutoDefaultDialogShell({
 					className={`fixed inset-0 ${layer} bg-backdrop transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none`}
 				/>
 				<DialogPopup role="alertdialog" initialFocus={initialFocus} className={`${POPUP_CLASS} ${layer}`}>
-					<div className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p}`}>
+					<div className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring}`}>
 						<div className="flex flex-col gap-3">
 							<Dialog.Title className="text-[15px] leading-5 font-[520] break-words text-primary">
 								{title}

@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {AutoDefaultOfferDialogs} from "../src/components/home/auto-default-dialogs";
 import {ToastProvider} from "../src/components/toast";
+import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
 import type {AutoDefaultOffer, AutoDefaultOfferBody} from "../src/lib/api/auto-default-offer";
 import {composerDefaultsQueryOptions} from "../src/lib/api/composer-defaults";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
@@ -105,6 +106,7 @@ function dialogShape(dialog: HTMLElement)
 		popupSurface: ["rounded-dialog", "bg-surface-popover", "rounded-card", "bg-surface-3"].filter((token) =>
 			dialog.className.split(/\s+/).includes(token),
 		),
+		bodyClass: body?.className,
 		stackClass: stack?.className,
 		stack: [...(stack?.children ?? [])].map((child) => (
 		{
@@ -129,6 +131,8 @@ function dialogShape(dialog: HTMLElement)
 	};
 }
 
+/* Upstream yB: the Xn body plus m-[var(--cds-ring-inner)], on every styled dialog body, band or not. */
+const BODY_CLASS = `${DIALOG_BODY_CLASS} p-4 m-[var(--ring-inner)]`;
 const TITLE_CLASS = "text-[15px] leading-5 font-[520] break-words text-primary";
 const DESCRIPTION_CLASS = "mt-0 text-body font-normal break-words text-secondary";
 const FOOTNOTE_CLASS = "text-footnote text-muted-as-secondary";
@@ -161,6 +165,7 @@ describe("AutoDefaultOfferDialogs: the notice", () =>
 					cds: "Dialog",
 					popupWidth: true,
 					popupSurface: ["rounded-dialog", "bg-surface-popover"],
+					bodyClass: BODY_CLASS,
 					stackClass: "flex flex-col gap-3",
 					stack: [
 						{
