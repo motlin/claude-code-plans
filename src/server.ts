@@ -320,7 +320,15 @@ void (async () =>
 			},
 		},
 	);
-	initPrStatusService(rebroadcastProjectSessions);
+	initPrStatusService(rebroadcastProjectSessions, (url) =>
+	{
+		broadcastTyped(
+			DOMAIN_EVENTS.PR_CHECKS_CHANGED,
+			{
+				url,
+			},
+		);
+	});
 })();
 
 export default createServerEntry(

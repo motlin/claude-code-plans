@@ -110,8 +110,8 @@ import type
 	SessionStatusFilterSchema,
 } from "./session-groups";
 import type {SectionGroupBySchema, SidebarSectionKindSchema} from "./sidebar-sections";
-import type {GhCheckRunStatusSchema, GhPrStateSchema} from "./gh-pr-lookup";
-import type {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
+import type {GhPrStateSchema} from "./gh-pr-lookup";
+import type {GhCheckRunConclusionSchema, GhCheckRunStatusSchema, GhStatusContextStateSchema} from "./pr-details";
 import type
 {
 	GhPrMergeableSchema,
@@ -119,6 +119,7 @@ import type
 	GhPrReviewDecisionSchema,
 	GhPrStatusCacheStateSchema,
 	GhStatusSchema,
+	PrCheckBucketSchema,
 } from "./pr-status";
 import type {AutoArchiveHold} from "./auto-archive-hold";
 import type {SleepResumeState} from "./sleep-resume";
@@ -812,7 +813,7 @@ const ghStatusChoices =
 	auth: true,
 } satisfies Record<z.infer<typeof GhStatusSchema>, true>;
 
-/** `status` of a CheckRun in `gh pr list|view --json statusCheckRollup`. */
+/** `status` of a CheckRun in `gh pr list|view --json statusCheckRollup` and the `gh api graphql` PR details reply. */
 const ghCheckRunStatusChoices =
 {
 	COMPLETED: true,
@@ -846,6 +847,16 @@ const ghStatusContextStateChoices =
 	PENDING: true,
 	SUCCESS: true,
 } satisfies Record<z.infer<typeof GhStatusContextStateSchema>, true>;
+
+/** `bucket` of each check in the session detail's `prStatus.checkRuns`. */
+const prCheckBucketChoices =
+{
+	pass: true,
+	fail: true,
+	pending: true,
+	skipping: true,
+	cancel: true,
+} satisfies Record<z.infer<typeof PrCheckBucketSchema>, true>;
 
 export const unifiedSearchTypeLabels =
 {
@@ -2104,6 +2115,7 @@ export const schemaChoiceRegistry: Record<string, Record<string, string | true>>
 	GhCheckRunStatusSchema: ghCheckRunStatusChoices,
 	GhCheckRunConclusionSchema: ghCheckRunConclusionChoices,
 	GhStatusContextStateSchema: ghStatusContextStateChoices,
+	PrCheckBucketSchema: prCheckBucketChoices,
 	"SessionListPrefsSchema.groupBy": sessionGroupByLabels,
 	"SessionListPrefsSchema.sortBy": sessionSortByLabels,
 	"SessionListPrefsSchema.sortDirection": sessionSortDirectionLabels,

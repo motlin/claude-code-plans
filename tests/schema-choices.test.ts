@@ -56,8 +56,8 @@ import {PaneLayoutStateSchema} from "../src/lib/pane-layout";
 import {PinDropOutcomeSchema} from "../src/lib/pinned-sessions";
 import {ContextAttachmentKindSchema} from "../src/lib/context-attach";
 import {PendingApprovalToolNameSchema} from "../src/lib/domain-event-payload-schemas";
-import {GhCheckRunStatusSchema, GhPrStateSchema} from "../src/lib/gh-pr-lookup";
-import {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "../src/lib/pr-details";
+import {GhPrStateSchema} from "../src/lib/gh-pr-lookup";
+import {GhCheckRunConclusionSchema, GhCheckRunStatusSchema, GhStatusContextStateSchema} from "../src/lib/pr-details";
 import
 {
 	GhPrMergeableSchema,
@@ -65,6 +65,7 @@ import
 	GhPrReviewDecisionSchema,
 	GhPrStatusCacheStateSchema,
 	GhStatusSchema,
+	PrCheckBucketSchema,
 } from "../src/lib/pr-status";
 import {RecentsHistorySchema} from "../src/lib/recents-history";
 import
@@ -171,6 +172,7 @@ const ROOTS: ReadonlyArray<readonly [string, unknown]> = [
 	["GhCheckRunStatusSchema", GhCheckRunStatusSchema],
 	["GhCheckRunConclusionSchema", GhCheckRunConclusionSchema],
 	["GhStatusContextStateSchema", GhStatusContextStateSchema],
+	["PrCheckBucketSchema", PrCheckBucketSchema],
 	["SessionListPrefsSchema", SessionListPrefsSchema],
 	["SidebarSectionSchema", SidebarSectionSchema],
 	["GroupIconSchema", GroupIconSchema],

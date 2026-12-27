@@ -56,6 +56,7 @@ import
 	applyTaskChanged,
 	claudeEventsReducer,
 	invalidateActiveSessions,
+	invalidatePrDetails,
 	invalidateTerminalPlacements,
 	toSessionStateObservation,
 	type ClaudeEventsAction,
@@ -117,6 +118,7 @@ const DOMAIN_EVENT_TYPES = [
 	DOMAIN_EVENTS.HOOK_SCHEMA_DRIFT,
 	DOMAIN_EVENTS.REVIEW_OFFERED,
 	DOMAIN_EVENTS.JOBS_CHANGED,
+	DOMAIN_EVENTS.PR_CHECKS_CHANGED,
 ] as const;
 
 // A live event survives a key this page's build does not know, like the ones parsed by the runtime event schemas.
@@ -959,6 +961,12 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 							queryKey: ["jobs"],
 						},
 					);
+					break;
+				}
+				case DOMAIN_EVENTS.PR_CHECKS_CHANGED:
+				{
+					const url = data["url"];
+					if (typeof url === "string") invalidatePrDetails(queryClient, url);
 					break;
 				}
 				default:

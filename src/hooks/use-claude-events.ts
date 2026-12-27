@@ -1761,6 +1761,23 @@ export function invalidateActiveSessions(queryClient: QueryClient): void
 	);
 }
 
+/** Refetch the details of the sessions showing the PR at `url`, the only queries that carry its check runs. */
+export function invalidatePrDetails(queryClient: QueryClient, url: string): void
+{
+	void queryClient.invalidateQueries(
+		{
+			queryKey: sessionQueryKeys.all(),
+			predicate: ({queryKey}) =>
+			{
+				const [, sessionId, ...rest] = queryKey;
+				if (typeof sessionId !== "string" || rest.length > 0) return false;
+				const detail = queryClient.getQueryData(sessionDetailQueryOptions(sessionId).queryKey);
+				return detail?.prStatus?.url === url;
+			},
+		},
+	);
+}
+
 export function invalidateTerminalPlacements(queryClient: QueryClient): void
 {
 	// Terminal pane mappings change exactly when session lifecycle events fire

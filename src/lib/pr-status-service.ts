@@ -3,6 +3,7 @@ import {existsSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
+import {isDeepStrictEqual} from "node:util";
 
 import {ghPrLookup, parseGhPrList, parseGhPrView, type GhPrAnswer} from "./gh-pr-lookup";
 import {ghPrDetailsLookup, parseGhPrDetails, type PrDetails} from "./pr-details";
@@ -15,7 +16,9 @@ import
 	samePrStatus,
 	type GhStatus,
 	type MergeVerdict,
+	type PrCheckRuns,
 	type PrStatus,
+	type PrStatusWithCheckRuns,
 } from "./pr-status";
 import type {SessionEntry, SessionPrLink} from "./sessions";
 import {errnoCode} from "./narrow";
@@ -37,6 +40,8 @@ export interface PrStatusService
 {
 	/** The best known PR status right now; never waits on `gh` or the disk. */
 	lookup(target: PrStatusTarget): PrStatus | null;
+	/** `lookup` plus each check of an open or draft PR, once the details fetch has listed them. */
+	lookupWithCheckRuns(target: PrStatusTarget): PrStatusWithCheckRuns | null;
 	/** What the last telling `gh` call showed; null until one has. */
 	ghStatus(): GhStatus | null;
 	/** Runs `gh` once, now, to update `ghStatus()`; lookups resume when it is no longer missing. */
@@ -97,6 +102,12 @@ function withConflicts(entry: GhEntry, {status, verdict}: GhPrAnswer): PrStatus
 	};
 }
 
+/** The url of an open or draft PR, the only ones whose details are fetched. */
+function unfinishedPrUrl(status: PrStatus | null): string | undefined
+{
+	return status?.state === "open" || status?.state === "draft" ? status.url : undefined;
+}
+
 /** What a failed `gh` call says about `gh` itself; null for any other failure (offline, rate limited, no repository). */
 function ghStatusOfFailure(error: unknown): GhStatus | null
 {
@@ -111,13 +122,15 @@ function ghStatusOfFailure(error: unknown): GhStatus | null
  * statusline's gh-pr-status-cache.json, then `gh` (serialized, cached with a TTL, exponential
  * backoff on failure). An open or draft PR with a GitHub url also gets its head branch, failing
  * check names, unresolved review threads and merge conflicts from `gh api graphql`, on the same schedule. Lookups answer from memory and queue refreshes in the background;
- * `onChange` fires with the project ids of the sessions whose answers changed, once per batch of refreshes.
+ * `onChange` fires with the project ids of the sessions whose answers changed, once per batch of refreshes, and
+ * `onCheckRunsChange` with the url of a PR whose check runs changed.
  */
 export function createPrStatusService({
 	runGh,
 	readCacheFile,
 	now = Date.now,
 	onChange,
+	onCheckRunsChange,
 	cacheFileTtlMs = MINUTE,
 	lookupWindowMs = 14 * DAY,
 }: {
@@ -125,6 +138,7 @@ export function createPrStatusService({
 	readCacheFile: () => Promise<string | null>;
 	now?: () => number;
 	onChange: (projectIds: ReadonlySet<string>) => void;
+	onCheckRunsChange: (url: string) => void;
 	cacheFileTtlMs?: number;
 	lookupWindowMs?: number;
 }): PrStatusService
@@ -135,6 +149,7 @@ export function createPrStatusService({
 	const projectsByUrl = new Map<string, Set<string>>();
 	const ghEntries = new Map<string, GhEntry>();
 	const detailEntries = new Map<string, GhEntry<PrDetails | null>>();
+	const checkRunsByUrl = new Map<string, PrCheckRuns>();
 	let queue: Promise<void> = Promise.resolve();
 	let queuedRefreshes = 0;
 	let changedProjects = new Set<string>();
@@ -264,14 +279,14 @@ export function createPrStatusService({
 		entry.retryAt = now() + Math.min(MINUTE * 2 ** (entry.failures - 1), MAX_BACKOFF_MS);
 	}
 
-	async function refreshDetails(entry: GhEntry<PrDetails | null>, args: string[])
+	async function refreshDetails(entry: GhEntry<PrDetails | null>, url: string, args: string[])
 	{
 		try
 		{
 			if (signal.aborted) return;
 			const stdout = await runGh(args, undefined, signal);
 			noteGhWorks();
-			const {details, verdict} = parseGhPrDetails(stdout);
+			const {details, checkRuns, verdict} = parseGhPrDetails(stdout);
 			entry.verdict = keepKnownConflict(entry.verdict, verdict);
 			const value =
 			{
@@ -284,6 +299,11 @@ export function createPrStatusService({
 			{
 				entry.value = value;
 				noteChanged(entry.projects);
+			}
+			if (!isDeepStrictEqual(checkRunsByUrl.get(url), checkRuns))
+			{
+				checkRunsByUrl.set(url, checkRuns);
+				onCheckRunsChange(url);
 			}
 		}
 		catch (error)
@@ -299,8 +319,9 @@ export function createPrStatusService({
 	/** Merge known review details over an open or draft PR, queueing their refresh when due. */
 	function withDetails(status: PrStatus | null, target: PrStatusTarget): PrStatus | null
 	{
-		if (status?.url === undefined || (status.state !== "open" && status.state !== "draft")) return status;
-		const request = ghPrDetailsLookup(status.url);
+		const url = unfinishedPrUrl(status);
+		if (status === null || url === undefined) return status;
+		const request = ghPrDetailsLookup(url);
 		if (request === null) return status;
 		let entry = detailEntries.get(request.key);
 		if (entry === undefined)
@@ -327,7 +348,7 @@ export function createPrStatusService({
 		{
 			entry.pending = true;
 			const queued = entry;
-			enqueue(async () => refreshDetails(queued, request.args));
+			enqueue(async () => refreshDetails(queued, url, request.args));
 		}
 		return entry.value === null
 			? status
@@ -394,6 +415,20 @@ export function createPrStatusService({
 		);
 	}
 
+	function lookupWithCheckRuns(target: PrStatusTarget): PrStatusWithCheckRuns | null
+	{
+		const status = lookup(target);
+		const url = unfinishedPrUrl(status);
+		const checkRuns = url === undefined ? undefined : checkRunsByUrl.get(url);
+		return status === null || checkRuns === undefined
+			? status
+			:
+				{
+					...status,
+					checkRuns,
+				};
+	}
+
 	async function idle(): Promise<void>
 	{
 		let settled: Promise<void> | null = null;
@@ -406,6 +441,7 @@ export function createPrStatusService({
 
 	return {
 		lookup,
+		lookupWithCheckRuns,
 		ghStatus: () => ghStatus,
 		recheckGh,
 		idle,
@@ -476,13 +512,17 @@ async function readGhPrStatusCacheFile(): Promise<string | null>
 let service: PrStatusService | null = null;
 
 /** Start answering PR lookups at server startup; tests never call this, so they never run `gh`. */
-export function initPrStatusService(onChange: (projectIds: ReadonlySet<string>) => void): void
+export function initPrStatusService(
+	onChange: (projectIds: ReadonlySet<string>) => void,
+	onCheckRunsChange: (url: string) => void,
+): void
 {
 	service = createPrStatusService(
 		{
 			runGh: runGhCommand,
 			readCacheFile: readGhPrStatusCacheFile,
 			onChange,
+			onCheckRunsChange,
 		},
 	);
 }
@@ -494,10 +534,10 @@ export function stopPrStatusService(): void
 	service = null;
 }
 
-/** A PR status from the running service, or null before `initPrStatusService` (tests). */
-export function lookupPrStatus(target: PrStatusTarget): PrStatus | null
+/** The session detail's PR status from the running service, or null before `initPrStatusService` (tests). */
+export function lookupPrStatusWithCheckRuns(target: PrStatusTarget): PrStatusWithCheckRuns | null
 {
-	return service?.lookup(target) ?? null;
+	return service?.lookupWithCheckRuns(target) ?? null;
 }
 
 /** Whether the server's `gh` works, or null before a `gh` call has shown it (and in tests). */
@@ -515,13 +555,15 @@ export async function recheckGh(): Promise<void>
 /** A session row's PR status, or null before `initPrStatusService` (tests) or without data. */
 export function lookupSessionPrStatus(entry: SessionEntry): PrStatus | null
 {
-	return lookupPrStatus(
-		{
-			projectId: entry.project,
-			prLink: entry.pr,
-			cwd: entry.cwd,
-			branch: entry.gitBranch,
-			mtimeMs: entry.mtime.getTime(),
-		},
+	return (
+		service?.lookup(
+			{
+				projectId: entry.project,
+				prLink: entry.pr,
+				cwd: entry.cwd,
+				branch: entry.gitBranch,
+				mtimeMs: entry.mtime.getTime(),
+			},
+		) ?? null
 	);
 }

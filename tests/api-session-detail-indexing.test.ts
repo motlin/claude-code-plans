@@ -2,6 +2,7 @@ import {mkdirSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {openTestDb, type AppDb} from "../src/lib/db/connection";
+import type {PrStatusWithCheckRuns} from "../src/lib/pr-status";
 import {addClient, removeClient} from "../src/lib/sse-broadcast";
 import {connectEvents} from "../src/lib/sse-connect-events";
 import {Route} from "../src/routes/api/sessions.$id";
@@ -29,6 +30,7 @@ const state = vi.hoisted(() => (
 	db: undefined as AppDb | undefined,
 	indexing: false,
 	ghStatus: null as "ok" | "missing" | "auth" | null,
+	prStatus: null as PrStatusWithCheckRuns | null,
 }));
 
 vi.mock("node:os", async () =>
@@ -60,6 +62,7 @@ vi.mock("../src/lib/pr-status-service", async () => (
 {
 	...(await vi.importActual<typeof import("../src/lib/pr-status-service")>("../src/lib/pr-status-service")),
 	ghStatus: () => state.ghStatus,
+	lookupPrStatusWithCheckRuns: () => state.prStatus,
 	recheckGh: async () =>
 	{
 		state.ghStatus = "ok";
@@ -161,15 +164,39 @@ describe("GET /api/sessions/$id during the first index build", () =>
 	it("finds a session whose transcript is on disk but not indexed yet", async () =>
 	{
 		state.ghStatus = "auth";
+		const prStatus: PrStatusWithCheckRuns =
+		{
+			number: 42,
+			state: "open",
+			url: "https://github.com/alice/workflowy/pull/42",
+			checkRuns:
+			{
+				truncated: true,
+				runs: [
+					{
+						name: "test",
+						bucket: "fail",
+						url: "https://example.com/runs/test",
+					},
+					{
+						name: "ci/legacy",
+						bucket: "cancel",
+					},
+				],
+			},
+		};
+		state.prStatus = prStatus;
 		onTestFinished(() =>
 		{
 			state.ghStatus = null;
+			state.prStatus = null;
 		});
 		interface Detail
 		{
 			title: string;
 			projectId: string;
 			ghStatus: string;
+			prStatus: unknown;
 			githubRemote: boolean;
 			forks?: unknown;
 		}
@@ -207,6 +234,7 @@ describe("GET /api/sessions/$id during the first index build", () =>
 						title: body.title,
 						projectId: body.projectId,
 						ghStatus: body.ghStatus,
+						prStatus: body.prStatus,
 						githubRemote: body.githubRemote,
 						recheckedGhStatus: rechecked?.ghStatus,
 						forks: [body.forks, rechecked?.forks],
@@ -216,6 +244,7 @@ describe("GET /api/sessions/$id during the first index build", () =>
 				title: "Fix the flaky sync test",
 				projectId,
 				ghStatus: "auth",
+				prStatus,
 				githubRemote: true,
 				recheckedGhStatus: "ok",
 				forks: [

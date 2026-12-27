@@ -47,6 +47,34 @@ function statusContext(state: string)
 	};
 }
 
+/** A CheckRun as the `gh api graphql` details query returns it: `conclusion` is null until it finishes. */
+function detailsCheckRun(
+	name: string,
+	status: string,
+	conclusion: string | null,
+	url = `https://example.com/runs/${name}`,
+)
+{
+	return {
+		__typename: "CheckRun",
+		name,
+		status,
+		conclusion,
+		url,
+	};
+}
+
+/** A StatusContext as the `gh api graphql` details query returns it: `targetUrl` is null when its creator gave none. */
+function detailsStatusContext(context: string, state: string, targetUrl: string | null = null)
+{
+	return {
+		__typename: "StatusContext",
+		context,
+		state,
+		targetUrl,
+	};
+}
+
 describe("parseGhPrList", () =>
 {
 	it("maps `gh pr list --json number,state,isDraft,additions,deletions,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup` rows to a PR status", () =>
@@ -364,7 +392,7 @@ describe("parseGhPrStatusCache", () =>
 
 describe("parseGhPrDetails", () =>
 {
-	it("reads the head branch, diff stat, failing check names and unresolved review threads from the graphql reply", () =>
+	it("reads the head branch, diff stat, failing check names, every check's bucket and link, and unresolved review threads from the graphql reply", () =>
 	{
 		const reply =
 		{
@@ -404,37 +432,31 @@ describe("parseGhPrDetails", () =>
 										{
 											contexts:
 											{
+												pageInfo:
+												{
+													hasNextPage: true,
+												},
 												nodes: [
-													{
-														__typename: "CheckRun",
-														name: "lint",
-														conclusion: "SUCCESS",
-													},
-													{
-														__typename: "CheckRun",
-														name: "test",
-														conclusion: "FAILURE",
-													},
-													{
-														__typename: "CheckRun",
-														name: "build",
-														conclusion: null,
-													},
-													{
-														__typename: "CheckRun",
-														name: "e2e",
-														conclusion: "TIMED_OUT",
-													},
-													{
-														__typename: "StatusContext",
-														context: "ci/legacy",
-														state: "ERROR",
-													},
-													{
-														__typename: "StatusContext",
-														context: "ci/ok",
-														state: "SUCCESS",
-													},
+													detailsCheckRun("lint", "COMPLETED", "SUCCESS"),
+													detailsCheckRun("test", "COMPLETED", "FAILURE"),
+													detailsCheckRun("build", "IN_PROGRESS", null),
+													detailsCheckRun("queued", "QUEUED", null),
+													detailsCheckRun("e2e", "COMPLETED", "TIMED_OUT"),
+													detailsCheckRun("approve", "COMPLETED", "ACTION_REQUIRED"),
+													detailsCheckRun("boot", "COMPLETED", "STARTUP_FAILURE"),
+													detailsCheckRun("deploy", "COMPLETED", "SKIPPED"),
+													detailsCheckRun("notes", "COMPLETED", "NEUTRAL"),
+													detailsCheckRun("docs", "COMPLETED", "CANCELLED"),
+													detailsCheckRun("old", "COMPLETED", "STALE"),
+													detailsStatusContext(
+														"ci/error",
+														"ERROR",
+														"https://example.com/status",
+													),
+													detailsStatusContext("ci/failure", "FAILURE"),
+													detailsStatusContext("ci/ok", "SUCCESS"),
+													detailsStatusContext("ci/pending", "PENDING"),
+													detailsStatusContext("ci/expected", "EXPECTED"),
 												],
 											},
 										},
@@ -453,8 +475,90 @@ describe("parseGhPrDetails", () =>
 					headBranch: "feature",
 					additions: 12,
 					deletions: 3,
-					failingChecks: ["test", "e2e", "ci/legacy"],
+					failingChecks: ["test", "e2e", "approve", "boot", "docs", "ci/error", "ci/failure"],
 					unresolvedReviewThreads: 2,
+				},
+				checkRuns:
+				{
+					truncated: true,
+					runs: [
+						{
+							name: "lint",
+							bucket: "pass",
+							url: "https://example.com/runs/lint",
+						},
+						{
+							name: "test",
+							bucket: "fail",
+							url: "https://example.com/runs/test",
+						},
+						{
+							name: "build",
+							bucket: "pending",
+							url: "https://example.com/runs/build",
+						},
+						{
+							name: "queued",
+							bucket: "pending",
+							url: "https://example.com/runs/queued",
+						},
+						{
+							name: "e2e",
+							bucket: "fail",
+							url: "https://example.com/runs/e2e",
+						},
+						{
+							name: "approve",
+							bucket: "fail",
+							url: "https://example.com/runs/approve",
+						},
+						{
+							name: "boot",
+							bucket: "fail",
+							url: "https://example.com/runs/boot",
+						},
+						{
+							name: "deploy",
+							bucket: "skipping",
+							url: "https://example.com/runs/deploy",
+						},
+						{
+							name: "notes",
+							bucket: "skipping",
+							url: "https://example.com/runs/notes",
+						},
+						{
+							name: "docs",
+							bucket: "cancel",
+							url: "https://example.com/runs/docs",
+						},
+						{
+							name: "old",
+							bucket: "pending",
+							url: "https://example.com/runs/old",
+						},
+						{
+							name: "ci/error",
+							bucket: "fail",
+							url: "https://example.com/status",
+						},
+						{
+							name: "ci/failure",
+							bucket: "fail",
+						},
+						{
+							name: "ci/ok",
+							bucket: "pass",
+						},
+						{
+							name: "ci/pending",
+							bucket: "pending",
+						},
+						{
+							name: "ci/expected",
+							bucket: "pending",
+						},
+					],
 				},
 				verdict:
 				{
@@ -510,6 +614,11 @@ describe("parseGhPrDetails", () =>
 					deletions: 0,
 					failingChecks: [],
 					unresolvedReviewThreads: 0,
+				},
+				checkRuns:
+				{
+					truncated: false,
+					runs: [],
 				},
 				verdict:
 				{
@@ -787,17 +896,20 @@ describe("createPrStatusService", () =>
 	{
 		let now = NOW;
 		const onChange = vi.fn<(projectIds: ReadonlySet<string>) => void>();
+		const onCheckRunsChange = vi.fn<(url: string) => void>();
 		const service = createPrStatusService(
 			{
 				runGh,
 				readCacheFile: async () => Promise.resolve(cacheText),
 				now: () => now,
 				onChange,
+				onCheckRunsChange,
 			},
 		);
 		return {
 			service,
 			onChange,
+			onCheckRunsChange,
 			advance: (ms: number) =>
 			{
 				now += ms;
@@ -1086,9 +1198,10 @@ describe("createPrStatusService", () =>
 		expect(runGh).toHaveBeenCalledTimes(2);
 	});
 
-	it("prefers the cache file for pr-link sessions and asks gh only for review details, conflicts included", async () =>
+	it("prefers the cache file for pr-link sessions and asks gh only for review details, conflicts and check runs included", async () =>
 	{
 		let verdict = ["head-1", "CONFLICTING", "DIRTY"];
+		let checks = [detailsCheckRun("test", "COMPLETED", "FAILURE"), detailsCheckRun("deploy", "IN_PROGRESS", null)];
 		const runGh = vi.fn<GhRunner>(async () =>
 			Promise.resolve(
 				JSON.stringify(
@@ -1126,13 +1239,11 @@ describe("createPrStatusService", () =>
 													{
 														contexts:
 														{
-															nodes: [
-																{
-																	__typename: "CheckRun",
-																	name: "test",
-																	conclusion: "FAILURE",
-																},
-															],
+															pageInfo:
+															{
+																hasNextPage: false,
+															},
+															nodes: checks,
 														},
 													},
 												},
@@ -1165,7 +1276,7 @@ describe("createPrStatusService", () =>
 				},
 			},
 		);
-		const {service, onChange, advance} = setup(runGh, cacheText);
+		const {service, onChange, onCheckRunsChange, advance} = setup(runGh, cacheText);
 		const linked =
 		{
 			...target,
@@ -1177,6 +1288,8 @@ describe("createPrStatusService", () =>
 		service.lookup(linked);
 		await service.idle();
 		const status = service.lookup(linked);
+		const withCheckRuns = service.lookupWithCheckRuns(linked);
+		const checkRunsChanged = [...onCheckRunsChange.mock.calls];
 		const calls = runGh.mock.calls.map(([args]) => args.slice(0, 2));
 		const laterAnswers: unknown[] = [];
 		for (const answer of [
@@ -1196,35 +1309,87 @@ describe("createPrStatusService", () =>
 			await service.idle();
 			laterAnswers.push([service.lookup(linked)?.conflicting, onChange.mock.calls]);
 		}
+		// None of these change the session row, so only the open session's detail hears of them.
+		const laterCheckRuns: unknown[] = [];
+		for (const deploy of [
+			detailsCheckRun("deploy", "IN_PROGRESS", null),
+			detailsCheckRun("deploy", "COMPLETED", "SKIPPED"),
+			detailsCheckRun("deploy", "COMPLETED", "SKIPPED", "https://example.com/runs/again"),
+		])
+		{
+			checks = [detailsCheckRun("test", "COMPLETED", "FAILURE"), deploy];
+			onChange.mockClear();
+			onCheckRunsChange.mockClear();
+			advance(5 * MINUTE);
+			service.lookup(linked);
+			await service.idle();
+			laterCheckRuns.push([
+				service.lookupWithCheckRuns(linked)?.checkRuns?.runs[1],
+				onChange.mock.calls,
+				onCheckRunsChange.mock.calls,
+			]);
+		}
+
+		const expectedStatus: PrStatus =
+		{
+			number: 42,
+			state: "open",
+			url: PR_LINK.url,
+			title: "Add widgets",
+			checks:
+			{
+				passed: 0,
+				failed: 0,
+				pending: 0,
+			},
+			review: null,
+			additions: 12,
+			deletions: 3,
+			headBranch: "widgets",
+			failingChecks: ["test"],
+			unresolvedReviewThreads: 2,
+			conflicting: true,
+		};
 
 		expect(
 			{
 				status,
+				checkRuns: withCheckRuns?.checkRuns,
+				restOfStatus:
+				{
+					...withCheckRuns,
+					checkRuns: undefined,
+				},
+				checkRunsChanged,
 				calls,
 				laterAnswers,
+				laterCheckRuns,
 			},
 		).toStrictEqual(
 			{
-				status:
+				status: expectedStatus,
+				checkRuns:
 				{
-					number: 42,
-					state: "open",
-					url: PR_LINK.url,
-					title: "Add widgets",
-					checks:
-					{
-						passed: 0,
-						failed: 0,
-						pending: 0,
-					},
-					review: null,
-					additions: 12,
-					deletions: 3,
-					headBranch: "widgets",
-					failingChecks: ["test"],
-					unresolvedReviewThreads: 2,
-					conflicting: true,
+					truncated: false,
+					runs: [
+						{
+							name: "test",
+							bucket: "fail",
+							url: "https://example.com/runs/test",
+						},
+						{
+							name: "deploy",
+							bucket: "pending",
+							url: "https://example.com/runs/deploy",
+						},
+					],
 				},
+				restOfStatus:
+				{
+					...expectedStatus,
+					checkRuns: undefined,
+				},
+				checkRunsChanged: [[PR_LINK.url]],
 				calls: [["api", "graphql"]],
 				laterAnswers: [
 					// GitHub is working it out again: the conflict stands while the head commit does.
@@ -1236,6 +1401,35 @@ describe("createPrStatusService", () =>
 					[undefined, [[new Set(["-repo"])]]],
 					[false, [[new Set(["-repo"])]]],
 					[undefined, [[new Set(["-repo"])]]],
+				],
+				laterCheckRuns: [
+					[
+						{
+							name: "deploy",
+							bucket: "pending",
+							url: "https://example.com/runs/deploy",
+						},
+						[],
+						[],
+					],
+					[
+						{
+							name: "deploy",
+							bucket: "skipping",
+							url: "https://example.com/runs/deploy",
+						},
+						[],
+						[[PR_LINK.url]],
+					],
+					[
+						{
+							name: "deploy",
+							bucket: "skipping",
+							url: "https://example.com/runs/again",
+						},
+						[],
+						[[PR_LINK.url]],
+					],
 				],
 			},
 		);
@@ -1272,6 +1466,9 @@ describe("createPrStatusService", () =>
 				readCacheFile: async () => Promise.resolve(cacheText),
 				now: () => now,
 				onChange,
+				onCheckRunsChange: () =>
+				{
+				},
 			},
 		);
 		const linked =

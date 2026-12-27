@@ -1,6 +1,6 @@
 import {z} from "zod";
 
-import {GhCheckRunConclusionSchema, GhStatusContextStateSchema} from "./pr-details";
+import {GhCheckRunConclusionSchema, GhCheckRunStatusSchema, GhStatusContextStateSchema} from "./pr-details";
 import
 {
 	GhPrMergeableSchema,
@@ -16,9 +16,6 @@ import type {SessionPrLink} from "./sessions";
  * Server-only: the `gh pr list|view` question about a session's PR and its answer, kept out of
  * `pr-status.ts` so client bundles never carry it.
  */
-
-/** GraphQL `CheckStatusState`: how far a check run is. */
-export const GhCheckRunStatusSchema = z.enum(["COMPLETED", "IN_PROGRESS", "PENDING", "QUEUED", "REQUESTED", "WAITING"]);
 
 /** One `statusCheckRollup` entry. `gh` picks the fields inside it, so a new one is ignored, not an error. */
 const GhRollupCheckSchema = z.discriminatedUnion("__typename", [

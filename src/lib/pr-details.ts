@@ -1,9 +1,16 @@
 import {z} from "zod";
 
-import {GhPrMergeableSchema, GhPrMergeStateStatusSchema, type MergeVerdict} from "./pr-status";
+import
+{
+	GhPrMergeableSchema,
+	GhPrMergeStateStatusSchema,
+	type MergeVerdict,
+	type PrCheckBucketSchema,
+	type PrCheckRuns,
+} from "./pr-status";
 
 /**
- * Server-only: the `gh api graphql` PR review details fetch (head branch, failing check names,
+ * Server-only: the `gh api graphql` PR review details fetch (head branch, check runs,
  * unresolved review threads), kept out of `pr-status.ts` so client bundles never carry it.
  */
 
@@ -19,6 +26,9 @@ export interface PrDetails
 	/** Left out while GitHub works it out. */
 	conflicting?: boolean;
 }
+
+/** GraphQL `CheckStatusState`: how far a check run is. */
+export const GhCheckRunStatusSchema = z.enum(["COMPLETED", "IN_PROGRESS", "PENDING", "QUEUED", "REQUESTED", "WAITING"]);
 
 /** GraphQL `CheckConclusionState`: a finished check run's outcome. */
 export const GhCheckRunConclusionSchema = z.enum([
@@ -59,25 +69,65 @@ const FAILING_STATES =
 	SUCCESS: false,
 } as const satisfies Record<z.infer<typeof GhStatusContextStateSchema>, boolean>;
 
-const GhCheckContextSchema = z.discriminatedUnion("__typename", [
-	z
-		.object(
-			{
-				__typename: z.literal("CheckRun"),
-				name: z.string(),
-				conclusion: GhCheckRunConclusionSchema.nullable(),
-			},
-		)
-		.strict(),
-	z
-		.object(
-			{
-				__typename: z.literal("StatusContext"),
-				context: z.string(),
-				state: GhStatusContextStateSchema,
-			},
-		)
-		.strict(),
+type PrCheckBucket = z.infer<typeof PrCheckBucketSchema>;
+
+/** The checks popover's bucket for a finished check run; unlike `FAILING_CONCLUSIONS`, a cancelled one hasn't failed. */
+const CONCLUSION_BUCKETS =
+{
+	ACTION_REQUIRED: "fail",
+	CANCELLED: "cancel",
+	FAILURE: "fail",
+	NEUTRAL: "skipping",
+	SKIPPED: "skipping",
+	STALE: "pending",
+	STARTUP_FAILURE: "fail",
+	SUCCESS: "pass",
+	TIMED_OUT: "fail",
+} as const satisfies Record<z.infer<typeof GhCheckRunConclusionSchema>, PrCheckBucket>;
+
+const STATE_BUCKETS =
+{
+	ERROR: "fail",
+	EXPECTED: "pending",
+	FAILURE: "fail",
+	PENDING: "pending",
+	SUCCESS: "pass",
+} as const satisfies Record<z.infer<typeof GhStatusContextStateSchema>, PrCheckBucket>;
+
+const GhCheckRunContextSchema = z
+	.object(
+		{
+			__typename: z.literal("CheckRun"),
+			name: z.string(),
+			conclusion: GhCheckRunConclusionSchema.nullable(),
+		},
+	)
+	.strict();
+const GhStatusContextSchema = z
+	.object(
+		{
+			__typename: z.literal("StatusContext"),
+			context: z.string(),
+			state: GhStatusContextStateSchema,
+		},
+	)
+	.strict();
+const GhCheckContextSchema = z.discriminatedUnion("__typename", [GhCheckRunContextSchema, GhStatusContextSchema]);
+
+/** The session PR's checks, whose status and link only its own query asks for. */
+const GhLinkedCheckContextSchema = z.discriminatedUnion("__typename", [
+	GhCheckRunContextSchema.extend(
+		{
+			status: GhCheckRunStatusSchema,
+			url: z.string(),
+		},
+	),
+	GhStatusContextSchema.extend(
+		{
+			/** Null when the status's creator gave no link. */
+			targetUrl: z.string().nullable(),
+		},
+	),
 ]);
 
 const GhPrDetailsReplySchema = z
@@ -129,8 +179,17 @@ const GhPrDetailsReplySchema = z
 																									contexts: z
 																										.object(
 																											{
+																												pageInfo:
+																													z
+																														.object(
+																															{
+																																hasNextPage:
+																																	z.boolean(),
+																															},
+																														)
+																														.strict(),
 																												nodes: z.array(
-																													GhCheckContextSchema,
+																													GhLinkedCheckContextSchema,
 																												),
 																											},
 																										)
@@ -162,7 +221,7 @@ const GhPrDetailsReplySchema = z
 	)
 	.strict();
 
-const GH_PR_DETAILS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){headRefName headRefOid mergeable mergeStateStatus additions deletions reviewThreads(first:100){nodes{isResolved}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+const GH_PR_DETAILS_QUERY = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){headRefName headRefOid mergeable mergeStateStatus additions deletions reviewThreads(first:100){nodes{isResolved}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){pageInfo{hasNextPage} nodes{__typename ... on CheckRun{name status conclusion url} ... on StatusContext{context state targetUrl}}}}}}}}}}`;
 
 /** The failing check names of a status rollup, in rollup order. */
 function failingCheckNames(contexts: readonly z.infer<typeof GhCheckContextSchema>[]): string[]
@@ -177,15 +236,41 @@ function failingCheckNames(contexts: readonly z.infer<typeof GhCheckContextSchem
 	});
 }
 
-/** Parse the `gh api graphql` details reply, with the merge verdict its `conflicting` flag comes from; throws on anything off-schema. */
+/** One check's name, bucket and link, as the checks popover lists it. */
+function checkRun(context: z.infer<typeof GhLinkedCheckContextSchema>): PrCheckRuns["runs"][number]
+{
+	if (context.__typename === "CheckRun")
+	{
+		const {name, status, conclusion, url} = context;
+		return {
+			name,
+			bucket: status !== "COMPLETED" || conclusion === null ? "pending" : CONCLUSION_BUCKETS[conclusion],
+			url,
+		};
+	}
+	return {
+		name: context.context,
+		bucket: STATE_BUCKETS[context.state],
+		...(context.targetUrl === null
+			? {}
+			:
+				{
+					url: context.targetUrl,
+				}),
+	};
+}
+
+/** Parse the `gh api graphql` details reply: the fields every session row gets, the check runs only the open session does, and the merge verdict its `conflicting` flag comes from; throws on anything off-schema. */
 export function parseGhPrDetails(stdout: string):
 {
 	details: PrDetails;
+	checkRuns: PrCheckRuns;
 	verdict: MergeVerdict;
 }
 {
 	const pr = GhPrDetailsReplySchema.parse(JSON.parse(stdout)).data.repository.pullRequest;
-	const contexts = pr.commits.nodes.flatMap((node) => node.commit.statusCheckRollup?.contexts.nodes ?? []);
+	const rollup = pr.commits.nodes.at(-1)?.commit.statusCheckRollup?.contexts;
+	const contexts = rollup?.nodes ?? [];
 	return {
 		details:
 		{
@@ -194,6 +279,11 @@ export function parseGhPrDetails(stdout: string):
 			deletions: pr.deletions,
 			failingChecks: failingCheckNames(contexts),
 			unresolvedReviewThreads: pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length,
+		},
+		checkRuns:
+		{
+			truncated: rollup?.pageInfo.hasNextPage ?? false,
+			runs: contexts.map(checkRun),
 		},
 		verdict:
 		{

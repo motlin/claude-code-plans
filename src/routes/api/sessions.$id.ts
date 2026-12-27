@@ -248,10 +248,11 @@ export const Route = createFileRoute("/api/sessions/$id")(
 								: ownRepositoryPr(linkedPr, projectPath ? readOriginRepoName(projectPath) : null);
 						if (pr !== null) detail.pr = pr;
 
-						const {ghStatus, lookupPrStatus, recheckGh} = await import("../../lib/pr-status-service");
+						const {ghStatus, lookupPrStatusWithCheckRuns, recheckGh} =
+							await import("../../lib/pr-status-service");
 						// Opening the GitHub CLI popover asks again, so signing in or installing `gh` shows without a restart.
 						if (new URL(request.url).searchParams.get("refreshGh") === "1") await recheckGh();
-						const prStatus = lookupPrStatus(
+						const prStatus = lookupPrStatusWithCheckRuns(
 							{
 								projectId: sessionRow.projectId,
 								prLink: pr ?? undefined,

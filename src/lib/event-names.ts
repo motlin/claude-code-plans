@@ -97,4 +97,6 @@ export const DOMAIN_EVENTS =
 	HOOK_SCHEMA_DRIFT: "hook:schema-drift",
 	REVIEW_OFFERED: "review:offered",
 	JOBS_CHANGED: "jobs:changed",
+	/** A PR's check runs changed. Session rows don't carry them, so only the details showing the PR refetch: `{url}`. */
+	PR_CHECKS_CHANGED: "pr:checks-changed",
 } as const;

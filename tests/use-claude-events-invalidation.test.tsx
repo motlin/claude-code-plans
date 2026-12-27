@@ -632,6 +632,56 @@ describe("ClaudeEventsProvider SSE reconnect", () =>
 		});
 	});
 
+	it("refetches only the details of sessions showing a PR whose checks changed, not their lists or transcripts", () =>
+	{
+		const {client, eventSource} = renderProvider();
+		const detail = (url: string) => (
+		{
+			prStatus:
+			{
+				number: 42,
+				state: "open",
+				url,
+			},
+		});
+		const url = "https://github.com/alice/widgets/pull/42";
+		const queries =
+		{
+			shown: [sessionQueryKeys.detail("session-a"), detail(url)],
+			otherPr: [sessionQueryKeys.detail("session-b"), detail("https://github.com/alice/widgets/pull/43")],
+			noPr: [sessionQueryKeys.detail("session-c"), {}],
+			missing: [sessionQueryKeys.detail("session-d"), null],
+			transcript: [sessionQueryKeys.transcript("session-a"), {}],
+			recent: [sessionQueryKeys.recent(50), {}],
+		} as const;
+		for (const [key, data] of Object.values(queries)) client.setQueryData(key, data);
+
+		act(() =>
+		{
+			eventSource.emit(
+				DOMAIN_EVENTS.PR_CHECKS_CHANGED,
+				{
+					url,
+				},
+			);
+		});
+
+		expect(
+			Object.fromEntries(
+				Object.entries(queries).map(([name, [key]]) => [name, client.getQueryState(key)?.isInvalidated]),
+			),
+		).toStrictEqual(
+			{
+				shown: true,
+				otherPr: false,
+				noPr: false,
+				missing: false,
+				transcript: false,
+				recent: false,
+			},
+		);
+	});
+
 	it("does not resolve identity from transcript lines emitted before indexing commits", () =>
 	{
 		const {client, eventSource} = renderProvider();

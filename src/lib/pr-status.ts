@@ -46,6 +46,41 @@ export const PrStatusSchema = z
 	.strict();
 export type PrStatus = z.infer<typeof PrStatusSchema>;
 
+/** How one check counts, in the words of `gh pr checks`. */
+export const PrCheckBucketSchema = z.enum(["pass", "fail", "pending", "skipping", "cancel"]);
+
+const PrCheckRunsSchema = z
+	.object(
+		{
+			/** GitHub has more checks than `runs` lists. */
+			truncated: z.boolean(),
+			runs: z.array(
+				z
+					.object(
+						{
+							name: z.string(),
+							bucket: PrCheckBucketSchema,
+							url: z.string().optional(),
+						},
+					)
+					.strict(),
+			),
+		},
+	)
+	.strict();
+export type PrCheckRuns = z.infer<typeof PrCheckRunsSchema>;
+
+/**
+ * The session detail's PR status, which also lists each check of an open or draft PR's head commit. Session rows
+ * leave the list out: it can hold 100 names and links per PR.
+ */
+export const PrStatusWithCheckRunsSchema = PrStatusSchema.extend(
+	{
+		checkRuns: PrCheckRunsSchema.optional(),
+	},
+);
+export type PrStatusWithCheckRuns = z.infer<typeof PrStatusWithCheckRunsSchema>;
+
 /** Whether the server's `gh` works: installed and signed in, not on its PATH, or signed out (upstream `ghLookup`). */
 export const GhStatusSchema = z.enum(["ok", "missing", "auth"]);
 export type GhStatus = z.infer<typeof GhStatusSchema>;
