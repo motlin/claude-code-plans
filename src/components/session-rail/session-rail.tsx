@@ -32,7 +32,7 @@ import
 } from "react";
 
 import {RailAsideClassContext} from "./rail-aside-class";
-import {animateRailDrop, blurOnPointerDragStart, lockRailDragToVerticalAxis} from "./rail-drag-physics";
+import {animateRailDrop, lockRailDragToVerticalAxis, swallowNextClick} from "./rail-drag-physics";
 import {RAIL_CARD_CLASS, RAIL_SLOT_CLASS} from "./rail-row";
 import {railSectionAccessibility} from "./rail-section-accessibility";
 import {usageFillClass} from "./usage-fill";
@@ -478,7 +478,8 @@ export function SessionRail({sessionId, cards}: {sessionId: string; cards: reado
 	}, [drop]);
 	const onDragStart = ({activatorEvent}: DragStartEvent) =>
 	{
-		blurOnPointerDragStart(activatorEvent);
+		// A keyboard drag ends without a click, so there is none to swallow.
+		if (!(activatorEvent instanceof KeyboardEvent)) swallowNextClick(window);
 	};
 	const onDragEnd = ({active, over}: DragEndEvent) =>
 	{

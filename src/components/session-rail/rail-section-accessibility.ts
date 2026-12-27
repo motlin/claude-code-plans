@@ -26,8 +26,8 @@ export function railSectionAccessibility(shownIds: readonly RailSectionId[]):
 		{
 			onDragStart: ({active}) => `Picked up ${name(active.id)}. It is ${where(active.id)}.`,
 			onDragOver: ({active, over}) => (over ? `${name(active.id)} is now ${where(over.id)}.` : undefined),
-			onDragEnd: ({active, over}) => `${name(active.id)} dropped at ${where(over ? over.id : active.id)}.`,
-			onDragCancel: ({active}) => `Moving ${name(active.id)} was cancelled.`,
+			onDragEnd: ({active, over}) => `Dropped ${name(active.id)} at ${where(over ? over.id : active.id)}.`,
+			onDragCancel: ({active}) => `Canceled moving ${name(active.id)}.`,
 		},
 	};
 }

@@ -9,12 +9,41 @@ export const lockRailDragToVerticalAxis: Modifier = ({transform}) => (
 	x: 0,
 });
 
-/** Upstream drops focus when a pointer picks up a section; a keyboard pick-up keeps it on the grip. */
-export function blurOnPointerDragStart(activatorEvent: Event | null): void
+/**
+ * Upstream's guard for the click that ends a pointer drag: the next click does nothing. A new pointer press,
+ * Enter or Space before it disarms the guard, as the click that follows is then a real one.
+ */
+export function swallowNextClick(view: Window): void
 {
-	if (activatorEvent instanceof KeyboardEvent) return;
-	const focused = document.activeElement;
-	if (focused instanceof HTMLElement) focused.blur();
+	const listeners = new AbortController();
+	const options =
+	{
+		capture: true,
+		signal: listeners.signal,
+	};
+	const disarm = () =>
+	{
+		listeners.abort();
+	};
+	view.addEventListener(
+		"click",
+		(event) =>
+		{
+			event.preventDefault();
+			event.stopPropagation();
+			disarm();
+		},
+		options,
+	);
+	view.addEventListener("pointerdown", disarm, options);
+	view.addEventListener(
+		"keydown",
+		(event) =>
+		{
+			if (event.key === "Enter" || event.key === " ") disarm();
+		},
+		options,
+	);
 }
 
 /** Upstream's drop animation: slide the moved section from where it was let go into its new slot. */

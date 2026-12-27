@@ -6,8 +6,8 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
 	animateRailDrop,
-	blurOnPointerDragStart,
 	lockRailDragToVerticalAxis,
+	swallowNextClick,
 } from "../src/components/session-rail/rail-drag-physics";
 
 afterEach(() =>
@@ -85,32 +85,85 @@ describe("lockRailDragToVerticalAxis", () =>
 	});
 });
 
-describe("blurOnPointerDragStart", () =>
+describe("swallowNextClick", () =>
 {
-	it("blurs the focused element on a pointer drag", () =>
+	/** Clicks a button and says whether the click was prevented and whether it reached the button. */
+	function click()
 	{
 		const button = document.createElement("button");
 		document.body.append(button);
-		button.focus();
-		expect(document.activeElement).toBe(button);
-		blurOnPointerDragStart(new PointerEvent("pointerdown"));
-		expect(document.activeElement).toBe(document.body);
+		const onClick = vi.fn<() => void>();
+		button.addEventListener("click", onClick);
+		const event = new MouseEvent(
+			"click",
+			{
+				bubbles: true,
+				cancelable: true,
+			},
+		);
+		button.dispatchEvent(event);
+		return {
+			prevented: event.defaultPrevented,
+			reached: onClick.mock.calls.length === 1,
+		};
+	}
+	const swallowed =
+	{
+		prevented: true,
+		reached: false,
+	};
+	const passed =
+	{
+		prevented: false,
+		reached: true,
+	};
+	const keydown = (key: string) =>
+		new KeyboardEvent(
+			"keydown",
+			{
+				key,
+				bubbles: true,
+			},
+		);
+
+	it("prevents and stops only the next click", () =>
+	{
+		swallowNextClick(window);
+		expect([click(), click()]).toStrictEqual([swallowed, passed]);
 	});
 
-	it("keeps focus on a keyboard drag", () =>
+	it("is disarmed by a pointer press, Enter or Space, and by no other key", () =>
 	{
-		const button = document.createElement("button");
-		document.body.append(button);
-		button.focus();
-		blurOnPointerDragStart(
-			new KeyboardEvent(
-				"keydown",
-				{
-					key: " ",
-				},
-			),
+		const clickAfter = (event: Event) =>
+		{
+			swallowNextClick(window);
+			document.body.dispatchEvent(event);
+			return click();
+		};
+		expect(
+			{
+				pointerdown: clickAfter(
+					new PointerEvent(
+						"pointerdown",
+						{
+							bubbles: true,
+						},
+					),
+				),
+				enter: clickAfter(keydown("Enter")),
+				space: clickAfter(keydown(" ")),
+				escape: clickAfter(keydown("Escape")),
+				letter: clickAfter(keydown("a")),
+			},
+		).toStrictEqual(
+			{
+				pointerdown: passed,
+				enter: passed,
+				space: passed,
+				escape: swallowed,
+				letter: swallowed,
+			},
 		);
-		expect(document.activeElement).toBe(button);
 	});
 });
 

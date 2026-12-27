@@ -2643,7 +2643,7 @@ describe("session rail reorder", () =>
 		observer.disconnect();
 
 		// dnd-kit's move-over on pick-up replaces the pick-up line in the same commit.
-		expect(announced).toStrictEqual(["Context is now section 2 of 3.", "Moving Context was cancelled."]);
+		expect(announced).toStrictEqual(["Context is now section 2 of 3.", "Canceled moving Context."]);
 	});
 
 	it("words every pick-up, move, drop and cancel announcement with the section's position", () =>
@@ -2684,9 +2684,9 @@ describe("session rail reorder", () =>
 			"Picked up Context. It is section 2 of 3.",
 			"Context is now section 3 of 3.",
 			undefined,
-			"Context dropped at section 3 of 3.",
-			"Context dropped at section 2 of 3.",
-			"Moving Context was cancelled.",
+			"Dropped Context at section 3 of 3.",
+			"Dropped Context at section 2 of 3.",
+			"Canceled moving Context.",
 		]);
 	});
 
@@ -2859,6 +2859,71 @@ describe("session rail reorder", () =>
 				zIndex: "1",
 				slotDragging: true,
 				sectionStyle: null,
+			},
+		);
+	});
+
+	it("keeps focus through a pointer drag and swallows the click that ends it", () =>
+	{
+		vi.useFakeTimers();
+		render(<SessionRail sessionId="s1" cards={CARDS} />);
+		const header = screen.getByRole(
+			"button",
+			{
+				name: /^Context/,
+			},
+		);
+		const grab = header.querySelector("[data-rail-grab]");
+		if (grab === null) throw new Error("no grab zone");
+		header.focus();
+		const pointer = (clientY: number) => (
+		{
+			isPrimary: true,
+			button: 0,
+			clientX: 0,
+			clientY,
+		});
+		act(() =>
+		{
+			fireEvent.pointerDown(grab, pointer(0));
+			fireEvent.pointerMove(document, pointer(20));
+		});
+		const dragging = document.querySelector('[data-rail-card="context"]')?.hasAttribute("data-dragging");
+		act(() =>
+		{
+			fireEvent.pointerUp(document, pointer(20));
+			// dnd-kit stops clicks for its own 50ms after a drop; past that only the rail's guard is left.
+			vi.advanceTimersByTime(50);
+		});
+
+		const clickGrab = () => (
+		{
+			prevented: !fireEvent.click(grab),
+			expanded: header.getAttribute("aria-expanded"),
+		});
+		const before = header.getAttribute("aria-expanded");
+		expect(
+			{
+				dragging,
+				focusKept: document.activeElement === header,
+				before,
+				clicks: [clickGrab(), clickGrab()],
+			},
+		).toStrictEqual(
+			{
+				dragging: true,
+				focusKept: true,
+				before: "false",
+				clicks: [
+					{
+						prevented: true,
+						expanded: "false",
+					},
+					{
+						prevented: false,
+						expanded: "true",
+					},
+				],
 			},
 		);
 	});
