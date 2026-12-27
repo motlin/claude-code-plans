@@ -358,7 +358,8 @@ export function collectTurnChanges(
 			}
 			if (block.type === "thinking")
 			{
-				precedingThinking = true;
+				// Withheld thinking is empty and draws nothing, so it leaves the flag as it was.
+				if (block.thinking.trim() !== "") precedingThinking = true;
 				continue;
 			}
 			if (block.type !== "tool_use") continue;

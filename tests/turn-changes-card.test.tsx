@@ -917,6 +917,52 @@ describe("collectTurnChanges", () =>
 	it("leaves out two same-file Edits in one run, which upstream draws as one bare row", () =>
 	{
 		expect(anchors([editA("e1"), editA("e2")])).toStrictEqual([]);
+
+		const withThinking = (...thoughts: string[]) =>
+		{
+			const records = turnRecords([editA("e1"), editA("e2")]);
+			const thinking = thoughts.map((thought, index) => (
+			{
+				type: "assistant",
+				uuid: `t-thinking${index}`,
+				message:
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "thinking",
+							thinking: thought,
+							signature: "fabricated",
+						},
+					],
+				},
+			}));
+			const {lines, toolResultMap} = processTranscript(
+				[...records.slice(0, 3), ...thinking, ...records.slice(3)],
+				0,
+			);
+			const changes = collectTurnChanges(
+				lines,
+				toolResultMap,
+				{
+					showThinking: true,
+				},
+			);
+			return [...changes.keys()];
+		};
+		expect(
+			{
+				empty: withThinking(""),
+				shown: withThinking("Fabricated pondering"),
+				shownThenEmpty: withThinking("Fabricated pondering", ""),
+			},
+		).toStrictEqual(
+			{
+				empty: [],
+				shown: [4],
+				shownThenEmpty: [5],
+			},
+		);
 	});
 
 	it("keeps the card for one file edited in two runs split by prose", () =>
