@@ -11,6 +11,7 @@ import {createHerdrPaneTable, type HerdrPaneState} from "../src/lib/herdr/pane-t
 import {linkHerdrPanes} from "../src/lib/herdr/panes";
 import type {PaneRevision} from "../src/lib/herdr/pane-differ";
 import {__testing} from "../src/lib/herdr/subscribe";
+import {answerHerdrLine, refusalMessage} from "./helpers/strict-herdr";
 
 class FakeSocket extends EventEmitter
 {
@@ -20,6 +21,9 @@ class FakeSocket extends EventEmitter
 	write(value: string): boolean
 	{
 		this.writes.push(value);
+		// The bridge ignores error lines, so a refused subscription would only look like a silent stream.
+		const refusal = refusalMessage(JSON.parse(value));
+		if (refusal !== null) throw new Error(refusal);
 		return true;
 	}
 
@@ -2036,18 +2040,15 @@ describe("herdr event bridge over a real socket", () =>
 				connection.destroy();
 				return;
 			}
-			connection.once("data", () =>
+			connection.once("data", (chunk) =>
 			{
 				connection.write(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "ccp:sub",
-							result:
-							{
-								type: "subscription_started",
-							},
+							type: "subscription_started",
 						},
-					)}\n`,
+					),
 				);
 			});
 		});

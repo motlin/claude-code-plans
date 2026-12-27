@@ -19,6 +19,7 @@ import type {HerdrRequester} from "../src/lib/herdr/panes";
 import {panesInViewReminder} from "../src/lib/panes-in-view";
 import {takePanesInViewReminder} from "../src/lib/panes-in-view-store";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr, strictHerdrRequester} from "./helpers/strict-herdr";
 
 function request(body: unknown, headers?: HeadersInit): Request
 {
@@ -109,63 +110,67 @@ function snapshot(paneId: string): object
 
 function dependencies(overrides: Partial<HerdrPromptDependencies> = {}): HerdrPromptDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+	return strictHerdr(
+		{
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-test-100",
-						paneId: "w100:p100",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-test-100",
+							paneId: "w100:p100",
+						},
 					},
-				},
-			),
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+				),
+			request: async () =>
+				Promise.resolve(
 					{
-						type: "agent_prompted",
+						ok: true,
+						value:
+						{
+							type: "agent_prompted",
+						},
 					},
-				},
-			),
-		createRequestId: () => "ccp:prompt:test-100",
-		isPaneGone: async () => Promise.reject(new Error("only a not-found answer asks whether the pane is gone")),
-		midTurn: midTurnDependencies(),
-		...overrides,
-	};
+				),
+			createRequestId: () => "ccp:prompt:test-100",
+			isPaneGone: async () => Promise.reject(new Error("only a not-found answer asks whether the pane is gone")),
+			midTurn: midTurnDependencies(),
+			...overrides,
+		},
+	);
 }
 
 function midTurnDependencies(overrides: Partial<HerdrMidTurnDependencies> = {}): HerdrMidTurnDependencies
 {
-	return {
-		ready: () => false,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+	return strictHerdr(
+		{
+			ready: () => false,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-test-100",
-						paneId: "w100:p200",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-test-100",
+							paneId: "w100:p200",
+						},
 					},
-				},
-			),
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value: {},
-				},
-			),
-		createRequestId: () => "ccp:mid-turn:test-100",
-		pause: async () => Promise.resolve(),
-		...overrides,
-	};
+				),
+			request: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value: {},
+					},
+				),
+			createRequestId: () => "ccp:mid-turn:test-100",
+			pause: async () => Promise.resolve(),
+			...overrides,
+		},
+	);
 }
 
 describe("herdr prompt write handler", () =>
@@ -360,7 +365,7 @@ describe("herdr prompt write handler", () =>
 	{
 		const snapshots = [snapshot("w100:p100"), snapshot("w200:p200")];
 		const requests: object[] = [];
-		const requester: HerdrRequester = async (requestValue) =>
+		const requester: HerdrRequester = strictHerdrRequester(async (requestValue) =>
 		{
 			requests.push(requestValue);
 			const value = snapshots.shift();
@@ -371,7 +376,7 @@ describe("herdr prompt write handler", () =>
 					value,
 				},
 			);
-		};
+		});
 		const entries = [entry()];
 
 		const targets = await Promise.all([
@@ -423,7 +428,7 @@ describe("herdr prompt write handler", () =>
 	it("resolves the target from a current pane table without a socket round trip", async () =>
 	{
 		const requests: object[] = [];
-		const requester: HerdrRequester = async (requestValue) =>
+		const requester: HerdrRequester = strictHerdrRequester(async (requestValue) =>
 		{
 			requests.push(requestValue);
 			return Promise.resolve(
@@ -433,7 +438,7 @@ describe("herdr prompt write handler", () =>
 					message: "socket must not be used",
 				},
 			);
-		};
+		});
 		const table = createHerdrPaneTable();
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fabricated snapshot matches the wire shape
 		const {snapshot: state} = snapshot("w100:p100") as

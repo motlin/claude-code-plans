@@ -1,0 +1,1079 @@
+{
+	"version": "0.9.5",
+	"protocol": 22,
+	"params":
+	{
+		"ping":
+		{
+			"$ref": "#/$defs/PingParams"
+		},
+		"session.snapshot":
+		{
+			"$ref": "#/$defs/EmptyParams"
+		},
+		"tab.create":
+		{
+			"$ref": "#/$defs/TabCreateParams"
+		},
+		"tab.focus":
+		{
+			"$ref": "#/$defs/TabTarget"
+		},
+		"tab.rename":
+		{
+			"$ref": "#/$defs/TabRenameParams"
+		},
+		"tab.close":
+		{
+			"$ref": "#/$defs/TabTarget"
+		},
+		"agent.send_keys":
+		{
+			"$ref": "#/$defs/AgentSendKeysParams"
+		},
+		"agent.prompt":
+		{
+			"$ref": "#/$defs/AgentPromptParams"
+		},
+		"pane.split":
+		{
+			"$ref": "#/$defs/PaneSplitParams"
+		},
+		"pane.process_info":
+		{
+			"$ref": "#/$defs/PaneProcessInfoParams"
+		},
+		"layout.apply":
+		{
+			"$ref": "#/$defs/LayoutApplyParams"
+		},
+		"pane.get":
+		{
+			"$ref": "#/$defs/PaneTarget"
+		},
+		"pane.focus":
+		{
+			"$ref": "#/$defs/PaneTarget"
+		},
+		"pane.send_text":
+		{
+			"$ref": "#/$defs/PaneSendTextParams"
+		},
+		"pane.send_keys":
+		{
+			"$ref": "#/$defs/PaneSendKeysParams"
+		},
+		"pane.read":
+		{
+			"$ref": "#/$defs/PaneReadParams"
+		},
+		"pane.report_agent":
+		{
+			"$ref": "#/$defs/PaneReportAgentParams"
+		},
+		"pane.report_metadata":
+		{
+			"$ref": "#/$defs/PaneReportMetadataParams"
+		},
+		"pane.clear_agent_authority":
+		{
+			"$ref": "#/$defs/PaneClearAgentAuthorityParams"
+		},
+		"pane.close":
+		{
+			"$ref": "#/$defs/PaneTarget"
+		},
+		"events.subscribe":
+		{
+			"$ref": "#/$defs/EventsSubscribeParams"
+		}
+	},
+	"$defs":
+	{
+		"AgentPromptParams":
+		{
+			"properties":
+			{
+				"target":
+				{
+					"type": "string"
+				},
+				"text":
+				{
+					"type": "string"
+				},
+				"wait":
+				{
+					"anyOf": [
+						{
+							"$ref": "#/$defs/AgentPromptWaitOptions"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["target", "text"],
+			"type": "object"
+		},
+		"AgentPromptWaitOptions":
+		{
+			"properties":
+			{
+				"timeout_ms":
+				{
+					"format": "uint64",
+					"minimum": 0,
+					"type": ["integer", "null"]
+				},
+				"until":
+				{
+					"items":
+					{
+						"$ref": "#/$defs/AgentStatus"
+					},
+					"type": "array"
+				}
+			},
+			"type": "object"
+		},
+		"AgentSendKeysParams":
+		{
+			"properties":
+			{
+				"keys":
+				{
+					"items":
+					{
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"target":
+				{
+					"type": "string"
+				}
+			},
+			"required": ["target", "keys"],
+			"type": "object"
+		},
+		"AgentStatus":
+		{
+			"enum": ["idle", "working", "blocked", "done", "unknown"],
+			"type": "string"
+		},
+		"EmptyParams":
+		{
+			"type": "object"
+		},
+		"EventsSubscribeParams":
+		{
+			"properties":
+			{
+				"subscriptions":
+				{
+					"items":
+					{
+						"$ref": "#/$defs/Subscription"
+					},
+					"type": "array"
+				}
+			},
+			"required": ["subscriptions"],
+			"type": "object"
+		},
+		"LayoutApplyParams":
+		{
+			"properties":
+			{
+				"focus":
+				{
+					"default": false,
+					"type": "boolean"
+				},
+				"root":
+				{
+					"$ref": "#/$defs/LayoutNode"
+				},
+				"tab_id":
+				{
+					"type": ["string", "null"]
+				},
+				"tab_label":
+				{
+					"type": ["string", "null"]
+				},
+				"workspace_id":
+				{
+					"type": ["string", "null"]
+				}
+			},
+			"required": ["root"],
+			"type": "object"
+		},
+		"LayoutNode":
+		{
+			"oneOf": [
+				{
+					"properties":
+					{
+						"command":
+						{
+							"items":
+							{
+								"type": "string"
+							},
+							"type": ["array", "null"]
+						},
+						"cwd":
+						{
+							"type": ["string", "null"]
+						},
+						"env":
+						{
+							"additionalProperties":
+							{
+								"type": "string"
+							},
+							"type": "object"
+						},
+						"label":
+						{
+							"type": ["string", "null"]
+						},
+						"pane_id":
+						{
+							"type": ["string", "null"]
+						},
+						"type":
+						{
+							"const": "pane",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"direction":
+						{
+							"$ref": "#/$defs/SplitDirection"
+						},
+						"first":
+						{
+							"$ref": "#/$defs/LayoutNode"
+						},
+						"ratio":
+						{
+							"format": "float",
+							"type": "number"
+						},
+						"second":
+						{
+							"$ref": "#/$defs/LayoutNode"
+						},
+						"type":
+						{
+							"const": "split",
+							"type": "string"
+						}
+					},
+					"required": ["type", "direction", "ratio", "first", "second"],
+					"type": "object"
+				}
+			]
+		},
+		"OutputMatch":
+		{
+			"oneOf": [
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "substring",
+							"type": "string"
+						},
+						"value":
+						{
+							"type": "string"
+						}
+					},
+					"required": ["type", "value"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "regex",
+							"type": "string"
+						},
+						"value":
+						{
+							"type": "string"
+						}
+					},
+					"required": ["type", "value"],
+					"type": "object"
+				}
+			]
+		},
+		"PaneAgentState":
+		{
+			"enum": ["idle", "working", "blocked", "unknown"],
+			"type": "string"
+		},
+		"PaneClearAgentAuthorityParams":
+		{
+			"properties":
+			{
+				"pane_id":
+				{
+					"type": "string"
+				},
+				"seq":
+				{
+					"format": "uint64",
+					"minimum": 0,
+					"type": ["integer", "null"]
+				},
+				"source":
+				{
+					"type": ["string", "null"]
+				}
+			},
+			"required": ["pane_id"],
+			"type": "object"
+		},
+		"PaneProcessInfoParams":
+		{
+			"properties":
+			{
+				"pane_id":
+				{
+					"type": ["string", "null"]
+				}
+			},
+			"type": "object"
+		},
+		"PaneReadParams":
+		{
+			"properties":
+			{
+				"format":
+				{
+					"$ref": "#/$defs/ReadFormat",
+					"default": "text"
+				},
+				"lines":
+				{
+					"format": "uint32",
+					"minimum": 0,
+					"type": ["integer", "null"]
+				},
+				"pane_id":
+				{
+					"type": "string"
+				},
+				"source":
+				{
+					"$ref": "#/$defs/ReadSource"
+				},
+				"strip_ansi":
+				{
+					"default": true,
+					"type": "boolean"
+				}
+			},
+			"required": ["pane_id", "source"],
+			"type": "object"
+		},
+		"PaneReportAgentParams":
+		{
+			"properties":
+			{
+				"agent":
+				{
+					"type": "string"
+				},
+				"agent_session_id":
+				{
+					"type": ["string", "null"]
+				},
+				"agent_session_path":
+				{
+					"type": ["string", "null"]
+				},
+				"message":
+				{
+					"type": ["string", "null"]
+				},
+				"pane_id":
+				{
+					"type": "string"
+				},
+				"resume_argv":
+				{
+					"description": "Command that resumes this agent's session after a Herdr restart. The\nfirst element must be a plain command name.",
+					"items":
+					{
+						"type": "string"
+					},
+					"type": ["array", "null"]
+				},
+				"seq":
+				{
+					"format": "uint64",
+					"minimum": 0,
+					"type": ["integer", "null"]
+				},
+				"source":
+				{
+					"type": "string"
+				},
+				"state":
+				{
+					"$ref": "#/$defs/PaneAgentState"
+				}
+			},
+			"required": ["pane_id", "source", "agent", "state"],
+			"type": "object"
+		},
+		"PaneReportMetadataParams":
+		{
+			"properties":
+			{
+				"agent":
+				{
+					"type": ["string", "null"]
+				},
+				"applies_to_source":
+				{
+					"type": ["string", "null"]
+				},
+				"clear_display_agent":
+				{
+					"default": false,
+					"type": "boolean"
+				},
+				"clear_state_labels":
+				{
+					"default": false,
+					"type": "boolean"
+				},
+				"clear_title":
+				{
+					"default": false,
+					"type": "boolean"
+				},
+				"display_agent":
+				{
+					"type": ["string", "null"]
+				},
+				"pane_id":
+				{
+					"type": "string"
+				},
+				"seq":
+				{
+					"format": "uint64",
+					"minimum": 0,
+					"type": ["integer", "null"]
+				},
+				"source":
+				{
+					"type": "string"
+				},
+				"state_labels":
+				{
+					"additionalProperties":
+					{
+						"type": "string"
+					},
+					"type": "object"
+				},
+				"title":
+				{
+					"type": ["string", "null"]
+				},
+				"tokens":
+				{
+					"additionalProperties":
+					{
+						"type": ["string", "null"]
+					},
+					"maxProperties": 16,
+					"propertyNames":
+					{
+						"pattern": "^[A-Za-z0-9_-]{1,32}$"
+					},
+					"type": "object"
+				},
+				"ttl_ms":
+				{
+					"format": "uint64",
+					"maximum": 86400000,
+					"minimum": 1,
+					"type": ["integer", "null"]
+				}
+			},
+			"required": ["pane_id", "source"],
+			"type": "object"
+		},
+		"PaneRightClickTarget":
+		{
+			"enum": ["herdr", "pane"],
+			"type": "string"
+		},
+		"PaneSendKeysParams":
+		{
+			"properties":
+			{
+				"keys":
+				{
+					"items":
+					{
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"pane_id":
+				{
+					"type": "string"
+				}
+			},
+			"required": ["pane_id", "keys"],
+			"type": "object"
+		},
+		"PaneSendTextParams":
+		{
+			"properties":
+			{
+				"pane_id":
+				{
+					"type": "string"
+				},
+				"text":
+				{
+					"type": "string"
+				}
+			},
+			"required": ["pane_id", "text"],
+			"type": "object"
+		},
+		"PaneSplitParams":
+		{
+			"properties":
+			{
+				"cwd":
+				{
+					"type": ["string", "null"]
+				},
+				"direction":
+				{
+					"$ref": "#/$defs/SplitDirection"
+				},
+				"env":
+				{
+					"additionalProperties":
+					{
+						"type": "string"
+					},
+					"type": "object"
+				},
+				"focus":
+				{
+					"default": false,
+					"type": "boolean"
+				},
+				"ratio":
+				{
+					"format": "float",
+					"type": ["number", "null"]
+				},
+				"right_click":
+				{
+					"$ref": "#/$defs/PaneRightClickTarget",
+					"default": "herdr"
+				},
+				"target_pane_id":
+				{
+					"type": ["string", "null"]
+				},
+				"workspace_id":
+				{
+					"type": ["string", "null"]
+				}
+			},
+			"required": ["direction"],
+			"type": "object"
+		},
+		"PaneTarget":
+		{
+			"properties":
+			{
+				"pane_id":
+				{
+					"type": "string"
+				}
+			},
+			"required": ["pane_id"],
+			"type": "object"
+		},
+		"PingParams":
+		{
+			"type": "object"
+		},
+		"ReadFormat":
+		{
+			"enum": ["text", "ansi"],
+			"type": "string"
+		},
+		"ReadSource":
+		{
+			"enum": ["visible", "recent", "recent_unwrapped", "detection"],
+			"type": "string"
+		},
+		"SplitDirection":
+		{
+			"enum": ["right", "down"],
+			"type": "string"
+		},
+		"Subscription":
+		{
+			"oneOf": [
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.created",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.updated",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.metadata_updated",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.renamed",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.moved",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.reordered",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.closed",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "workspace.focused",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "worktree.created",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "worktree.opened",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "worktree.removed",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "tab.created",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "tab.closed",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "tab.focused",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "tab.renamed",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "tab.moved",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.created",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.closed",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.updated",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.focused",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.moved",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.exited",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "pane.agent_detected",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"lines":
+						{
+							"format": "uint32",
+							"minimum": 0,
+							"type": ["integer", "null"]
+						},
+						"match":
+						{
+							"$ref": "#/$defs/OutputMatch"
+						},
+						"pane_id":
+						{
+							"type": "string"
+						},
+						"source":
+						{
+							"$ref": "#/$defs/ReadSource"
+						},
+						"strip_ansi":
+						{
+							"default": true,
+							"type": "boolean"
+						},
+						"type":
+						{
+							"const": "pane.output_matched",
+							"type": "string"
+						}
+					},
+					"required": ["type", "pane_id", "source", "match"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"agent_status":
+						{
+							"anyOf": [
+								{
+									"$ref": "#/$defs/AgentStatus"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"pane_id":
+						{
+							"type": "string"
+						},
+						"type":
+						{
+							"const": "pane.agent_status_changed",
+							"type": "string"
+						}
+					},
+					"required": ["type", "pane_id"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"pane_id":
+						{
+							"type": "string"
+						},
+						"type":
+						{
+							"const": "pane.scroll_changed",
+							"type": "string"
+						}
+					},
+					"required": ["type", "pane_id"],
+					"type": "object"
+				},
+				{
+					"properties":
+					{
+						"type":
+						{
+							"const": "layout.updated",
+							"type": "string"
+						}
+					},
+					"required": ["type"],
+					"type": "object"
+				}
+			]
+		},
+		"TabCreateParams":
+		{
+			"properties":
+			{
+				"cwd":
+				{
+					"type": ["string", "null"]
+				},
+				"env":
+				{
+					"additionalProperties":
+					{
+						"type": "string"
+					},
+					"type": "object"
+				},
+				"focus":
+				{
+					"default": false,
+					"type": "boolean"
+				},
+				"label":
+				{
+					"type": ["string", "null"]
+				},
+				"workspace_id":
+				{
+					"type": ["string", "null"]
+				}
+			},
+			"type": "object"
+		},
+		"TabRenameParams":
+		{
+			"properties":
+			{
+				"label":
+				{
+					"type": "string"
+				},
+				"tab_id":
+				{
+					"type": "string"
+				}
+			},
+			"required": ["tab_id", "label"],
+			"type": "object"
+		},
+		"TabTarget":
+		{
+			"properties":
+			{
+				"tab_id":
+				{
+					"type": "string"
+				}
+			},
+			"required": ["tab_id"],
+			"type": "object"
+		}
+	}
+}

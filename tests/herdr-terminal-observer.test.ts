@@ -15,6 +15,7 @@ import
 import type {HerdrPaneLink, HerdrRequester, HerdrServerLister} from "../src/lib/herdr/panes";
 import {herdrNamedSessionSocketPath} from "../src/lib/herdr/socket-path";
 import type {HerdrTerminalRecord} from "../src/lib/herdr/terminal-protocol";
+import {strictHerdrRequester} from "./helpers/strict-herdr";
 
 function frame(sequence: number, full: boolean): HerdrTerminalRecord
 {
@@ -501,7 +502,7 @@ describe("resolvePaneTerminal", () =>
 
 		expect(
 			{
-				terminal: await resolvePaneTerminal("wM:p4@later", request),
+				terminal: await resolvePaneTerminal("wM:p4@later", strictHerdrRequester(request)),
 				requests,
 			},
 		).toStrictEqual(
@@ -531,6 +532,8 @@ describe("resolvePaneTerminal", () =>
 					message: "pane wM:p9 not found",
 				},
 			);
-		await expect(resolvePaneTerminal("wM:p9", request)).rejects.toThrow("No live herdr pane wM:p9");
+		await expect(resolvePaneTerminal("wM:p9", strictHerdrRequester(request))).rejects.toThrow(
+			"No live herdr pane wM:p9",
+		);
 	});
 });

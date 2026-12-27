@@ -18,6 +18,7 @@ import
 	TWO_SHELLS,
 	TYPED_TASKS,
 } from "./fixtures/tasks-dialog-screens";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 /** What each key does to the screen: `${screen}|${key}` → the next screen. Keys with no entry leave it as is. */
 type Transitions = Readonly<Record<string, string>>;
@@ -58,73 +59,64 @@ function harness(start: string, transitions: Transitions, overrides: Partial<Her
 	let screen = start;
 	const name = (value: string): string => SCREEN_NAMES.get(value) ?? "?";
 	const byName = new Map([...SCREEN_NAMES].map(([value, key]) => [key, value]));
-	const dependencies: HerdrStopTaskDependencies =
-	{
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+	const dependencies: HerdrStopTaskDependencies = strictHerdr(
+		{
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-1",
-						paneId: "w1:p1",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-1",
+							paneId: "w1:p1",
+						},
 					},
-				},
-			),
-		readScreen: async () =>
-		{
-			log.push(`read ${name(screen)}`);
-			return Promise.resolve(
-				{
-					ok: true,
-					value: screen,
-				},
-			);
-		},
-		request: async (call) =>
-		{
-			const fields = call as
+				),
+			readScreen: async () =>
 			{
-				method: string;
-				params:
-				{
-					keys?: string[];
-					pane_id?: string;
-					text?: string;
-				};
-			};
-			// herdr's request schema requires `pane_id` here, not the `target` that agent.send_keys takes.
-			if (fields.method === "pane.send_text" && fields.params.pane_id !== "w1:p1")
+				log.push(`read ${name(screen)}`);
 				return Promise.resolve(
 					{
-						ok: false,
-						code: "invalid_request",
-						message: "missing field `pane_id`",
+						ok: true,
+						value: screen,
 					},
 				);
-			const key =
-				fields.method === "pane.send_text"
-					? `text:${fields.params.text ?? ""}`
-					: (fields.params.keys ?? []).join(" ");
-			log.push(key);
-			const next = transitions[`${name(screen)}|${key}`];
-			if (next !== undefined) screen = byName.get(next) ?? screen;
-			return Promise.resolve(
+			},
+			request: async (call) =>
+			{
+				const fields = call as
 				{
-					ok: true,
-					value:
+					method: string;
+					params:
 					{
-						type: "ok",
+						keys?: string[];
+						text?: string;
+					};
+				};
+				const key =
+					fields.method === "pane.send_text"
+						? `text:${fields.params.text ?? ""}`
+						: (fields.params.keys ?? []).join(" ");
+				log.push(key);
+				const next = transitions[`${name(screen)}|${key}`];
+				if (next !== undefined) screen = byName.get(next) ?? screen;
+				return Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
 					},
-				},
-			);
+				);
+			},
+			createRequestId: () => "ccp:stop-task:test",
+			pause: async () => Promise.resolve(),
+			...overrides,
 		},
-		createRequestId: () => "ccp:stop-task:test",
-		pause: async () => Promise.resolve(),
-		...overrides,
-	};
+	);
 	return {
 		log,
 		dependencies,

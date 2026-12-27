@@ -4,6 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import {herdrRequest} from "../src/lib/herdr/client";
+import {answerHerdrLine} from "./helpers/strict-herdr";
 
 describe("herdrRequest", () =>
 {
@@ -76,18 +77,16 @@ describe("herdrRequest", () =>
 				requestBuffer += chunk.toString();
 				const newlineIndex = requestBuffer.indexOf("\n");
 				if (newlineIndex === -1) return;
-				receivedRequests.push(JSON.parse(requestBuffer.slice(0, newlineIndex)));
+				const line = requestBuffer.slice(0, newlineIndex);
+				receivedRequests.push(JSON.parse(line));
 
-				const response = `${JSON.stringify(
+				const response = answerHerdrLine(
+					line,
 					{
-						id: "response-100",
-						result:
-						{
-							type: "snapshot",
-							content,
-						},
+						type: "snapshot",
+						content,
 					},
-				)}\n`;
+				);
 				const splitIndex = 40 * 1024;
 				socket.write(response.slice(0, splitIndex));
 				setTimeout(() => socket.end(response.slice(splitIndex)), 5);
@@ -133,19 +132,16 @@ describe("herdrRequest", () =>
 		const title = "✳ Claude Code";
 		await listen((socket) =>
 		{
-			socket.once("data", () =>
+			socket.once("data", (chunk) =>
 			{
 				const response = Buffer.from(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "response-100",
-							result:
-							{
-								type: "snapshot",
-								title,
-							},
+							type: "snapshot",
+							title,
 						},
-					)}\n`,
+					),
 				);
 				const splitIndex = response.indexOf(Buffer.from("✳")) + 1;
 				socket.write(response.subarray(0, splitIndex));
@@ -186,15 +182,12 @@ describe("herdrRequest", () =>
 			{
 				bucket.push(JSON.parse(chunk.toString()));
 				socket.end(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "response-100",
-							result:
-							{
-								type: "ok",
-							},
+							type: "ok",
 						},
-					)}\n`,
+					),
 				);
 			});
 		};
@@ -359,18 +352,15 @@ describe("herdrRequest", () =>
 		await listen((socket) =>
 		{
 			connectionCount += 1;
-			socket.once("data", () =>
+			socket.once("data", (chunk) =>
 			{
 				socket.end(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "response-100",
-							result:
-							{
-								type: "pong",
-							},
+							type: "pong",
 						},
-					)}\n`,
+					),
 				);
 			});
 		});
@@ -503,18 +493,15 @@ describe("herdrRequest", () =>
 	{
 		await listen((socket) =>
 		{
-			socket.once("data", () =>
+			socket.once("data", (chunk) =>
 			{
 				socket.end(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "response-100",
-							result:
-							{
-								type: "ok",
-							},
+							type: "ok",
 						},
-					)}\n`,
+					),
 				);
 				// The response is in the socket; hold the event loop until the client's timer is overdue.
 				Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);

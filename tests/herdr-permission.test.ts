@@ -21,6 +21,7 @@ import
 	READ_OUTSIDE_SESSION_DIR,
 	WEBFETCH,
 } from "./fixtures/permission-screens";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 const PLAN_DIALOG = readFileSync(join(import.meta.dirname, "fixtures/plan-approval-dialog.txt"), "utf8");
 /** The pane once the CLI has taken the answer: the dialog is gone. */
@@ -54,48 +55,50 @@ async function describeResponse(response: Response): Promise<
 
 function dependencies(overrides: Partial<HerdrPermissionDependencies> = {}): HerdrPermissionDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		hasPendingPermission: () => true,
-		persistentAllow: () => null,
-		dialogKind: async () => Promise.resolve("generic"),
-		clearPendingPermission: () =>
+	return strictHerdr(
 		{
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			hasPendingPermission: () => true,
+			persistentAllow: () => null,
+			dialogKind: async () => Promise.resolve("generic"),
+			clearPendingPermission: () =>
+			{
+			},
+			resolveTarget: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-test-100",
+							paneId: "w100:p100",
+						},
+					},
+				),
+			request: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+				),
+			createRequestId: () => "ccp:permission:test-100",
+			readScreen: async () =>
+				Promise.resolve(
+					{
+						ok: false,
+						code: "bad-response",
+						message: "Fabricated read failure",
+					},
+				),
+			pause: async () => Promise.resolve(),
+			...overrides,
 		},
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						terminalId: "terminal-test-100",
-						paneId: "w100:p100",
-					},
-				},
-			),
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
-					},
-				},
-			),
-		createRequestId: () => "ccp:permission:test-100",
-		readScreen: async () =>
-			Promise.resolve(
-				{
-					ok: false,
-					code: "bad-response",
-					message: "Fabricated read failure",
-				},
-			),
-		pause: async () => Promise.resolve(),
-		...overrides,
-	};
+	);
 }
 
 describe("herdr permission decision handler", () =>

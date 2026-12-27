@@ -11,6 +11,7 @@ import
 } from "../src/lib/herdr/plan";
 import type {HerdrRequester} from "../src/lib/herdr/panes";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 /** A real CLI 2.1.302 plan approval dialog, read from a throwaway session's herdr pane. */
 const AUTO_SCREEN = readFileSync(join(import.meta.dirname, "fixtures/plan-approval-dialog.txt"), "utf8");
@@ -292,48 +293,50 @@ async function describeResponse(response: Response): Promise<
 
 function dependencies(overrides: Partial<HerdrPlanDependencies> = {}): HerdrPlanDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		hasPendingPlan: () => true,
-		clearPendingPlan: () =>
+	return strictHerdr(
 		{
-		},
-		clearHookPlan: () =>
-		{
-		},
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			hasPendingPlan: () => true,
+			clearPendingPlan: () =>
+			{
+			},
+			clearHookPlan: () =>
+			{
+			},
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-1",
-						paneId: "w1:p1",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-1",
+							paneId: "w1:p1",
+						},
 					},
-				},
-			),
-		readScreen: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value: AUTO_SCREEN,
-				},
-			),
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+				),
+			readScreen: async () =>
+				Promise.resolve(
 					{
-						type: "ok",
+						ok: true,
+						value: AUTO_SCREEN,
 					},
-				},
-			),
-		createRequestId: () => "ccp:plan:test",
-		pause: async () => Promise.resolve(),
-		...overrides,
-	};
+				),
+			request: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+				),
+			createRequestId: () => "ccp:plan:test",
+			pause: async () => Promise.resolve(),
+			...overrides,
+		},
+	);
 }
 
 describe("herdr plan dialog read", () =>

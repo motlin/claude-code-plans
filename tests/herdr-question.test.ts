@@ -3,6 +3,7 @@ import {handleHerdrQuestion, questionAnswerSteps, type HerdrQuestionDependencies
 import type {HerdrRequester} from "../src/lib/herdr/panes";
 import type {PendingQuestion, PendingQuestionItem, QuestionAnswer} from "../src/lib/hook-events";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 const COLOR: PendingQuestionItem =
 {
@@ -360,35 +361,37 @@ const PENDING: PendingQuestion =
 
 function dependencies(overrides: Partial<HerdrQuestionDependencies> = {}): HerdrQuestionDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		pendingQuestion: () => PENDING,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+	return strictHerdr(
+		{
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			pendingQuestion: () => PENDING,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-test-100",
-						paneId: "w100:p100",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-test-100",
+							paneId: "w100:p100",
+						},
 					},
-				},
-			),
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+				),
+			request: async () =>
+				Promise.resolve(
 					{
-						type: "ok",
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
 					},
-				},
-			),
-		createRequestId: () => "ccp:question:test-100",
-		pause: async () => Promise.resolve(),
-		...overrides,
-	};
+				),
+			createRequestId: () => "ccp:question:test-100",
+			pause: async () => Promise.resolve(),
+			...overrides,
+		},
+	);
 }
 
 const VALID_BODY =

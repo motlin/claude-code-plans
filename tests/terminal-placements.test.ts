@@ -3,6 +3,7 @@ import type {ActiveSessionEntry} from "../src/lib/active-session-store";
 import {createHerdrPlacementProvider, type HerdrRequester, type IndexedSessionFilter} from "../src/lib/herdr/panes";
 import {getTerminalPlacements, type TerminalPlacementProvider} from "../src/lib/terminal-placements";
 import {createTmuxPlacementProvider} from "../src/lib/tmux-windows";
+import {strictHerdrRequester} from "./helpers/strict-herdr";
 
 function entry(overrides: Partial<ActiveSessionEntry>): ActiveSessionEntry
 {
@@ -27,7 +28,7 @@ function entry(overrides: Partial<ActiveSessionEntry>): ActiveSessionEntry
 
 function herdrSnapshot(sessionId = "session-test-200"): HerdrRequester
 {
-	return async () =>
+	return strictHerdrRequester(async () =>
 		Promise.resolve(
 			{
 				ok: true,
@@ -70,7 +71,8 @@ function herdrSnapshot(sessionId = "session-test-200"): HerdrRequester
 					},
 				},
 			},
-		);
+		),
+	);
 }
 
 function tmuxProvider(sessionId = "session-test-100"): TerminalPlacementProvider

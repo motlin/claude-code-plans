@@ -12,6 +12,7 @@ import
 } from "../src/lib/herdr/rewind";
 import {asRecord} from "../src/lib/narrow";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 /** Real CLI 2.1.310 screens, read from a throwaway session's herdr pane. */
 function fixture(name: string): string
@@ -254,54 +255,56 @@ function postRequest(body: unknown): Request
 function dependencies(cli: FakeCli, overrides: Partial<HerdrRewindDependencies> = {}): HerdrRewindDependencies
 {
 	let tick = 0;
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		ready: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						terminalId: "terminal-1",
-						paneId: "w1:p1",
-					},
-				},
-			),
-		readScreen: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value: render(cli),
-				},
-			),
-		request: async (call) =>
+	return strictHerdr(
 		{
-			const fields = asRecord(call);
-			const keys = asRecord(fields?.["params"])?.["keys"];
-			if (fields?.["method"] === "agent.send_keys" && Array.isArray(keys))
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			ready: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-1",
+							paneId: "w1:p1",
+						},
+					},
+				),
+			readScreen: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value: render(cli),
+					},
+				),
+			request: async (call) =>
 			{
-				for (const key of keys) press(cli, String(key), tick);
-			}
-			return Promise.resolve(
+				const fields = asRecord(call);
+				const keys = asRecord(fields?.["params"])?.["keys"];
+				if (fields?.["method"] === "agent.send_keys" && Array.isArray(keys))
 				{
-					ok: true,
-					value:
+					for (const key of keys) press(cli, String(key), tick);
+				}
+				return Promise.resolve(
 					{
-						type: "ok",
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
 					},
-				},
-			);
+				);
+			},
+			createRequestId: () => "ccp:rewind:test",
+			pause: async () =>
+			{
+				tick += 1;
+				return Promise.resolve();
+			},
+			...overrides,
 		},
-		createRequestId: () => "ccp:rewind:test",
-		pause: async () =>
-		{
-			tick += 1;
-			return Promise.resolve();
-		},
-		...overrides,
-	};
+	);
 }
 
 async function describeResponse(response: Response): Promise<

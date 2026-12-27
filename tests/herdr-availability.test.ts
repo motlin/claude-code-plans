@@ -4,6 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it} from "vite-plus/test";
 import {__testing, probeAnyHerdr, probeHerdr} from "../src/lib/herdr/availability";
+import {answerHerdrLine} from "./helpers/strict-herdr";
 
 describe("probeHerdr", () =>
 {
@@ -88,18 +89,15 @@ describe("probeHerdr", () =>
 			{
 				receivedRequests.push(JSON.parse(chunk.toString().trimEnd()));
 				socket.end(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "ccp:ping",
-							result:
-							{
-								type: "pong",
-								version: "99.0.0-test",
-								protocol: 100,
-								capabilities: ["test-capability"],
-							},
+							type: "pong",
+							version: "99.0.0-test",
+							protocol: 100,
+							capabilities: ["test-capability"],
 						},
-					)}\n`,
+					),
 				);
 			});
 		});
@@ -146,18 +144,15 @@ describe("probeHerdr", () =>
 	{
 		await listen((socket) =>
 		{
-			socket.once("data", () =>
+			socket.once("data", (chunk) =>
 			{
 				socket.end(
-					`${JSON.stringify(
+					answerHerdrLine(
+						chunk.toString(),
 						{
-							id: "ccp:ping",
-							result:
-							{
-								type: "pong",
-							},
+							type: "pong",
 						},
-					)}\n`,
+					),
 				);
 			});
 		});

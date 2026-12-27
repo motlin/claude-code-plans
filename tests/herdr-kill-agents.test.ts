@@ -4,6 +4,7 @@ import {handleHerdrKillAgents, type HerdrKillAgentsDependencies} from "../src/li
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
 import {BASH_FULL} from "./fixtures/permission-screens";
 import {promptBox} from "./fixtures/refusal-fallback-screens";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 /** The idle prompt box with the CLI's `kill-agents-confirm` notification under it (CLI 2.1.326). */
 const CONFIRM = `${promptBox("")}\n  Press ctrl+x ctrl+k again to stop background agents`;
@@ -31,70 +32,71 @@ function harness(screens: string[], overrides: Partial<HerdrKillAgentsDependenci
 {
 	const log: string[] = [];
 	const remaining = [...screens];
-	const dependencies: HerdrKillAgentsDependencies =
-	{
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						terminalId: "terminal-1",
-						paneId: "w1:p1",
-					},
-				},
-			),
-		readScreen: async (sessionId, paneId) =>
+	const dependencies: HerdrKillAgentsDependencies = strictHerdr(
 		{
-			log.push(`pane.read ${sessionId} ${paneId}`);
-			const screen = remaining.length > 1 ? remaining.shift() : remaining[0];
-			return Promise.resolve(
-				screen === undefined
-					?
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
 						{
-							ok: false,
-							code: "no-screen",
-							message: "no screen left",
-						}
-					:
-						{
-							ok: true,
-							value: screen,
+							terminalId: "terminal-1",
+							paneId: "w1:p1",
 						},
-			);
-		},
-		request: async (call) =>
-		{
-			const fields = call as
-			{
-				method: string;
-				params:
-				{
-					target: string;
-					keys: string[];
-				};
-			};
-			log.push(`${fields.method} ${fields.params.target} ${fields.params.keys.join(" ")}`);
-			return Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
 					},
-				},
-			);
+				),
+			readScreen: async (sessionId, paneId) =>
+			{
+				log.push(`pane.read ${sessionId} ${paneId}`);
+				const screen = remaining.length > 1 ? remaining.shift() : remaining[0];
+				return Promise.resolve(
+					screen === undefined
+						?
+							{
+								ok: false,
+								code: "no-screen",
+								message: "no screen left",
+							}
+						:
+							{
+								ok: true,
+								value: screen,
+							},
+				);
+			},
+			request: async (call) =>
+			{
+				const fields = call as
+				{
+					method: string;
+					params:
+					{
+						target: string;
+						keys: string[];
+					};
+				};
+				log.push(`${fields.method} ${fields.params.target} ${fields.params.keys.join(" ")}`);
+				return Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+				);
+			},
+			createRequestId: () => "ccp:kill-agents:test",
+			pause: async () =>
+			{
+				log.push("pause");
+				return Promise.resolve();
+			},
+			...overrides,
 		},
-		createRequestId: () => "ccp:kill-agents:test",
-		pause: async () =>
-		{
-			log.push("pause");
-			return Promise.resolve();
-		},
-		...overrides,
-	};
+	);
 	return {
 		log,
 		dependencies,

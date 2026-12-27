@@ -3,6 +3,7 @@ import type {HerdrResult} from "../src/lib/herdr/client";
 import {handleHerdrInterrupt, type HerdrInterruptDependencies} from "../src/lib/herdr/interrupt";
 import type {HerdrRequester} from "../src/lib/herdr/panes";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 function request(body: unknown, headers?: HeadersInit): Request
 {
@@ -33,33 +34,35 @@ async function describeResponse(response: Response): Promise<
 
 function dependencies(overrides: Partial<HerdrInterruptDependencies> = {}): HerdrInterruptDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+	return strictHerdr(
+		{
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-test-100",
-						paneId: "w100:p100",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-test-100",
+							paneId: "w100:p100",
+						},
 					},
-				},
-			),
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+				),
+			request: async () =>
+				Promise.resolve(
 					{
-						type: "ok",
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
 					},
-				},
-			),
-		createRequestId: () => "ccp:interrupt:test-100",
-		...overrides,
-	};
+				),
+			createRequestId: () => "ccp:interrupt:test-100",
+			...overrides,
+		},
+	);
 }
 
 describe("herdr interrupt write handler", () =>

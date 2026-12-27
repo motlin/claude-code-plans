@@ -7,6 +7,8 @@ import
 	HerdrPongResultSchema,
 	HerdrSessionSnapshotResultSchema,
 } from "../src/lib/herdr/schema";
+import {readHerdrScreen} from "../src/lib/herdr/read-screen";
+import {answerHerdrLine, strictHerdrRequester} from "./helpers/strict-herdr";
 
 describe("herdr wire schemas", () =>
 {
@@ -139,6 +141,201 @@ describe("herdr wire schemas", () =>
 			{
 				snapshot: payload,
 				pane: payload.snapshot.panes[0],
+			},
+		);
+	});
+
+	it("refuses, in the tests' fake herdr, the requests herdr's own schema refuses", async () =>
+	{
+		const received: object[] = [];
+		const fake = strictHerdrRequester(async (request) =>
+		{
+			received.push(request);
+			return Promise.resolve(
+				{
+					ok: true,
+					value:
+					{
+						type: "ok",
+					},
+				},
+			);
+		});
+		const fits =
+		{
+			id: "request-100",
+			method: "pane.send_text",
+			params:
+			{
+				pane_id: "w100:p100",
+				text: "x",
+			},
+		};
+		// The client fills in omitted params before sending.
+		const omitsParams =
+		{
+			id: "request-200",
+			method: "session.snapshot",
+		};
+
+		expect(
+			{
+				answers: [
+					await fake(fits),
+					await fake(omitsParams),
+					await fake(
+						{
+							id: "request-300",
+							method: "pane.send_text",
+							params:
+							{
+								target: "w100:p100",
+								text: "x",
+							},
+						},
+					),
+					await fake(
+						{
+							id: "request-400",
+							method: "pane.send_txt",
+							params: {},
+						},
+					),
+					await fake(
+						{
+							method: "ping",
+							params: {},
+						},
+					),
+				],
+				received,
+				lines: [
+					answerHerdrLine(
+						`${JSON.stringify(fits)}\n`,
+						{
+							type: "ok",
+						},
+					),
+					answerHerdrLine(
+						`${JSON.stringify(omitsParams)}\n`,
+						{
+							type: "ok",
+						},
+					),
+				].map((line): unknown => JSON.parse(line)),
+			},
+		).toStrictEqual(
+			{
+				answers: [
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+					{
+						ok: false,
+						code: "invalid_request",
+						message: "pane.send_text params.pane_id: Invalid input: expected string, received undefined",
+					},
+					{
+						ok: false,
+						code: "invalid_request",
+						message: "unknown method pane.send_txt",
+					},
+					{
+						ok: false,
+						code: "invalid_request",
+						message: "id: Invalid input: expected string, received undefined",
+					},
+				],
+				received: [fits, omitsParams],
+				lines: [
+					{
+						id: "request-100",
+						result:
+						{
+							type: "ok",
+						},
+					},
+					{
+						id: "",
+						error:
+						{
+							code: "invalid_request",
+							message: "params: Invalid input: expected record, received undefined",
+						},
+					},
+				],
+			},
+		);
+	});
+
+	it("reads a pane's screen with requests herdr accepts", async () =>
+	{
+		const received: unknown[] = [];
+		const fake = strictHerdrRequester(async (request) =>
+		{
+			received.push(
+				(
+					request as
+					{
+						params: unknown;
+					}
+				).params,
+			);
+			return Promise.resolve(
+				{
+					ok: true,
+					value:
+					{
+						type: "pane_read",
+						read:
+						{
+							text: "test screen",
+						},
+					},
+				},
+			);
+		});
+
+		expect(
+			{
+				screens: [await readHerdrScreen("w100:p100", fake), await readHerdrScreen("w100:p100", fake, "ansi")],
+				received,
+			},
+		).toStrictEqual(
+			{
+				screens: [
+					{
+						ok: true,
+						value: "test screen",
+					},
+					{
+						ok: true,
+						value: "test screen",
+					},
+				],
+				received: [
+					{
+						pane_id: "w100:p100",
+						source: "visible",
+					},
+					{
+						pane_id: "w100:p100",
+						source: "visible",
+						format: "ansi",
+						strip_ansi: false,
+					},
+				],
 			},
 		);
 	});

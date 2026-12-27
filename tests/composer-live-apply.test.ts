@@ -4,6 +4,7 @@ import {handleHerdrLiveOption, type HerdrLiveOptionDependencies} from "../src/li
 import type {HerdrRequester} from "../src/lib/herdr/panes";
 import {canApplyLive, type LaunchPermissionMode, shiftTabCount} from "../src/lib/launch-options";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 const WITHOUT_BYPASS: LaunchPermissionMode[] = ["auto", "default", "acceptEdits", "plan"];
 const WITH_BYPASS: LaunchPermissionMode[] = [...WITHOUT_BYPASS, "bypassPermissions"];
@@ -123,24 +124,26 @@ function dependencies(
 	overrides: Partial<HerdrLiveOptionDependencies> = {},
 ): HerdrLiveOptionDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
+	return strictHerdr(
+		{
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						terminalId: "terminal-test-200",
-						paneId: "w200:p200",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-test-200",
+							paneId: "w200:p200",
+						},
 					},
-				},
-			),
-		request: sendRequest,
-		createRequestId: () => "ccp:live-option:test-200",
-		...overrides,
-	};
+				),
+			request: sendRequest,
+			createRequestId: () => "ccp:live-option:test-200",
+			...overrides,
+		},
+	);
 }
 
 async function callHandler(

@@ -3,6 +3,7 @@ import type {HerdrRequester, IndexedSessionFilter} from "../src/lib/herdr/panes"
 import {createHerdrPaneTable} from "../src/lib/herdr/pane-table";
 import {HerdrPaneInfoSchema} from "../src/lib/herdr/schema";
 import {getHerdrWorkspaces} from "../src/lib/herdr/workspaces";
+import {strictHerdrRequester} from "./helpers/strict-herdr";
 
 vi.mock("../src/lib/db", () => (
 {
@@ -109,7 +110,7 @@ function wireWorkspace({
 
 function snapshotRequester(snapshot: Record<string, unknown>, requests: object[] = []): HerdrRequester
 {
-	return async (request) =>
+	return strictHerdrRequester(async (request) =>
 	{
 		requests.push(request);
 		return Promise.resolve(
@@ -132,7 +133,7 @@ function snapshotRequester(snapshot: Record<string, unknown>, requests: object[]
 				},
 			},
 		);
-	};
+	});
 }
 
 const indexEverything: IndexedSessionFilter = (sessionIds) => new Set(sessionIds);
@@ -387,15 +388,16 @@ describe("getHerdrWorkspaces", () =>
 
 	it("returns no workspaces when herdr is unreachable or the protocol drifted", async () =>
 	{
-		const unreachable: HerdrRequester = async () =>
+		const unreachable: HerdrRequester = strictHerdrRequester(async () =>
 			Promise.resolve(
 				{
 					ok: false,
 					code: "connect-failed",
 					message: "no herdr socket",
 				},
-			);
-		const drifted: HerdrRequester = async () =>
+			),
+		);
+		const drifted: HerdrRequester = strictHerdrRequester(async () =>
 			Promise.resolve(
 				{
 					ok: true,
@@ -404,7 +406,8 @@ describe("getHerdrWorkspaces", () =>
 						type: "surprise",
 					},
 				},
-			);
+			),
+		);
 
 		const [unreachable_, drifted_] = await Promise.all([
 			getHerdrWorkspaces(unreachable, indexEverything),

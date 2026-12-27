@@ -8,6 +8,7 @@ import
 } from "../src/lib/herdr/refusal-fallback";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
 import {promptBox, REFUSAL_DIALOG} from "./fixtures/refusal-fallback-screens";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 const URL = "http://127.0.0.1:7526/api/herdr/refusal-fallback";
 
@@ -42,69 +43,70 @@ function harness(screens: string[], overrides: Partial<HerdrRefusalFallbackDepen
 {
 	const log: string[] = [];
 	const remaining = [...screens];
-	const dependencies: HerdrRefusalFallbackDependencies =
-	{
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						terminalId: "terminal-1",
-						paneId: "w1:p1",
-					},
-				},
-			),
-		readScreen: async (sessionId, paneId) =>
+	const dependencies: HerdrRefusalFallbackDependencies = strictHerdr(
 		{
-			log.push(`pane.read ${sessionId} ${paneId}`);
-			const screen = remaining.length > 1 ? remaining.shift() : remaining[0];
-			return Promise.resolve(
-				screen === undefined
-					?
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			resolveTarget: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
 						{
-							ok: false,
-							code: "no-screen",
-							message: "no screen left",
-						}
-					:
-						{
-							ok: true,
-							value: screen,
+							terminalId: "terminal-1",
+							paneId: "w1:p1",
 						},
-			);
-		},
-		request: async (call) =>
-		{
-			const fields = call as
-			{
-				method: string;
-				params:
-				{
-					keys?: string[];
-				};
-			};
-			log.push(`${fields.method} ${fields.params.keys?.join(" ") ?? ""}`);
-			return Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
 					},
-				},
-			);
+				),
+			readScreen: async (sessionId, paneId) =>
+			{
+				log.push(`pane.read ${sessionId} ${paneId}`);
+				const screen = remaining.length > 1 ? remaining.shift() : remaining[0];
+				return Promise.resolve(
+					screen === undefined
+						?
+							{
+								ok: false,
+								code: "no-screen",
+								message: "no screen left",
+							}
+						:
+							{
+								ok: true,
+								value: screen,
+							},
+				);
+			},
+			request: async (call) =>
+			{
+				const fields = call as
+				{
+					method: string;
+					params:
+					{
+						keys?: string[];
+					};
+				};
+				log.push(`${fields.method} ${fields.params.keys?.join(" ") ?? ""}`);
+				return Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+				);
+			},
+			createRequestId: () => "ccp:refusal-fallback:test",
+			pause: async () =>
+			{
+				log.push("pause");
+				return Promise.resolve();
+			},
+			...overrides,
 		},
-		createRequestId: () => "ccp:refusal-fallback:test",
-		pause: async () =>
-		{
-			log.push("pause");
-			return Promise.resolve();
-		},
-		...overrides,
-	};
+	);
 	return {
 		log,
 		dependencies,

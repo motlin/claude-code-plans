@@ -3,6 +3,7 @@ import type {HerdrResult} from "../src/lib/herdr/client";
 import {handleHerdrLaunch, type HerdrLaunchDependencies} from "../src/lib/herdr/launch";
 import type {HerdrRequester} from "../src/lib/herdr/panes";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 function request(body: unknown, headers?: HeadersInit): Request
 {
@@ -113,31 +114,33 @@ function fakeHerdr(responses: Record<string, HerdrResult<unknown>>):
 
 function dependencies(overrides: Partial<HerdrLaunchDependencies> = {}): HerdrLaunchDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		request: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						type: "ok",
-					},
-				},
-			),
-		createLaunchId: () => "test100",
-		createSessionId: () => "session-test-200",
-		shell: () => "/bin/test-shell",
-		homeDir: () => "/Users/alice",
-		isDirectory: async () => Promise.resolve(true),
-		launchServer: () => (
+	return strictHerdr(
 		{
-			session: null,
-			socketPath: "/tmp/test/default/herdr.sock",
-		}),
-		...overrides,
-	};
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			request: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+				),
+			createLaunchId: () => "test100",
+			createSessionId: () => "session-test-200",
+			shell: () => "/bin/test-shell",
+			homeDir: () => "/Users/alice",
+			isDirectory: async () => Promise.resolve(true),
+			launchServer: () => (
+			{
+				session: null,
+				socketPath: "/tmp/test/default/herdr.sock",
+			}),
+			...overrides,
+		},
+	);
 }
 
 const trickyPrompt = `it's "quoted" $(rm -rf ~) \`id\`\nsecond line`;

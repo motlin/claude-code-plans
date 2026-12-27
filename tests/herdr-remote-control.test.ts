@@ -10,6 +10,7 @@ import
 import {asRecord} from "../src/lib/narrow";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
 import type {RemoteControlState} from "../src/lib/session-state";
+import {strictHerdr} from "./helpers/strict-herdr";
 
 /** Real CLI 2.1.314 screens, read from a throwaway session's herdr pane. */
 function fixture(name: string): string
@@ -137,53 +138,55 @@ function dependencies(
 	overrides: Partial<HerdrRemoteControlDependencies> = {},
 ): HerdrRemoteControlDependencies
 {
-	return {
-		rejectRequest: rejectCrossSite,
-		writesEnabled: () => true,
-		ready: () => true,
-		currentState: () => cli.bridge,
-		resolveTarget: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value:
-					{
-						terminalId: "terminal-1",
-						paneId: "w1:p1",
-					},
-				},
-			),
-		readScreen: async () =>
-			Promise.resolve(
-				{
-					ok: true,
-					value: render(cli),
-				},
-			),
-		request: async (call) =>
+	return strictHerdr(
 		{
-			const fields = asRecord(call);
-			const params = asRecord(fields?.["params"]);
-			const keys = params?.["keys"];
-			if (fields?.["method"] === "agent.send_keys" && Array.isArray(keys))
-			{
-				for (const key of keys) press(cli, String(key));
-			}
-			if (fields?.["method"] === "agent.prompt") prompt(cli, String(params?.["text"]));
-			return Promise.resolve(
-				{
-					ok: true,
-					value:
+			rejectRequest: rejectCrossSite,
+			writesEnabled: () => true,
+			ready: () => true,
+			currentState: () => cli.bridge,
+			resolveTarget: async () =>
+				Promise.resolve(
 					{
-						type: "ok",
+						ok: true,
+						value:
+						{
+							terminalId: "terminal-1",
+							paneId: "w1:p1",
+						},
 					},
-				},
-			);
+				),
+			readScreen: async () =>
+				Promise.resolve(
+					{
+						ok: true,
+						value: render(cli),
+					},
+				),
+			request: async (call) =>
+			{
+				const fields = asRecord(call);
+				const params = asRecord(fields?.["params"]);
+				const keys = params?.["keys"];
+				if (fields?.["method"] === "agent.send_keys" && Array.isArray(keys))
+				{
+					for (const key of keys) press(cli, String(key));
+				}
+				if (fields?.["method"] === "agent.prompt") prompt(cli, String(params?.["text"]));
+				return Promise.resolve(
+					{
+						ok: true,
+						value:
+						{
+							type: "ok",
+						},
+					},
+				);
+			},
+			createRequestId: () => "ccp:remote-control:test",
+			pause: async () => Promise.resolve(),
+			...overrides,
 		},
-		createRequestId: () => "ccp:remote-control:test",
-		pause: async () => Promise.resolve(),
-		...overrides,
-	};
+	);
 }
 
 async function describeResponse(response: Response): Promise<

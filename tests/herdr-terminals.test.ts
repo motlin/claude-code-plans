@@ -9,6 +9,7 @@ import
 	type HerdrTerminalActionDependencies,
 } from "../src/lib/herdr/terminals";
 import {rejectCrossSite} from "../src/lib/same-origin-guard";
+import {strictHerdrRequester} from "./helpers/strict-herdr";
 
 const DEFAULT_SERVER =
 {
@@ -50,7 +51,7 @@ function fakeHerdr(
 		return Promise.resolve(respond(request.method, request.params, socketPath));
 	};
 	return {
-		requester,
+		requester: strictHerdrRequester(requester),
 		requests,
 	};
 }

@@ -11,6 +11,7 @@ import
 	type HerdrHookStateDependencies,
 	type HerdrReportObservation,
 } from "../src/lib/herdr/report-state";
+import {strictHerdrRequester} from "./helpers/strict-herdr";
 
 const baseEvent =
 {
@@ -77,7 +78,7 @@ function dependencies(
 					},
 				},
 			),
-		request,
+		request: strictHerdrRequester(request),
 		nextSequence: () => (
 		{
 			timestamp: 946_684_800_000,

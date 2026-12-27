@@ -3,6 +3,7 @@ import type {ActiveSessionEntry} from "../src/lib/active-session-store";
 import {createHerdrPaneTable} from "../src/lib/herdr/pane-table";
 import {getHerdrPanes, type HerdrRequester, type IndexedSessionFilter} from "../src/lib/herdr/panes";
 import {herdrNamedSessionSocketPath, resolveHerdrSocketPath} from "../src/lib/herdr/socket-path";
+import {strictHerdrRequester} from "./helpers/strict-herdr";
 
 vi.mock("../src/lib/db", () => (
 {
@@ -44,7 +45,7 @@ describe("getHerdrPanes", () =>
 			indexedSessionIdBatches.push(sessionIds);
 			return new Set(["session-test-500"]);
 		};
-		const request: HerdrRequester = async (requestValue) =>
+		const request: HerdrRequester = strictHerdrRequester(async (requestValue) =>
 		{
 			requests.push(requestValue);
 			return Promise.resolve(
@@ -196,7 +197,7 @@ describe("getHerdrPanes", () =>
 					},
 				},
 			);
-		};
+		});
 		const entries = [
 			entry(
 				{
@@ -313,15 +314,16 @@ describe("getHerdrPanes", () =>
 
 	it("returns an empty table for unavailable or invalid herdr responses", async () =>
 	{
-		const unavailable: HerdrRequester = async () =>
+		const unavailable: HerdrRequester = strictHerdrRequester(async () =>
 			Promise.resolve(
 				{
 					ok: false,
 					code: "connect-failed",
 					message: "fabricated connection failure",
 				},
-			);
-		const invalid: HerdrRequester = async () =>
+			),
+		);
+		const invalid: HerdrRequester = strictHerdrRequester(async () =>
 			Promise.resolve(
 				{
 					ok: true,
@@ -330,7 +332,8 @@ describe("getHerdrPanes", () =>
 						type: "unexpected-test-result",
 					},
 				},
-			);
+			),
+		);
 		await expect(Promise.all([getHerdrPanes([], unavailable), getHerdrPanes([], invalid)])).resolves.toStrictEqual([
 			[],
 			[],
@@ -339,7 +342,7 @@ describe("getHerdrPanes", () =>
 
 	it("returns an empty table without initializing the database when panes lack session ids", async () =>
 	{
-		const request: HerdrRequester = async () =>
+		const request: HerdrRequester = strictHerdrRequester(async () =>
 			Promise.resolve(
 				{
 					ok: true,
@@ -371,7 +374,8 @@ describe("getHerdrPanes", () =>
 						},
 					},
 				},
-			);
+			),
+		);
 
 		await expect(getHerdrPanes([], request)).resolves.toStrictEqual([]);
 	});
@@ -379,7 +383,7 @@ describe("getHerdrPanes", () =>
 	it("serves panes from a current pane table without a socket round trip", async () =>
 	{
 		const requests: object[] = [];
-		const request: HerdrRequester = async (requestValue) =>
+		const request: HerdrRequester = strictHerdrRequester(async (requestValue) =>
 		{
 			requests.push(requestValue);
 			return Promise.resolve(
@@ -389,7 +393,7 @@ describe("getHerdrPanes", () =>
 					message: "socket must not be used",
 				},
 			);
-		};
+		});
 		const table = createHerdrPaneTable();
 		table.seed(
 			{
@@ -524,14 +528,15 @@ describe("getHerdrPanes", () =>
 					],
 				},
 			);
-			const request: HerdrRequester = async () =>
+			const request: HerdrRequester = strictHerdrRequester(async () =>
 				Promise.resolve(
 					{
 						ok: false,
 						code: "connect-failed",
 						message: "socket must not be used",
 					},
-				);
+				),
+			);
 
 			// A default-server pane with the same raw id must not claim the session.
 			const defaultEntry = entry(
@@ -548,7 +553,7 @@ describe("getHerdrPanes", () =>
 		it("reads every known server's snapshot while the pane table is not current", async () =>
 		{
 			const sockets: (string | undefined)[] = [];
-			const request: HerdrRequester = async (_request, _timeoutMs, socketPath) =>
+			const request: HerdrRequester = strictHerdrRequester(async (_request, _timeoutMs, socketPath) =>
 			{
 				sockets.push(socketPath);
 				if (socketPath === "/tmp/test/gone.sock")
@@ -590,7 +595,7 @@ describe("getHerdrPanes", () =>
 						},
 					},
 				);
-			};
+			});
 			const servers = () => [
 				{
 					session: null,
