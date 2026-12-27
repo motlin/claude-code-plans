@@ -356,10 +356,9 @@ function addCommentLabel({start, end}: LineSpan): string
 	return start === end ? `Add comment on line ${start}` : `Add comment on lines ${start}–${end}`;
 }
 
-function errorTitle(error: unknown): string
+function isNotFound(error: unknown): boolean
 {
-	if (error instanceof ApiResponseError && error.status === 404) return "Couldn’t find this file";
-	return "Can’t read this file";
+	return error instanceof ApiResponseError && error.status === 404;
 }
 
 /**
@@ -436,7 +435,9 @@ export function FileView({
 		},
 	);
 	const attachKeys = useShortcutKeys("attach_selection");
-	const textData = file.data?.kind === "text" ? file.data : undefined;
+	// A failed reread keeps what was read before, unless the file is gone and has no draft.
+	const data = isNotFound(file.error) && !holdsDraft ? undefined : file.data;
+	const textData = data?.kind === "text" ? data : undefined;
 	const content = textData?.content;
 	const download = useDownloadFile();
 	// Upstream's desktop local session: a writable text file edits in place, with no Edit button.
@@ -599,8 +600,16 @@ export function FileView({
 		if (edit.editor !== null) return edit.editor;
 		if (isImage) return <ImageView path={path} />;
 		if (file.isPending) return <ViewerMessage title="Loading file" />;
-		if (file.isError) return <ViewerMessage title={errorTitle(file.error)} detail={path} fileName={path} />;
-		const data = file.data;
+		if (data === undefined)
+		{
+			return (
+				<ViewerMessage
+					title={isNotFound(file.error) ? "Couldn’t find this file" : "Can’t read this file"}
+					detail={path}
+					fileName={path}
+				/>
+			);
+		}
 		if (data.kind === "binary")
 		{
 			return (

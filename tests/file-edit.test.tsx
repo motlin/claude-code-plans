@@ -2192,6 +2192,157 @@ describe("FileView source editing", () =>
 		);
 	});
 
+	it("keeps an open file when a reread fails, a draft even when the file is gone, and says so for a clean file that is gone", async () =>
+	{
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						retry: false,
+					},
+				},
+			},
+		);
+		vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+		render(
+			<QueryClientProvider client={queryClient}>
+				<ToastProvider>
+					<FileView path={SOURCE_PATH} />
+				</ToastProvider>
+			</QueryClientProvider>,
+		);
+		await flush();
+		await flush();
+		const messages = () => [...document.querySelectorAll("p")].map((paragraph) => paragraph.textContent);
+		const firstDropped = messages();
+		void queryClient.refetchQueries();
+		const view = await sourceView();
+		const shown = () =>
+		{
+			const editor = document.querySelector<HTMLElement>(".cm-editor");
+			return {
+				text: editor === null ? null : (EditorView.findFromDOM(editor)?.state.sliceDoc() ?? null),
+				sameEditor: editor === view.dom,
+				readOnly: editor?.querySelector(".cm-content")?.getAttribute("aria-readonly") ?? null,
+				message: messages(),
+				header: headerButtons(),
+			};
+		};
+		/** Rereads the file, running `during` before the read answers with `answer`. */
+		const reread = async (answer: () => Promise<Response>, during?: () => void) =>
+		{
+			let finishRead: (response: Promise<Response>) => void = () => undefined;
+			vi.mocked(fetch).mockReturnValueOnce(
+				new Promise((resolve) =>
+				{
+					finishRead = resolve;
+				}),
+			);
+			void queryClient.refetchQueries();
+			during?.();
+			finishRead(answer());
+			await flush();
+			await flush();
+			return shown();
+		};
+		const dropped = async (): Promise<Response> => Promise.reject(new TypeError("Failed to fetch"));
+		const gone = async (): Promise<Response> =>
+			Promise.resolve(
+				refusal(
+					404,
+					{
+						error: "missing",
+					},
+				)(),
+			);
+		const found = async (): Promise<Response> =>
+			Promise.resolve(
+				Response.json(
+					{
+						content: "back\n",
+						path: SOURCE_PATH,
+						etag: SOURCE_ETAG,
+						writable: true,
+						lossy: false,
+					},
+				),
+			);
+
+		const cleanDropped = await reread(dropped);
+		const draftDropped = await reread(dropped, () =>
+		{
+			typeInSource(view, "// draft\n");
+		});
+		pressEditorKey(view.contentDOM, "s");
+		await flush();
+		const draftGone = await reread(gone, () =>
+		{
+			typeInSource(view, "// more\n");
+		});
+		pressEditorKey(view.contentDOM, "s");
+		await flush();
+		const savedAfterGone = shown();
+		const cleanGone = await reread(gone);
+		const foundAgain = await reread(found);
+
+		const open = (text: string) => (
+		{
+			text,
+			sameEditor: true,
+			readOnly: null,
+			message: [],
+			header: [`Copy path ${SOURCE_PATH}`, "Download file", "Copy file contents"],
+		});
+		const saved = "export const a = 1;\n// draft\n";
+		expect(
+			{
+				firstDropped,
+				cleanDropped,
+				draftDropped,
+				draftGone,
+				savedAfterGone,
+				puts,
+				cleanGone,
+				foundAgain,
+			},
+		).toStrictEqual(
+			{
+				firstDropped: ["Can’t read this file", SOURCE_PATH],
+				cleanDropped: open("export const a = 1;\n"),
+				draftDropped: open(saved),
+				draftGone: open(`${saved}// more\n`),
+				savedAfterGone: open(`${saved}// more\n`),
+				puts: [
+					{
+						url: SOURCE_PATH,
+						ifMatch: SOURCE_ETAG,
+						body: saved,
+					},
+					{
+						url: SOURCE_PATH,
+						ifMatch: SOURCE_SAVED_ETAG,
+						body: `${saved}// more\n`,
+					},
+				],
+				cleanGone:
+				{
+					text: null,
+					sameEditor: false,
+					readOnly: null,
+					message: ["Couldn’t find this file", SOURCE_PATH],
+					header: [`Copy path ${SOURCE_PATH}`],
+				},
+				foundAgain:
+				{
+					...open("back\n"),
+					sameEditor: false,
+				},
+			},
+		);
+	});
+
 	it("a read in flight when a save lands does not bring the older text back", async () =>
 	{
 		const queryClient = new QueryClient();
