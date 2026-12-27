@@ -259,6 +259,10 @@ describe("app chrome design tokens", () =>
 					],
 					[".df-session-list [data-placeholder-label]", "margin-bottom: var(--sb-row-stack-gap);"],
 					[".df-session-list .df-placeholder-rows > [data-row]", "margin-bottom: var(--sb-row-stack-gap);"],
+					[
+						".df-session-list [data-group-key] > .df-placeholder-rows > [data-row]:last-child",
+						"margin-bottom: 0;",
+					],
 				],
 			},
 		);

@@ -6345,6 +6345,24 @@ describe("sidebar Recents placeholder rows", () =>
 				].map((block) => block.getAttribute("data-testid")),
 			};
 		};
+		// The section's bottom pad is already one stack gap, so its last placeholder row adds none, as real rows do.
+		const rowMargins = (container: HTMLElement, testId: string) =>
+			[...container.querySelectorAll(`[data-testid="${testId}"] > [data-row]`)].map(
+				(row) => getComputedStyle(row).marginBottom,
+			);
+		const styles = document.createElement("style");
+		styles.textContent = [
+			...readFileSync("src/styles/globals.css", "utf8").matchAll(
+				/^\.df-session-list [^{}]*\.df-placeholder-rows > \[data-row\][^{}]*\{[^}]*\}/gm,
+			),
+		]
+			.map(([rule]) => rule.replaceAll("var(--sb-row-stack-gap)", "2px"))
+			.join("\n");
+		document.head.append(styles);
+		onTestFinished(() =>
+		{
+			styles.remove();
+		});
 		const showMetadata = () =>
 		{
 			setSidebarSectionView(
@@ -6374,6 +6392,11 @@ describe("sidebar Recents placeholder rows", () =>
 		);
 		const {container, queryClient} = await load();
 		const short = held(container);
+		const margins =
+		{
+			section: rowMargins(container, "sidebar-bucket-rows-skeleton"),
+			recents: rowMargins(container, "sidebar-column-placeholder"),
+		};
 		act(() =>
 		{
 			queryClient.setQueryData(
@@ -6437,6 +6460,7 @@ describe("sidebar Recents placeholder rows", () =>
 		expect(
 			{
 				short,
+				margins,
 				landed,
 				showMore,
 				openAtMount,
@@ -6450,6 +6474,11 @@ describe("sidebar Recents placeholder rows", () =>
 					header: "Work",
 					described: [false, false],
 					blocks: bothBlocks,
+				},
+				margins:
+				{
+					section: ["2px", "0px"],
+					recents: ["2px", "2px", "2px"],
 				},
 				landed:
 				{

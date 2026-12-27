@@ -5939,6 +5939,12 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	margin-bottom: var(--sb-row-stack-gap);
 }
 
+/* A group section already ends in one stack gap of padding, where upstream has the last row's margin. */
+.df-session-list [data-group-key] > .df-placeholder-rows > [data-row]:last-child
+{
+	margin-bottom: 0;
+}
+
 /* Upstream cds-shimmer: the Skeleton sheen sweeps across once per cycle. */
 @keyframes shimmer
 {
