@@ -34,9 +34,11 @@ import
 import {RailAsideClassContext} from "./rail-aside-class";
 import {animateRailDrop, lockRailDragToVerticalAxis, swallowNextClick} from "./rail-drag-physics";
 import {RAIL_CARD_CLASS, RAIL_SLOT_CLASS} from "./rail-row";
-import {railSectionAccessibility} from "./rail-section-accessibility";
+import {railSectionAccessibility, railSectionMessages} from "./rail-section-accessibility";
 import {usageFillClass} from "./usage-fill";
 
+import {usePressToLift} from "../../hooks/use-press-to-lift";
+import {announce} from "../../lib/live-announcer";
 import
 {
 	FIRST_CARD_RECORD_DEBOUNCE_MS,
@@ -92,6 +94,12 @@ const RAIL_DRAG_MODIFIERS = [lockRailDragToVerticalAxis];
 /** Upstream's `R0`: an open card's caret shows only while its header is hovered, focused within or touched. */
 const OPEN_CARET_CLASS =
 	"opacity-0 group-hover/railtop:opacity-100 group-focus-within/railtop:opacity-100 touch:opacity-100";
+
+/** Upstream's look for a card picked up with a click, waiting for the click that places it. */
+const LIFTED_SLOT_CLASS = "bg-alpha-2 outline-1 -outline-offset-1 outline-fill-accent";
+
+/** Upstream's announcer slot for cards moved by clicks. */
+const RAIL_MOVE_ANNOUNCE_KEY = "rail-section-move";
 
 const HEAD_CLASS =
 	"group/railhead relative flex min-h-6 w-full min-w-0 cursor-pointer items-center gap-1 rounded-r5 px-2 text-left text-[12px]/[16px] font-medium text-primary hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
@@ -175,15 +183,15 @@ function RailSummaryContent({card}: {card: RailCard})
 }
 
 /**
- * Upstream's grip: a 2x3 dot grid at 75% inside a 20px frame that takes the
- * focus ring, shown while the header is hovered or the grip has focus.
+ * Upstream's grip: a 2x3 dot grid at 75% inside a 24px frame that takes the
+ * focus ring, and takes the pointer only while the header is hovered.
  */
 function GripDots()
 {
 	return (
 		<span
 			aria-hidden
-			className="flex size-5 items-center justify-center rounded group-focus-visible/railgrip:shadow-focus"
+			className="flex size-6 cursor-grab touch-none items-center justify-center rounded active:cursor-grabbing group-focus-visible/railgrip:shadow-focus group-hover/railtop:pointer-events-auto"
 		>
 			<span className="grid grid-cols-2 gap-[3px] scale-75">
 				{Array.from(
@@ -292,6 +300,8 @@ function RailSection({
 	open,
 	sections,
 	recordHeight,
+	lifted,
+	onLift,
 	onToggle,
 }: {
 	sessionId: string;
@@ -300,20 +310,24 @@ function RailSection({
 	sections: RailSectionsState;
 	/** Upstream's first visible card remembers its height for the next load's skeleton. */
 	recordHeight: boolean;
+	/** Picked up with a click on the grip. */
+	lifted: boolean;
+	onLift: () => void;
 	onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
 })
 {
 	const recordRef = useRecordFirstCardHeight(sessionId, recordHeight);
 	const headingId = useId();
-	const {attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging} = useSortable(
-		{
-			id: card.id,
-			attributes:
+	const {attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isSorting} =
+		useSortable(
 			{
-				roleDescription: "Draggable section",
+				id: card.id,
+				attributes:
+				{
+					roleDescription: "Draggable section",
+				},
 			},
-		},
-	);
+		);
 	const title = RAIL_SECTION_TITLES[card.id];
 	const [slot, setSlot] = useState<HTMLDivElement | null>(null);
 	useLeaveAnimation(slot, card.leaving === true, card.onLeft);
@@ -326,10 +340,15 @@ function RailSection({
 		},
 		[setNodeRef, recordRef],
 	);
-	// Upstream's grip is keyboard-only: pointer drags start from the grab zone inside the header button.
-	const keyboardListeners = Object.fromEntries(
-		Object.entries(listeners ?? {}).filter(([name]) => name !== "onPointerDown"),
-	);
+	// dnd-kit's `attributes` give the grip its button role, and its `listeners` the key handler beside this click.
+	const gripListeners =
+	{
+		...listeners,
+		onClick: () =>
+		{
+			if (!isSorting) onLift();
+		},
+	};
 	return (
 		// Upstream's `Nj` slot: the sortable node, lifted above its siblings while dragging.
 		<div
@@ -347,7 +366,7 @@ function RailSection({
 						"data-dragging": "",
 					}
 				: {})}
-			className={isDragging ? `${RAIL_SLOT_CLASS} bg-page` : RAIL_SLOT_CLASS}
+			className={`${RAIL_SLOT_CLASS}${isDragging ? " bg-page" : ""}${lifted ? ` ${LIFTED_SLOT_CLASS}` : ""}`}
 		>
 			<ContextMenu>
 				<section
@@ -394,7 +413,7 @@ function RailSection({
 													"aria-hidden": true,
 												}
 											: {})}
-										className={`ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 flex items-center justify-end gap-1.5${open ? " invisible" : ""}`}
+										className={`ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 group-has-[[data-rail-grip][aria-pressed=true]]/railtop:opacity-0 flex items-center justify-end gap-1.5${open ? " invisible" : ""}`}
 									>
 										<RailSummaryContent card={card} />
 									</span>
@@ -410,9 +429,15 @@ function RailSection({
 							ref={setActivatorNodeRef}
 							data-rail-grip=""
 							{...attributes}
-							{...keyboardListeners}
+							{...gripListeners}
+							{...(lifted
+								?
+									{
+										"aria-pressed": true,
+									}
+								: {})}
 							aria-label={`Reorder ${title}`}
-							className="group/railgrip pointer-events-none absolute inset-y-0 end-0 flex w-20 items-center justify-end pe-2.5 text-ink-muted opacity-0 group-hover/railtop:opacity-100 focus-visible:opacity-100 outline-hidden"
+							className="group/railgrip pointer-events-none absolute inset-y-0 end-0 flex w-20 items-center justify-end pe-2 text-secondary opacity-0 group-hover/railtop:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100 outline-hidden"
 						>
 							<GripDots />
 						</div>
@@ -435,7 +460,8 @@ function RailSection({
  * Upstream's session rail: `<aside aria-label="Session details">` holding
  * collapsible cards, each folded per session. Alt-click on a header sets every
  * card to that card's new state; a header's grip drags it to a new place
- * (after 6px, or with the keyboard), saved for every session.
+ * (after 6px, or with the keyboard), saved for every session. A click on the
+ * grip picks the card up instead, and the next click on a card places it there.
  */
 export function SessionRail({sessionId, cards}: {sessionId: string; cards: readonly RailCard[]})
 {
@@ -447,6 +473,26 @@ export function SessionRail({sessionId, cards}: {sessionId: string; cards: reado
 		sections.order,
 	);
 	const shown = shownIds.flatMap((id) => byId.get(id) ?? []);
+	const messages = railSectionMessages(shownIds);
+	const {lifted, lift} = usePressToLift(
+		{
+			ids: shownIds,
+			attribute: "data-rail-card",
+			onLift: (id) =>
+			{
+				announce(messages.pickedUp(id), RAIL_MOVE_ANNOUNCE_KEY);
+			},
+			onDrop: (id, target) =>
+			{
+				reorderRailSections(id, target);
+				announce(messages.dropped(id, target), RAIL_MOVE_ANNOUNCE_KEY);
+			},
+			onCancel: (id) =>
+			{
+				announce(messages.canceled(id), RAIL_MOVE_ANNOUNCE_KEY);
+			},
+		},
+	);
 	const sensors = useSensors(
 		useSensor(
 			PointerSensor,
@@ -530,6 +576,11 @@ export function SessionRail({sessionId, cards}: {sessionId: string; cards: reado
 										open={open}
 										sections={sections}
 										recordHeight={card.id === shown[0]?.id}
+										lifted={card.id === lifted}
+										onLift={() =>
+										{
+											lift(card.id);
+										}}
 										onToggle={(event) =>
 										{
 											if (event.altKey)

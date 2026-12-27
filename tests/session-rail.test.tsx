@@ -26,6 +26,7 @@ import
 	useSessionRailDocked,
 	useSessionRailFitState,
 } from "../src/components/session-rail/use-session-rail-docked";
+import {useStopResponse} from "../src/hooks/use-stop-response";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {SessionPage} from "../src/components/session-page";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
@@ -1287,6 +1288,62 @@ describe("session rail fit by chat-panel width", () =>
 		);
 	});
 
+	it("cancels a lifted card on Escape without lowering the overlay, as the next Escape does", async () =>
+	{
+		renderFitSession(() => <SessionRail sessionId="rail-session" cards={CARDS} />);
+		await settle();
+		await raiseByKeyboard();
+		const grip = screen.getByRole(
+			"button",
+			{
+				name: "Reorder Context",
+			},
+		);
+		fireEvent.click(grip);
+		const state = () => (
+		{
+			raised:
+				screen.queryByRole(
+					"group",
+					{
+						name: "Session details",
+					},
+				) !== null,
+			pressed: grip.getAttribute("aria-pressed"),
+		});
+		const escape = () =>
+		{
+			fireEvent.keyDown(
+				grip,
+				{
+					key: "Escape",
+				},
+			);
+			fireEvent.keyUp(
+				grip,
+				{
+					key: "Escape",
+				},
+			);
+			return state();
+		};
+
+		expect([state(), escape(), escape()]).toStrictEqual([
+			{
+				raised: true,
+				pressed: "true",
+			},
+			{
+				raised: true,
+				pressed: null,
+			},
+			{
+				raised: false,
+				pressed: null,
+			},
+		]);
+	});
+
 	it("keeps the overlay for an Escape already handled or focused in another layer, and for a press in another layer", async () =>
 	{
 		renderFitSession();
@@ -2261,7 +2318,7 @@ describe("session rail card summary", () =>
 	{
 		// Upstream's rail summary shell `Ne` (cdbb20c70), with the grip-hover fade.
 		const ROLLUP_SHELL_CLASS =
-			"ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 flex items-center justify-end gap-1.5";
+			"ms-auto min-w-0 truncate ps-sm text-footnote font-normal text-muted-as-secondary group-hover/railtop:opacity-0 group-has-[[data-rail-grip]:focus-visible]/railtop:opacity-0 group-has-[[data-rail-grip][aria-pressed=true]]/railtop:opacity-0 flex items-center justify-end gap-1.5";
 		const METER_CLASS =
 			"flex h-2.5 w-6 shrink-0 rounded-full bg-alpha-2 p-0.5 forced-colors:outline forced-colors:outline-[color:CanvasText]";
 		render(
@@ -2549,6 +2606,7 @@ describe("session rail reorder", () =>
 				grip: grip.hasAttribute("data-rail-grip"),
 				roledescription: grip.getAttribute("aria-roledescription"),
 				tabIndex: grip.tabIndex,
+				pressed: grip.getAttribute("aria-pressed"),
 				hoverOnly: grip.className.split(" ").filter((c) => c.includes("opacity")),
 				grips: screen
 					.getAllByRole(
@@ -2564,7 +2622,13 @@ describe("session rail reorder", () =>
 				grip: true,
 				roledescription: "Draggable section",
 				tabIndex: 0,
-				hoverOnly: ["opacity-0", "group-hover/railtop:opacity-100", "focus-visible:opacity-100"],
+				pressed: null,
+				hoverOnly: [
+					"opacity-0",
+					"group-hover/railtop:opacity-100",
+					"focus-visible:opacity-100",
+					"aria-pressed:opacity-100",
+				],
 				grips: ["Reorder Environment", "Reorder Context", "Reorder Progress"],
 			},
 		);
@@ -2690,7 +2754,7 @@ describe("session rail reorder", () =>
 		]);
 	});
 
-	it("rings the grip's 20px dot frame on keyboard focus like upstream", () =>
+	it("rings the grip's 24px dot frame on keyboard focus and lets it take the pointer on header hover, like upstream", () =>
 	{
 		render(<SessionRail sessionId="s1" cards={CARDS} />);
 		const grip = screen.getByRole(
@@ -2713,7 +2777,7 @@ describe("session rail reorder", () =>
 		).toStrictEqual(
 			{
 				gripOutline: ["outline-hidden"],
-				frame: "flex size-5 items-center justify-center rounded group-focus-visible/railgrip:shadow-focus",
+				frame: "flex size-6 cursor-grab touch-none items-center justify-center rounded active:cursor-grabbing group-focus-visible/railgrip:shadow-focus group-hover/railtop:pointer-events-auto",
 				dots: "grid grid-cols-2 gap-[3px] scale-75",
 				dotClasses: Array.from(
 					{
@@ -2863,7 +2927,331 @@ describe("session rail reorder", () =>
 		);
 	});
 
-	it("keeps focus through a pointer drag and swallows the click that ends it", () =>
+	describe("press to lift", () =>
+	{
+		const LIFTED_CLASSES = ["bg-alpha-2", "outline-1", "-outline-offset-1", "outline-fill-accent"];
+		const REST =
+		{
+			cards: [
+				["Environment", "true", true],
+				["Context12%", "false", false],
+				["Progress1 of 3", "true", true],
+			],
+			lifted: [],
+		};
+		const LIFTED =
+		{
+			...REST,
+			lifted: [["Reorder Context", "true", LIFTED_CLASSES]],
+			announced: "Picked up Context. It is section 2 of 3.",
+		};
+		const CANCELED =
+		{
+			...REST,
+			announced: "Canceled moving Context.",
+		};
+
+		afterEach(() =>
+		{
+			document.getElementById("live-announcer")?.remove();
+		});
+
+		/** Every card in order, each pressed grip with its slot's lifted classes, and the last spoken message. */
+		function railState()
+		{
+			return {
+				cards: cardStates(),
+				lifted: [...document.querySelectorAll("[data-rail-grip][aria-pressed]")].map((grip) =>
+				{
+					const slot = grip.closest("[data-rail-card]");
+					return [
+						grip.getAttribute("aria-label"),
+						grip.getAttribute("aria-pressed"),
+						LIFTED_CLASSES.filter((each) => slot?.classList.contains(each)),
+					];
+				}),
+				announced: document.getElementById("live-announcer")?.textContent,
+			};
+		}
+
+		function button(name: string | RegExp): HTMLElement
+		{
+			return screen.getByRole(
+				"button",
+				{
+					name,
+				},
+			);
+		}
+
+		/** A whole mouse click, as whether each of its events was left to run. */
+		function press(target: Element): boolean[]
+		{
+			return [fireEvent.pointerDown(target), fireEvent.mouseDown(target), fireEvent.click(target)];
+		}
+
+		function lift(): void
+		{
+			fireEvent.click(button("Reorder Context"));
+		}
+
+		it("lifts a card from a click on its grip and places it at the next card clicked, without toggling either", () =>
+		{
+			render(<SessionRail sessionId="s1" cards={CARDS} />);
+			lift();
+			const lifted = railState();
+			const doubleClick = fireEvent.doubleClick(button(/^Progress/));
+			const placing = press(button(/^Progress/));
+
+			expect(
+				{
+					lifted,
+					doubleClick,
+					placing,
+					placed: railState(),
+					nextClick: press(button(/^Context/)),
+					afterNextClick: cardStates(),
+				},
+			).toStrictEqual(
+				{
+					lifted: LIFTED,
+					doubleClick: false,
+					placing: [false, false, false],
+					placed:
+					{
+						cards: [
+							["Environment", "true", true],
+							["Progress1 of 3", "true", true],
+							["Context12%", "false", false],
+						],
+						lifted: [],
+						announced: "Dropped Context at section 3 of 3.",
+					},
+					nextClick: [true, true, true],
+					afterNextClick: [
+						["Environment", "true", true],
+						["Progress1 of 3", "true", true],
+						["Context12%", "true", true],
+					],
+				},
+			);
+		});
+
+		it("drops a lifted card where it was from a click on itself", () =>
+		{
+			render(<SessionRail sessionId="s1" cards={CARDS} />);
+			lift();
+
+			expect([press(button(/^Context/)), railState()]).toStrictEqual([
+				[false, false, false],
+				{
+					...REST,
+					announced: "Dropped Context at section 2 of 3.",
+				},
+			]);
+		});
+
+		it("cancels on a click outside the cards or a right-click, leaving both to do their job", () =>
+		{
+			const onClick = vi.fn<() => void>();
+			render(
+				<>
+					<button type="button" onClick={onClick}>
+						Outside
+					</button>
+					<SessionRail sessionId="s1" cards={CARDS} />
+				</>,
+			);
+			lift();
+			const click = [press(button("Outside")), onClick.mock.calls.length, railState()];
+			lift();
+			const relifted = railState();
+			const contextMenu = [fireEvent.contextMenu(button("Outside")), railState()];
+
+			expect(
+				{
+					click,
+					relifted,
+					contextMenu,
+				},
+			).toStrictEqual(
+				{
+					click: [[true, true, true], 1, CANCELED],
+					relifted: LIFTED,
+					contextMenu: [true, CANCELED],
+				},
+			);
+		});
+
+		it("cancels on any key but a modifier, and keeps Escape and its repeats from the stop-response shortcut", () =>
+		{
+			const interrupt = vi.fn<(sessionId: string, force: boolean) => Promise<void>>().mockResolvedValue();
+			function StopResponse()
+			{
+				useStopResponse(
+					{
+						sessionId: "s1",
+						enabled: true,
+						onInterrupt: () =>
+						{
+						},
+						onError: () =>
+						{
+						},
+						interrupt,
+					},
+				);
+				return null;
+			}
+			render(
+				<>
+					<StopResponse />
+					<SessionRail sessionId="s1" cards={CARDS} />
+				</>,
+			);
+			const reached: string[] = [];
+			const spy = (event: KeyboardEvent) =>
+			{
+				reached.push(event.key);
+			};
+			document.addEventListener("keydown", spy);
+			const keyDown = (key: string, repeat = false) =>
+				fireEvent.keyDown(
+					document.body,
+					{
+						key,
+						repeat,
+					},
+				);
+			lift();
+			const modifiers = ["Shift", "Control", "Alt", "Meta", "CapsLock", "Insert"].map((key) => keyDown(key));
+			const afterModifiers = railState();
+			const letter = keyDown("a");
+			const afterLetter = railState();
+			lift();
+			const beforeEscape = reached.splice(0);
+			const heldEscape = [keyDown("Escape"), keyDown("Escape", true), keyDown("Escape", true)];
+			const afterEscape =
+			{
+				rail: railState(),
+				reached: [...reached],
+				interrupts: interrupt.mock.calls.length,
+			};
+			fireEvent.keyUp(
+				document.body,
+				{
+					key: "Escape",
+				},
+			);
+			keyDown("Escape");
+			document.removeEventListener("keydown", spy);
+
+			expect(
+				{
+					modifiers,
+					afterModifiers,
+					letter,
+					afterLetter,
+					beforeEscape,
+					heldEscape,
+					afterEscape,
+					freshEscape: [reached, interrupt.mock.calls],
+				},
+			).toStrictEqual(
+				{
+					modifiers: [true, true, true, true, true, true],
+					afterModifiers: LIFTED,
+					letter: true,
+					afterLetter: CANCELED,
+					beforeEscape: ["Shift", "Control", "Alt", "Meta", "CapsLock", "Insert", "a"],
+					heldEscape: [false, false, false],
+					afterEscape:
+					{
+						rail: CANCELED,
+						reached: [],
+						interrupts: 0,
+					},
+					freshEscape: [["Escape"], [["s1", false]]],
+				},
+			);
+		});
+
+		it("ends the lift without a message when the card goes away, and doesn't resume it when the card returns", () =>
+		{
+			const {rerender} = render(<SessionRail sessionId="s1" cards={CARDS} />);
+			lift();
+			rerender(<SessionRail sessionId="s1" cards={CARDS.filter((card) => card.id !== "context")} />);
+			const gone =
+			{
+				state: railState(),
+				click: press(button(/^Progress/)),
+			};
+			fireEvent.click(button(/^Progress/));
+			rerender(<SessionRail sessionId="s1" cards={CARDS} />);
+
+			expect(
+				{
+					gone,
+					back: railState(),
+				},
+			).toStrictEqual(
+				{
+					gone:
+					{
+						state:
+						{
+							cards: [
+								["Environment", "true", true],
+								["Progress1 of 3", "true", true],
+							],
+							lifted: [],
+							announced: LIFTED.announced,
+						},
+						click: [true, true, true],
+					},
+					back:
+					{
+						...REST,
+						announced: LIFTED.announced,
+					},
+				},
+			);
+		});
+
+		it("ignores a click on a grip while a keyboard drag is running", async () =>
+		{
+			render(<SessionRail sessionId="s1" cards={CARDS} />);
+			await act(async () =>
+			{
+				fireEvent.keyDown(
+					button("Reorder Context"),
+					{
+						code: "Space",
+						key: " ",
+					},
+				);
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 0);
+				});
+			});
+			fireEvent.click(button("Reorder Progress"));
+
+			// The dragged grip is pressed by dnd-kit itself; nothing takes the lifted look.
+			expect(railState()).toStrictEqual(
+				{
+					...REST,
+					lifted: [["Reorder Context", "true", []]],
+					announced: undefined,
+				},
+			);
+		});
+	});
+
+	it.each([
+		["the grab zone", "[data-rail-grab]"],
+		["the grip's dots", "[data-rail-grip] > span"],
+	])("keeps focus through a pointer drag from %s and swallows the click that ends it", (_name, handle) =>
 	{
 		vi.useFakeTimers();
 		render(<SessionRail sessionId="s1" cards={CARDS} />);
@@ -2873,8 +3261,10 @@ describe("session rail reorder", () =>
 				name: /^Context/,
 			},
 		);
+		const slot = document.querySelector('[data-rail-card="context"]');
+		const start = slot?.querySelector(handle);
 		const grab = header.querySelector("[data-rail-grab]");
-		if (grab === null) throw new Error("no grab zone");
+		if (!start || grab === null) throw new Error("no drag handle");
 		header.focus();
 		const pointer = (clientY: number) => (
 		{
@@ -2885,10 +3275,10 @@ describe("session rail reorder", () =>
 		});
 		act(() =>
 		{
-			fireEvent.pointerDown(grab, pointer(0));
+			fireEvent.pointerDown(start, pointer(0));
 			fireEvent.pointerMove(document, pointer(20));
 		});
-		const dragging = document.querySelector('[data-rail-card="context"]')?.hasAttribute("data-dragging");
+		const dragging = slot?.hasAttribute("data-dragging");
 		act(() =>
 		{
 			fireEvent.pointerUp(document, pointer(20));
@@ -3058,7 +3448,7 @@ describe("session rail lined layout", () =>
 		);
 	});
 
-	it("keeps the grip keyboard-only and labels each card by a div, like upstream", () =>
+	it("lets presses beside the grip's dots through to the header and labels each card by a div, like upstream", () =>
 	{
 		render(<SessionRail sessionId="s1" cards={CARDS} />);
 		const section = document.querySelector('[data-rail-section="context"]');
