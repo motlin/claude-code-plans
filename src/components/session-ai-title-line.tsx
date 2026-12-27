@@ -10,7 +10,7 @@ export function SessionAiTitleLine({title, aiTitle}: {title: string; aiTitle: st
 		<p
 			data-session-ai-title
 			title="AI-generated title"
-			className={`truncate bg-surface-2 py-1 text-[12px] leading-4 text-ink-muted ${TITLE_TEXT_START_CLASS}`}
+			className={`truncate bg-surface-1 py-1 text-[12px] leading-4 text-ink-muted ${TITLE_TEXT_START_CLASS}`}
 		>
 			{secondary}
 		</p>

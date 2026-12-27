@@ -20,7 +20,7 @@ export const TITLE_START_CLASS = "ps-[var(--tile-title-start,0px)]";
 export const SESSION_LIFTED_HEADER_CLASS = `${TITLE_START_CLASS} [--session-header-end:1rem] sm:[--session-header-end:0.75rem]`;
 
 /** Session chrome sits above its scrollport with the lifted header's inline insets. */
-export const SESSION_STICKY_HEADER_CLASS = `relative z-10 shrink-0 bg-surface-2 ${SESSION_LIFTED_HEADER_CLASS}`;
+export const SESSION_STICKY_HEADER_CLASS = `relative z-10 shrink-0 bg-surface-1 ${SESSION_LIFTED_HEADER_CLASS}`;
 
 /** The environment icon's slot before the session title, 6px clear of the title's text. */
 export const ORIGIN_SLOT_CLASS = "flex size-[var(--cds-h-control)] shrink-0 items-center justify-center me-1.5";

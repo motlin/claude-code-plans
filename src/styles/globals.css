@@ -6457,7 +6457,7 @@ html[data-reduce-motion="true"] [data-cds="SkeletonGroup"][data-hold][data-motio
 	position: absolute;
 	inset: 0;
 	z-index: -1;
-	background: var(--color-surface-2);
+	background: var(--color-surface-1);
 }
 
 /* Upstream's tile shell ground: --tile-pane-ground (surface-2) for panes, --tile-page-ground (surface-1) for chat. */

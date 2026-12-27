@@ -5983,7 +5983,7 @@ describe("TileHost line-mode sticky header and docked rail columns", () =>
 				missing: [
 					`${tile} { overflow: visible; }`,
 					`${header} { --session-header-end: var(--rail-row-lane, 0px); background: transparent; }`,
-					`${header}::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-surface-2); }`,
+					`${header}::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-surface-1); }`,
 				].filter((rule) => !styles.includes(rule)),
 				bleed: styles.includes("margin-inline-end: calc(-1 * var(--tiles-padding"),
 			},

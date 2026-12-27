@@ -298,7 +298,7 @@ export function ExpandableBlock({
 				}}
 			>
 				{children}
-				<div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-surface-2 to-transparent pointer-events-none" />
+				<div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--epitaxy-transcript-surface,var(--color-surface-1))] to-transparent pointer-events-none" />
 			</div>
 			<button
 				type="button"

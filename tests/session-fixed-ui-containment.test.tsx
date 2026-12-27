@@ -503,7 +503,7 @@ describe("fixed-position session UI and the contained transcript scroller", () =
 
 		expect(
 			[...(footer?.classList ?? [])].filter((token) => token.startsWith("bg-") || token.startsWith("before:")),
-		).toStrictEqual(["bg-surface-2"]);
+		).toStrictEqual(["bg-surface-1"]);
 	});
 });
 

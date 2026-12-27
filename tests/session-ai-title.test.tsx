@@ -60,7 +60,7 @@ describe("session header AI title line", () =>
 		return {
 			text: line.textContent,
 			muted: line.classList.contains("text-ink-muted"),
-			surface: line.classList.contains("bg-surface-2"),
+			surface: line.classList.contains("bg-surface-1"),
 			pullsUp: /(^|\s)-m[ty]-/.test(line.className),
 			startsWithTitle: TITLE_TEXT_START_CLASS.split(" ").every((name) => line.classList.contains(name)),
 		};

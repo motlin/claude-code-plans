@@ -6,10 +6,12 @@
 
 /**
  * Upstream's rounded chat card, which holds the transcript and the composer dock. `epitaxy-chat-panel` is upstream's
- * name for it, which the session outline's gutter variants select on.
+ * name for it, which the session outline's gutter variants select on. Upstream's panel is transparent over its shell's
+ * page ground, surface-1, which is also what `--epitaxy-transcript-surface` falls back to; the header, footer and rail
+ * sit flush on it, so they paint the same.
  */
 export const SESSION_TILE_CLASS =
-	"epitaxy-chat-panel @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-r7 bg-surface-2 shadow-panel-sm";
+	"epitaxy-chat-panel @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-r7 bg-surface-1 shadow-panel-sm";
 
 /**
  * The session's sticky footer: the composer dock, opaque to the viewport bottom. It caps at the scrollport's height
@@ -22,7 +24,7 @@ export const SESSION_TILE_CLASS =
  * also has no 8px gap under the chat tile, so there the footer adds one, which holds the row's focus rings.
  */
 export const SESSION_FOOTER_CLASS =
-	"sticky contain-layout bottom-0 z-10 shrink-0 flex max-h-(--session-scrollport-height) flex-col pb-[max(var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px)),var(--session-dock-floor,0px))] max-md:[--session-dock-floor:2px] max-sm:[--session-dock-floor:10px] bg-surface-2 in-data-box-over:z-auto in-data-box-over:bg-transparent in-data-box-over:pb-0";
+	"sticky contain-layout bottom-0 z-10 shrink-0 flex max-h-(--session-scrollport-height) flex-col pb-[max(var(--session-dock-bottom,max(env(safe-area-inset-bottom),9px)),var(--session-dock-floor,0px))] max-md:[--session-dock-floor:2px] max-sm:[--session-dock-floor:10px] bg-surface-1 in-data-box-over:z-auto in-data-box-over:bg-transparent in-data-box-over:pb-0";
 
 /**
  * The session dock's column, which the composer and its strips stack in. A docked approval card is the one child

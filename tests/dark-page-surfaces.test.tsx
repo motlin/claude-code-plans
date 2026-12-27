@@ -4,8 +4,10 @@ import {readFileSync} from "node:fs";
 import {cleanup, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import {SESSION_FOOTER_CLASS, SESSION_TILE_CLASS} from "../src/components/dock-tokens";
 import {SESSION_STICKY_HEADER_CLASS} from "../src/components/titlebar-classes";
 import {BashRenderer} from "../src/components/tool-renderers/bash-renderer";
+import {ExpandableBlock} from "../src/components/tool-renderers/shared";
 import {UsagePaceBand} from "../src/components/usage-pace-banner";
 
 /** The code tile's lazily loaded pierre File, as a bare `diffs-container` holding its code. */
@@ -43,6 +45,33 @@ describe("upstream's measured dark surfaces and inks (wave 90)", () =>
 				frame: false,
 				dock: false,
 				fade: false,
+			},
+		);
+	});
+
+	it("grounds the chat panel and everything flush with it on the transcript surface's surface-1 fallback, so no slot shows as a darker box", () =>
+	{
+		const grounds = (className: string) =>
+			className
+				.split(" ")
+				.filter((name) => name.startsWith("bg-") || name.startsWith("[--epitaxy-transcript-surface"));
+
+		const {container} = render(<ExpandableBlock lineCount={21}>Example output</ExpandableBlock>);
+
+		expect(
+			{
+				panel: grounds(SESSION_TILE_CLASS),
+				titlebar: grounds(SESSION_STICKY_HEADER_CLASS),
+				footer: grounds(SESSION_FOOTER_CLASS),
+				outputFade: container.querySelector(".bg-gradient-to-t")?.className,
+			},
+		).toStrictEqual(
+			{
+				panel: ["bg-surface-1"],
+				titlebar: ["bg-surface-1"],
+				footer: ["bg-surface-1"],
+				outputFade:
+					"absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[var(--epitaxy-transcript-surface,var(--color-surface-1))] to-transparent pointer-events-none",
 			},
 		);
 	});

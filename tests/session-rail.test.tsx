@@ -82,7 +82,7 @@ const unregisters: Array<() => void> = [];
 
 /** Upstream's `uw`: the docked column, shared by the loaded rail and the loading frame. */
 const DOCKED_COLUMN_CLASS =
-	"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-2 [&>*]:w-full";
+	"absolute top-0 -bottom-[var(--tiles-padding,0px)] md:-bottom-[calc(var(--tiles-padding,0px)-var(--spacing)*0.75)] flex w-[var(--session-rail-w,17.5rem)] flex-col end-[var(--session-rail-end)] border-s border-seam bg-surface-1 [&>*]:w-full";
 
 /** The loading frame's chat shell: at least 320px wide, pinned to its outer edge, at every viewport width. */
 const PENDING_CHAT_SHELL_CLASS = "absolute inset-y-0 w-full min-w-[320px] left-0";
