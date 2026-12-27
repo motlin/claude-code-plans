@@ -1,17 +1,22 @@
 // @vitest-environment jsdom
 
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {cleanup, render, screen} from "@testing-library/react";
 import type {ReactNode} from "react";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 
 import {ConfirmDialog} from "../src/components/confirm-dialog";
+import {DiagramLightbox} from "../src/components/diagram-lightbox";
+import {MemoryDialog} from "../src/components/memory-dialog";
 import {NewGroupDialog} from "../src/components/new-group-dialog";
 import {RewindConfirm} from "../src/components/rewind-confirm";
 import {RewindPicker} from "../src/components/rewind-picker";
+import {SavedDraftDialog} from "../src/components/saved-draft-dialog";
 import {SessionRenameDialog} from "../src/components/session-rename-dialog";
 import {TextPreviewDialog} from "../src/components/text-preview-dialog";
 import {DIALOG_BAND_BODY_CLASS} from "../src/components/ui/dialog-band";
 import {DIALOG_BODY_CLASS} from "../src/components/ui/dialog-classes";
+import {createDiagramLightboxStore, figureOf} from "../src/lib/diagram-lightbox";
 import {mockTallWindow} from "./tall-window";
 
 let restore: (() => void) | undefined;
@@ -23,6 +28,13 @@ afterEach(() =>
 
 function noop()
 {
+}
+
+function openDiagramStore()
+{
+	const store = createDiagramLightboxStore();
+	store.getState().show(figureOf(document.createElementNS("http://www.w3.org/2000/svg", "svg")));
+	return store;
 }
 
 const pick = (element: Element | null | undefined, names: string[]) =>
@@ -84,6 +96,41 @@ const DIALOGS: Record<
 				onSelect={noop}
 			/>
 		),
+		body: (popup) => popup.firstElementChild,
+	},
+	Memory:
+	{
+		node: () => (
+			<QueryClientProvider client={new QueryClient()}>
+				<MemoryDialog
+					sessionId="abc"
+					cwd="/Users/alice/proj"
+					home="/Users/alice"
+					memoryFiles={[]}
+					load="ready"
+					onClose={noop}
+				/>
+			</QueryClientProvider>
+		),
+		body: (popup) => popup.firstElementChild,
+	},
+	"Saved draft":
+	{
+		node: () => (
+			<SavedDraftDialog
+				text="a"
+				readOnly={false}
+				onSave={noop}
+				onRemove={noop}
+				onClose={noop}
+				finalFocus={() => false}
+			/>
+		),
+		body: (popup) => popup.firstElementChild,
+	},
+	Diagram:
+	{
+		node: () => <DiagramLightbox store={openDiagramStore()} />,
 		body: (popup) => popup.firstElementChild,
 	},
 };

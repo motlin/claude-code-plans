@@ -392,7 +392,9 @@ export function MemoryDialog({
 					className={`${POPUP_CLASS} ${layer}`}
 					onKeyDown={onKeyDown}
 				>
-					<div className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_BAND_BODY_CLASS}`}>
+					<div
+						className={`${DIALOG_BODY_CLASS} ${DIALOG_PAD.p} ${DIALOG_PAD.ring} ${DIALOG_BAND_BODY_CLASS}`}
+					>
 						<DialogHeader title="Memory" />
 						<div className="flex h-[min(30rem,calc(100dvh-12rem))] min-h-[14rem] gap-md">
 							<div className="flex min-w-0 flex-1 flex-col gap-md sm:w-[min(22rem,42%)] sm:flex-none">
