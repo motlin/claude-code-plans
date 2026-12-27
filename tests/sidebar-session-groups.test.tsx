@@ -148,22 +148,9 @@ function stubNextPage(sessions: unknown[], nextCursor: string | null)
 	};
 }
 
-function seedQueryClient(sessions: unknown[], nextCursor: string | null = null): QueryClient
+/** Puts one feed page of `sessions` in the cache, for both Status filters. */
+function seedSessions(queryClient: QueryClient, sessions: unknown[], nextCursor: string | null = null): void
 {
-	const queryClient = new QueryClient(
-		{
-			defaultOptions:
-			{
-				queries:
-				{
-					retry: false,
-					staleTime: Infinity,
-					gcTime: Infinity,
-					refetchOnMount: false,
-				},
-			},
-		},
-	);
 	for (const status of ["active", "all"] as const)
 	{
 		queryClient.setQueryData(
@@ -181,6 +168,25 @@ function seedQueryClient(sessions: unknown[], nextCursor: string | null = null):
 			},
 		);
 	}
+}
+
+function seedQueryClient(sessions: unknown[], nextCursor: string | null = null): QueryClient
+{
+	const queryClient = new QueryClient(
+		{
+			defaultOptions:
+			{
+				queries:
+				{
+					retry: false,
+					staleTime: Infinity,
+					gcTime: Infinity,
+					refetchOnMount: false,
+				},
+			},
+		},
+	);
+	seedSessions(queryClient, sessions, nextCursor);
 	return queryClient;
 }
 
@@ -878,11 +884,6 @@ describe("sidebar SessionGroups", () =>
 			},
 		);
 
-		const collapse = (key: string) =>
-		{
-			fireEvent.click(header(key).querySelector("[data-group-toggle]")!);
-			return snapshot(key);
-		};
 		const unbadged =
 		{
 			rowless: "",
@@ -898,14 +899,20 @@ describe("sidebar SessionGroups", () =>
 			badgeClass: "-my-1 ms-auto flex size-6 shrink-0 items-center justify-center",
 			badge: [label],
 		});
-		const pinnedRunning = collapse("pinned");
+		// One act around the clicks renders the list once, not once per section.
+		act(() =>
+		{
+			for (const key of ["pinned", "state-done", "state-working", "state-blocked"])
+				fireEvent.click(header(key).querySelector("[data-group-toggle]")!);
+		});
+		const pinnedRunning = snapshot("pinned");
 		pin("p1", "p2");
 
 		expect(
 			{
-				unread: collapse("state-done"),
-				running: collapse("state-working"),
-				failed: collapse("state-blocked"),
+				unread: snapshot("state-done"),
+				running: snapshot("state-working"),
+				failed: snapshot("state-blocked"),
 				pinnedRunning,
 				pinnedUnread: snapshot("pinned"),
 			},
@@ -919,16 +926,25 @@ describe("sidebar SessionGroups", () =>
 			},
 		);
 
-		const customBadge = (name: string) =>
+		const customToggles = Object.keys(sections).map(
+			(name) =>
+				[
+					name,
+					screen.getByRole(
+						"button",
+						{
+							name: new RegExp(`^${name}`),
+							expanded: true,
+						},
+					),
+				] as const,
+		);
+		act(() =>
 		{
-			const toggle = screen.getByRole(
-				"button",
-				{
-					name: new RegExp(`^${name}`),
-					expanded: true,
-				},
-			);
-			fireEvent.click(toggle);
+			for (const [, toggle] of customToggles) fireEvent.click(toggle);
+		});
+		const customBadge = (toggle: HTMLElement) =>
+		{
 			const mark = toggle.querySelector("[data-group-badge] [role=img]");
 			return {
 				names: toggle.querySelector("[data-group-badge] > [data-names-failed]")?.getAttribute("class") ?? null,
@@ -944,7 +960,7 @@ describe("sidebar SessionGroups", () =>
 			class: "flex min-h-3.5 min-w-3.5 shrink-0 items-center justify-center size-6",
 			label,
 		});
-		expect(Object.fromEntries(Object.keys(sections).map((name) => [name, customBadge(name)]))).toStrictEqual(
+		expect(Object.fromEntries(customToggles.map(([name, toggle]) => [name, customBadge(toggle)]))).toStrictEqual(
 			{
 				one: failedMark("“Fix login” failed"),
 				three: failedMark("3 failed, including “Fix login”"),
@@ -1042,7 +1058,8 @@ describe("sidebar SessionGroups", () =>
 				groupBy: "none",
 			},
 		);
-		expect(collapse("recents")).toStrictEqual(badged("“Fix build” failed"));
+		fireEvent.click(header("recents").querySelector("[data-group-toggle]")!);
+		expect(snapshot("recents")).toStrictEqual(badged("“Fix build” failed"));
 	});
 
 	it("marks a section data-hover-within while any of its rows is hovered, one section at a time", async () =>
@@ -1414,8 +1431,10 @@ describe("sidebar SessionGroups", () =>
 				failed("r21", "Fix old logout", 6.5 * DAY_IN_MINUTES + 1),
 			],
 		};
-		const showMoreMark = async (
-			hidden: ReturnType<typeof session>[],
+		type Rows = ReturnType<typeof session>[];
+		/** Mounts the 20 shown rows once, then swaps in each case's hidden rows. */
+		const showMoreMarks = async <Name extends string>(
+			hiddenByCase: Record<Name, Rows>,
 			{
 				label = "Recents",
 				groupBy = "none",
@@ -1431,31 +1450,38 @@ describe("sidebar SessionGroups", () =>
 		) =>
 		{
 			installLocalStorage();
-			const rows = [
-				...Array.from(
-					{
-						length: 20,
-					},
-					(_, index) => session(`r${index}`, `Row ${index}`, shownBucket, index + 1),
-				),
-				...hidden,
-			].map((row) => (
-			{
-				...row,
-				project: "-projects-test",
-				projectName: "Test project",
-			}));
-			place?.(rows.map(({id}) => id));
-			__unreadStoreTesting.reset();
-			syncUnseenFromSummaries(
-				rows.map(({id, unseen}) => (
+			const withHidden = (hidden: Rows) =>
+				[
+					...Array.from(
+						{
+							length: 20,
+						},
+						(_, index) => session(`r${index}`, `Row ${index}`, shownBucket, index + 1),
+					),
+					...hidden,
+				].map((row) => (
 				{
-					id,
-					unseen,
-				})),
-			);
-			await renderGroups(
-				rows,
+					...row,
+					project: "-projects-test",
+					projectName: "Test project",
+				}));
+			const syncUnseen = (rows: Rows) =>
+			{
+				__unreadStoreTesting.reset();
+				syncUnseenFromSummaries(
+					rows.map(({id, unseen}) => (
+					{
+						id,
+						unseen,
+					})),
+				);
+			};
+			const names = Object.keys(hiddenByCase) as Name[];
+			const firstRows = withHidden(hiddenByCase[names[0]!]);
+			place?.(firstRows.map(({id}) => id));
+			syncUnseen(firstRows);
+			const {queryClient} = await renderGroups(
+				firstRows,
 				{
 					prefs:
 					{
@@ -1465,71 +1491,97 @@ describe("sidebar SessionGroups", () =>
 					},
 				},
 			);
-			const showMore = screen.getByRole(
-				"button",
-				{
-					name: `Show 2 more in ${label}`,
-				},
-			);
-			const result =
+			const readShowMore = () =>
 			{
-				text: showMore.textContent,
-				described: showMore.hasAttribute("aria-describedby"),
-				trailing: [
-					...showMore.closest("[data-group-key]")!.querySelectorAll("button[data-row] span.ms-auto"),
-				].map((trailing) => (
+				const showMore = screen.getByRole(
+					"button",
+					{
+						name: `Show 2 more in ${label}`,
+					},
+				);
+				const result =
 				{
-					inShowMore: showMore.contains(trailing),
-					describesShowMore: showMore.getAttribute("aria-describedby") === trailing.id,
-					class: trailing.className,
-					marks: [...trailing.querySelectorAll('[role="img"]')].map((mark) =>
-						mark.getAttribute("aria-label"),
-					),
-				})),
-			};
-			vi.useFakeTimers(
+					text: showMore.textContent,
+					described: showMore.hasAttribute("aria-describedby"),
+					trailing: [
+						...showMore.closest("[data-group-key]")!.querySelectorAll("button[data-row] span.ms-auto"),
+					].map((trailing) => (
+					{
+						inShowMore: showMore.contains(trailing),
+						describesShowMore: showMore.getAttribute("aria-describedby") === trailing.id,
+						class: trailing.className,
+						marks: [...trailing.querySelectorAll('[role="img"]')].map((mark) =>
+							mark.getAttribute("aria-label"),
+						),
+					})),
+				};
+				vi.useFakeTimers(
+					{
+						toFake: ["setTimeout", "clearTimeout"],
+					},
+				);
+				const tooltipAfter = (ms: number) =>
 				{
-					toFake: ["setTimeout", "clearTimeout"],
-				},
-			);
-			const tooltipAfter = (ms: number) =>
-			{
+					act(() =>
+					{
+						vi.advanceTimersByTime(ms);
+					});
+					const tip = screen.queryByRole("tooltip");
+					return tip && [tip.textContent, tip.dataset["side"], tip.classList.contains("max-w-[240px]")];
+				};
+				fireEvent.pointerEnter(showMore);
+				const early = tooltipAfter(349);
+				const open = tooltipAfter(1);
+				// The second click of a double-click reveals nothing, so only the click itself can close the tooltip.
+				fireEvent.click(
+					showMore,
+					{
+						detail: 2,
+					},
+				);
+				const clicked = tooltipAfter(0);
+				fireEvent.pointerLeave(showMore);
 				act(() =>
 				{
-					vi.advanceTimersByTime(ms);
+					showMore.focus();
 				});
-				const tip = screen.queryByRole("tooltip");
-				return tip && [tip.textContent, tip.dataset["side"], tip.classList.contains("max-w-[240px]")];
+				const focused = tooltipAfter(0);
+				fireEvent.blur(showMore);
+				vi.useRealTimers();
+				vi.setSystemTime(NOW);
+				// Revealing the failed rows turns the row into Show less in place, so it keeps keyboard focus.
+				fireEvent.click(showMore);
+				const revealed = [showMore.isConnected, showMore.getAttribute("aria-label")];
+				return {
+					...result,
+					tooltip: [early, open, clicked, focused],
+					revealed,
+				};
 			};
-			fireEvent.pointerEnter(showMore);
-			const early = tooltipAfter(349);
-			const open = tooltipAfter(1);
-			// The second click of a double-click reveals nothing, so only the click itself can close the tooltip.
-			fireEvent.click(
-				showMore,
-				{
-					detail: 2,
-				},
-			);
-			const clicked = tooltipAfter(0);
-			fireEvent.pointerLeave(showMore);
-			act(() =>
+			const marks = {} as Record<Name, ReturnType<typeof readShowMore>>;
+			for (const [index, name] of names.entries())
 			{
-				showMore.focus();
-			});
-			const focused = tooltipAfter(0);
-			fireEvent.blur(showMore);
-			vi.useRealTimers();
-			vi.setSystemTime(NOW);
-			// Revealing the failed rows turns the row into Show less in place, so it keeps keyboard focus.
-			fireEvent.click(showMore);
-			const revealed = [showMore.isConnected, showMore.getAttribute("aria-label")];
+				if (index > 0)
+				{
+					const rows = withHidden(hiddenByCase[name]);
+					act(() =>
+					{
+						const showLess = screen.getByRole(
+							"button",
+							{
+								name: `Show less in ${label}`,
+							},
+						);
+						showLess.blur();
+						fireEvent.click(showLess);
+						syncUnseen(rows);
+						seedSessions(queryClient, rows);
+					});
+				}
+				marks[name] = readShowMore();
+			}
 			cleanup();
-			return {
-				...result,
-				tooltip: [early, open, clicked, focused],
-				revealed,
-			};
+			return marks;
 		};
 		const unmarked = (section = "Recents") => (
 		{
@@ -1557,14 +1609,11 @@ describe("sidebar SessionGroups", () =>
 
 		expect(
 			{
-				awaiting: await showMoreMark(cases.awaiting),
-				errored: await showMoreMark(cases.errored),
-				erroredAndAwaiting: await showMoreMark(cases.erroredAndAwaiting),
-				unreadAndRunning: await showMoreMark(cases.unreadAndRunning),
-				stale: await showMoreMark(cases.stale),
-				recentAndStale: await showMoreMark(cases.recentAndStale),
-				manualSection: await showMoreMark(
-					cases.awaiting,
+				...(await showMoreMarks(cases)),
+				...(await showMoreMarks(
+					{
+						manualSection: cases.awaiting,
+					},
 					{
 						label: "Test section",
 						place: (ids) =>
@@ -1573,9 +1622,11 @@ describe("sidebar SessionGroups", () =>
 							for (const id of ids) assign(id, groupId);
 						},
 					},
-				),
-				pinned: await showMoreMark(
-					cases.awaiting,
+				)),
+				...(await showMoreMarks(
+					{
+						pinned: cases.awaiting,
+					},
 					{
 						label: "Pinned",
 						place: (ids) =>
@@ -1588,29 +1639,35 @@ describe("sidebar SessionGroups", () =>
 							);
 						},
 					},
-				),
-				date: await showMoreMark(
-					cases.awaiting,
+				)),
+				...(await showMoreMarks(
+					{
+						date: cases.awaiting,
+					},
 					{
 						label: "Today",
 						groupBy: "date",
 					},
-				),
-				status: await showMoreMark(
-					[session("r20", "Row 20", "blocked", 21), session("r21", "Row 21", "blocked", 22)],
+				)),
+				...(await showMoreMarks(
+					{
+						status: [session("r20", "Row 20", "blocked", 21), session("r21", "Row 21", "blocked", 22)],
+					},
 					{
 						label: "Needs input",
 						groupBy: "state",
 						shownBucket: "blocked",
 					},
-				),
-				project: await showMoreMark(
-					cases.awaiting,
+				)),
+				...(await showMoreMarks(
+					{
+						project: cases.awaiting,
+					},
 					{
 						label: "Test project",
 						groupBy: "project",
 					},
-				),
+				)),
 			},
 		).toStrictEqual(
 			{
