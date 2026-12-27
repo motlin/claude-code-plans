@@ -76,7 +76,7 @@ export interface PendingPermission
 	detailReadGate?: DetailReadGate;
 	/** Upstream's `disableAlwaysAllow` + `suppressScopeTooltip` (`_v`): the persistent option is never offered. */
 	perUseOnly?: true;
-	/** Upstream's `clickOnly`: the card binds no keys, so it is answered by a click alone. */
+	/** Upstream's `clickOnly`: the card binds no allow keys, so it is allowed by a click alone; Esc still denies. */
 	clickOnly?: true;
 	/** Upstream's `fileChange`: a Write/Edit/MultiEdit card previews its change, or says it is too large to. */
 	fileChange?: FileChangeKind;

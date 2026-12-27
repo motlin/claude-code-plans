@@ -5130,7 +5130,7 @@ describe("PermissionCard", () =>
 				cds: "Button",
 				approvalVariant: "secondary",
 			},
-			denyShortcut: null,
+			denyShortcut: "Escape",
 			allowShortcut: null,
 			allowKeys: 0,
 			anatomy: [restingCdsButton("primary", "Deny"), restingCdsButton("secondary", "Allow once")],
@@ -5322,7 +5322,7 @@ describe("PermissionCard", () =>
 				{
 					dialog: "unknown",
 				},
-			] as const)("leaves ⌘⏎, ⇧⌘⏎ and Esc inert on $dialog, as upstream's vn", ({dialog}) =>
+			] as const)("takes ⌘⏎ and ⇧⌘⏎ with no action and denies on Esc on $dialog, as upstream's ie", ({dialog}) =>
 			{
 				const {onDecision} = renderCard(
 					{
@@ -5331,28 +5331,44 @@ describe("PermissionCard", () =>
 					},
 				);
 				vi.advanceTimersByTime(400);
-				fireEvent.keyDown(
-					document.body,
-					{
-						key: "Enter",
-						metaKey: true,
-					},
-				);
-				fireEvent.keyDown(
-					document.body,
-					{
-						key: "Enter",
-						metaKey: true,
-						shiftKey: true,
-					},
-				);
+				// `fireEvent` answers false when the press was taken, which keeps it from the composer.
+				const untaken = [
+					fireEvent.keyDown(
+						document.body,
+						{
+							key: "Enter",
+							metaKey: true,
+						},
+					),
+					fireEvent.keyDown(
+						document.body,
+						{
+							key: "Enter",
+							metaKey: true,
+							shiftKey: true,
+						},
+					),
+				];
+				const allowCalls = [...onDecision.mock.calls];
 				fireEvent.keyDown(
 					document.body,
 					{
 						key: "Escape",
 					},
 				);
-				expect(onDecision.mock.calls).toStrictEqual([]);
+				expect(
+					{
+						untaken,
+						allowCalls,
+						calls: onDecision.mock.calls,
+					},
+				).toStrictEqual(
+					{
+						untaken: [false, false],
+						allowCalls: [],
+						calls: [["deny"]],
+					},
+				);
 			});
 
 			it("redraws as the shape on screen once it arrives, with ⌘⏎ back and the late Always allow in the menu", () =>
@@ -8108,7 +8124,7 @@ describe("PermissionCard read gates", () =>
 		});
 	});
 
-	it("binds no keys on a click-only card", () =>
+	it("binds only Esc on a click-only card", () =>
 	{
 		vi.useFakeTimers(
 			{
@@ -8117,24 +8133,49 @@ describe("PermissionCard read gates", () =>
 		);
 		const {onDecision} = renderCard(
 			{
+				persistentAllow: "always",
 				clickOnly: true,
 			},
 		);
 		vi.advanceTimersByTime(400);
-		fireEvent.keyDown(
-			document.body,
-			{
-				key: "Enter",
-				metaKey: true,
-			},
-		);
+		// `fireEvent` answers false when the press was taken, which keeps it from the composer.
+		const untaken = [
+			fireEvent.keyDown(
+				document.body,
+				{
+					key: "Enter",
+					metaKey: true,
+				},
+			),
+			fireEvent.keyDown(
+				document.body,
+				{
+					key: "Enter",
+					metaKey: true,
+					shiftKey: true,
+				},
+			),
+		];
+		const allowCalls = [...onDecision.mock.calls];
 		fireEvent.keyDown(
 			document.body,
 			{
 				key: "Escape",
 			},
 		);
-		expect(onDecision.mock.calls).toStrictEqual([]);
+		expect(
+			{
+				untaken,
+				allowCalls,
+				calls: onDecision.mock.calls,
+			},
+		).toStrictEqual(
+			{
+				untaken: [false, false],
+				allowCalls: [],
+				calls: [["deny"]],
+			},
+		);
 	});
 });
 

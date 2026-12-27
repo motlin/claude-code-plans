@@ -151,7 +151,7 @@ interface PaintedLead
  * A live arrival fades in over 160ms; a remount or reload of the same prompt (`enterKey`) does not.
  * With `dialog`, the terminal's dialog shapes the card as upstream's ask flags do: a deny-first dialog,
  * or one whose shape is still unknown (upstream's askFlagsUnknown), draws upstream's defaultToNo card
- * (Deny the Enter target, no keys, no persistent option). Deny is also the filled button, unless the shape is
+ * (Deny the Enter target, no allow keys, no persistent option). Deny is also the filled button, unless the shape is
  * unknown or has `allowStaysPrimary`: then Allow once is. A dialog with no persistent row drops the hook's
  * persistent option.
  * A persistent option that arrives after the inline card painted without one goes in the menu, whatever the lead.
@@ -222,7 +222,7 @@ export function PermissionCard({
 	detailReadGate?: DetailReadGate | null;
 	/** Upstream's `disableAlwaysAllow`: the persistent option is never offered. */
 	perUseOnly?: boolean;
-	/** Upstream's `clickOnly`: the card binds no keys. */
+	/** Upstream's `clickOnly`: the card binds no allow keys; Esc still denies. */
 	clickOnly?: boolean;
 	/** Upstream's `fileChange`: a Write/Edit/MultiEdit card draws its change, or says it is too large to. */
 	fileChange?: FileChangeKind | null;
@@ -279,7 +279,7 @@ export function PermissionCard({
 	const markKey = markSession === undefined ? undefined : answerKey;
 	const answered = useApprovalAnswered(markSession ?? "", markKey ?? null);
 	const enabled = canAnswer && !decided && !answered;
-	// Upstream's `hn`/`vn`: a defaultToNo (or askFlagsUnknown) card makes Deny the Enter target and binds no keys.
+	// Upstream's `hn`/`vn`: a defaultToNo (or askFlagsUnknown) card makes Deny the Enter target and binds no allow keys.
 	const denyFirst = dialog === "unknown" || dialog?.denyFirst === true;
 	// Upstream's `W && !re`: whether Deny is the filled button too.
 	const denyLeads = dialog !== "unknown" && dialog?.denyFirst === true && !dialog.allowStaysPrimary;
@@ -528,24 +528,27 @@ export function PermissionCard({
 		run();
 	};
 
+	// Upstream's `!ie`: a deny-first or click-only card has no allow keys, though Esc still denies.
+	const allowKeys = !denyFirst && !clickOnly;
 	const cardRootRef = useRef<HTMLDivElement>(null);
 	const decisionRowRef = useRef<HTMLDivElement>(null);
 	usePermissionHotkeys(
 		cardRootRef,
 		decisionRowRef,
 		{
-			enabled: enabled && !denyFirst && !clickOnly,
+			enabled,
+			allowKeys,
 			painted,
 			persistent: persistentAllow !== null,
 			held: readBlocked,
-			onceLive: !readHeld,
-			persistentLive: !readHeld,
+			onceLive: allowKeys && !readHeld,
+			persistentLive: allowKeys && !readHeld,
 			onHeldAttempt,
 			decide,
 		},
 	);
 	// Upstream's `digitsEnabled` (`enableDigitShortcuts && !bn`): no digits on a deny-first or click-only card.
-	const digitsLive = canAnswer && !denyFirst && !clickOnly;
+	const digitsLive = canAnswer && allowKeys;
 	const digitEntries = permissionDigitEntries(
 		{
 			persistentOffered: persistentAllow !== null,
@@ -652,7 +655,7 @@ export function PermissionCard({
 	/** The allow buttons' disabled reason while a read gate holds them. */
 	const allowReason = readHeld ? (shownHint ?? null) : null;
 	// Upstream hides the row while the read gate is unmet (`!lr`), and draws none on a deny-first or click-only card.
-	const autoOffered = autoLatched === true && !readHeld && !denyFirst && !clickOnly;
+	const autoOffered = autoLatched === true && !readHeld && allowKeys;
 	// Upstream's `Zr`: the persistent option's scope, dropped once the saves block lists what it adds (`Bn`).
 	const scopeTooltip = persistentAllowSaves === null ? PERSISTENT_ALLOW_SCOPE : undefined;
 	const menuItems = allowMenuItems(
@@ -809,15 +812,13 @@ export function PermissionCard({
 					<span className="contents">
 						<ApprovalActionButton
 							variant={denyLeads ? "primary" : "secondary"}
+							aria-keyshortcuts="Escape"
 							{...(denyFirst
 								?
 									{
 										"data-approval-primary": "",
 									}
-								:
-									{
-										"aria-keyshortcuts": "Escape",
-									})}
+								: {})}
 							busy={sent === "deny"}
 							busyLabel={APPROVAL_SENDING_LABEL}
 							disabled={!enabled && sent !== "deny"}
@@ -918,12 +919,14 @@ export function PermissionCard({
  * An unpainted card's allow does nothing, and a chord within 400ms of its option turning live is swallowed, the
  * window sliding to the press. ⇧⌘⏎ needs a persistent option, a window not left, and focus in the card or the
  * composer, and is refused on a card focus landed on (upstream's landing keys, installed ahead of this listener).
+ * Without `allowKeys`, both take the same path to no action, as upstream's empty `allowOnce`; Esc still denies.
  */
 function usePermissionHotkeys(
 	cardRootRef: RefObject<HTMLDivElement | null>,
 	decisionRowRef: RefObject<HTMLDivElement | null>,
 	{
 		enabled,
+		allowKeys,
 		painted,
 		persistent,
 		held,
@@ -934,6 +937,8 @@ function usePermissionHotkeys(
 	}:
 	{
 		enabled: boolean;
+		/** ⌘⏎ and ⇧⌘⏎ can allow; without it they are consumed with no action. */
+		allowKeys: boolean;
 		/** The paint sentinel saw the card: until then an allow does nothing, and each paint restarts the grace. */
 		painted: boolean;
 		persistent: boolean;
@@ -1048,6 +1053,7 @@ function usePermissionHotkeys(
 			{
 				return;
 			}
+			if (!allowKeys) return;
 			if (held)
 			{
 				onHeldAttempt();
@@ -1061,7 +1067,7 @@ function usePermissionHotkeys(
 		{
 			window.removeEventListener("keydown", onKeyDown, true);
 		};
-	}, [cardRootRef, decisionRowRef, enabled, painted, persistent, held, onHeldAttempt, decide]);
+	}, [cardRootRef, decisionRowRef, enabled, allowKeys, painted, persistent, held, onHeldAttempt, decide]);
 }
 
 /** Targets that keep their digits (upstream `Fa` step 5): fields, menus, tabs, a question card, bare-digit owners. */
