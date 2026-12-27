@@ -160,16 +160,10 @@ function failedRow(target: Call, grouped: boolean): RowParts
 	return readFailedRow(target, grouped, partsOf);
 }
 
-/** The ink class on the failed row's meta: its own span alone, the label's second half when grouped. */
+/** The ink class on the failed row's meta. */
 function failedMetaClass(target: Call, grouped: boolean): string | undefined
 {
-	return readFailedRow(
-		target,
-		grouped,
-		(row) =>
-			(grouped ? row?.querySelector('[id$="-label"] bdi > :last-child') : row?.querySelector('[id$="-meta"]'))
-				?.className,
-	);
+	return readFailedRow(target, grouped, (row) => row?.querySelector('[id$="-meta"]')?.className);
 }
 
 function readFailedRow<T>(target: Call, grouped: boolean, read: (row: Element | null | undefined) => T): T
@@ -247,8 +241,8 @@ describe("failed transcript rows read the running shape", () =>
 				},
 				grouped:
 				{
-					label: "Reading upstream-sync.txt",
-					meta: undefined,
+					label: "Reading",
+					meta: "upstream-sync.txt",
 					outcome: "Failed",
 					outcomeClass: DANGER,
 				},
@@ -314,8 +308,8 @@ describe("failed transcript rows read the running shape", () =>
 				},
 				grouped:
 				{
-					label: "Running npm test",
-					meta: undefined,
+					label: "Running",
+					meta: "npm test",
 					outcome: "Failed",
 					outcomeClass: DANGER,
 				},
@@ -330,7 +324,7 @@ describe("failed transcript rows read the running shape", () =>
 		).toStrictEqual(
 			{
 				lone: "truncate min-w-0 text-body text-primary",
-				grouped: "text-primary",
+				grouped: "truncate min-w-0 text-body text-primary",
 			},
 		);
 	});
@@ -452,17 +446,17 @@ describe("failed transcript rows read the running shape", () =>
 		);
 	});
 
-	it("joins a prose subject to a lone row's verb by a word space, and sets a file, command or pattern a row gap off", () =>
+	it("joins a prose subject to a row's verb by a word space, and sets a file, command or pattern a row gap off, alone and grouped", () =>
 	{
-		const shape = (name: string, input: Record<string, unknown>) =>
+		const shape = (grouped: boolean) => (name: string, input: Record<string, unknown>) =>
 			readFailedRow(
 				{
-					id: "lone",
+					id: "target",
 					name,
 					input,
 					result: "ok",
 				},
-				false,
+				grouped,
 				(row) =>
 				{
 					const face = row?.querySelector("[data-morph-key]");
@@ -492,54 +486,59 @@ describe("failed transcript rows read the running shape", () =>
 			meta,
 			named: ["-label", "-meta"],
 		});
-		expect([
-			shape(
-				"SendMessage",
-				{
-					to: "researcher",
-					message: "Fabricated message",
-				},
-			),
-			shape(
-				"ScheduleWakeup",
-				{
-					reason: "Fabricated reason",
-				},
-			),
-			shape(
-				"CronCreate",
-				{
-					cron: "0 0 * * *",
-					prompt: "Fabricated prompt",
-				},
-			),
-			shape(
-				"TaskCreate",
-				{
-					subject: "Fabricated subject",
-				},
-			),
-			shape(
-				"Edit",
-				{
-					file_path: "/fabricated/a.ts",
-					old_string: "a",
-					new_string: "b",
-				},
-			),
-			shape(
-				"Grep",
-				{
-					pattern: "fabricated",
-				},
-			),
-			shape(
-				"mcp__fabricated__find",
-				{
-					query: "fabricated",
-				},
-			),
-		]).toStrictEqual([
+		const rows = (grouped: boolean) =>
+		{
+			const row = shape(grouped);
+			return [
+				row(
+					"SendMessage",
+					{
+						to: "researcher",
+						message: "Fabricated message",
+					},
+				),
+				row(
+					"ScheduleWakeup",
+					{
+						reason: "Fabricated reason",
+					},
+				),
+				row(
+					"CronCreate",
+					{
+						cron: "0 0 * * *",
+						prompt: "Fabricated prompt",
+					},
+				),
+				row(
+					"TaskCreate",
+					{
+						subject: "Fabricated subject",
+					},
+				),
+				row(
+					"Edit",
+					{
+						file_path: "/fabricated/a.ts",
+						old_string: "a",
+						new_string: "b",
+					},
+				),
+				row(
+					"Grep",
+					{
+						pattern: "fabricated",
+					},
+				),
+				row(
+					"mcp__fabricated__find",
+					{
+						query: "fabricated",
+					},
+				),
+			];
+		};
+		const expected = [
 			joined("done|Messaged @researcher Fabricated message"),
 			joined("done|Scheduled check-in Fabricated reason"),
 			joined("done|Started loop Fabricated prompt"),
@@ -547,7 +546,18 @@ describe("failed transcript rows read the running shape", () =>
 			apart("done|Edited", "a.ts"),
 			apart("done|Searched", "fabricated"),
 			apart("done|Used fabricated: find", "fabricated"),
-		]);
+		];
+		expect(
+			{
+				lone: rows(false),
+				grouped: rows(true),
+			},
+		).toStrictEqual(
+			{
+				lone: expected,
+				grouped: expected,
+			},
+		);
 	});
 
 	it("draws a failed MCP call with Using", () =>
@@ -612,8 +622,8 @@ describe("failed transcript rows read the running shape", () =>
 				},
 				grouped:
 				{
-					label: "Stopping task task-404",
-					meta: undefined,
+					label: "Stopping task",
+					meta: "task-404",
 					...failedParts,
 				},
 				successful:

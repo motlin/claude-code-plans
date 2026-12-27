@@ -1169,7 +1169,7 @@ describe("SessionChat task calls", () =>
 
 describe("SessionChat grouped tool rows", () =>
 {
-	it("joins each row's label and parameter with one plain space inside a single <bdi>, as upstream", () =>
+	it("sets each row's label and parameter apart in spans of their own, as upstream", () =>
 	{
 		const grouped = renderTranscriptElement(
 			toolCallRecords([
@@ -1193,27 +1193,11 @@ describe("SessionChat grouped tool rows", () =>
 			]),
 		);
 		expandGroupSummary(grouped);
-		const rows = [
-			...grouped.querySelectorAll(".divide-y > [data-tool-row] [role=button], .divide-y > [data-tool-row] > div"),
-		];
-		const labels = [...new Set(rows)].map((row) =>
-		{
-			const bdi = row.querySelector(":scope > bdi, :scope > .group\\/morph > [data-morph-key] > bdi");
-			return bdi === null
-				? null
-				:
-					{
-						text: bdi.textContent,
-						spaced: [...bdi.childNodes].some((node) => node.nodeType === 3 && node.textContent === " "),
-					};
-		});
+		const steps = [...grouped.querySelectorAll("[data-turn-status-panel] [data-tool-row]")].map((row) =>
+			[...row.querySelectorAll('[id$="-label"], [id$="-meta"]')].map((part) => part.textContent),
+		);
 
-		expect(labels.filter((label) => label !== null)).toStrictEqual([
-			{
-				text: "Read a.ts",
-				spaced: true,
-			},
-		]);
+		expect(steps).toStrictEqual([["Read", "a.ts"], ["Showed status"]]);
 	});
 });
 
@@ -3754,7 +3738,7 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 		);
 	});
 
-	it('reads "Ran agent" followed by the description inside a group, joined in one <bdi>', () =>
+	it('reads "Ran agent" followed by the description inside a group, each in its own span', () =>
 	{
 		const container = renderWithOpener(
 			toolCallRecords([
@@ -3771,22 +3755,20 @@ describe("SessionChat Agent row opening the Subagent pane", () =>
 			() => {},
 		);
 		expandGroupSummary(container);
-		const bdi = agentRow(container).querySelector(":scope > bdi, :scope > .group\\/morph > [data-morph-key] > bdi");
-
 		expect(
 			{
-				parts: [...(bdi?.children ?? [])].map((span) => span.textContent),
+				parts: [...agentRow(container).querySelectorAll('[id$="-label"], [id$="-meta"]')].map(
+					(part) => part.textContent,
+				),
 				// Upstream spaces every step row by the TurnStatus gap.
 				stepGaps: [...container.querySelectorAll("[data-turn-status-panel] [data-cds-row]")].map((row) =>
 					[...row.classList].filter((name) => name.startsWith("gap-")),
 				),
-				text: bdi?.textContent,
 			},
 		).toStrictEqual(
 			{
 				parts: ["Ran agent", "Commit lazy allocation fixup"],
 				stepGaps: [["gap-xs"], ["gap-xs"]],
-				text: "Ran agent Commit lazy allocation fixup",
 			},
 		);
 	});

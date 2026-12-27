@@ -230,6 +230,12 @@ function headers(container: HTMLElement): (string | null)[]
 	);
 }
 
+/** A step row's label and, when it has one, its subject. */
+function labelAndMeta(row: Element): (string | null)[]
+{
+	return [...row.querySelectorAll('[id$="-label"], [id$="-meta"]')].map((part) => part.textContent);
+}
+
 describe("same-target run row", () =>
 {
 	it("draws two Edits of one file as one row whose body stacks each call's body", async () =>
@@ -422,7 +428,7 @@ describe("same-target run row", () =>
 		).toStrictEqual(
 			{
 				loneLabels: ["Created"],
-				nestedLabels: ["ls", "Created a.ts"],
+				nestedLabels: ["ls", "Created"],
 			},
 		);
 	});
@@ -454,7 +460,7 @@ describe("same-target run row", () =>
 
 		expect(
 			{
-				labels: nested.map((row) => row.querySelector('[id$="-label"]')?.textContent),
+				labels: nested.map(labelAndMeta),
 				editStats: editRow?.querySelector('[role="button"]')?.textContent,
 				editSteps: [...(editRow?.querySelectorAll("[data-step-key]") ?? [])].map((step) =>
 					step.getAttribute("data-step-key"),
@@ -466,8 +472,8 @@ describe("same-target run row", () =>
 			},
 		).toStrictEqual(
 			{
-				labels: ["ls", "Edited a.ts", "Read b.ts"],
-				editStats: "Edited a.ts+5−25 added, 2 removed",
+				labels: [["ls"], ["Edited", "a.ts"], ["Read", "b.ts"]],
+				editStats: "Editeda.ts+5−25 added, 2 removed",
 				editSteps: ["e1", "e2"],
 				editScopes: 1,
 				editBodies: [
@@ -716,7 +722,7 @@ describe("busy same-target run row (upstream mergeLiveLoneStep)", () =>
 				run: expectedRow(verb, "n.ipynb", ...suffix),
 			})),
 		);
-		// Inside a group a step joins its verb and file in one text, unlinked, as a grouped Edit does.
+		// Inside a group a step keeps its verb and file apart, as a lone row does.
 		const mixed = draw([
 			edit("e1", "a", "b"),
 			notebookEdit("n1", "replace"),
@@ -727,11 +733,7 @@ describe("busy same-target run row (upstream mergeLiveLoneStep)", () =>
 		const groupToggle = mixed.querySelector<HTMLElement>("button[aria-expanded]");
 		if (groupToggle === null) throw new Error("no group toggle");
 		fireEvent.click(groupToggle);
-		expect(
-			[...mixed.querySelectorAll("[data-cds-row-panel] [data-tool-row]")].map((step) =>
-				[...step.querySelectorAll('[id$="-label"] bdi > span')].map((part) => part.textContent),
-			),
-		).toStrictEqual([
+		expect([...mixed.querySelectorAll("[data-cds-row-panel] [data-tool-row]")].map(labelAndMeta)).toStrictEqual([
 			["Edited", "a.ts"],
 			["Edited", "n.ipynb"],
 			["Added a cell to", "n.ipynb"],

@@ -128,7 +128,7 @@ function disclosures(container: HTMLElement): Disclosure[]
 const EXPANDED_GROUP: Disclosure[] = [
 	{
 		expanded: "true",
-		body: "Searched pattern-1Inputpattern: pattern-1Output1 matchSearched pattern-2Inputpattern: pattern-2Output2 match",
+		body: "Searchedpattern-1Inputpattern: pattern-1Output1 matchSearchedpattern-2Inputpattern: pattern-2Output2 match",
 	},
 	{
 		expanded: "true",
@@ -231,7 +231,7 @@ describe("Verbose transcript mode pre-expands tool rows", () =>
 				toggledInNormal: [
 					{
 						expanded: "true",
-						body: "Searched pattern-1Searched pattern-2",
+						body: "Searchedpattern-1Searchedpattern-2",
 					},
 					{
 						expanded: "false",

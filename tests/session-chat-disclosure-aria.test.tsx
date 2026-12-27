@@ -218,7 +218,7 @@ describe("SessionChat disclosure accessibility", () =>
 					controls: panelId(control),
 					controlsBody: true,
 					bodyClassName: "flow-root",
-					bodyText: "Searched pattern-t1Searched pattern-t2",
+					bodyText: "Searchedpattern-t1Searchedpattern-t2",
 				},
 			},
 		);

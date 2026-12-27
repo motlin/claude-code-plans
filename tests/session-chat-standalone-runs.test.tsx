@@ -377,7 +377,7 @@ describe("standalone calls end a tool run", () =>
 		expect(bothModes(records)).toStrictEqual(
 			{
 				normal: [human, tool(["Read a.ts, read an artifact"])],
-				verbose: [human, tool(["Read a.ts, read an artifact", "Read a.ts", "Used artifact tool read_db"])],
+				verbose: [human, tool(["Read a.ts, read an artifact", "Reada.ts", "Used artifact toolread_db"])],
 			},
 		);
 	});

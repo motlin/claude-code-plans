@@ -9683,12 +9683,11 @@ function ToolCallRow({
 			)}
 		</>
 	);
-	const joinedLabel = nested && label !== "" && displayParam !== "";
 	// Upstream names a status toggle by its label, its outcome and an sr "running"
 	// while busy, and announces the label and outcome in a polite live region.
 	const labelledBy = [
-		...(joinedLabel || label !== "" ? [`${statusId}-label`] : []),
-		...(!joinedLabel && displayParam !== "" ? [`${statusId}-meta`] : []),
+		...(label === "" ? [] : [`${statusId}-label`]),
+		...(displayParam === "" ? [] : [`${statusId}-meta`]),
 		...(status === null ? [] : [`${statusId}-outcome`]),
 		...(heldBusy ? [`${statusId}-busy`] : []),
 	].join(" ");
@@ -9765,74 +9764,60 @@ function ToolCallRow({
 				</TurnStatusMarkSlot>
 			)}
 			{wrapText(
-				joinedLabel ? (
-					// Upstream's grouped row: label and parameter in one <bdi>, joined by a plain space.
-					<MorphSlot id={`${statusId}-label`} swapKey={heldSwapKey} className="max-w-full">
-						<bdi ref={labelCut} className={`${labelClip} text-body`}>
-							<InkedLabel className="" ink={labelClass}>
+				<>
+					{label && (
+						<MorphSlot
+							id={`${statusId}-label`}
+							swapKey={heldSwapKey}
+							className={`max-w-full${displayParam ? " shrink-0" : ""}`}
+							hasSubject={Boolean(displayParam)}
+						>
+							<InkedLabel
+								{...(isPhraseLabel
+									?
+										{
+											ref: labelCut,
+										}
+									: {})}
+								className={`${isPhraseLabel ? labelClip : "shrink-0"} text-body`}
+								ink={labelClass}
+							>
 								{label}
-							</InkedLabel>{" "}
-							<InkedLabel className="" ink={paramInk}>
+							</InkedLabel>
+						</MorphSlot>
+					)}
+					{displayParam &&
+						(workflowStep ? (
+							<span
+								ref={metaCut}
+								id={`${statusId}-meta`}
+								data-cds-row-subject=""
+								className={`min-w-0 truncate text-body text-primary ${STEP_META_UNDERLINE}`}
+							>
+								<bdi>{displayParam}</bdi>
+							</span>
+						) : isFileParam ? (
+							// Upstream's row subject FileLink: the full path as its title, the name a file link.
+							<span
+								ref={metaCut}
+								id={`${statusId}-meta`}
+								data-cds-row-subject=""
+								title={maskSecrets(call.param)}
+								className={`${unclipped ? metaClip : "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap"} py-[0.125em] -my-[0.125em] text-body text-secondary group-hover/tool:text-primary group-focus-visible/tool:text-primary group-has-[:focus-visible]/tool:text-primary`}
+							>
+								<RowFileName path={call.param} name={displayParam} unclipped={unclipped} inkPlain />
+							</span>
+						) : (
+							<InkedLabel
+								id={`${statusId}-meta`}
+								ref={metaCut}
+								className={`${metaClip} text-body${isCompletedPaneAgent ? ` ${AGENT_META_UNDERLINE}` : ""}`}
+								ink={paramInk}
+							>
 								{paramContent}
 							</InkedLabel>
-						</bdi>
-					</MorphSlot>
-				) : (
-					<>
-						{label && (
-							<MorphSlot
-								id={`${statusId}-label`}
-								swapKey={heldSwapKey}
-								className={`max-w-full${displayParam ? " shrink-0" : ""}`}
-								hasSubject={Boolean(displayParam)}
-							>
-								<InkedLabel
-									{...(isPhraseLabel
-										?
-											{
-												ref: labelCut,
-											}
-										: {})}
-									className={`${isPhraseLabel ? labelClip : "shrink-0"} text-body`}
-									ink={labelClass}
-								>
-									{label}
-								</InkedLabel>
-							</MorphSlot>
-						)}
-						{displayParam &&
-							(workflowStep ? (
-								<span
-									ref={metaCut}
-									id={`${statusId}-meta`}
-									data-cds-row-subject=""
-									className={`min-w-0 truncate text-body text-primary ${STEP_META_UNDERLINE}`}
-								>
-									<bdi>{displayParam}</bdi>
-								</span>
-							) : isFileParam ? (
-								// Upstream's row subject FileLink: the full path as its title, the name a file link.
-								<span
-									ref={metaCut}
-									id={`${statusId}-meta`}
-									data-cds-row-subject=""
-									title={maskSecrets(call.param)}
-									className={`${unclipped ? metaClip : "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap"} py-[0.125em] -my-[0.125em] text-body text-secondary group-hover/tool:text-primary group-focus-visible/tool:text-primary group-has-[:focus-visible]/tool:text-primary`}
-								>
-									<RowFileName path={call.param} name={displayParam} unclipped={unclipped} inkPlain />
-								</span>
-							) : (
-								<InkedLabel
-									id={`${statusId}-meta`}
-									ref={metaCut}
-									className={`${metaClip} text-body${isCompletedPaneAgent ? ` ${AGENT_META_UNDERLINE}` : ""}`}
-									ink={paramInk}
-								>
-									{paramContent}
-								</InkedLabel>
-							))}
-					</>
-				),
+						))}
+				</>,
 			)}
 			{rangeLabel && (
 				// Upstream draws a Read run's range in the row's trailing slot, outside the toggle's accessible name.
