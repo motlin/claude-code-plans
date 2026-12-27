@@ -137,7 +137,9 @@ describe("expanded tool bodies cap at 400px", () =>
 			},
 		).toStrictEqual(
 			{
-				classNames: [`${MASKED_CAP} whitespace-pre-wrap break-words text-secondary`],
+				classNames: [
+					`${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
+				],
 				mask: MASK,
 				capsOutput: "alice.ts",
 			},
@@ -163,7 +165,7 @@ describe("expanded tool bodies cap at 400px", () =>
 		);
 
 		expect(cappedClassNames(container)).toStrictEqual([
-			`${MASKED_CAP} whitespace-pre-wrap break-words text-danger-ink`,
+			`${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-danger`,
 		]);
 	});
 

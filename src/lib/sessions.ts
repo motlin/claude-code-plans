@@ -233,11 +233,14 @@ export interface ToolResultInfo
 	images?: readonly ToolResultImage[] | undefined;
 	/** Upstream's generic output shape, kept only when it carries a note or reads "No output"; see `classifyToolOutput`. */
 	outputShape?: ToolOutputShape | undefined;
+	/** What a Bash body shows for its output, kept only when it differs from `result`; see `bashOutputView`. */
+	bashOutput?: BashOutputView | undefined;
 	/** The whole result pretty-printed, when it is JSON short enough for a code tile; `result` may be cut. */
 	resultJson?: string | undefined;
 }
 
 import type {ToolResultImage} from "./session-utils";
+import type {BashOutputView} from "./bash-output";
 import type {ToolResultMeta} from "./tool-labels";
 import type {ToolOutputShape} from "./tool-output-shape";
 import type {ParsedArtifact} from "./artifact-output";

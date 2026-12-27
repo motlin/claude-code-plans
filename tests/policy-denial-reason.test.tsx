@@ -212,7 +212,7 @@ describe("blocked tool bodies", () =>
 		);
 	});
 
-	it("keeps a permission-rule failure's output in danger ink", () =>
+	it("keeps a permission-rule failure's output in the danger color", () =>
 	{
 		const call: ClientToolCall =
 		{
@@ -229,7 +229,7 @@ describe("blocked tool bodies", () =>
 		};
 		const {container} = render(<BashRenderer toolCall={call} nested />);
 		const output = container.querySelector("[data-bash-output]");
-		expect([output?.textContent, output?.className.includes("text-danger-ink")]).toStrictEqual([
+		expect([output?.textContent, output?.classList.contains("text-danger")]).toStrictEqual([
 			"Permission to use Bash has been denied.",
 			true,
 		]);

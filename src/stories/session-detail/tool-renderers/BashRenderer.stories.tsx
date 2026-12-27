@@ -77,7 +77,34 @@ export const ExitCode: Story =
 				},
 				result: "$ npm run ci:typecheck\nExit code 2\n\n> animal-kingdom@0.0.0 ci:typecheck\n> tsc --noEmit\n\nsrc/app.tsx(8,34): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
 				isError: true,
+				bashOutput:
+				{
+					text: "\n> animal-kingdom@0.0.0 ci:typecheck\n> tsc --noEmit\n\nsrc/app.tsx(8,34): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
+					exitCode: 2,
+				},
 				param: "npm run ci:typecheck",
+			},
+		),
+	},
+};
+
+export const NoOutput: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					command: "true",
+				},
+				result: "(Bash completed with no output)",
+				bashOutput:
+				{
+					text: "",
+					state: "no-output",
+				},
+				param: "true",
 			},
 		),
 	},

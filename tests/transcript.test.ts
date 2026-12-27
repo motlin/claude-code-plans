@@ -526,6 +526,126 @@ describe("processTranscript", () =>
 		);
 	});
 
+	it("carries a Bash output view only when it differs from the plain result, made before the line cap", () =>
+	{
+		const longOutput = Array.from(
+			{
+				length: 150,
+			},
+			(_, index) => `line ${index}`,
+		).join("\n");
+		const results = [
+			{
+				id: "t-exit",
+				name: "Bash",
+				content: `Exit code 3\n${longOutput}`,
+				isError: true,
+				toolUseResult: `Error: Exit code 3\n${longOutput}`,
+			},
+			{
+				id: "t-hint",
+				name: "Bash",
+				content: `${longOutput}\nlast\nHINT`,
+				isError: false,
+				toolUseResult:
+				{
+					stdout: `${longOutput}\nlast`,
+					stderr: "",
+					staleReadFileStateHint: "HINT",
+				},
+			},
+			{
+				id: "t-plain",
+				name: "Bash",
+				content: "before",
+				isError: false,
+				toolUseResult:
+				{
+					stdout: "before",
+					stderr: "",
+				},
+			},
+			{
+				id: "t-other-tool",
+				name: "Grep",
+				content: "Exit code 3\nbefore",
+				isError: true,
+				toolUseResult: "Error: Exit code 3\nbefore",
+			},
+		];
+		const records = [
+			assistantRecord(
+				results.map(({id, name}) => (
+				{
+					type: "tool_use",
+					id,
+					name,
+					input:
+						name === "Bash"
+							?
+								{
+									command: "x",
+								}
+							:
+								{
+									pattern: "x",
+								},
+				})),
+				{
+					uuid: "a-1",
+				},
+			),
+			...results.map(({id, content, isError, toolUseResult}) =>
+				userRecord(
+					[
+						{
+							type: "tool_result",
+							tool_use_id: id,
+							content,
+							is_error: isError,
+						},
+					],
+					{
+						uuid: `u-${id}`,
+						toolUseResult,
+					},
+				),
+			),
+		];
+		const map = processTranscript(records).toolResultMap;
+		expect(
+			results.map(({id}) => (
+			{
+				result: map.get(id)?.result,
+				bashOutput: map.get(id)?.bashOutput,
+			})),
+		).toStrictEqual([
+			{
+				result: `Exit code 3\n${longOutput.replace(/\nline 149$/, "")}\n... (1 more lines)`,
+				bashOutput:
+				{
+					text: longOutput,
+					exitCode: 3,
+				},
+			},
+			{
+				result: `${longOutput}\n... (2 more lines)`,
+				bashOutput:
+				{
+					text: `${longOutput}\n... (1 more lines)`,
+				},
+			},
+			{
+				result: "before",
+				bashOutput: undefined,
+			},
+			{
+				result: "Exit code 3\nbefore",
+				bashOutput: undefined,
+			},
+		]);
+	});
+
 	it("carries the sandboxed flag onto the tool result", () =>
 	{
 		const records = [

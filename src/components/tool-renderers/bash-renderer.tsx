@@ -131,6 +131,16 @@ function BashOutputRow({copyText, children}: {copyText: string | undefined; chil
 	);
 }
 
+/** Upstream `Ne`: a status line in the output column, in body text rather than the output's mono, and red for a failure. */
+function BashStatusLine({danger = false, children}: {danger?: boolean; children: ReactNode})
+{
+	return (
+		<div data-find-omitted="" className={`font-sans text-body ${danger ? "text-danger" : "text-secondary"}`}>
+			{children}
+		</div>
+	);
+}
+
 export function BashRenderer({toolCall, nested = false}: ToolRendererProps)
 {
 	const command = inputString(toolCall.input, "command") ?? "";
@@ -393,6 +403,10 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	const blocked = toolCall.blocked === true;
 	const result = blocked ? undefined : toolCall.result;
 	const resultContent = result ? stripCommandPrefix(result, command) : null;
+	// Upstream `ug`: the exit code and "No output" on their own line, above the output left without them.
+	const view = blocked ? undefined : toolCall.bashOutput;
+	const outputText = view === undefined ? resultContent : view.text;
+	const exitCode = view?.exitCode;
 
 	// Upstream's command strip masks the command's secrets until its Reveal toggle is pressed, and Copy command
 	// copies what shows; the output cloaks each of its secrets on its own.
@@ -405,7 +419,9 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	// Upstream `gg`: only the command (escapes shown when blocked, else CRLF normalised), without trailing space.
 	const commandCopyText = (blocked ? shownCommand : maskedCommand.replaceAll("\r\n", "\n")).trimEnd();
 	// The output's Copy (beside the body when there is no command) copies it without ANSI codes.
-	const outputCopyText = resultContent ? stripAnsi(maskSecrets(resultContent)) : "";
+	// With an exit code it copies the whole result, that line included.
+	const copiedOutput = exitCode === undefined ? outputText : resultContent;
+	const outputCopyText = copiedOutput ? stripAnsi(maskSecrets(copiedOutput)) : "";
 	// Upstream Bash passes `alwaysVisible: tool.status === "running"`: a call whose result has not arrived yet.
 	const running = !blocked && toolCall.resultUuid === undefined && toolCall.result === undefined && isError !== true;
 
@@ -433,16 +449,18 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 					}
 				/>
 			)}
-			<BashOutputRow copyText={command && resultContent ? outputCopyText : undefined}>
-				{resultContent && (
+			<BashOutputRow copyText={command && copiedOutput ? outputCopyText : undefined}>
+				{exitCode !== undefined && <BashStatusLine danger>Exit code {exitCode}</BashStatusLine>}
+				{view?.state === "no-output" && <BashStatusLine>No output</BashStatusLine>}
+				{outputText && (
 					<div
 						data-bash-output=""
 						{...TOOL_OUTPUT_REGION}
 						{...outputScroll}
-						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words ${isError ? "text-danger-ink" : "text-secondary"}`}
+						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] ${isError && exitCode === undefined ? "text-danger" : "text-secondary"}`}
 						style={TOOL_OUTPUT_MASK}
 					>
-						<CloakedAnsiText content={resultContent} />
+						<CloakedAnsiText content={outputText} />
 					</div>
 				)}
 				{blocked && <PolicyDenialReason call={toolCall} />}

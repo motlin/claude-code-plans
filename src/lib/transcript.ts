@@ -12,6 +12,7 @@ import {z} from "zod";
 import type {ToolResultInfo} from "./sessions";
 import type {TranscriptCut} from "./api/sessions";
 import {toolResultMetaFrom} from "./tool-labels";
+import {bashOutputView} from "./bash-output";
 import {classifyToolOutput} from "./tool-output-shape";
 import {JSON_TILE_MAX_LINES, prettyJson} from "./pretty-json";
 import {formatModelName} from "./model-name";
@@ -1232,6 +1233,24 @@ function addOutputShape(info: ToolResultInfo, name: string, resultText: string, 
 	if (pretty !== undefined && pretty.split("\n").length <= JSON_TILE_MAX_LINES) info.resultJson = pretty;
 }
 
+/** The Bash body's own view of its output, made from the full text since `result` may be cut. */
+function addBashOutput(info: ToolResultInfo, resultText: string, toolUseResult: unknown): void
+{
+	const view = bashOutputView(
+		{
+			text: resultText,
+			toolUseResult,
+			isError: info.isError,
+		},
+	);
+	if (view.text === resultText && view.exitCode === undefined && view.state === undefined) return;
+	info.bashOutput =
+	{
+		...view,
+		text: truncateResult(view.text, 150),
+	};
+}
+
 function addArtifactDecoration(
 	info: ToolResultInfo,
 	resultText: string,
@@ -1824,6 +1843,7 @@ function* processRecordBatchSteps(
 							const images = extractToolResultImages(block.content);
 							if (images.length > 0) info.images = images;
 						}
+						if (name === "Bash") addBashOutput(info, resultText, record.toolUseResult);
 						if (!info.isError) addOutputShape(info, name ?? "", resultText, record.toolUseResult);
 						if (!info.isError)
 						{

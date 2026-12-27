@@ -137,7 +137,7 @@ describe("BashRenderer code card", () =>
 				cardText: "$\u{a0}git status",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
 				copyInAction: true,
-				output: `${MASKED_CAP} whitespace-pre-wrap break-words text-secondary`,
+				output: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
 				outputText: "nothing to commit",
 			},
 		);
@@ -154,7 +154,7 @@ describe("BashRenderer code card", () =>
 				cardText: "$\u{a0}git status",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
 				copyInAction: true,
-				output: `${MASKED_CAP} whitespace-pre-wrap break-words text-secondary`,
+				output: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
 				outputText: "nothing to commit",
 			},
 		);
@@ -324,6 +324,150 @@ describe("BashRenderer code card", () =>
 				outputText: "done",
 			},
 		]);
+	});
+
+	it("puts the exit code and an empty output on their own line, and reddens only output without an exit code", () =>
+	{
+		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());
+		Object.defineProperty(
+			navigator,
+			"clipboard",
+			{
+				value:
+				{
+					writeText,
+				},
+				configurable: true,
+			},
+		);
+		const column = (extra: Partial<ClientToolCall>) =>
+		{
+			const {container} = render(
+				<BashRenderer
+					toolCall={
+					{
+						...CALL,
+						...extra,
+					}}
+					nested
+				/>,
+			);
+			const row = container.querySelector(".epitaxy-code-card")?.nextElementSibling;
+			const rows = [...((row?.querySelector(".flex-col") ?? row)?.children ?? [])].map((child) => (
+			{
+				className: child.className,
+				text: child.textContent,
+				output: child.hasAttribute("data-bash-output"),
+				findOmitted: child.hasAttribute("data-find-omitted"),
+			}));
+			writeText.mockClear();
+			const copyOutput = row?.querySelector("button[aria-label='Copy output']");
+			if (copyOutput) fireEvent.click(copyOutput);
+			cleanup();
+			return {
+				className: row?.className,
+				rows,
+				copied: writeText.mock.calls.flat(),
+			};
+		};
+		const line = (text: string, ink: string) => (
+		{
+			className: `font-sans text-body ${ink}`,
+			text,
+			output: false,
+			findOmitted: true,
+		});
+		const output = (text: string, ink: string) => (
+		{
+			className: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] ${ink}`,
+			text,
+			output: true,
+			findOmitted: false,
+		});
+		expect(
+			{
+				exitCodeWithOutput: column(
+					{
+						result: "Exit code 3\nbefore",
+						isError: true,
+						bashOutput:
+						{
+							text: "before",
+							exitCode: 3,
+						},
+					},
+				),
+				exitCodeAlone: column(
+					{
+						result: "Exit code 4",
+						isError: true,
+						bashOutput:
+						{
+							text: "",
+							exitCode: 4,
+						},
+					},
+				),
+				noOutput: column(
+					{
+						result: "(Bash completed with no output)",
+						bashOutput:
+						{
+							text: "",
+							state: "no-output",
+						},
+					},
+				),
+				hint: column(
+					{
+						result: "before\nHINT",
+						bashOutput:
+						{
+							text: "before",
+						},
+					},
+				),
+				failedWithoutExitCode: column(
+					{
+						result: "boom",
+						isError: true,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				exitCodeWithOutput:
+				{
+					className: "flex min-w-0 items-start gap-xs",
+					rows: [line("Exit code 3", "text-danger"), output("before", "text-secondary")],
+					copied: ["Exit code 3\nbefore"],
+				},
+				exitCodeAlone:
+				{
+					className: "flex min-w-0 items-start gap-xs",
+					rows: [line("Exit code 4", "text-danger")],
+					copied: ["Exit code 4"],
+				},
+				noOutput:
+				{
+					className: "contents",
+					rows: [line("No output", "text-secondary")],
+					copied: [],
+				},
+				hint:
+				{
+					className: "flex min-w-0 items-start gap-xs",
+					rows: [output("before", "text-secondary")],
+					copied: ["before"],
+				},
+				failedWithoutExitCode:
+				{
+					className: "flex min-w-0 items-start gap-xs",
+					rows: [output("boom", "text-danger")],
+					copied: ["boom"],
+				},
+			},
+		);
 	});
 
 	it("draws a Monitor command in the same tile with a Copy command that copies only the command, as upstream `Py`", async () =>

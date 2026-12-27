@@ -1,6 +1,7 @@
 import type {ToolResultInfo} from "../../lib/sessions";
 import type {ToolUseBlock} from "../../lib/schemas";
 import type {ToolResultMeta} from "../../lib/tool-labels";
+import type {BashOutputView} from "../../lib/bash-output";
 import type {ToolOutputShape} from "../../lib/tool-output-shape";
 import {isArtifactCardCall, type ParsedArtifact} from "../../lib/artifact-output";
 import type {ArtifactListEntry} from "../../lib/artifact-schemas";
@@ -86,6 +87,8 @@ export interface ClientToolCall
 	mcpCallNotReadOnly?: McpCallNotReadOnly | undefined;
 	/** The images the result returned; see `ToolResultInfo.images`. */
 	outputImages?: readonly ToolResultImage[] | undefined;
+	/** See `ToolResultInfo.bashOutput`. */
+	bashOutput?: BashOutputView | undefined;
 	/** See `ToolResultInfo.outputShape`. */
 	outputShape?: ToolOutputShape | undefined;
 	/** See `ToolResultInfo.resultJson`. */
@@ -364,6 +367,7 @@ export function buildClientToolCall(
 		if (resultInfo.sandboxed !== undefined) call.sandboxed = resultInfo.sandboxed;
 		if (resultInfo.mcpCallNotReadOnly !== undefined) call.mcpCallNotReadOnly = resultInfo.mcpCallNotReadOnly;
 		if (resultInfo.images !== undefined) call.outputImages = resultInfo.images;
+		if (resultInfo.bashOutput !== undefined) call.bashOutput = resultInfo.bashOutput;
 		if (resultInfo.outputShape !== undefined) call.outputShape = resultInfo.outputShape;
 		if (resultInfo.resultJson !== undefined) call.resultJson = resultInfo.resultJson;
 	}
