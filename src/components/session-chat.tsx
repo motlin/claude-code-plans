@@ -2461,6 +2461,8 @@ interface StoppedLaunch
 	/** The launching call's tool_use id. */
 	launchId: string;
 	taskId: string;
+	/** The task type the launching tool starts, which names the stopped step's kind of task. */
+	taskType: "local_bash" | "local_workflow";
 	/** The launching call's description, which upstream's stopped step shows. */
 	description: string;
 }
@@ -2534,13 +2536,7 @@ function backgroundLaunchOutcomes(
 	const notificationByLaunch = new Map<string, TaskNotification>();
 	const notified = new Set<string>();
 	const workflowLaunches: string[] = [];
-	const launchByTaskId = new Map<
-		string,
-		{
-			id: string;
-			description: string;
-		}
-	>();
+	const launchByTaskId = new Map<string, StoppedLaunch>();
 	const stops:
 	{
 		stopId: string;
@@ -2568,7 +2564,9 @@ function backgroundLaunchOutcomes(
 				launchByTaskId.set(
 					launched,
 					{
-						id: block.id,
+						launchId: block.id,
+						taskId: launched,
+						taskType: block.name === "Workflow" ? "local_workflow" : "local_bash",
 						description: typeof description === "string" ? description : "",
 					},
 				);
@@ -2587,16 +2585,9 @@ function backgroundLaunchOutcomes(
 	for (const {stopId, taskId} of stops)
 	{
 		const launch = launchByTaskId.get(taskId);
-		if (launch === undefined || notified.has(launch.id)) continue;
-		byLaunch.set(launch.id, "stopped");
-		stoppedBy.set(
-			stopId,
-			{
-				launchId: launch.id,
-				taskId,
-				description: launch.description,
-			},
-		);
+		if (launch === undefined || notified.has(launch.launchId)) continue;
+		byLaunch.set(launch.launchId, "stopped");
+		stoppedBy.set(stopId, launch);
 	}
 	if (endedRuns !== null)
 	{
@@ -2635,8 +2626,8 @@ function stoppedLaunchTaskIds({
 }
 
 /**
- * Upstream's stopped task step after the TaskStop that ended an unnotified launch: an event with
- * no task type, so it reads "Background task · {description}" then "Stopped".
+ * Upstream's stopped task step after the TaskStop that ended an unnotified launch: the kind of
+ * task the launch started, its description, then "Stopped".
  */
 function StoppedLaunchStep({launch}: {launch: StoppedLaunch})
 {
@@ -2650,9 +2641,9 @@ function StoppedLaunchStep({launch}: {launch: StoppedLaunch})
 					toolUseId: launch.launchId,
 					status: "stopped",
 					agent: false,
-					taskType: null,
+					taskType: launch.taskType,
 					description: launch.description,
-					summary: launch.description,
+					summary: `Background task "${launch.description}" was stopped`,
 					durationMs: null,
 				},
 			}}

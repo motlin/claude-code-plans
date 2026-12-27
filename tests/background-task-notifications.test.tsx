@@ -793,8 +793,49 @@ describe("summarizeToolCallStats with background completions", () =>
 	});
 });
 
+/** A foreground command between a background launch and its stop. */
+const CHECK_TURNS: readonly unknown[] = [
+	{
+		type: "assistant",
+		uuid: "a-1b",
+		parentUuid: "r-1",
+		message:
+		{
+			role: "assistant",
+			content: [
+				{
+					type: "tool_use",
+					id: "toolu_check",
+					name: "Bash",
+					input:
+					{
+						command: "curl localhost",
+						description: "Check the server",
+					},
+				},
+			],
+		},
+	},
+	{
+		type: "user",
+		uuid: "r-1b",
+		parentUuid: "a-1b",
+		message:
+		{
+			role: "user",
+			content: [
+				{
+					type: "tool_result",
+					tool_use_id: "toolu_check",
+					content: "ok",
+				},
+			],
+		},
+	},
+];
+
 /** A background server launch and the TaskStop that ends it before any notification, with `beforeStop` between them. */
-function stoppedServerRecords(beforeStop: unknown[] = [], launchTool = "Bash"): unknown[]
+function stoppedServerRecords(beforeStop: readonly unknown[] = [], launchTool = "Bash"): unknown[]
 {
 	const toolTurn = (uuid: string, parentUuid: string, block: Record<string, unknown>): unknown => (
 	{
@@ -857,7 +898,9 @@ function stoppedServerRecords(beforeStop: unknown[] = [], launchTool = "Bash"): 
 			"r-1",
 			"a-1",
 			"toolu_serve",
-			"Command running in background with ID: boc7ga5se. Output is being written to: /tmp/boc7ga5se.output",
+			launchTool === "Workflow"
+				? "Workflow launched in background. Task ID: boc7ga5se"
+				: "Command running in background with ID: boc7ga5se. Output is being written to: /tmp/boc7ga5se.output",
 		),
 		...beforeStop,
 		toolTurn(
@@ -1088,12 +1131,17 @@ describe("task notifications in the transcript", () =>
 		);
 	});
 
-	it.each(["Bash", "PowerShell"])(
+	it.each([
+		["Bash", [], "Ran a command (1 stopped), stopped task", "Background command"],
+		["PowerShell", [], "Ran a command (1 stopped), stopped task", "Background command"],
+		// A Workflow launch stands outside every group, so another call must group its stop.
+		["Workflow", CHECK_TURNS, "Ran a command, stopped task", "Background workflow"],
+	])(
 		"draws upstream's stopped background-task step right after the TaskStop that ended an unnotified %s launch",
-		(launchTool) =>
+		(launchTool, beforeStop, header, kind) =>
 		{
-			const container = renderLines(stoppedServerRecords([], launchTool));
-			fireEvent.click(summaryButton(container, "Ran a command (1 stopped), stopped task"));
+			const container = renderLines(stoppedServerRecords(beforeStop, launchTool));
+			fireEvent.click(summaryButton(container, header));
 			expect(
 				{
 					notices: container.querySelectorAll("[data-background-notice]").length,
@@ -1108,8 +1156,12 @@ describe("task notifications in the transcript", () =>
 					afterStop: true,
 					children: [
 						{
-							text: "Background task · Serve production from prod-wt39",
-							className: "min-w-0 truncate text-secondary",
+							text: kind,
+							className: NOTICE_KIND,
+						},
+						{
+							text: "Serve production from prod-wt39",
+							className: NOTICE_DESCRIPTION,
 						},
 						{
 							text: "Stopped",
@@ -1125,43 +1177,7 @@ describe("task notifications in the transcript", () =>
 	{
 		const container = renderLines(
 			stoppedServerRecords([
-				{
-					type: "assistant",
-					uuid: "a-1b",
-					parentUuid: "r-1",
-					message:
-					{
-						role: "assistant",
-						content: [
-							{
-								type: "tool_use",
-								id: "toolu_check",
-								name: "Bash",
-								input:
-								{
-									command: "curl localhost",
-									description: "Check the server",
-								},
-							},
-						],
-					},
-				},
-				{
-					type: "user",
-					uuid: "r-1b",
-					parentUuid: "a-1b",
-					message:
-					{
-						role: "user",
-						content: [
-							{
-								type: "tool_result",
-								tool_use_id: "toolu_check",
-								content: "ok",
-							},
-						],
-					},
-				},
+				...CHECK_TURNS,
 				{
 					type: "assistant",
 					uuid: "a-1c",
