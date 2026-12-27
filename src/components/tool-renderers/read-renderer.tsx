@@ -2,8 +2,10 @@ import {inputString} from "../../lib/tool-utils";
 import {Fragment} from "react";
 import type {ThemedToken} from "@shikijs/core";
 import {extractLineNumbers, detectLanguage} from "../../lib/diff-utils";
+import {notebookCells} from "../../lib/notebook-cells";
 import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
+import {NotebookBody} from "./notebook-body";
 import {CopyButton, PolicyDenialReason, SecretRevealButton, TruncatedFilePathHeader} from "./shared";
 import {useSecretReveal} from "./use-secret-reveal";
 import
@@ -71,7 +73,9 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 	const filePath = inputString(toolCall.input, "file_path") ?? "";
 	const {result, isError} = toolCall;
 
-	const rawCode = result && !isError ? result : "";
+	const notebook = result && !isError ? notebookCells(filePath, result) : null;
+	// A notebook draws its own cells, so its tagged text is not highlighted here.
+	const rawCode = result && !isError && notebook === null ? result : "";
 	// Masked until revealed, so the highlighter and the copy button only see bullets.
 	const secrets = useSecretReveal([rawCode]);
 	const code = secrets.show(rawCode);
@@ -113,6 +117,8 @@ export function ReadRenderer({toolCall}: ToolRendererProps)
 			</div>
 		);
 	}
+
+	if (notebook !== null) return <NotebookBody filePath={filePath} notebook={notebook} />;
 
 	return (
 		<>

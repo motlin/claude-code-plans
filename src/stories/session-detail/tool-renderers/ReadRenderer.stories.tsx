@@ -78,6 +78,23 @@ export const JsonFile: Story =
 	},
 };
 
+export const Notebook: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					file_path: "/tmp/fake.ipynb",
+				},
+				param: "/tmp/fake.ipynb",
+				result: '<cell id="intro"><cell_type>markdown</cell_type># Fake notebook\n\nSome *markdown* source.</cell id="intro">\n<cell id="add">x = 1\nprint(x)</cell id="add">\n1\n<cell id="color">print("\\033[31mred\\033[0m")</cell id="color">\n\u001b[31mred\u001b[0m\n<cell id="empty"></cell id="empty">\n<cell id="stats"><language>r</language>mean(c(1, 2, 3))</cell id="stats">\n[1] 2\n... (12 more lines)',
+			},
+		),
+	},
+};
+
 export const FileNotFound: Story =
 {
 	args:

@@ -3,6 +3,7 @@
 import {cleanup, render} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {ReadRenderer} from "../src/components/tool-renderers/read-renderer";
+import {TOOL_OUTPUT_CLAMP} from "../src/components/tool-renderers/tool-output-region";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 
 const useHighlightedLines = vi.hoisted(() => vi.fn<(code: string, language: string | null) => null>(() => null));
@@ -10,6 +11,13 @@ const useHighlightedLines = vi.hoisted(() => vi.fn<(code: string, language: stri
 vi.mock("../src/hooks/use-shiki", () => (
 {
 	useHighlightedLines,
+}));
+
+const codeTile = vi.hoisted(() => vi.fn<(props: {code: string; lang: string; prose?: boolean}) => null>(() => null));
+
+vi.mock("../src/components/code-tile", () => (
+{
+	CodeTile: codeTile,
 }));
 
 const readToolCall: ClientToolCall =
@@ -28,6 +36,7 @@ const readToolCall: ClientToolCall =
 beforeEach(() =>
 {
 	useHighlightedLines.mockClear();
+	codeTile.mockClear();
 });
 
 afterEach(cleanup);
@@ -69,5 +78,74 @@ describe("Read body follows the active theme", () =>
 		render(<ReadRenderer toolCall={readToolCall} />);
 
 		expect(useHighlightedLines.mock.calls).toStrictEqual([["const alice = 100;", "typescript"]]);
+	});
+});
+
+describe("Read body of a notebook", () =>
+{
+	it("draws each cell as a code tile with its output, and says when the result was cut off", () =>
+	{
+		const {container, getByRole} = render(
+			<ReadRenderer
+				toolCall={
+				{
+					...readToolCall,
+					input:
+					{
+						file_path: "/tmp/fake.ipynb",
+					},
+					param: "/tmp/fake.ipynb",
+					result: '<cell id="a"><cell_type>markdown</cell_type># T</cell id="a">\n<cell id="b">x = 1</cell id="b">\n1\n... (12 more lines)',
+				}}
+			/>,
+		);
+
+		const region = getByRole(
+			"group",
+			{
+				name: "Tool output",
+			},
+		);
+		expect(
+			{
+				tiles: codeTile.mock.calls.map(([props]) => props),
+				region:
+				{
+					className: region.className,
+					tabIndex: region.getAttribute("tabindex"),
+				},
+				regionHtml: region.innerHTML,
+				gutters: container.querySelectorAll("[data-gutter]").length,
+				hasCellTag: container.textContent.includes("<cell"),
+			},
+		).toStrictEqual(
+			{
+				tiles: [
+					{
+						code: "# T",
+						lang: "markdown",
+						prose: true,
+					},
+					{
+						code: "x = 1",
+						lang: "python",
+						prose: false,
+					},
+				],
+				region:
+				{
+					className: `${TOOL_OUTPUT_CLAMP} flex flex-col gap-md p-px`,
+					tabIndex: "0",
+				},
+				regionHtml:
+					'<div class="flex min-w-0 flex-col gap-xs"></div>' +
+					'<div class="flex min-w-0 flex-col gap-xs">' +
+					'<div dir="ltr" class="whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary">1</div>' +
+					"</div>" +
+					'<div data-find-omitted="" class="text-secondary">... (12 more lines)</div>',
+				gutters: 0,
+				hasCellTag: false,
+			},
+		);
 	});
 });
