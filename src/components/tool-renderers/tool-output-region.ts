@@ -41,6 +41,9 @@ export const TOOL_OUTPUT_CLAMP = maskedClamp("max-h-[400px] overflow-y-auto scro
 /** Upstream's 'Tool call input' region (`X` with clamp `max-h-40 overflow-y-auto`), masked at the default fade depth. */
 export const TOOL_CALL_INPUT_CLAMP = maskedClamp("max-h-40 overflow-y-auto");
 
+/** Upstream `my`'s side clamp: one side of a too-large edit, masked at the default fade depth with no top fade. */
+export const TOO_LARGE_SIDE_CLAMP = `${maskedClamp("max-h-[200px] overflow-y-auto")} scroll-fade-hide-top`;
+
 /** Upstream's masked region inline style: no mask until the content overflows, else the scroll-fade-y mask. */
 export const TOOL_OUTPUT_MASK =
 {

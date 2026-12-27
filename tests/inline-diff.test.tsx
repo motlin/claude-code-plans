@@ -100,6 +100,10 @@ function inlineDiffMarkup(root: ShadowRoot): InlineDiffMarkup
 	};
 }
 
+/** Upstream `my`'s two boxes: `X`'s mask classes on a 200px clamp, then its own class, which leaves only the bottom fade. */
+const TOO_LARGE_SIDE_CLASS =
+	"max-h-[200px] overflow-y-auto scroll-fade-y focus-visible:mask-none forced-colors:mask-none supports-[top:if(else:0px)]:[--fade-top:if(style(--scroll-fade-top:0px):0px;else:--spacing(10))] active:scroll-py-0 scroll-fade-hide-top";
+
 interface PureSideMarkup
 {
 	lines: string[];
@@ -891,6 +895,7 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 							label: region.getAttribute("aria-label"),
 							tabIndex: region.tabIndex,
 							className: region.className,
+							maskImage: region.style.maskImage,
 							drawn,
 							diff,
 							sign,
@@ -920,7 +925,8 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 							role: "group",
 							label: "Removed text",
 							tabIndex: 0,
-							className: "max-h-[200px] overflow-y-auto",
+							className: TOO_LARGE_SIDE_CLASS,
+							maskImage: "if(style(--scroll-fade-y-active: 0): none; else: revert-layer)",
 							drawn: lines("old"),
 							diff: false,
 							sign: "− ",
@@ -931,7 +937,8 @@ describe("inline Edit/Write diffs render with @pierre/diffs", () =>
 							role: "group",
 							label: "Added text",
 							tabIndex: 0,
-							className: "max-h-[200px] overflow-y-auto",
+							className: TOO_LARGE_SIDE_CLASS,
+							maskImage: "if(style(--scroll-fade-y-active: 0): none; else: revert-layer)",
 							drawn: lines("new"),
 							diff: false,
 							sign: "+ ",

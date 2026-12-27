@@ -11,7 +11,7 @@ import {useSettings} from "../settings-context";
 import {useResolvedTheme} from "../theme-context";
 import {type InlineDiffSource, type InlineDiffView, useInlineDiffView} from "./inline-diff-view";
 import {type PureSide, PureSideFile} from "./pure-side-diff";
-import {TOOL_OUTPUT_REGION} from "./tool-output-region";
+import {TOO_LARGE_SIDE_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
 
 interface InlineDiffLook
@@ -222,7 +222,7 @@ function TooLargeDiff({
 	);
 }
 
-/** One side of a too-large edit, scrolling on its own under upstream's `ay` clamp; its label is only for screen readers. */
+/** One side of a too-large edit, scrolling on its own with a bottom fade; its label is only for screen readers. */
 function TooLargeSide({
 	label,
 	slot,
@@ -243,7 +243,13 @@ function TooLargeSide({
 {
 	const scroll = useToolOutputScroll(slot);
 	return (
-		<div {...TOOL_OUTPUT_REGION} {...scroll} aria-label={label} className="max-h-[200px] overflow-y-auto">
+		<div
+			{...TOOL_OUTPUT_REGION}
+			{...scroll}
+			aria-label={label}
+			className={TOO_LARGE_SIDE_CLAMP}
+			style={TOOL_OUTPUT_MASK}
+		>
 			<ReservedPureSideFile
 				path={path}
 				content={content}
