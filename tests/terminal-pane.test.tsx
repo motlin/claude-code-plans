@@ -17,6 +17,7 @@ import {saveSidePanelTabs} from "../src/lib/pane-layout";
 import {terminalTabsStorageKey} from "../src/lib/terminal-tabs";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
 import {validateSessionSearch} from "../src/lib/session-search";
+import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {openTooltip} from "./helpers/tooltip-hover";
 
@@ -1901,7 +1902,7 @@ describe("Shell tabs", () =>
 		}
 	});
 
-	it("shows New terminal ⌃⇧` in a tooltip below the + button instead of a native title", () =>
+	it("shows New terminal ⌃⇧` in a tooltip below the ghost cds + button instead of a native title", () =>
 	{
 		stubShellApi([]);
 		renderSession(
@@ -1921,6 +1922,7 @@ describe("Shell tabs", () =>
 
 		expect(
 			{
+				anatomy: cdsButtonAnatomy(button),
 				title: button.getAttribute("title"),
 				keys: button.getAttribute("aria-keyshortcuts"),
 				tip: tip.textContent,
@@ -1928,6 +1930,7 @@ describe("Shell tabs", () =>
 			},
 		).toStrictEqual(
 			{
+				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
 				title: null,
 				keys: "Control+Shift+Backquote",
 				tip: "New terminal⌃Control⇧Shift`",

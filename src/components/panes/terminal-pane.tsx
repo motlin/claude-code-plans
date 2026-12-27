@@ -1,4 +1,4 @@
-import {Ellipsis, Plus} from "lucide-react";
+import {Ellipsis} from "lucide-react";
 import {useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 import {z} from "zod";
 
@@ -29,6 +29,8 @@ import
 import {ConfirmDialog} from "../confirm-dialog";
 import {type ConnectionStatus, HerdrTerminal} from "../herdr-terminal";
 import {ShellTerminal} from "../shell-terminal";
+import {CdsButton} from "../ui/button";
+import {Icon} from "../ui/icon";
 import
 {
 	Menu,
@@ -741,16 +743,15 @@ export function TerminalPane({
 									shortcut={newTerminalKeys.keys}
 									side="bottom"
 								>
-									<button
-										type="button"
+									<CdsButton
+										variant="ghost"
+										iconOnly
+										icon={<Icon name="Add" size="auto" />}
 										aria-label="New terminal"
 										aria-keyshortcuts={newTerminalKeys.ariaKeyShortcuts}
 										disabled={starting}
 										onClick={() => void newTerminal()}
-										className={GHOST_ICON_BUTTON}
-									>
-										<Plus aria-hidden="true" className="size-4" />
-									</button>
+									/>
 								</Tooltip>
 							)}
 							{activeStatus !== null && <StatusChip status={activeStatus} />}
