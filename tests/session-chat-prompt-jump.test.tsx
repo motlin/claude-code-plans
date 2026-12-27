@@ -182,7 +182,7 @@ function boxOf(element: Element): DOMRect
 	return rect(0, 0);
 }
 
-function renderInScroller(lines = LINES)
+function renderInScroller(lines = LINES, sessionId = "fabricated-session")
 {
 	const scrollTops: number[] = [];
 	const {container} = render(
@@ -193,12 +193,7 @@ function renderInScroller(lines = LINES)
 				overflowY: "auto",
 			}}
 		>
-			<SessionChat
-				sessionId="fabricated-session"
-				lines={lines}
-				toolResultMap={new Map()}
-				shouldScrollToEnd={false}
-			/>
+			<SessionChat sessionId={sessionId} lines={lines} toolResultMap={new Map()} shouldScrollToEnd={false} />
 		</div>,
 	);
 	const scroller = container.querySelector<HTMLElement>("[data-testid='scroller']");
@@ -413,6 +408,49 @@ describe("SessionChat prompt jump", () =>
 		flushFrames();
 
 		expect(scrollTops).toStrictEqual([880]);
+		cleanup();
+
+		// One-line replies far taller than their estimates move every offset the jump started from.
+		rowHeight = (index) => (index % 2 === 0 ? 100 : 900);
+		scrollHeight = 40_000;
+		const far = renderInScroller(
+			Array.from(
+				{
+					length: 40,
+				},
+				(_, index) =>
+					index % 2 === 0
+						? user(index, `Fabricated prompt ${index}${"\nFabricated line".repeat(19)}`)
+						: assistant(index),
+			),
+			"fabricated-far-session",
+		);
+		far.scrollTo(6000);
+		const mountedRows = () =>
+			[...far.container.querySelectorAll("[data-transcript-entry-index]")].map((row) => [
+				Number(row.getAttribute("data-transcript-entry-index")),
+				boxOf(row).top,
+			]);
+		pressPrompt("ArrowUp");
+		// Before the browser reports the jump's own scroll.
+		const landed = mountedRows();
+		fireEvent.scroll(far.scroller);
+		const landedRows = [
+			[17, -880],
+			[18, 20],
+			[19, 120],
+		];
+		expect(
+			{
+				landed,
+				afterScrollEvent: mountedRows(),
+			},
+		).toStrictEqual(
+			{
+				landed: landedRows,
+				afterScrollEvent: landedRows,
+			},
+		);
 	});
 
 	it.each([

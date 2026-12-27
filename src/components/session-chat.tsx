@@ -6150,7 +6150,9 @@ function VirtualizedSessionEntries({
 		scroller.scrollTop = top;
 		// Now that it is there, hold the row.
 		landing();
-		updateVisibleRange();
+		// Mounting the row may have measured new heights, leaving this closure's `updateVisibleRange` with the
+		// offsets from before the jump. The last committed one has the offsets the row landed by.
+		rangeSyncInputsRef.current.update?.();
 	};
 	usePromptJump(
 		{
