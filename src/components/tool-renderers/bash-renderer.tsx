@@ -12,6 +12,7 @@ import {FileRefTarget} from "../file-refs";
 import {Tooltip} from "../ui/tooltip";
 import {revealControlChars, revealSpoofing, visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
+import {shellLanguage} from "../../lib/shell-tools";
 import {formatElapsed} from "../../lib/elapsed-format";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
 import {TurnWorkingContext} from "../turn-working-context";
@@ -521,6 +522,7 @@ function BashRunningRow({startedAt}: {startedAt: string | undefined})
 function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolCall"]; nested: boolean})
 {
 	const command = inputString(toolCall.input, "command") ?? "";
+	const lang = shellLanguage(toolCall.name) ?? "bash";
 	const {isError} = toolCall;
 	// A blocked call never ran, so upstream shows why in place of its raw denial text.
 	const blocked = toolCall.blocked === true;
@@ -558,7 +560,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 			{command && (
 				<CommandCodeTile
 					command={shownCommand}
-					lang="bash"
+					lang={lang}
 					action={
 						<>
 							<SecretRevealButton {...secrets} size="xs" />
@@ -604,7 +606,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	);
 
 	const column = "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code";
-	// In a grouped card or a run (upstream `Q`) the "Bash" header disappears; only an
+	// In a grouped card or a run (upstream `Q`) the shell's header disappears; only an
 	// output-only body puts its Copy beside the body, as the tile holds it otherwise.
 	if (nested)
 	{
@@ -618,9 +620,9 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 
 	return (
 		<>
-			{/* Header: "Bash" label; the copy button lives in the code tile */}
+			{/* Header: the shell's label; the copy button lives in the code tile */}
 			<div data-find-omitted="" className="flex items-center gap-1 pb-xs">
-				<span className="flex-1 text-body text-secondary">Bash</span>
+				<span className="flex-1 text-body text-secondary">{lang === "powershell" ? "PowerShell" : "Bash"}</span>
 				{!command && <ToolBodyCopyButton text={outputCopyText} />}
 			</div>
 

@@ -216,16 +216,18 @@ describe("ReportFindingsRenderer", () =>
 
 describe("Monitor and TaskOutput bodies", () =>
 {
-	it("give Monitor its command-tile renderer and route TaskOutput through the fallback KeyValue renderer", () =>
+	it("give Monitor its command-tile renderer, PowerShell the Bash one, and route TaskOutput through the fallback KeyValue renderer", () =>
 	{
 		expect(
 			{
 				monitorIsFallback: getToolRenderer("Monitor") === getToolRenderer("Frobnicate"),
+				powerShellIsBash: getToolRenderer("PowerShell") === getToolRenderer("Bash"),
 				taskOutputIsFallback: getToolRenderer("TaskOutput") === getToolRenderer("Frobnicate"),
 			},
 		).toStrictEqual(
 			{
 				monitorIsFallback: false,
+				powerShellIsBash: true,
 				taskOutputIsFallback: true,
 			},
 		);

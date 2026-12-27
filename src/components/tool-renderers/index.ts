@@ -131,6 +131,7 @@ const registry: Record<string, ComponentType<ToolRendererProps>> =
 	MultiEdit: EditRenderer,
 	NotebookEdit: NotebookEditRenderer,
 	Bash: BashRenderer,
+	PowerShell: BashRenderer,
 	Monitor: MonitorRenderer,
 	Read: ReadRenderer,
 	Write: WriteRenderer,

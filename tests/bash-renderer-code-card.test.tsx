@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
@@ -44,6 +44,7 @@ vi.mock("@pierre/diffs/react", async (importOriginal) =>
 			file:
 			{
 				contents: string;
+				lang?: string;
 			};
 			options?: FileStubOptions;
 		}) =>
@@ -51,6 +52,7 @@ vi.mock("@pierre/diffs/react", async (importOriginal) =>
 				"diffs-container",
 				{
 					ref: useReportRendered(options),
+					"data-lang": file.lang,
 				},
 				file.contents,
 			),
@@ -147,60 +149,117 @@ function layout(container: HTMLElement)
 	};
 }
 
+const POWERSHELL_CALL: ClientToolCall =
+{
+	...CALL,
+	name: "PowerShell",
+	input:
+	{
+		command: "Get-ChildItem",
+	},
+	param: "Get-ChildItem",
+	result: "a.txt",
+};
+
+const SHELL_TILES = [
+	{
+		call: CALL,
+		label: "Bash",
+		cardText: "$\u{a0}git status",
+		lang: "bash",
+		outputText: "nothing to commit",
+	},
+	{
+		call: POWERSHELL_CALL,
+		label: "PowerShell",
+		cardText: ">\u{a0}Get-ChildItem",
+		lang: "powershell",
+		outputText: "a.txt",
+	},
+];
+
+/** The language the tile's `File` highlights in, once its lazy chunk has loaded. */
+async function tileLang(container: HTMLElement)
+{
+	const file = await waitFor(() =>
+	{
+		const found = container.querySelector(".epitaxy-code-card diffs-container");
+		if (found === null) throw new Error("Expected the tile's File to mount.");
+		return found;
+	});
+	return file.getAttribute("data-lang");
+}
+
 describe("BashRenderer code card", () =>
 {
-	it("draws the prompt and command in the shared code tile with the Copy in its first-line action column", () =>
-	{
-		const {container} = render(<BashRenderer toolCall={CALL} />);
+	it.each(SHELL_TILES)(
+		"draws $label's prompt and command in the shared code tile with the Copy in its first-line action column",
+		async ({call, label, cardText, lang, outputText}) =>
+		{
+			const {container} = render(<BashRenderer toolCall={call} />);
 
-		const header = container.firstElementChild;
-		expect(
-			{
-				...layout(container),
-				header:
+			const header = container.firstElementChild;
+			expect(
 				{
-					className: header?.className,
-					text: header?.textContent,
-					findOmitted: header?.getAttribute("data-find-omitted"),
+					...layout(container),
+					lang: await tileLang(container),
+					header:
+					{
+						className: header?.className,
+						text: header?.textContent,
+						findOmitted: header?.getAttribute("data-find-omitted"),
+					},
+					label: header?.firstElementChild?.className,
 				},
-				label: header?.firstElementChild?.className,
-			},
-		).toStrictEqual(
-			{
-				header:
+			).toStrictEqual(
 				{
-					className: "flex items-center gap-1 pb-xs",
-					text: "Bash",
-					findOmitted: "",
+					header:
+					{
+						className: "flex items-center gap-1 pb-xs",
+						text: label,
+						findOmitted: "",
+					},
+					label: "flex-1 text-body text-secondary",
+					body: "flex min-w-0 flex-col epitaxy-code-size gap-md text-code",
+					card: CARD,
+					cardText,
+					lang,
+					action: "flex h-[1lh] shrink-0 items-center gap-1",
+					copyInAction: true,
+					output: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
+					outputText,
 				},
-				label: "flex-1 text-body text-secondary",
-				body: "flex min-w-0 flex-col epitaxy-code-size gap-md text-code",
-				card: CARD,
-				cardText: "$\u{a0}git status",
-				action: "flex h-[1lh] shrink-0 items-center gap-1",
-				copyInAction: true,
-				output: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
-				outputText: "nothing to commit",
-			},
-		);
-	});
+			);
+		},
+	);
 
-	it("uses the same tile inside a grouped row, with the Copy still inside it", () =>
-	{
-		const {container} = render(<BashRenderer toolCall={CALL} nested />);
+	it.each(SHELL_TILES)(
+		"uses $label's same tile inside a grouped row without its header, with the Copy still inside it",
+		async ({call, cardText, lang, outputText}) =>
+		{
+			const {container} = render(<BashRenderer toolCall={call} nested />);
 
-		expect(layout(container)).toStrictEqual(
-			{
-				body: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
-				card: CARD,
-				cardText: "$\u{a0}git status",
-				action: "flex h-[1lh] shrink-0 items-center gap-1",
-				copyInAction: true,
-				output: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
-				outputText: "nothing to commit",
-			},
-		);
-	});
+			expect(
+				{
+					...layout(container),
+					lang: await tileLang(container),
+					text: container.textContent,
+				},
+			).toStrictEqual(
+				{
+					text: `${cardText}${outputText}`,
+					body: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
+					card: CARD,
+					cardText,
+					lang,
+					action: "flex h-[1lh] shrink-0 items-center gap-1",
+					copyInAction: true,
+					output: `${MASKED_CAP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-secondary`,
+					outputText,
+				},
+			);
+		},
+	);
 	it("scrolls a command over 300 characters in the Command frame, but not a short multi-line one", () =>
 	{
 		const framed = (command: string, nested: boolean) =>

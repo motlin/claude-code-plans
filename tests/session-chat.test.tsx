@@ -984,6 +984,19 @@ describe("SessionChat nested tool rows", () =>
 			]),
 		);
 
+		const singlePowerShell = renderTranscriptElement(
+			toolCallRecords([
+				{
+					id: "t1",
+					name: "PowerShell",
+					input:
+					{
+						command: "Get-ChildItem",
+					},
+				},
+			]),
+		);
+
 		const singleGrep = renderTranscriptElement(
 			toolCallRecords([
 				{
@@ -1029,6 +1042,7 @@ describe("SessionChat nested tool rows", () =>
 		for (const control of disclosureControls(groupedBash)) fireEvent.click(control);
 		for (const control of disclosureControls(groupedRead)) fireEvent.click(control);
 		await expandSingleToolRow(singleBash);
+		await expandSingleToolRow(singlePowerShell);
 		await expandSingleToolRow(singleGrep);
 		const grepCell = singleGrep.querySelector("[data-turn-status-panel] > div > div");
 		await waitFor(() =>
@@ -1051,6 +1065,8 @@ describe("SessionChat nested tool rows", () =>
 				groupedEmptyScopes: toolBodyScopes(groupedEmpty),
 				singleBashCards: toolCardClassNames(singleBash),
 				singleBashBodies: toolBodyClassNames(singleBash),
+				singlePowerShellCards: toolCardClassNames(singlePowerShell),
+				singlePowerShellBodies: toolBodyClassNames(singlePowerShell),
 				singleGrepCards: toolCardClassNames(singleGrep),
 				singleGrepCell: [grepCell?.className, grepCell?.firstElementChild?.className],
 				singleGrepBodies: toolBodyClassNames(singleGrep),
@@ -1105,6 +1121,8 @@ describe("SessionChat nested tool rows", () =>
 				],
 				singleBashCards: [TURN_STATUS_CARD_CLASS],
 				singleBashBodies: ["epitaxy-code-size group/body flex w-full flex-col"],
+				singlePowerShellCards: [TURN_STATUS_CARD_CLASS],
+				singlePowerShellBodies: ["epitaxy-code-size group/body flex w-full flex-col"],
 				singleGrepCards: [TURN_STATUS_CARD_CLASS],
 				singleGrepCell: ["relative min-w-0 px-md py-sm", LONE_CARD_SCOPE],
 				singleGrepBodies: ["epitaxy-code-size group/body relative flex w-full"],
@@ -1934,14 +1952,14 @@ describe("SessionChat Bash tool row sandbox badge", () =>
 	const sandboxSpans = (sandboxed: boolean, transcriptMode: TranscriptMode, name = "Bash") =>
 	{
 		const input =
-			name === "Bash"
+			name === "Grep"
 				?
 					{
-						command: "ls",
+						pattern: "alice",
 					}
 				:
 					{
-						pattern: "alice",
+						command: "ls",
 					};
 		const {lines, toolResultMap} = processTranscript(
 			toolResultRecords(
@@ -1974,9 +1992,9 @@ describe("SessionChat Bash tool row sandbox badge", () =>
 		}));
 	};
 
-	it("badges a sandboxed Bash call in Verbose", () =>
+	it.each(["Bash", "PowerShell"])("badges a sandboxed %s call in Verbose", (name) =>
 	{
-		expect(sandboxSpans(true, "verbose")).toStrictEqual([
+		expect(sandboxSpans(true, "verbose", name)).toStrictEqual([
 			{
 				text: "Sandboxed",
 				sandboxed: "true",
@@ -2003,7 +2021,7 @@ describe("SessionChat Bash tool row sandbox badge", () =>
 		expect(sandboxSpans(true, "normal")).toStrictEqual([]);
 	});
 
-	it("only badges Bash rows", () =>
+	it("only badges shell rows", () =>
 	{
 		expect(sandboxSpans(true, "verbose", "Grep")).toStrictEqual([]);
 	});

@@ -82,6 +82,7 @@ import {SlashCommandsContext} from "./slash-commands-context";
 import {AUTO_BUBBLE_CLASS, USER_BUBBLE_CLASS, USER_MESSAGE_CLASS} from "./user-bubble";
 import {UserBubbleBox} from "./user-bubble-box";
 import {USER_PARAGRAPH_CLASS} from "./user-plain-text";
+import {isShellTool} from "../lib/shell-tools";
 import {taskChecklist} from "../lib/task-checklist";
 import {splitLeadingSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import {getCallRenderer} from "./tool-renderers";
@@ -9413,7 +9414,7 @@ function ToolCallRow({
 	const diffStats = useEditDiffStats(members);
 	// Upstream `lh`'s placement: a grouped step or a run of calls is "row", one lone call "cell".
 	const inRow = nested || members.length > 1;
-	const stacksBody = CODE_BODY_TOOLS.has(call.name) || (call.name === "Bash" && !inRow);
+	const stacksBody = CODE_BODY_TOOLS.has(call.name) || (isShellTool(call.name) && !inRow);
 	// Every tool body carries upstream's `epitaxy-code-size` hook, so its code text follows Settings ▸ Code font size.
 	const bodyClass =
 		!nested && !expandable
@@ -9577,8 +9578,8 @@ function ToolCallRow({
 	const rangeLabel = liveDisplayParam ? rowRangeLabel(members) : null;
 	// What allowed or blocked the call is a diagnostic upstream never shows, so only Verbose names it.
 	const permissionLabel = verbose && call.permission !== undefined ? permissionDecisionLabel(call.permission) : null;
-	// Likewise whether a Bash call ran inside the sandbox.
-	const sandboxed = verbose && call.name === "Bash" ? call.sandboxed : undefined;
+	// Likewise whether a shell call ran inside the sandbox.
+	const sandboxed = verbose && isShellTool(call.name) ? call.sandboxed : undefined;
 	// Likewise why an MCP call was not treated as read-only.
 	const mcpNotReadOnly = verbose ? call.mcpCallNotReadOnly : undefined;
 
