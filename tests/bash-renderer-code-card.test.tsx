@@ -479,6 +479,101 @@ describe("BashRenderer code card", () =>
 		]);
 	});
 
+	it("paints an uncoloured diff's hunk lines or word marks, and leaves coloured, failed and hunkless output alone", () =>
+	{
+		const hunk = "--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@ fn\n one\n-two\n+TWO\n three\nafter\n";
+		const draw = (command: string, output: string, extra: Partial<ClientToolCall> = {}) =>
+		{
+			const {container} = render(
+				<BashRenderer
+					toolCall={
+					{
+						...CALL,
+						input:
+						{
+							command,
+						},
+						result: `$ ${command}\n${output}`,
+						...extra,
+					}}
+				/>,
+			);
+			const region = container.querySelector("[data-bash-output]");
+			const drawn =
+			{
+				wholeText: region?.textContent === output,
+				children: [...(region?.children ?? [])].map((child) => (
+				{
+					text: child.textContent,
+					className: child.className,
+					style: child.getAttribute("style"),
+					lineGroup: child.getAttribute("data-code-line-group"),
+					cloaks: child.querySelectorAll("[data-redacted-secret]").length,
+				})),
+			};
+			cleanup();
+			return drawn;
+		};
+		const block = (text: string, kind: "added" | "removed", cloaks = 0) => (
+		{
+			text,
+			className: "",
+			style: `display: block; background: var(--upstream-bg-git-${kind});`,
+			lineGroup: "",
+			cloaks,
+		});
+		const word = (text: string, kind: "added" | "removed") => (
+		{
+			text,
+			className: "",
+			style: `background: var(--upstream-bg-git-${kind});`,
+			lineGroup: null,
+			cloaks: 0,
+		});
+		const coloured = draw("git diff", `${hunk}\u001b[31mred\u001b[0m`);
+		expect(
+			{
+				lines: draw("git diff", hunk),
+				words: draw("git diff --word-diff", "@@ -1 +1 @@\nthe [-old-] {+new+} word\n"),
+				secret: draw("git diff", `@@ -1 +1 @@\n-a\n+b ${FAKE_GH} c\n`).children,
+				coloured: coloured.children.map(({text, style}) => [text, style]),
+				failed: draw(
+					"git diff",
+					hunk,
+					{
+						isError: true,
+					},
+				),
+				noHunk: draw("git diff", "-a\n+b\n"),
+			},
+		).toStrictEqual(
+			{
+				lines:
+				{
+					wholeText: true,
+					children: [block("-two\n", "removed"), block("+TWO\n", "added")],
+				},
+				words:
+				{
+					wholeText: true,
+					children: [word("[-old-]", "removed"), word("{+new+}", "added")],
+				},
+				secret: [block("-a\n", "removed"), block(`+b Redacted GitHub token${MASKED_GH} c\n`, "added", 1)],
+				coloured: [["red", "color: rgb(204, 0, 0);"]],
+				failed:
+				{
+					wholeText: true,
+					children: [],
+				},
+				noHunk:
+				{
+					wholeText: true,
+					children: [],
+				},
+			},
+		);
+	});
+
 	it("puts the exit code, an empty output and how the call ended on their own line, and reddens only output without one", () =>
 	{
 		const writeText = vi.fn<Clipboard["writeText"]>(async () => Promise.resolve());

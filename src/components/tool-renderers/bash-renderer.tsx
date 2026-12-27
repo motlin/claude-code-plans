@@ -16,15 +16,10 @@ import {formatElapsed} from "../../lib/elapsed-format";
 import {CommandCodeTile, CommandFrame} from "../code-tile";
 import {TurnWorkingContext} from "../turn-working-context";
 import {ToolAwaitingResultContext} from "./tool-awaiting-result-context";
-import
-{
-	CloakedAnsiText,
-	PolicyDenialReason,
-	SecretRevealButton,
-	ToolBodyCopyButton,
-	TruncatedFilePathHeader,
-} from "./shared";
+import {PolicyDenialReason, SecretRevealButton, ToolBodyCopyButton, TruncatedFilePathHeader} from "./shared";
 import {InlineDiff} from "./inline-diff";
+import {PlainText} from "./plain-text";
+import {diffOutputMode} from "../../lib/diff-output-segments";
 import type {BashEditDiff, BashEditFile} from "../../lib/tool-labels";
 import {nonEmpty} from "../../lib/non-empty";
 import {maskSecrets} from "../../lib/secret-mask";
@@ -416,7 +411,7 @@ function MonitorBody({
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] text-danger`}
 						style={TOOL_OUTPUT_MASK}
 					>
-						<CloakedAnsiText content={error} />
+						<PlainText>{error}</PlainText>
 					</div>
 				)}
 				<ToolOutcomeRows toolCall={toolCall} />
@@ -595,7 +590,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 						className={`${TOOL_OUTPUT_CLAMP} whitespace-pre-wrap break-words [font-variant-ligatures:none] ${isError && exitCode === undefined && !cutShort ? "text-danger" : "text-secondary"}`}
 						style={TOOL_OUTPUT_MASK}
 					>
-						<CloakedAnsiText content={outputText} />
+						<PlainText diff={isError ? undefined : diffOutputMode(command)}>{outputText}</PlainText>
 					</div>
 				)}
 				<ToolOutcomeRows toolCall={toolCall} />

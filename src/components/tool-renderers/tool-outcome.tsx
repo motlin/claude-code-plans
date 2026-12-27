@@ -1,6 +1,7 @@
 import type {ReactNode} from "react";
 import {nonEmpty} from "../../lib/non-empty";
-import {CloakedAnsiText, PolicyDenialReason} from "./shared";
+import {PlainText} from "./plain-text";
+import {PolicyDenialReason} from "./shared";
 import {noticeOutcome, OUTCOME_LABEL, typedReply} from "./tool-outcome-kind";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
@@ -69,7 +70,7 @@ export function FailedEditNotice({toolCall}: ToolRendererProps)
 			<ToolOutcomeRows toolCall={toolCall} />
 			{error !== undefined && (
 				<div className="text-danger whitespace-pre-wrap break-words">
-					<CloakedAnsiText content={error} />
+					<PlainText>{error}</PlainText>
 				</div>
 			)}
 			{blocked && <PolicyDenialReason call={toolCall} />}
