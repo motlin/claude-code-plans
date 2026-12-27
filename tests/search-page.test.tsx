@@ -36,11 +36,18 @@ function item(id: string, title: string, overrides: Partial<UnifiedSearchItem> =
 }
 
 const ITEMS: UnifiedSearchItem[] = [
-	item("sess-1", "auth one"),
+	item(
+		"sess-1",
+		"auth one",
+		{
+			archived: false,
+		},
+	),
 	item(
 		"sess-2",
 		"auth two",
 		{
+			archived: true,
 			snippet:
 			{
 				text: "the auth token",
@@ -204,7 +211,7 @@ describe("/search page", () =>
 		).toBe("min-w-0 font-voice text-[24px]/[32px] font-medium text-primary");
 	});
 
-	it("renders unified search rows as highlight runs, not <mark>", async () =>
+	it("renders unified search rows as highlight runs, not <mark>, and badges only the archived session", async () =>
 	{
 		await renderPage("/search?q=auth");
 
@@ -217,12 +224,16 @@ describe("/search page", () =>
 				requests,
 				marks: document.querySelectorAll("mark").length,
 				runs: [...listbox().querySelectorAll(".font-semibold.text-primary")].map((run) => run.textContent),
+				badges: within(listbox())
+					.getAllByRole("option")
+					.map((option) => option.querySelector("[data-archived-badge]")?.textContent ?? null),
 			},
 		).toStrictEqual(
 			{
 				requests: ["/api/search?query=auth&limit=100"],
 				marks: 0,
 				runs: ["auth", "auth", "auth", "auth"],
+				badges: [null, "Archived", null],
 			},
 		);
 	});

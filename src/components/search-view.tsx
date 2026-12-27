@@ -2,6 +2,7 @@ import {useNavigate} from "@tanstack/react-router";
 import {useQuery} from "@tanstack/react-query";
 import {Brain, CornerDownLeft, File, FileText, MessageSquare} from "lucide-react";
 import {useEffect, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
+import {ArchivedBadge} from "./archived-badge";
 import {CodePageHeader} from "./code-page-header";
 import {FileSearchResults} from "./file-search-results";
 import {fileSearchViewerNavigation} from "./file-search-viewer-target";
@@ -33,7 +34,7 @@ const KIND_ICONS =
 	file: <File />,
 } as const satisfies Record<UnifiedSearchItem["kind"], ReactNode>;
 
-/** The palette's search-row anatomy: kind icon, title runs, quoted snippet, then muted project and bucket meta. */
+/** The palette's search-row anatomy: kind icon, title runs, quoted snippet, then muted project and bucket meta with the Archived badge. */
 export function SearchResultCard({item, now}: {item: UnifiedSearchItem; now: number})
 {
 	const bucket = relativeBucket(Date.parse(item.mtime), now);
@@ -70,6 +71,11 @@ export function SearchResultCard({item, now}: {item: UnifiedSearchItem; now: num
 								{bucket}
 							</span>
 						</>
+					)}
+					{item.archived === true && (
+						<span className="ml-1.5 max-sm:order-2 max-sm:ml-0">
+							<ArchivedBadge variant="palette" />
+						</span>
 					)}
 				</span>
 			</span>
