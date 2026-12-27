@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {type KeyboardEvent, useEffect, useRef, useState} from "react";
 
 import {renameChapter, useSessionChapters} from "../lib/chapter-store";
 import {chapterAnchorId} from "../lib/session-chapters";
@@ -9,7 +9,9 @@ const CHAPTER_WRAPPER_CLASS_NAME =
 	"ps-[var(--cds-assistant-message-text-inset,0px)] epitaxy-chapter-title epitaxy-reply-size-line empty:hidden";
 const HEADING_CLASS_NAME = "text-body-semibold text-primary select-text scroll-mt-[56px]";
 const INPUT_CLASS_NAME =
-	"min-w-0 max-w-full rounded-r2 border-0 bg-transparent p-0 outline outline-[1.5px] outline-fill-accent outline-offset-[1px] [field-sizing:content]";
+	"min-w-0 max-w-full rounded-r2 border-0 bg-transparent p-0 outline outline-[1.5px] outline-fill-accent outline-offset-[1px] [field-sizing:content] [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]";
+/** How long after a composition ends Safari may still deliver the Enter that settled it. */
+const SETTLING_ENTER_MS = 500;
 
 interface ChapterHeadingProps
 {
@@ -90,6 +92,7 @@ function ChapterTitleInput({title, onDone}: {title: string; onDone: (next: strin
 	const [value, setValue] = useState(title);
 	const doneRef = useRef(false);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const compositionEndedAtRef = useRef(Number.NEGATIVE_INFINITY);
 
 	useEffect(() =>
 	{
@@ -104,6 +107,14 @@ function ChapterTitleInput({title, onDone}: {title: string; onDone: (next: strin
 		const next = value.trim();
 		onDone(commit && next !== "" && next !== title ? next : undefined);
 	};
+
+	/** Safari ends a composition before the Enter that settled it, so that Enter no longer reads as composing. */
+	const isSettlingEnter = (event: KeyboardEvent<HTMLInputElement>) =>
+		event.key === "Enter" &&
+		!event.metaKey &&
+		!event.ctrlKey &&
+		navigator.vendor.includes("Apple Computer") &&
+		event.timeStamp - compositionEndedAtRef.current < SETTLING_ENTER_MS;
 
 	return (
 		<input
@@ -121,10 +132,18 @@ function ChapterTitleInput({title, onDone}: {title: string; onDone: (next: strin
 			{
 				finish(true);
 			}}
+			onCompositionEnd={(event) =>
+			{
+				compositionEndedAtRef.current = event.timeStamp;
+			}}
 			onKeyDown={(event) =>
 			{
+				const settlesComposition = isSettlingEnter(event);
+				// Only the first key after a composition can be the one that settled it.
+				compositionEndedAtRef.current = Number.NEGATIVE_INFINITY;
 				// Enter and Escape settle the IME's candidate, not the rename.
-				if (event.nativeEvent.isComposing)
+				// oxlint-disable-next-line typescript/no-deprecated -- Safari reports IME keydowns only as keyCode 229, as upstream checks
+				if (event.nativeEvent.isComposing || event.keyCode === 229)
 				{
 					event.stopPropagation();
 					return;
@@ -132,7 +151,7 @@ function ChapterTitleInput({title, onDone}: {title: string; onDone: (next: strin
 				if (event.key === "Enter")
 				{
 					event.preventDefault();
-					finish(true);
+					if (!settlesComposition) finish(true);
 				}
 				else if (event.key === "Escape")
 				{

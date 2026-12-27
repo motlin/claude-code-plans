@@ -2,12 +2,44 @@
 
 import {readFileSync} from "node:fs";
 
-import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {act, cleanup, createEvent, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {ChapterHeading} from "../src/components/chapter-heading";
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.restoreAllMocks();
+});
+
+/** Ends an IME composition in the input at a fixed event time. */
+function endCompositionAt(input: HTMLElement, timeStamp: number): void
+{
+	const event = createEvent.compositionEnd(input);
+	Object.defineProperty(
+		event,
+		"timeStamp",
+		{
+			value: timeStamp,
+		},
+	);
+	fireEvent(input, event);
+}
+
+/** Presses a key at a fixed event time; returns whether the press was default-prevented. */
+function pressAt(input: HTMLElement, timeStamp: number, init: KeyboardEventInit): boolean
+{
+	const event = createEvent.keyDown(input, init);
+	Object.defineProperty(
+		event,
+		"timeStamp",
+		{
+			value: timeStamp,
+		},
+	);
+	return !fireEvent(input, event);
+}
 
 function headingOf(container: HTMLElement): HTMLHeadingElement
 {
@@ -126,6 +158,7 @@ describe("ChapterHeading", () =>
 
 	it("double-click opens upstream's rename input with the title selected, and Enter commits once", () =>
 	{
+		vi.spyOn(navigator, "vendor", "get").mockReturnValue("Apple Computer, Inc.");
 		const onRename = vi.fn<(title: string) => void>();
 		const {container} = render(
 			<ChapterHeading id="toolu_ch1" title="Staging refinement nodes" onRename={onRename} />,
@@ -170,13 +203,36 @@ describe("ChapterHeading", () =>
 				},
 			);
 		}
+		// Safari can report the settling Enter only by its key code.
+		fireEvent.keyDown(
+			input,
+			{
+				key: "Enter",
+				keyCode: 229,
+			},
+		);
 		const composing =
 		{
 			calls: [...onRename.mock.calls],
 			open: container.querySelector("input") === input,
 		};
-		fireEvent.keyDown(
+		// Safari ends the composition before the Enter that settled it, so that one Enter is swallowed.
+		endCompositionAt(input, 1000);
+		const settling =
+		{
+			prevented: pressAt(
+				input,
+				1499,
+				{
+					key: "Enter",
+				},
+			),
+			calls: [...onRename.mock.calls],
+			open: container.querySelector("input") === input,
+		};
+		pressAt(
 			input,
+			1499,
 			{
 				key: "Enter",
 			},
@@ -187,6 +243,7 @@ describe("ChapterHeading", () =>
 			{
 				editing,
 				composing,
+				settling,
 				calls: onRename.mock.calls,
 				after: container.querySelector("input"),
 			},
@@ -198,7 +255,7 @@ describe("ChapterHeading", () =>
 					headingId: "epitaxy-ch-toolu_ch1",
 					headingTag: "H3",
 					className:
-						"min-w-0 max-w-full rounded-r2 border-0 bg-transparent p-0 outline outline-[1.5px] outline-fill-accent outline-offset-[1px] [field-sizing:content]",
+						"min-w-0 max-w-full rounded-r2 border-0 bg-transparent p-0 outline outline-[1.5px] outline-fill-accent outline-offset-[1px] [field-sizing:content] [text-align:-webkit-match-parent] supports-[text-align:match-parent]:[text-align:match-parent]",
 					dir: "auto",
 					size: "24",
 					value: "Staging refinement nodes",
@@ -210,8 +267,92 @@ describe("ChapterHeading", () =>
 					calls: [],
 					open: true,
 				},
+				settling:
+				{
+					prevented: true,
+					calls: [],
+					open: true,
+				},
 				calls: [["Review the queue"]],
 				after: null,
+			},
+		);
+	});
+
+	it("commits an Enter after a composition that cannot be the one that settled it", () =>
+	{
+		const vendor = vi.spyOn(navigator, "vendor", "get");
+		const renamesAfter = (browserVendor: string, presses: Array<[number, KeyboardEventInit]>) =>
+		{
+			vendor.mockReturnValue(browserVendor);
+			const onRename = vi.fn<(title: string) => void>();
+			const view = render(<ChapterHeading id="toolu_ch1" title="Plan" onRename={onRename} />);
+			fireEvent.doubleClick(headingOf(view.container));
+			const input = screen.getByRole("textbox");
+			fireEvent.change(
+				input,
+				{
+					target:
+					{
+						value: "Ship",
+					},
+				},
+			);
+			endCompositionAt(input, 1000);
+			for (const [timeStamp, init] of presses) pressAt(input, timeStamp, init);
+			const calls = [...onRename.mock.calls];
+			view.unmount();
+			return calls;
+		};
+
+		expect(
+			{
+				otherBrowser: renamesAfter("Google Inc.", [
+					[
+						1001,
+						{
+							key: "Enter",
+						},
+					],
+				]),
+				halfSecondLater: renamesAfter("Apple Computer, Inc.", [
+					[
+						1500,
+						{
+							key: "Enter",
+						},
+					],
+				]),
+				afterAnotherKey: renamesAfter("Apple Computer, Inc.", [
+					[
+						1001,
+						{
+							key: "a",
+						},
+					],
+					[
+						1002,
+						{
+							key: "Enter",
+						},
+					],
+				]),
+				commandEnter: renamesAfter("Apple Computer, Inc.", [
+					[
+						1001,
+						{
+							key: "Enter",
+							metaKey: true,
+						},
+					],
+				]),
+			},
+		).toStrictEqual(
+			{
+				otherBrowser: [["Ship"]],
+				halfSecondLater: [["Ship"]],
+				afterAnotherKey: [["Ship"]],
+				commandEnter: [["Ship"]],
 			},
 		);
 	});
