@@ -5,6 +5,7 @@ import {PanePagesContext} from "../components/panes/pane-pages-context";
 import {TileHiddenContext} from "../components/panes/tile-hidden-context";
 import {refreshSessionDiff} from "../lib/api/session-diff";
 import {requestDiffRefresh, watchVisibleDiff} from "../lib/diff-auto-refresh";
+import {useTurnEnd} from "./use-turn-end";
 
 /**
  * Rereads the session's diffs by itself while this pane is in sight (upstream c9bd7af9c `OT`): after edits and shell
@@ -50,11 +51,8 @@ export function useDiffAutoRefresh(sessionId: string, responding: boolean): void
 		};
 	}, [queryClient, sessionId, shown]);
 
-	// Null outside a turn, so another session's turn is never taken for this one's.
-	const respondingSession = useRef<string | null>(null);
-	useEffect(() =>
+	useTurnEnd(sessionId, responding, () =>
 	{
-		if (!responding && respondingSession.current === sessionId) requestDiffRefresh(sessionId, "turn_end");
-		respondingSession.current = responding ? sessionId : null;
-	}, [sessionId, responding]);
+		requestDiffRefresh(sessionId, "turn_end");
+	});
 }

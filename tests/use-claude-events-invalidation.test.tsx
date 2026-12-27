@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {QueryClient, QueryClientProvider, useQuery} from "@tanstack/react-query";
+import {QueryClient, QueryClientProvider, QueryObserver, useQuery} from "@tanstack/react-query";
 import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, onTestFinished, vi} from "vite-plus/test";
 import {useEffect, type ReactNode} from "react";
@@ -962,9 +962,34 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 		).toStrictEqual([false, false, true]);
 	});
 
-	it("rereads a visible Changes pane's diff when an edit's result is appended to its own session", () =>
+	it("rereads a visible Changes pane's diff and the edited files that are open when edit results are appended", () =>
 	{
-		const {eventSource} = renderProvider();
+		const {client, eventSource} = renderProvider();
+		const fileReads: string[] = [];
+		const openFile = (path: string, skipWriteRefetch: boolean): void =>
+		{
+			client.setQueryData(["file", path, "auto"], "old text");
+			const observer = new QueryObserver(
+				client,
+				{
+					queryKey: ["file", path, "auto"],
+					queryFn: () =>
+					{
+						fileReads.push(path);
+						return "new text";
+					},
+					staleTime: Infinity,
+					meta:
+					{
+						skipWriteRefetch,
+					},
+				},
+			);
+			onTestFinished(observer.subscribe(() => undefined));
+		};
+		openFile("/repo/src/a.ts", false);
+		openFile("/repo/src/draft.ts", true);
+		openFile("/repo/src/other.ts", false);
 		const refreshed: string[] = [];
 		for (const sessionId of ["session-a", "session-b"])
 		{
@@ -993,12 +1018,31 @@ describe("ClaudeEventsProvider lines appended to a session", () =>
 								filePath: "/repo/src/a.ts",
 							},
 						},
+						{
+							type: "user",
+							toolUseResult:
+							{
+								filePath: "/repo/src/draft.ts",
+							},
+						},
 					],
 				},
 			);
 		});
 
-		expect(refreshed).toStrictEqual(["session-b"]);
+		expect(
+			{
+				refreshed,
+				fileReads,
+				draftStale: client.getQueryState(["file", "/repo/src/draft.ts", "auto"])?.isInvalidated,
+			},
+		).toStrictEqual(
+			{
+				refreshed: ["session-b"],
+				fileReads: ["/repo/src/a.ts"],
+				draftStale: true,
+			},
+		);
 	});
 
 	it("moves an already active session to the top with a fresh activity time instead of refetching", () =>

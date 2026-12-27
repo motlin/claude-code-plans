@@ -129,6 +129,15 @@ export function requestDiffRefresh(sessionId: string, trigger: DiffRefreshTrigge
 	}, delay);
 }
 
+/** The file a tool result says it wrote, when `line` is one (upstream c28de9f89 `N`). */
+export function editedPath(line: Record<string, unknown>): string | undefined
+{
+	if (line["type"] !== "user") return undefined;
+	const result = asRecord(line["toolUseResult"]);
+	const path = result?.["filePath"] ?? result?.["notebook_path"];
+	return typeof path === "string" ? path : undefined;
+}
+
 /** Refresh for the file edits and shell results among a session's new transcript lines (upstream c4e0cfada `W`, c28de9f89 `M`). */
 export function noteDiffLines(sessionId: string, lines: readonly Record<string, unknown>[]): void
 {
@@ -139,10 +148,10 @@ export function noteDiffLines(sessionId: string, lines: readonly Record<string, 
 	for (const line of lines)
 	{
 		const content = asRecord(line["message"])?.["content"];
+		if (editedPath(line) !== undefined) edited = true;
 		if (line["type"] === "user")
 		{
 			const result = asRecord(line["toolUseResult"]);
-			if (typeof (result?.["filePath"] ?? result?.["notebook_path"]) === "string") edited = true;
 			if (typeof result?.["stdout"] === "string") shellEnded = true;
 			// A `!` command's output. Not `parseBashOutput`, whose module would join Home's first load.
 			if (typeof content === "string" && content.startsWith("<bash-stdout>")) shellEnded = true;

@@ -1,4 +1,4 @@
-import {useQuery} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {Code, Eye, FileX} from "lucide-react";
 import
 {
@@ -16,9 +16,10 @@ import {createPortal} from "react-dom";
 
 import {useShortcut, useShortcutKeys} from "../../hooks/use-shortcut";
 import {useHighlightedLines} from "../../hooks/use-shiki";
+import {useTurnEnd} from "../../hooks/use-turn-end";
 
 import {ApiResponseError} from "../../lib/api/client";
-import {fileContentUrl, fileViewQueryOptions} from "../../lib/api/file";
+import {fileContentUrl, fileViewQueryOptions, rereadOpenFiles} from "../../lib/api/file";
 import type {AttachContextHandler, ContextAttachment} from "../../lib/context-attach";
 import {formatFileSize, imageContentType, isMarkdownPath, normalizeFileTabSize} from "../../lib/file-preview";
 import {editableMarkdownTarget} from "../../lib/file-edit";
@@ -34,6 +35,7 @@ import {fileViewerLanguage} from "../file-viewer-utils";
 import {DocumentDiagrams} from "../diagram-lightbox";
 import {MarkdownArticle} from "../markdown-article";
 import {SegmentedControl} from "../settings/segmented-control";
+import {SessionRespondingContext} from "../session-responding-context";
 import {useSettings} from "../settings-context";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
 import {useCopyToClipboard} from "./use-copy-to-clipboard";
@@ -390,12 +392,24 @@ export function FileView({
 	const [showSource, setShowSource] = useState(false);
 	const isImage = imageContentType(path) !== null;
 	const markdown = isMarkdownPath(path);
+	const queryClient = useQueryClient();
+	const [holdsDraft, setHoldsDraft] = useState(false);
 	const file = useQuery(
 		{
 			...fileViewQueryOptions(path, forceText),
 			enabled: !isImage,
+			refetchOnWindowFocus: !holdsDraft,
+			meta:
+			{
+				skipWriteRefetch: holdsDraft,
+			},
 		},
 	);
+	// Catches what no edit result names, such as a shell command's writes.
+	useTurnEnd(sessionId, useContext(SessionRespondingContext), () =>
+	{
+		rereadOpenFiles(queryClient, new Set([path]));
+	});
 	const ownViewerRef = useRef<HTMLDivElement>(null);
 	const viewerRef = hostViewerRef ?? ownViewerRef;
 	const editorRef = useRef<SourceEditorHandle>(null);
@@ -469,6 +483,8 @@ export function FileView({
 			onDirtyChange,
 		},
 	);
+	const editing = sourceSave.dirty || edit.editor !== null;
+	if (editing !== holdsDraft) setHoldsDraft(editing);
 	const sourceMode = edit.editor === null && content !== undefined && content !== "" && (!markdown || showSource);
 	// detectLanguage leaves markdown out for diffs; source mode still highlights it like upstream.
 	const language = fileViewerLanguage(path) ?? (markdown ? "markdown" : null);

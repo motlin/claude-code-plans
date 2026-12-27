@@ -147,6 +147,13 @@ export function useSourceFileSave({
 						try
 						{
 							const etag = await writeText(target, text, ifMatch);
+							// A read that began before the write would bring the older text back.
+							await queryClient.cancelQueries(
+								{
+									queryKey: key,
+									exact: true,
+								},
+							);
 							disk.current =
 							{
 								content: text,

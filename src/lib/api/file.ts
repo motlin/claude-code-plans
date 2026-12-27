@@ -1,4 +1,4 @@
-import {queryOptions} from "@tanstack/react-query";
+import {type Query, type QueryClient, queryOptions} from "@tanstack/react-query";
 import {z} from "zod";
 import {ApiResponseError, apiFetch, resolveUrl} from "./client";
 
@@ -222,3 +222,27 @@ export const fileViewQueryOptions = (path: string, forceText = false) =>
 			gcTime: 5 * 60_000,
 		},
 	);
+
+/**
+ * Read the open ones of `paths` again after they changed on disk (upstream c4e0cfada `A`). A file with a draft
+ * (`meta.skipWriteRefetch`) is only marked stale.
+ */
+export function rereadOpenFiles(queryClient: QueryClient, paths: ReadonlySet<string>): void
+{
+	const changed = ({queryKey: [root, path]}: Query): boolean =>
+		root === "file" && typeof path === "string" && paths.has(path);
+	const holdsDraft = (query: Query): boolean =>
+		query.observers.some((observer) => observer.options.meta?.["skipWriteRefetch"] === true);
+	void queryClient.refetchQueries(
+		{
+			type: "active",
+			predicate: (query) => changed(query) && !holdsDraft(query),
+		},
+	);
+	void queryClient.invalidateQueries(
+		{
+			predicate: (query) => changed(query) && holdsDraft(query),
+			refetchType: "none",
+		},
+	);
+}

@@ -12,7 +12,8 @@ import
 	SessionsChangedPayloadSchema,
 	SessionTranscriptTailsPayloadSchema,
 } from "../lib/runtime-domain-event-payload-schemas";
-import {noteDiffLines} from "../lib/diff-auto-refresh";
+import {rereadOpenFiles} from "../lib/api/file";
+import {editedPath, noteDiffLines} from "../lib/diff-auto-refresh";
 import {toLenient} from "../lib/lenient-schema";
 import {asRecord} from "../lib/narrow";
 import {herdrConnectionQueryOptions} from "../lib/api/herdr-connection";
@@ -450,6 +451,8 @@ export function ClaudeEventsProvider({children}: {children: ReactNode})
 						const firstLine = applySessionLinesAppended(queryClient, sessionId, appended);
 						if (firstLine !== null) startLiveAppendJourneys(e, appended, firstLine);
 						noteDiffLines(sessionId, lines);
+						const editedPaths = new Set(lines.map(editedPath).filter((path) => path !== undefined));
+						if (editedPaths.size > 0) rereadOpenFiles(queryClient, editedPaths);
 						// A full deferred-tools delta is a new failed-MCP-server snapshot for the rail.
 						if (lines.some(isFailedMcpSnapshot))
 						{

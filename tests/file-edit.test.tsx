@@ -5,7 +5,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 
 import {EditorView} from "@codemirror/view";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {focusManager, QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import
 {
 	createBrowserHistory,
@@ -28,9 +28,10 @@ import {PanePagesContext, type PanePagesApi, type PublishedPages} from "../src/c
 import {registerPane} from "../src/components/panes/pane-registry";
 import {TileHost} from "../src/components/panes/tile-host";
 import {SessionPaneControls} from "../src/components/session-pane-controls";
+import {SessionRespondingContext} from "../src/components/session-responding-context";
 import {SettingsProvider} from "../src/components/settings-provider";
 import {ToastProvider} from "../src/components/toast";
-import {decodeFilePath} from "../src/lib/api/file";
+import {decodeFilePath, encodeFilePath} from "../src/lib/api/file";
 import {SettingsResponse} from "../src/lib/api/settings";
 import
 {
@@ -2114,6 +2115,120 @@ describe("FileView source editing", () =>
 			{
 				untouched: [0, 1],
 				bodies: ["a\r\nb\r\n!", "a\r\nb\r\nc\r\nd!"],
+			},
+		);
+	});
+
+	it("rereads a clean file when the turn ends and when the app is focused again, and leaves a draft alone", async () =>
+	{
+		// Autosave off, so the draft stays one.
+		localStorage.setItem("epitaxy-thimble", "false");
+		onTestFinished(() =>
+		{
+			focusManager.setFocused(undefined);
+		});
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						refetchOnWindowFocus: false,
+					},
+				},
+			},
+		);
+		const page = (responding: boolean): ReactElement => (
+			<QueryClientProvider client={queryClient}>
+				<ToastProvider>
+					<SessionRespondingContext value={responding}>
+						<FileView path={SOURCE_PATH} sessionId="session-edit" />
+					</SessionRespondingContext>
+				</ToastProvider>
+			</QueryClientProvider>
+		);
+		const {rerender} = render(page(true));
+		const view = await sourceView();
+		const endTurn = (): void =>
+		{
+			rerender(page(true));
+			rerender(page(false));
+		};
+		const focusApp = (): void =>
+		{
+			act(() =>
+			{
+				focusManager.setFocused(false);
+				focusManager.setFocused(true);
+			});
+		};
+		const textAfter = async (disk: string, signal: () => void): Promise<string> =>
+		{
+			fileContents.set(SOURCE_PATH, disk);
+			signal();
+			await flush();
+			await flush();
+			return view.state.sliceDoc();
+		};
+		const reads = (): number => vi.mocked(fetch).mock.calls.length;
+
+		const clean = [await textAfter("turn end\n", endTurn), await textAfter("focus\n", focusApp)];
+		typeInSource(view, "// draft\n");
+		const readsBefore = reads();
+		const draft = [await textAfter("turn end 2\n", endTurn), await textAfter("focus 2\n", focusApp)];
+
+		expect(
+			{
+				clean,
+				draft,
+				readsWithDraft: reads() - readsBefore,
+			},
+		).toStrictEqual(
+			{
+				clean: ["turn end\n", "focus\n"],
+				draft: ["focus\n// draft\n", "focus\n// draft\n"],
+				readsWithDraft: 0,
+			},
+		);
+	});
+
+	it("a read in flight when a save lands does not bring the older text back", async () =>
+	{
+		const queryClient = new QueryClient();
+		render(
+			<QueryClientProvider client={queryClient}>
+				<ToastProvider>
+					<FileView path={SOURCE_PATH} />
+				</ToastProvider>
+			</QueryClientProvider>,
+		);
+		const view = await sourceView();
+		const fetchFile = vi.mocked(fetch).getMockImplementation();
+		if (fetchFile === undefined) throw new Error("fetch is not stubbed");
+		const older = await fetchFile(`/api/file/${encodeFilePath(SOURCE_PATH)}`);
+		let finishRead: (response: Response) => void = () => undefined;
+		vi.mocked(fetch).mockReturnValueOnce(
+			new Promise((resolve) =>
+			{
+				finishRead = resolve;
+			}),
+		);
+		void queryClient.refetchQueries();
+		typeInSource(view, "// one\n");
+		pressEditorKey(view.contentDOM, "s");
+		await flush();
+		finishRead(older);
+		await flush();
+
+		expect(
+			{
+				puts: puts.map((put) => put.body),
+				text: view.state.sliceDoc(),
+			},
+		).toStrictEqual(
+			{
+				puts: ["export const a = 1;\n// one\n"],
+				text: "export const a = 1;\n// one\n",
 			},
 		);
 	});
