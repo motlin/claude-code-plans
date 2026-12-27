@@ -39,6 +39,7 @@ import
 	tileOfTab,
 } from "../lib/side-panel-tabs";
 import {requestFilesFocus} from "./panes/files-filter-focus";
+import {keepFocusOnPress} from "./panes/keep-focus-on-press";
 import {type PaneChrome, type PaneDefinition, usePaneDefinitions, registerPane} from "./panes/pane-registry";
 import {BOX_ROOM_SCROLL_CLASS, PANE_HEADER_ICON_BUTTON_CLASS} from "./panes/pane-classes";
 import {PaneCrashBoundary} from "./panes/pane-crash-boundary";
@@ -1452,6 +1453,7 @@ function SidePanelStrip({
 										tabIndex={-1}
 										aria-hidden="true"
 										aria-label={`Close ${label}`}
+										onMouseDown={keepFocusOnPress}
 										onClick={close}
 										className={TAB_CLOSE_CLASS}
 									>

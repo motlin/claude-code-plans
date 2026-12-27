@@ -1423,9 +1423,10 @@ describe("SideChat variants", () =>
 		);
 	});
 
-	it("closes the side chat on a middle click of the tab, preventing its mousedown", () =>
+	it("closes the side chat on a middle click of the tab, preventing its mousedown and a press on its x", () =>
 	{
 		openDocked();
+		const closeTakesFocus = fireEvent.mouseDown(within(sideChatTabBox()).getByLabelText("Close side chat"));
 		const mouseDownAllowed = fireEvent.mouseDown(
 			sideChatTabBox(),
 			{
@@ -1446,12 +1447,14 @@ describe("SideChat variants", () =>
 		});
 		expect(
 			{
+				closeTakesFocus,
 				mouseDownAllowed,
 				open: getSideChat(SESSION_ID).open,
 				docked: dockedPane() !== null,
 			},
 		).toStrictEqual(
 			{
+				closeTakesFocus: false,
 				mouseDownAllowed: false,
 				open: false,
 				docked: false,

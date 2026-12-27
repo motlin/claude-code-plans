@@ -6,6 +6,7 @@ import type {FileTabsAction, FileTabsState} from "../../lib/file-tabs";
 import {TOUCH_REVEAL} from "../../lib/touch-reveal";
 import {FileTypeIcon} from "../file-type-icon";
 import {ContextMenu, ContextMenuTrigger, MenuContent} from "../ui/menu";
+import {keepFocusOnPress} from "../panes/keep-focus-on-press";
 import {Tooltip} from "../ui/tooltip";
 import {TabCloseItems, TabMenuItems} from "./file-context-menu";
 import {fileBaseName, shownFolder} from "./mention-path";
@@ -113,6 +114,7 @@ export function FileTabsStrip({state, dispatch, cwd, onAttachContext, onRevealIn
 								type="button"
 								tabIndex={-1}
 								aria-label={`Close ${name}`}
+								onMouseDown={keepFocusOnPress}
 								onClick={() =>
 								{
 									dispatch(

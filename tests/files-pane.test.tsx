@@ -1725,7 +1725,7 @@ describe("Files pane header", () =>
 
 describe("Files pane tabs", () =>
 {
-	it("draws 13px tabs with 6px leading padding, the selected pill on the tab, and a 20x20 close button with a 4px radius", () =>
+	it("draws 13px tabs with 6px leading padding, the selected pill on the tab, and a 20x20 close button with a 4px radius that takes no focus when pressed", () =>
 	{
 		render(
 			<FileTabsStrip
@@ -1750,14 +1750,13 @@ describe("Files pane tabs", () =>
 		);
 		const [selected, other] = screen.getAllByRole("tab");
 		const selectedClasses = selected?.className.split(" ") ?? [];
-		const closeClasses = screen
-			.getByRole(
-				"button",
-				{
-					name: "Close a.ts",
-				},
-			)
-			.className.split(" ");
+		const close = screen.getByRole(
+			"button",
+			{
+				name: "Close a.ts",
+			},
+		);
+		const closeClasses = close.className.split(" ");
 		expect(
 			{
 				text: selectedClasses.includes("text-pane"),
@@ -1766,6 +1765,7 @@ describe("Files pane tabs", () =>
 				otherPill: other?.className.split(" ").includes("bg-fill-control"),
 				closeSize: closeClasses.includes("size-5"),
 				closeRadius: closeClasses.includes("rounded-r3"),
+				closeTakesFocus: fireEvent.mouseDown(close),
 			},
 		).toStrictEqual(
 			{
@@ -1775,6 +1775,7 @@ describe("Files pane tabs", () =>
 				otherPill: false,
 				closeSize: true,
 				closeRadius: true,
+				closeTakesFocus: false,
 			},
 		);
 	});

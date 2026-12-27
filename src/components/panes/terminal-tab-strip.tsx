@@ -6,6 +6,7 @@ import {InlineRenameInput} from "../inline-rename-input";
 import {CDS_BUTTON_DISABLED, CDS_ICON_ONLY_DISABLED} from "../ui/cds-button-disabled";
 import {ContextMenu, ContextMenuTrigger, Menu, MenuContent, MenuItem, MenuTrigger} from "../ui/menu";
 import {SUPPRESS_NATIVE_MENU_POPUP_PROPS} from "../../lib/native-context-menu";
+import {keepFocusOnPress} from "./keep-focus-on-press";
 
 const TAB_CLASS =
 	"flex h-6 shrink-0 cursor-pointer items-center rounded-r5 px-1.5 text-body whitespace-nowrap outline-none hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus aria-selected:bg-fill-control aria-selected:text-primary text-secondary hover:text-primary";
@@ -279,6 +280,7 @@ export function TerminalTabStrip({
 									type="button"
 									aria-label={`Close ${terminalTabLabel(tab)}`}
 									disabled={tab.closing}
+									onMouseDown={keepFocusOnPress}
 									onClick={() =>
 									{
 										actions.close(tab.id);

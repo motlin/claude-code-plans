@@ -5064,6 +5064,21 @@ describe("SessionPaneControls", () =>
 		{
 			closeSideChat(id);
 		});
+		// A press on the tab's small x leaves focus in the side chat, so closing gives it back to the opener.
+		await change(() =>
+		{
+			screen.getByText("Opener").focus();
+			openSideChat(id);
+		});
+		const focusAroundX = [focused()];
+		const closedByX = await change(() =>
+		{
+			const close = screen.getByLabelText("Close Side chat");
+			// As in a browser, a press nothing prevents moves focus.
+			if (fireEvent.mouseDown(close)) close.focus();
+			fireEvent.click(close);
+		});
+		focusAroundX.push(focused());
 
 		const chat = "chat:side-chat:side-panel";
 		const CLOSE_QUESTION = "Close 1 tab?This stops a side chat that is still working.CancelClose tab";
@@ -5088,6 +5103,8 @@ describe("SessionPaneControls", () =>
 				sideChatMoved,
 				sideChatBack,
 				closedFromStore,
+				closedByX,
+				focusAroundX,
 				drafts: [draftAfterTab, draftAfterHide, draftAfterClose],
 				focus: [focusAfterShow, focusAfterShortcut, focusAroundHide, focusAfterTab, focusAfterUncovered],
 			},
@@ -5169,6 +5186,8 @@ describe("SessionPaneControls", () =>
 					focus: chat,
 				},
 				closedFromStore: [["links", "links", true]],
+				closedByX: [["links", "links", true]],
+				focusAroundX: ["Side chat prompt", "Opener"],
 				drafts: [
 					["Half a thought", 14],
 					["Half a thought", 14],

@@ -1,6 +1,7 @@
 import {type KeyboardEvent, type MouseEvent, useId, useRef, useState} from "react";
 
 import {setSideChatMode} from "../lib/side-chat-store";
+import {keepFocusOnPress} from "./panes/keep-focus-on-press";
 import {Icon} from "./ui/icon";
 import {ContextMenu, ContextMenuTrigger, MenuContent, MenuItem, MenuSeparator} from "./ui/menu";
 
@@ -182,6 +183,7 @@ export function SideChatTabStrip({
 								aria-label="Close side chat"
 								data-size="xs"
 								className={TAB_CLOSE_CLASS}
+								onMouseDown={keepFocusOnPress}
 								onClick={onClose}
 							>
 								<Icon name="X" size="sm" />

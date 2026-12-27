@@ -28,6 +28,7 @@ import {popTaskAgent} from "../../lib/background-task-focus";
 import {NeedsInputButton} from "../needs-input-button";
 import {codeSurfaceStyle} from "./code-surface";
 import {PaneChromeHeader} from "./deferred-pane-status";
+import {keepFocusOnPress} from "./keep-focus-on-press";
 import {PaneCornersContext} from "./pane-corners-context";
 import {PANE_CLOSE_CONTROL_CLASS, PANE_PLAIN_TITLE_CLASS, PaneHeaderRow} from "./pane-header-row";
 import {PaneCrashBoundary} from "./pane-crash-boundary";
@@ -1283,10 +1284,7 @@ function PaneSurface({
 					icon={<X className="h-4 w-4" />}
 					aria-label="Close"
 					aria-keyshortcuts={closeKeys.ariaKeyShortcuts}
-					onMouseDown={(event) =>
-					{
-						event.preventDefault();
-					}}
+					onMouseDown={keepFocusOnPress}
 					onClick={() =>
 					{
 						host.closeTile(kind);

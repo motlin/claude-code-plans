@@ -866,14 +866,14 @@ describe("Shell tabs", () =>
 				},
 			)
 			.map((panel) => [panel.getAttribute("aria-label"), panel.getAttribute("data-owns-typing-and-pastes")]);
-		fireEvent.click(
-			screen.getByRole(
-				"button",
-				{
-					name: "Close Shell 2",
-				},
-			),
+		const closeShell = screen.getByRole(
+			"button",
+			{
+				name: "Close Shell 2",
+			},
 		);
+		const closeTakesFocus = fireEvent.mouseDown(closeShell);
+		fireEvent.click(closeShell);
 		await waitFor(() =>
 		{
 			expect(screen.getAllByRole("tab")).toHaveLength(2);
@@ -883,6 +883,7 @@ describe("Shell tabs", () =>
 			{
 				afterAdd,
 				owners,
+				closeTakesFocus,
 				afterClose: tabs(),
 				targetsAfterAdd,
 				targetsAfterClose: focusTargets(),
@@ -892,6 +893,7 @@ describe("Shell tabs", () =>
 				// Upstream cc4b9f569 marks the terminal as its tile's focus target; locally the active panel is that surface.
 				targetsAfterAdd: [["tabpanel", "Shell 2 terminal"]],
 				targetsAfterClose: [["tabpanel", "Shell terminal"]],
+				closeTakesFocus: false,
 				owners: [
 					["Claude terminal", ""],
 					["Shell terminal", ""],
