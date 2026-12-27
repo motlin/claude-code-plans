@@ -1707,7 +1707,7 @@ describe("the step stat is upstream's View changes link", () =>
 			.container;
 	}
 
-	it("draws a settled group's stat as a role=button TextLink outside the toggle, with upstream's label and underline", () =>
+	it("draws a settled group's stat as a role=button TextLink outside the toggle, with upstream's label, underline and row gap", () =>
 	{
 		const container = renderHosted(READ_EDIT_RUN);
 		const links = [...container.querySelectorAll('[aria-label^="View changes"]')];
@@ -1721,6 +1721,10 @@ describe("the step stat is upstream's View changes link", () =>
 				title: link?.getAttribute("title"),
 				keepsPin: link?.hasAttribute("data-transcript-keeps-pin"),
 				inToggle: link?.closest("button[aria-expanded]") !== null,
+				rowGap: [...(link?.closest("[data-cds-row]")?.classList ?? [])].filter((name) =>
+					name.startsWith("gap-"),
+				),
+				toggleClass: container.querySelector("button[aria-expanded]")?.className,
 				className: link?.className,
 				underline: link?.firstElementChild?.className,
 				stats: [...(link?.querySelector('[data-cds="DiffIndicator"]')?.children ?? [])].map(
@@ -1736,6 +1740,9 @@ describe("the step stat is upstream's View changes link", () =>
 				title: "",
 				keepsPin: true,
 				inToggle: false,
+				rowGap: ["gap-xs"],
+				toggleClass:
+					"-ms-1 flex shrink-0 items-center cursor-pointer outline-none hide-focus-ring focus-visible:outline-hidden",
 				className:
 					"cursor-pointer group/changes no-underline rounded-xs text-inherit focus-visible:outline-hidden hide-focus-ring focus-visible:shadow-focus",
 				underline:

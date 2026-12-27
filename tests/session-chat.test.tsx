@@ -4479,7 +4479,7 @@ describe("SessionChat tool row hover treatment", () =>
 			"min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap py-[0.125em] -my-[0.125em] text-body",
 			// The Phrases span leads with data-cds-phrases, so the helper reads no class; the next test covers it.
 			"",
-			"shrink-0 text-secondary [&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
+			"shrink-0 -ms-1 text-secondary [&amp;_svg]:size-4 in-focus-visible:[anchor-name:--cds-row-control]",
 		]);
 	});
 
@@ -4767,9 +4767,9 @@ describe("SessionChat grouped header height", () =>
 			},
 		).toStrictEqual(
 			{
-				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
-				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
-				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
+				completed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
+				failed: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
+				running: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
 	});
@@ -4962,7 +4962,7 @@ describe("SessionChat TurnStatus row sizes", () =>
 	const sizes = (element: Element | null) =>
 		(element?.getAttribute("class") ?? "")
 			.split(" ")
-			.filter((name) => /^(?:p[by]-|-my-|gap-|\[&_svg\]:)/.test(name));
+			.filter((name) => /^(?:p[by]-|-m[sy]-|gap-|\[&_svg\]:)/.test(name));
 	const statusRow = (container: HTMLElement) =>
 	{
 		const frame = container.querySelector("[data-turn-status-frame]");
@@ -4999,15 +4999,15 @@ describe("SessionChat TurnStatus row sizes", () =>
 				{
 					frame: ["py-1.5"],
 					wrapper: ["-my-1.5"],
-					control: ["gap-g1"],
-					chevron: ["[&_svg]:size-4"],
+					control: ["gap-xs"],
+					chevron: ["-ms-1", "[&_svg]:size-4"],
 				},
 				standalone:
 				{
 					frame: ["py-1.5"],
 					wrapper: ["-my-1.5"],
 					control: ["gap-g6"],
-					chevron: ["[&_svg]:size-4"],
+					chevron: ["-ms-1", "[&_svg]:size-4"],
 				},
 			},
 		);
@@ -5059,7 +5059,7 @@ describe("SessionChat disclosure focus treatment", () =>
 		).toStrictEqual(
 			{
 				row: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g6 text-left cursor-pointer ${ROW_FOCUS}`,
-				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-g1 text-left cursor-pointer ${ROW_FOCUS}`,
+				summary: `relative group/tool flex items-center ${STATUS_ROW_LAYOUT} gap-xs text-left cursor-pointer ${ROW_FOCUS}`,
 			},
 		);
 	});

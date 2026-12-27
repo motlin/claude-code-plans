@@ -10536,7 +10536,8 @@ function ToolCallSummary({
 	// The row is the toggle itself unless a meta slot or the stat link splits them; the row then paints the ring
 	// while its toggle has keyboard focus, as upstream's stretched toggle `::after` does.
 	const rowFocus = split ? SPLIT_ROW_FOCUS : TURN_STATUS_ROW_FOCUS_RING;
-	const rowClass = `relative group/tool flex items-center ${hasGroupMedia ? "max-w-full min-w-0" : summaryLayout} gap-g1 text-left cursor-pointer ${rowFocus}`;
+	// Upstream spaces the label, stat and toggle by gap-xs, and the toggle's -4px start margin draws the chevron closer.
+	const rowClass = `relative group/tool flex items-center ${hasGroupMedia ? "max-w-full min-w-0" : summaryLayout} gap-xs text-left cursor-pointer ${rowFocus}`;
 	let labelledBy = `${statusId}-label`;
 	if (busy)
 		labelledBy =
@@ -10608,13 +10609,15 @@ function ToolCallSummary({
 			data-cds-row-toggle=""
 			className={
 				split
-					? "flex shrink-0 items-center gap-g1 cursor-pointer outline-none hide-focus-ring focus-visible:outline-hidden"
+					? "-ms-1 flex shrink-0 items-center cursor-pointer outline-none hide-focus-ring focus-visible:outline-hidden"
 					: rowClass
 			}
 		>
 			{!split && labelSpan}
 			{!split && stat}
-			<span className={`shrink-0 ${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}>
+			<span
+				className={`shrink-0 ${split ? "" : "-ms-1 "}${ink} ${TURN_STATUS_CHEVRON_SIZE_CLASS} ${TURN_STATUS_ROW_CHEVRON_ANCHOR}`}
+			>
 				<ChevronIcon expanded={expanded} size={12} />
 			</span>
 		</button>
