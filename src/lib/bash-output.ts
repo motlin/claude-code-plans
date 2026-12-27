@@ -2,6 +2,7 @@
 // .llm/upstream-sync/dumps/bash-body-output-status-lines-bundle-2026-12-26.js.txt.
 
 import {isRecord} from "./narrow";
+import {SIZE} from "./tool-output-shape";
 
 /** The background task a command became. */
 export interface BashBackgroundLaunch
@@ -15,6 +16,16 @@ export interface BashBackgroundLaunch
 	mainAgentCapApplied?: true;
 }
 
+/** An output too long for the transcript, which the CLI saved to a file and cut to a preview. */
+export interface BashSavedOutput
+{
+	/** The whole output's size, e.g. "106.3KB", absent when only part of it was saved. */
+	total?: string;
+	/** How much of the start the preview holds, e.g. "2KB", absent when it holds the end too. */
+	shown?: string;
+	path: string;
+}
+
 /** What a Bash body shows for a result: its own status lines, and the output left without them. */
 export interface BashOutputView
 {
@@ -25,6 +36,8 @@ export interface BashOutputView
 	state?: "background" | "no-output" | "stoppedRunning" | "interrupted";
 	/** Set with the `background` state. */
 	background?: BashBackgroundLaunch;
+	/** Set when `text` is the preview of a saved output, without the CLI's header. */
+	saved?: BashSavedOutput;
 }
 
 export interface BashOutputInput
@@ -95,6 +108,40 @@ function backgroundView(text: string, result: Record<string, unknown> | undefine
 	};
 }
 
+/** The tags around a saved output's message; `stripResultTags` has usually removed them already. */
+const PERSISTED_TAGS_RE = /^<persisted-output>\n([\s\S]*?\n)<\/persisted-output>/;
+/** Upstream `w`: the header above a saved output's preview. */
+const SAVED_RE = new RegExp(
+	String.raw`^(?:<remote-control-device-report/>\n)?Output (?:too large \((?<total>${SIZE})\)\. Full output|exceeded the ${SIZE} persist limit; only the first ${SIZE} were) saved to: (?<path>[^\n]+)\n\nPreview \((?:first (?<shown>${SIZE})|[^)\n]+)\):\n`,
+);
+
+/** The preview of the output the CLI saved to `path`, or undefined when the text is not the CLI's message about it. */
+function savedView(text: string, path: string, holdsOutputEnd: boolean): BashOutputView | undefined
+{
+	const message = text.replace(PERSISTED_TAGS_RE, "$1");
+	const header = SAVED_RE.exec(message);
+	const total = header?.groups?.["total"];
+	const shown = header?.groups?.["shown"];
+	if (header === null || header.groups?.["path"] !== path || (shown === undefined && !holdsOutputEnd))
+		return undefined;
+	return {
+		// Upstream keeps the "..." that ends the CLI's preview.
+		text: message.slice(header[0].length).trimEnd(),
+		saved:
+		{
+			...(total !== undefined &&
+			{
+				total,
+			}),
+			...(shown !== undefined &&
+			{
+				shown,
+			}),
+			path,
+		},
+	};
+}
+
 /** Upstream `Io`: the text without a hint that ends it on its own line, or undefined when it doesn't. */
 function withoutTrailingHint(text: string, hint: string): string | undefined
 {
@@ -147,13 +194,6 @@ export function bashOutputView({
 			state: "no-output",
 		};
 	}
-	if (result?.["interrupted"] === true)
-	{
-		return {
-			text: [output.replace(ABORT_ERROR_RE, ""), memoryLimitNote].filter(Boolean).join("\n"),
-			state: result["stdout"] ? "stoppedRunning" : "interrupted",
-		};
-	}
 	const exitCodeLine = isError && result === undefined ? EXIT_CODE_RE.exec(output) : null;
 	if (exitCodeLine !== null)
 	{
@@ -171,7 +211,19 @@ export function bashOutputView({
 			exitCode,
 		};
 	}
+	const cutShort = result?.["interrupted"] === true;
+	if (cutShort) output = output.replace(ABORT_ERROR_RE, "");
+	const savedPath = result?.["persistedOutputPath"];
+	const preview =
+		typeof savedPath === "string"
+			? savedView(output, savedPath, result?.["stdoutHoldsOutputEnd"] === true)
+			: undefined;
 	return {
-		text: [output, memoryLimitNote].filter(Boolean).join("\n"),
+		...preview,
+		text: [preview?.text ?? output, memoryLimitNote].filter(Boolean).join("\n"),
+		...(cutShort &&
+		{
+			state: result["stdout"] ? "stoppedRunning" : "interrupted",
+		}),
 	};
 }

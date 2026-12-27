@@ -381,22 +381,121 @@ describe("bashOutputView", () =>
 		);
 	});
 
-	it('keeps the "..." that ends a saved preview', () =>
+	it("takes the header off an output the CLI cut and saved, keeping how much shows, the whole size and the file", () =>
 	{
-		const saved =
-			"Output too large (106.3KB). Full output saved to: /x/tool-results/a.txt\n\nPreview (first 2KB):\n1\n2\n...";
-		expect(
+		const path = "/x/tool-results/a.txt";
+		const header = `Output too large (106.3KB). Full output saved to: ${path}\n\nPreview (first 2KB):\n`;
+		const cut = (text: string, extra: Record<string, unknown> = {}) =>
 			succeeded(
-				saved,
+				text,
 				{
 					stdout: "1\n2",
 					stderr: "",
-					persistedOutputPath: "/x/tool-results/a.txt",
+					persistedOutputPath: path,
+					...extra,
 				},
-			),
+			);
+		const saved =
+		{
+			total: "106.3KB",
+			shown: "2KB",
+			path,
+		};
+		const startAndEnd = `${header.replace("first 2KB", "start and end")}1\n2`;
+		expect(
+			{
+				bare: cut(`${header}1\n2`),
+				// The preview's own closing "..." stays, as upstream only trims the space after it.
+				tagged: cut(`<persisted-output>\n${header}1\n2\n...\n</persisted-output>`),
+				remote: cut(`<remote-control-device-report/>\n${header}1\n2`),
+				noted: cut(
+					`${header}1\n2\nMEMORY`,
+					{
+						memoryLimitNote: "MEMORY",
+					},
+				),
+				cutShort: cut(
+					`${header}1\n2\n<error>x</error>`,
+					{
+						interrupted: true,
+					},
+				),
+				capped: cut(
+					`Output exceeded the 1MB persist limit; only the first 1MB were saved to: ${path}\n\nPreview (first 2KB):\n1\n2`,
+				),
+				startAndEnd: cut(
+					startAndEnd,
+					{
+						stdoutHoldsOutputEnd: true,
+					},
+				),
+				unknownPreview: cut(startAndEnd),
+				otherPath: cut(
+					`${header}1\n2`,
+					{
+						persistedOutputPath: "/x/tool-results/b.txt",
+					},
+				),
+				notFirst: cut(`before\n${header}1\n2`),
+			},
 		).toStrictEqual(
 			{
-				text: saved,
+				bare:
+				{
+					text: "1\n2",
+					saved,
+				},
+				tagged:
+				{
+					text: "1\n2\n...",
+					saved,
+				},
+				remote:
+				{
+					text: "1\n2",
+					saved,
+				},
+				noted:
+				{
+					text: "1\n2\nMEMORY",
+					saved,
+				},
+				cutShort:
+				{
+					text: "1\n2",
+					state: "stoppedRunning",
+					saved,
+				},
+				capped:
+				{
+					text: "1\n2",
+					saved:
+					{
+						shown: "2KB",
+						path,
+					},
+				},
+				startAndEnd:
+				{
+					text: "1\n2",
+					saved:
+					{
+						total: "106.3KB",
+						path,
+					},
+				},
+				unknownPreview:
+				{
+					text: startAndEnd,
+				},
+				otherPath:
+				{
+					text: `${header}1\n2`,
+				},
+				notFirst:
+				{
+					text: `before\n${header}1\n2`,
+				},
 			},
 		);
 	});

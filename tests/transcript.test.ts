@@ -587,6 +587,18 @@ describe("processTranscript", () =>
 				toolUseResult: undefined,
 				runInBackground: true,
 			},
+			{
+				id: "t-saved",
+				name: "Bash",
+				content: `<persisted-output>\nOutput too large (106.3KB). Full output saved to: /x/tool-results/a.txt\n\nPreview (first 2KB):\n${longOutput}\nlast\n...\n</persisted-output>`,
+				isError: false,
+				toolUseResult:
+				{
+					stdout: "before",
+					stderr: "",
+					persistedOutputPath: "/x/tool-results/a.txt",
+				},
+			},
 		];
 		const records = [
 			assistantRecord(
@@ -682,6 +694,20 @@ describe("processTranscript", () =>
 					{
 						taskId: "bg1",
 						path: "/x/bg1.output",
+					},
+				},
+			},
+			{
+				result: `Output too large (106.3KB). Full output saved to: /x/tool-results/a.txt\n\nPreview (first 2KB):\n${longOutput.split("\n").slice(0, 147).join("\n")}\n... (5 more lines)`,
+				// The size line says how much shows, so the CLI's preview is not cut again.
+				bashOutput:
+				{
+					text: `${longOutput}\nlast\n...`,
+					saved:
+					{
+						total: "106.3KB",
+						shown: "2KB",
+						path: "/x/tool-results/a.txt",
 					},
 				},
 			},

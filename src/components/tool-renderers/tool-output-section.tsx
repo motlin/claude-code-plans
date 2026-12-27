@@ -55,7 +55,7 @@ function lastName(path: string): string
  * revealed (`u9(ME(K7(path)))`), linked through
  * the transcript's file refs to open in the Files pane; plain text when it can't link.
  */
-function SavedFileLink({path}: {path: string})
+export function SavedFileLink({path}: {path: string})
 {
 	const name = revealSpoofing(maskSecrets(lastName(path)));
 	return (

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import {act, cleanup, fireEvent, render} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createElement} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {BashRenderer, MonitorRenderer, ToolOutcomeRows} from "../src/components/tool-renderers/bash-renderer";
@@ -9,6 +10,8 @@ import
 	type BackgroundTasksOpener,
 	BackgroundTasksOpenerProvider,
 } from "../src/components/background-tasks-opener-context";
+import {FileRefsProvider} from "../src/components/file-refs-context";
+import type {FileRef} from "../src/lib/file-refs";
 import type {ClientToolCall} from "../src/components/tool-renderers/types";
 import type {FileStubOptions} from "./helpers/rendered-file-stub";
 import {openTooltip} from "./helpers/tooltip-hover";
@@ -81,7 +84,11 @@ vi.mock("../src/components/tool-renderers/inline-diff", () => (
 		),
 }));
 
-afterEach(cleanup);
+afterEach(() =>
+{
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
 const CARD = "epitaxy-diff epitaxy-code-card rounded-lg flex overflow-clip px-md py-xs text-code";
 
@@ -724,6 +731,169 @@ describe("BashRenderer code card", () =>
 					drawn("Moved to the background after 10 minutes"),
 					drawn("Finished in background", true, "text-secondary", "before"),
 				],
+			},
+		);
+	});
+
+	it("says how much of a cut-off output shows, and links to the saved file or names it when it can't open", async () =>
+	{
+		const path = "/x/tool-results/a.txt";
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async () =>
+				Promise.resolve(
+					Response.json(
+						{
+							statuses:
+							{
+								[path]: "exists",
+							},
+						},
+					),
+				),
+			),
+		);
+		const open = vi.fn<(ref: FileRef) => void>();
+		const draw = async (
+			sizes: Omit<NonNullable<NonNullable<ClientToolCall["bashOutput"]>["saved"]>, "path">,
+			opens: boolean,
+		) =>
+		{
+			const call = (
+				<BashRenderer
+					toolCall={
+					{
+						...CALL,
+						result: "Output too large",
+						bashOutput:
+						{
+							text: "1\n2",
+							saved:
+							{
+								...sizes,
+								path,
+							},
+						},
+					}}
+					nested
+				/>
+			);
+			const {container} = render(
+				<QueryClientProvider client={new QueryClient()}>
+					{opens ? (
+						<FileRefsProvider
+							value={
+							{
+								sessionId: "test-session",
+								cwd: "/x",
+								sessionPaths: [],
+								open,
+							}}
+						>
+							{call}
+						</FileRefsProvider>
+					) : (
+						call
+					)}
+				</QueryClientProvider>,
+			);
+			if (opens) await screen.findByTestId("file-ref-link");
+			const link = container.querySelector<HTMLElement>("[data-file-ref]");
+			const output = container.querySelector("[data-bash-output]");
+			const row = output?.previousElementSibling;
+			if (link) fireEvent.click(link);
+			const facts =
+			{
+				className: row?.className,
+				text: row?.textContent,
+				children: [...(row?.children ?? [])].map((child) => [
+					child.tagName,
+					child.className,
+					child.textContent,
+				]),
+				output: output?.textContent,
+				link: link && [link.className, openTooltip(link).textContent],
+			};
+			cleanup();
+			return facts;
+		};
+		const total = "106.3KB";
+		const shown = "2KB";
+		const line = "font-sans text-body text-secondary";
+		const linkClass = "cds-reset text-link inline cursor-pointer text-inherit";
+		const linked = (text: string) => (
+		{
+			className: "flex min-w-0 flex-wrap gap-x-1 font-sans text-body text-secondary",
+			text: `${text}Open the full output`,
+			children: [
+				["DIV", line, text],
+				["DIV", "flex min-w-0", "Open the full output"],
+			],
+			output: "1\n2",
+			link: [linkClass, path],
+		});
+		const named = (text: string) => (
+		{
+			className: "flex min-w-0 flex-col gap-xs",
+			text: `${text}${path}`,
+			children: [
+				["DIV", line, text],
+				["DIV", "text-footnote text-secondary break-words", path],
+			],
+			output: "1\n2",
+			link: null,
+		});
+		expect(
+			{
+				linked: await draw(
+					{
+						total,
+						shown,
+					},
+					true,
+				),
+				linkedEnds: await draw(
+					{
+						total,
+					},
+					true,
+				),
+				opened: open.mock.calls.map(([ref]) => ref.path),
+				named: await draw(
+					{
+						total,
+						shown,
+					},
+					false,
+				),
+				namedEnds: await draw(
+					{
+						total,
+					},
+					false,
+				),
+				capped: await draw(
+					{
+						shown,
+					},
+					false,
+				),
+			},
+		).toStrictEqual(
+			{
+				linked: linked("Showing the first 2KB of 106.3KB."),
+				linkedEnds: linked("Showing the start and end of 106.3KB."),
+				opened: [path, path],
+				named: named("Showing the first 2KB of 106.3KB. The full output is saved."),
+				namedEnds: named("Showing the start and end of 106.3KB. The full output is saved."),
+				capped:
+				{
+					className: line,
+					text: "This is the start of a longer result. Only part of the rest is saved, in a.txt.",
+					children: [["SPAN", "", "a.txt"]],
+					output: "1\n2",
+					link: null,
+				},
 			},
 		);
 	});

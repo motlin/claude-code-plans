@@ -52,8 +52,8 @@ export interface ToolOutputInput
 
 /** Rs: the optional `<persisted-output>` and device-report lines ahead of the CLI's message. */
 const PERSISTED_PREFIX = String.raw`(?:<persisted-output>\n)?(?:<remote-control-device-report/>\n)?`;
-/** zs */
-const SIZE = String.raw`[\d.]+ ?(?:bytes|[KMGT]B)`;
+/** zs: a size as the CLI writes it, e.g. "106.3KB". */
+export const SIZE = String.raw`[\d.]+ ?(?:bytes|[KMGT]B)`;
 /** Bs */
 const FILE = String.raw`(?<file>[^\n]*[/\\]tool-results[/\\][^\n/\\]+)`;
 /** zg */

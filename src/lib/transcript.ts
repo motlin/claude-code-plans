@@ -1254,7 +1254,8 @@ function addBashOutput(
 	info.bashOutput =
 	{
 		...view,
-		text: truncateResult(view.text, 150),
+		// A saved output is already the CLI's short preview, and its size line says how much of it shows.
+		text: view.saved === undefined ? truncateResult(view.text, 150) : view.text,
 	};
 }
 

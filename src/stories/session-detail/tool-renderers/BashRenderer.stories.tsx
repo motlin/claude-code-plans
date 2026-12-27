@@ -138,6 +138,33 @@ export const Background: Story =
 	},
 };
 
+export const SavedOutput: Story =
+{
+	args:
+	{
+		toolCall: makeToolCall(
+			{
+				input:
+				{
+					command: "seq 1 20000",
+				},
+				result: "Output too large (106.3KB). Full output saved to: /x/tool-results/a.txt\n\nPreview (first 2KB):\n1\n2\n...",
+				bashOutput:
+				{
+					text: "1\n2\n...",
+					saved:
+					{
+						total: "106.3KB",
+						shown: "2KB",
+						path: "/x/tool-results/a.txt",
+					},
+				},
+				param: "seq 1 20000",
+			},
+		),
+	},
+};
+
 export const AnsiEscapeCodes: Story =
 {
 	args:

@@ -4,8 +4,9 @@ import type {ThemedToken} from "@shikijs/core";
 import {useHighlightedLines} from "../../hooks/use-shiki";
 import type {ToolRendererProps} from "./types";
 import {stripAnsi} from "../../lib/ansi-codes";
-import type {BashBackgroundLaunch} from "../../lib/bash-output";
+import type {BashBackgroundLaunch, BashSavedOutput} from "../../lib/bash-output";
 import {useBackgroundTasksOpener} from "../background-tasks-opener-context";
+import {FileRefTarget} from "../file-refs";
 import {Tooltip} from "../ui/tooltip";
 import {revealControlChars, revealSpoofing, visibleMultiline} from "../../lib/visible-text";
 import {commandNeedsFrame} from "../../lib/code-tile";
@@ -27,6 +28,7 @@ import {maskSecrets} from "../../lib/secret-mask";
 import {useSecretReveal} from "./use-secret-reveal";
 import {TOOL_OUTPUT_CLAMP, TOOL_OUTPUT_MASK, TOOL_OUTPUT_REGION} from "./tool-output-region";
 import {useToolOutputScroll} from "./tool-output-scroll";
+import {SavedFileLink} from "./tool-output-section";
 import {getMcpRenderer} from "./mcp-registry";
 import {FallbackRenderer} from "./fallback-renderer";
 
@@ -144,6 +146,21 @@ function BashStatusLine({danger = false, children}: {danger?: boolean; children:
 	);
 }
 
+const STATUS_LINK_CLASS = "cds-reset text-link inline cursor-pointer text-inherit";
+
+/** Upstream `Nn` with a link: a status line and the link after it, on one wrapping row. */
+function BashStatusLinkRow({line, link}: {line: ReactNode; link: ReactNode})
+{
+	return (
+		<div className="flex min-w-0 flex-wrap gap-x-1 font-sans text-body text-secondary">
+			{line}
+			<div data-find-omitted="" className="flex min-w-0">
+				{link}
+			</div>
+		</div>
+	);
+}
+
 const DURATION_LIST = new Intl.ListFormat("en");
 
 /** A time limit in words, e.g. "1 minute and 30 seconds", without its zero units. */
@@ -201,16 +218,20 @@ function BashBackgroundLine({toolUseId, background}: {toolUseId: string; backgro
 	const line = <BashStatusLine danger={task?.status === "failed"}>{label}</BashStatusLine>;
 	if (opener === null || task === undefined || background.path === undefined) return line;
 	return (
-		<div className="flex min-w-0 flex-wrap gap-x-1 font-sans text-body text-secondary">
-			{line}
-			<span aria-hidden="true" data-find-omitted="">
-				{"· "}
-			</span>
-			<div data-find-omitted="" className="flex min-w-0">
+		<BashStatusLinkRow
+			line={
+				<>
+					{line}
+					<span aria-hidden="true" data-find-omitted="">
+						{"· "}
+					</span>
+				</>
+			}
+			link={
 				<Tooltip content={background.path}>
 					<button
 						type="button"
-						className="cds-reset text-link inline cursor-pointer text-inherit"
+						className={STATUS_LINK_CLASS}
 						onClick={() =>
 						{
 							opener.open(
@@ -224,8 +245,53 @@ function BashBackgroundLine({toolUseId, background}: {toolUseId: string; backgro
 						Open the output
 					</button>
 				</Tooltip>
-			</div>
-		</div>
+			}
+		/>
+	);
+}
+
+/**
+ * Upstream `dN`: how much of a cut-off output shows, and a link to the saved file, or its path when it can't open.
+ * An output too long even to save whole says so instead.
+ */
+function BashSavedLine({saved}: {saved: BashSavedOutput})
+{
+	const {total, shown, path} = saved;
+	if (total === undefined)
+	{
+		return (
+			<BashStatusLine>
+				This is the start of a longer result. Only part of the rest is saved, in <SavedFileLink path={path} />.
+			</BashStatusLine>
+		);
+	}
+	const extent = shown === undefined ? `the start and end of ${total}` : `the first ${shown} of ${total}`;
+	const shownPath = revealSpoofing(maskSecrets(path));
+	return (
+		<FileRefTarget
+			path={path}
+			render={(refProps) =>
+				refProps === null ? (
+					<div className="flex min-w-0 flex-col gap-xs">
+						<BashStatusLine>Showing {extent}. The full output is saved.</BashStatusLine>
+						<div data-find-omitted="" className="text-footnote text-secondary break-words">
+							{shownPath}
+						</div>
+					</div>
+				) : (
+					<BashStatusLinkRow
+						line={<BashStatusLine>Showing {extent}.</BashStatusLine>}
+						link={
+							<Tooltip content={shownPath}>
+								<span {...refProps} className={STATUS_LINK_CLASS}>
+									Open the full output
+								</span>
+							</Tooltip>
+						}
+					/>
+				)
+			}
+		/>
 	);
 }
 
@@ -584,6 +650,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 					<BashBackgroundLine toolUseId={toolCall.id} background={view.background} />
 				)}
 				{view?.state === "no-output" && <BashStatusLine>No output</BashStatusLine>}
+				{view?.saved !== undefined && <BashSavedLine saved={view.saved} />}
 				{outputText && (
 					<div
 						data-bash-output=""
