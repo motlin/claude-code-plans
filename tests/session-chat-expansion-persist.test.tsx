@@ -341,11 +341,11 @@ describe("SessionChat tool row expansion across remounts", () =>
 		);
 	});
 
-	it("keeps a !command's stdout and stderr scroll positions apart, per entry, after its row remounts", () =>
+	it("keeps each !command's output scroll position after its row remounts", () =>
 	{
 		const commands = [USER_PROMPT, ...["b1", "b2"].flatMap(shellCommandRecords)];
 		const {container, rerender} = render(chat("s1", commands));
-		const regions = () => [...container.querySelectorAll("pre")];
+		const regions = () => [...container.querySelectorAll(".epitaxy-card-outline-overlay")];
 		const offsets = () => regions().map((region) => region.scrollTop);
 		[120, 60].forEach((top, index) =>
 		{
@@ -364,7 +364,7 @@ describe("SessionChat tool row expansion across remounts", () =>
 		).toStrictEqual(
 			{
 				unmounted: [],
-				remounted: [120, 60, 0, 0],
+				remounted: [120, 60],
 			},
 		);
 	});

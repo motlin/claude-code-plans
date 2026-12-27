@@ -767,7 +767,6 @@ describe("SessionChat carded user turns reserve the actions gap (upstream div[da
 		expect(
 			{
 				...cardedTree(container),
-				heading: container.querySelector("[data-transcript-row] > h3")?.textContent ?? null,
 				command: container.querySelector("[data-user-trailing] > *")?.textContent.includes("echo hi") ?? null,
 				...copyToolbars(container),
 			},
@@ -775,10 +774,9 @@ describe("SessionChat carded user turns reserve the actions gap (upstream div[da
 			{
 				entries: ["user-bash-1"],
 				row: ROW,
-				rowChildren: ["H3", "DIV"],
+				rowChildren: ["DIV"],
 				strip: STRIP,
 				stripChildren: 1,
-				heading: "You said: echo hi",
 				command: true,
 				toolbars: 0,
 				copyButtons: 0,
@@ -821,31 +819,60 @@ describe("SessionChat carded user turns reserve the actions gap (upstream div[da
 		);
 	});
 
-	it("renders nothing for a bash record with no command, stdout or stderr, so no empty strip mounts", () =>
+	it("joins a `!` command's stdout and stderr in one grey output box, and says No output for an empty record alone", () =>
 	{
-		const container = renderRecords([
+		const user = (uuid: string, content: string) => (
+		{
+			type: "user",
+			uuid,
+			message:
 			{
-				type: "user",
-				uuid: "user-bash-empty",
-				message:
-				{
-					role: "user",
-					content: "<bash-stdout></bash-stdout><bash-stderr></bash-stderr>",
-				},
+				role: "user",
+				content,
 			},
-		]);
+		});
+		const entries = (records: unknown[]) =>
+		{
+			const container = renderRecords(records);
+			const result =
+			{
+				cards: Array.from(container.querySelectorAll("[data-user-trailing] > *"), (card) => card.className),
+				outputs: Array.from(container.querySelectorAll("pre"), (pre) => pre.textContent),
+				red: container.querySelectorAll("[class*='danger']").length,
+			};
+			cleanup();
+			return result;
+		};
 
 		expect(
 			{
-				entries: container.querySelectorAll("[data-take-back-entry]").length,
-				rows: container.querySelectorAll("[data-transcript-row]").length,
-				strips: container.querySelectorAll("[data-user-trailing]").length,
+				both: entries([
+					user("user-bash-both", "<bash-input>ls</bash-input>"),
+					user("user-bash-both-output", "<bash-stdout>out</bash-stdout><bash-stderr>err</bash-stderr>"),
+				]),
+				empty: entries([user("user-bash-empty", "<bash-stdout></bash-stdout><bash-stderr></bash-stderr>")]),
+				blankCommand: entries([user("user-bash-blank", "<bash-input></bash-input>")]),
 			},
 		).toStrictEqual(
 			{
-				entries: 0,
-				rows: 0,
-				strips: 0,
+				both:
+				{
+					cards: ["flex flex-col gap-sm w-full"],
+					outputs: ["out\nerr"],
+					red: 0,
+				},
+				empty:
+				{
+					cards: ["flex flex-col gap-sm w-full"],
+					outputs: ["No output"],
+					red: 0,
+				},
+				blankCommand:
+				{
+					cards: [],
+					outputs: [],
+					red: 0,
+				},
 			},
 		);
 	});

@@ -5,8 +5,8 @@ import {resolve} from "node:path";
 import {cleanup, render, screen, waitFor} from "@testing-library/react";
 import {createElement, use, useLayoutEffect, useRef} from "react";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
-import {CodeTile, CommandCodeTile, CommandFrame} from "../src/components/code-tile";
-import {CODE_TILE_CSS, commandNeedsFrame, normalizeTileCode} from "../src/lib/code-tile";
+import {CodeTile, CommandCodeTile, CommandFrame, FenceTile} from "../src/components/code-tile";
+import {CODE_TILE_CSS, commandNeedsFrame, FENCE_TILE_CSS, normalizeTileCode} from "../src/lib/code-tile";
 import {collectFindRanges} from "../src/lib/find-in-page/match";
 import {tileLanguage} from "../src/lib/code-tile-language";
 import {DEFAULT_CODE_THEMES} from "../src/lib/code-themes";
@@ -229,6 +229,45 @@ describe("CommandCodeTile (upstream `tl` > `el`)", () =>
 						disableLineNumbers: true,
 						overflow: "wrap",
 						unsafeCSS: CODE_TILE_CSS,
+						onPostRender: expect.any(Function),
+					},
+					disableWorkerPool: true,
+				},
+			},
+		);
+	});
+
+	it("gives the fence look its own CSS and cache key, on the code theme's background", async () =>
+	{
+		render(<FenceTile code={"ls\n"} lang="bash" />);
+		const file = await screen.findByTestId("file");
+		expect(
+			{
+				background: file
+					.closest<HTMLElement>(".epitaxy-fence")
+					?.style.background.startsWith("var(--code-fence-bg, "),
+				file: recorded.file.at(-1),
+			},
+		).toStrictEqual(
+			{
+				background: true,
+				file:
+				{
+					file:
+					{
+						name: "cmd",
+						contents: "ls",
+						lang: "bash",
+						cacheKey: "bashrun:bash:ls\n",
+					},
+					options:
+					{
+						theme: DEFAULT_CODE_THEMES,
+						themeType: "light",
+						disableFileHeader: true,
+						disableLineNumbers: true,
+						overflow: "wrap",
+						unsafeCSS: FENCE_TILE_CSS,
 						onPostRender: expect.any(Function),
 					},
 					disableWorkerPool: true,

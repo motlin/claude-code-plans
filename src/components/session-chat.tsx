@@ -56,6 +56,7 @@ import {HookNoticeLine, HookNoticeRow} from "./hook-notice-row";
 import * as Collapsible from "./ui/collapsible";
 import {formatThinkingQuote, prefillComposer, requestComposerInsert, useHasComposer} from "../lib/context-attach";
 import {hasFindingOutcomes} from "../lib/report-findings";
+import {BashRunEntry} from "./bash-run-entry";
 import {ExternalTextLink} from "./external-text-link";
 import {ShimmerText} from "./shimmer-text";
 import {Icon} from "./ui/icon";
@@ -104,7 +105,7 @@ import {BlockedCallContext} from "./tool-renderers/blocked-call-context";
 import {TASK_CARD_ICON_CLASS, TaskCardShell} from "./tool-renderers/task-card-shell";
 import {ToolAwaitingResultContext} from "./tool-renderers/tool-awaiting-result-context";
 import {ToolCallIdContext, ToolOutputScrollStoreContext} from "./tool-renderers/tool-output-scroll";
-import {ChevronIcon, TerminalOutput} from "./tool-renderers/shared";
+import {ChevronIcon} from "./tool-renderers/shared";
 import {SystemBanner, type CompactMetadata} from "./system-banner";
 import {compactBoundaryLabel, localCommandOutput} from "./system-banner-text";
 import {ArtifactLinkBanner, ArtifactWatchBanner} from "./artifact-banner";
@@ -3639,7 +3640,7 @@ function pinnedPromptEntry(
 		};
 	}
 	if (classifyUserContent(line) !== "bash") return {};
-	const {command, stdout} = extractBash(
+	const {command, output} = extractBash(
 		line,
 		nextLine?.type === "user" && hasBashOutput(nextLine) ? nextLine : undefined,
 	);
@@ -3650,7 +3651,7 @@ function pinnedPromptEntry(
 				pinnedPrompt:
 				{
 					readContent: () => typedContent(`! ${command}`),
-					opensTurn: stdout === undefined ? "never" : "afterReply",
+					opensTurn: output === undefined ? "never" : "afterReply",
 				},
 			};
 }
@@ -7085,14 +7086,33 @@ function UserEntry({
 		const coalesceNext = hasBashInput(line) && nextLine?.type === "user" && hasBashOutput(nextLine);
 		const outputLine = coalesceNext ? nextLine : undefined;
 		const bash = extractBash(line, outputLine);
-		if (!bash.command && !bash.stdout && !bash.stderr) return null;
+		if (!bash.command && bash.output === undefined) return null;
+		// Upstream gives this row no heading text, so it mounts no sr-only h3.
 		return (
 			<UserTurn
-				text={bash.command}
 				turnKey={line.turnKey ?? line.uuid}
 				trailing={
 					<ToolCallIdContext value={line.uuid ?? null}>
-						<BashCard bash={bash} line={line} outputUuid={outputLine?.uuid} sessionId={sessionId} />
+						<div className="flex flex-col gap-sm w-full">
+							<BashRunEntry
+								command={bash.command}
+								output={bash.output}
+								commandAction={
+									<DebugLink
+										sessionId={sessionId}
+										uuid={line.uuid}
+										className="absolute end-1 top-1"
+									/>
+								}
+								outputAction={
+									<DebugLink
+										sessionId={sessionId}
+										uuid={outputLine?.uuid ?? line.uuid}
+										className="absolute end-8 top-2.5"
+									/>
+								}
+							/>
+						</div>
 					</ToolCallIdContext>
 				}
 			/>
@@ -8118,8 +8138,8 @@ function CommandEntry({line, sessionId}: {line: MessageSessionLine; sessionId: s
 interface BashParts
 {
 	command: string;
-	stdout: string | undefined;
-	stderr: string | undefined;
+	/** Stdout and stderr, joined; undefined when there is no output record. */
+	output: string | undefined;
 }
 
 /** A `!` command's input and its (possibly coalesced) output, read from the CLI's bash tags. */
@@ -8128,8 +8148,7 @@ function extractBash(line: MessageSessionLine, outputLine: MessageSessionLine | 
 	const parts: BashParts =
 	{
 		command: "",
-		stdout: undefined,
-		stderr: undefined,
+		output: undefined,
 	};
 
 	function read(text: string)
@@ -8137,11 +8156,7 @@ function extractBash(line: MessageSessionLine, outputLine: MessageSessionLine | 
 		const bashIn = parseBashInput(text);
 		if (bashIn) parts.command = bashIn.command;
 		const bashOut = parseBashOutput(text);
-		if (bashOut)
-		{
-			parts.stdout = bashOut.stdout;
-			parts.stderr = bashOut.stderr;
-		}
+		if (bashOut) parts.output = [bashOut.stdout, bashOut.stderr].filter(Boolean).join("\n");
 	}
 
 	function readContent(content: string | SessionContentBlock[] | undefined)
@@ -8161,53 +8176,6 @@ function extractBash(line: MessageSessionLine, outputLine: MessageSessionLine | 
 	readContent(line.message?.content);
 	if (outputLine) readContent(outputLine.message?.content);
 	return parts;
-}
-
-function BashCard({
-	bash: {command, stdout, stderr},
-	line,
-	outputUuid,
-	sessionId,
-}: {
-	bash: BashParts;
-	line: MessageSessionLine;
-	outputUuid: string | undefined;
-	sessionId: string;
-})
-{
-	return (
-		<div className="relative rounded-lg p-2 bg-surface-1 text-primary max-w-[90%] sm:max-w-[80%] md:max-w-[70%] lg:max-w-[65%] min-w-0">
-			{command && (
-				<div className="bg-surface-0 rounded px-2 py-1.5 font-mono text-xs flex items-start gap-2">
-					<span className="text-t6">! </span>
-					<span className="text-success-000 break-all flex-1">{command}</span>
-					<DebugLink sessionId={sessionId} uuid={line.uuid} />
-				</div>
-			)}
-			{stdout && (
-				<div className="mt-1 relative">
-					<TerminalOutput slot="stdout" content={stdout} />
-					<DebugLink
-						sessionId={sessionId}
-						uuid={outputUuid ?? line.uuid}
-						className="absolute top-1 right-1"
-					/>
-				</div>
-			)}
-			{stderr && (
-				<div className="mt-1 border-l-2 border-danger-000 bg-danger-000/10 rounded-r relative">
-					<TerminalOutput slot="stderr" content={stderr} />
-					{!stdout && (
-						<DebugLink
-							sessionId={sessionId}
-							uuid={outputUuid ?? line.uuid}
-							className="absolute top-1 right-1"
-						/>
-					)}
-				</div>
-			)}
-		</div>
-	);
 }
 
 /**

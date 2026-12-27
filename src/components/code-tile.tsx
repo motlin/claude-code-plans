@@ -59,7 +59,7 @@ export function CodeTile({
 	const held = <span className="whitespace-pre-wrap break-words">{normalizeTileCode(code)}</span>;
 	const tile = (
 		<Suspense fallback={held}>
-			<CodeTileFile code={code} lang={lang} held={held} />
+			<CodeTileFile code={code} lang={lang} held={held} look="card" />
 		</Suspense>
 	);
 	const file = prose ? (
@@ -83,6 +83,38 @@ export function CodeTile({
 			{leading}
 			<div className="min-w-0 flex-1">{codeFrame ? codeFrame(file) : file}</div>
 			{action ? <div className="flex h-[1lh] shrink-0 items-center gap-1">{action}</div> : null}
+		</div>
+	);
+}
+
+/**
+ * Upstream c3fef5c6f `mG`'s command tile: a headerless, unnumbered, wrapping pierre `File` in a fence, with no prompt.
+ * The held text takes the File's own padding (block pad-md + pad-xs, inline pad-lg + 1ch), so the swap moves nothing.
+ * `action` is a local extra, positioned over the tile.
+ */
+export function FenceTile({code, lang, action}: {code: string; lang: string; action?: ReactNode})
+{
+	const background = useCodeThemeBackground(CODE_CARD_BG_FALLBACK);
+	const themeVars = useCodeThemeVars();
+	const held = (
+		<div className="text-code whitespace-pre-wrap break-words px-[calc(var(--cds-pad-lg)+1ch)] py-[calc(var(--cds-pad-md)+var(--cds-pad-xs))]">
+			{normalizeTileCode(code)}
+		</div>
+	);
+	return (
+		<div
+			dir="ltr"
+			className="relative epitaxy-diff epitaxy-fence rounded-lg overflow-clip"
+			style={
+			{
+				...themeVars,
+				background: `var(--code-fence-bg, ${background})`,
+			}}
+		>
+			<Suspense fallback={held}>
+				<CodeTileFile code={code} lang={lang} held={held} look="fence" />
+			</Suspense>
+			{action}
 		</div>
 	);
 }

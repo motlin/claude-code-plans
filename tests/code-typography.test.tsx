@@ -122,6 +122,11 @@ describe("code typography", () =>
 				diffGaps: ruleDeclarations(styles, ".epitaxy-diff"),
 				// Upstream rings every diff box that is neither a markdown fence nor bordered.
 				diffOutline: ruleDeclarations(styles, ".epitaxy-diff:not(.epitaxy-fence, .border)"),
+				// Upstream's fence tile and the `!` output box: an inset hairline, and the focus shadow on the box.
+				fence: ruleDeclarations(styles, ".epitaxy-fence"),
+				fenceRing: ruleDeclarations(styles, ".epitaxy-fence::after"),
+				outputBox: ruleDeclarations(styles, ".epitaxy-card-outline-overlay"),
+				outputBoxFocus: ruleDeclarations(styles, ".epitaxy-card-outline-overlay:focus-visible"),
 				diffFocus: ruleDeclarations(styles, ".epitaxy-diff.hide-focus-ring:focus-visible"),
 				// Upstream's working-line controls take the line's type size, not the cds Button's own.
 				statusControl: ruleDeclarations(styles, ".epitaxy-status-control :where(.text-body)"),
@@ -142,6 +147,34 @@ describe("code typography", () =>
 				{
 					"--epitaxy-card-outline": "0 0 0 1px var(--card-outline)",
 					"box-shadow": "var(--epitaxy-card-outline)",
+				},
+				fence:
+				{
+					position: "relative",
+					"--diffs-font-size": "var(--code-size, var(--upstream-text-code))",
+					"--diffs-line-height": "var(--code-leading, var(--upstream-leading-code))",
+					"--diffs-font-family": "var(--font-mono)",
+				},
+				fenceRing:
+				{
+					content: '""',
+					position: "absolute",
+					inset: "0",
+					"border-radius": "inherit",
+					"box-shadow":
+						"inset 0 0 0 1px var(--card-outline), inset 0 0 0 1px var(--epitaxy-transcript-surface, var(--color-surface-1))",
+					"pointer-events": "none",
+				},
+				outputBox:
+				{
+					outline: "1px solid var(--card-outline)",
+					"outline-offset": "-1px",
+				},
+				outputBoxFocus:
+				{
+					outline: "2px solid #0000",
+					"outline-offset": "2px",
+					"box-shadow": "var(--focus-shadow)",
 				},
 				diffFocus:
 				{

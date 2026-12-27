@@ -19,6 +19,14 @@ export const CODE_TILE_CSS =
 	TOKEN_FONT_CSS +
 	"[data-line] { unicode-bidi: var(--epitaxy-file-line-bidi, revert); }";
 
+/**
+ * Upstream c3fef5c6f `mG`'s `unsafeCSS`: the `!` command's fence tile. It keeps pierre's own block gap and 1ch line
+ * padding, and takes its type from the `.epitaxy-fence` rule in globals.css.
+ */
+export const FENCE_TILE_CSS =
+	'[data-content] { --diffs-bg: transparent; } [data-gutter] { display: none; } [data-file] { padding: var(--cds-pad-md) var(--cds-pad-lg); letter-spacing: calc(round(up, 1ch, 1px / 64) - 1ch); font-feature-settings: "liga", "clig", "calt"; } [data-code] { padding-bottom: var(--diffs-gap-block, var(--diffs-gap-fallback)); overflow: clip; } [data-line] { min-height: 1lh; } ' +
+	TOKEN_FONT_CSS;
+
 /** Upstream c5071af19 `J`: one trailing newline dropped, and each lone `\r` shown as ␍. */
 export function normalizeTileCode(code: string): string
 {

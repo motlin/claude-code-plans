@@ -5201,6 +5201,38 @@ html[data-reduce-motion="true"] [data-cds="ShimmerText"][data-shimmer-mode="fall
 	--epitaxy-card-outline: 0 0 0 1px var(--card-outline);
 	box-shadow: var(--epitaxy-card-outline);
 }
+/* Upstream `.epitaxy-fence`, the `!` command's tile: its ring is inset, composited over an opaque 1px of the
+   surrounding transcript surface. Upstream's `.epitaxy-diff` sets pierre's type; here only the fence needs it. */
+.epitaxy-fence
+{
+	position: relative;
+	--diffs-font-size: var(--code-size, var(--upstream-text-code));
+	--diffs-line-height: var(--code-leading, var(--upstream-leading-code));
+	--diffs-font-family: var(--font-mono);
+}
+.epitaxy-fence::after
+{
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow:
+		inset 0 0 0 1px var(--card-outline),
+		inset 0 0 0 1px var(--epitaxy-transcript-surface, var(--color-surface-1));
+	pointer-events: none;
+}
+/* Upstream `.epitaxy-card-outline-overlay`, the `!` command's output box: an inset hairline over what it scrolls. */
+.epitaxy-card-outline-overlay
+{
+	outline: 1px solid var(--card-outline);
+	outline-offset: -1px;
+}
+.epitaxy-card-outline-overlay:focus-visible
+{
+	outline: 2px solid #0000;
+	outline-offset: 2px;
+	box-shadow: var(--focus-shadow);
+}
 /* The focus shadow replaces the hairline; the transparent outline still shows in forced colors. */
 .epitaxy-diff.hide-focus-ring:focus-visible
 {
