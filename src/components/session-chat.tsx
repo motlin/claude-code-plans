@@ -680,6 +680,7 @@ function messageRef(line: MessageSessionLine, fallbackSessionId: string): Transc
 function AssistantTurnActions({line, sessionId, live}: {line: MessageSessionLine; sessionId: string; live: boolean})
 {
 	const verbose = useContext(TranscriptModeContext) === "verbose";
+	const {rowsRef} = useProvidedContext(AssistantSpanInteractionContext, "AssistantSpanInteractionContext");
 	return (
 		<TailActionsPortal>
 			<AssistantMessageActions
@@ -693,6 +694,7 @@ function AssistantTurnActions({line, sessionId, live}: {line: MessageSessionLine
 					},
 				)}
 				live={live}
+				getHtml={() => recordProseHtml(rowsRef.current, line.lineIndex)}
 			/>
 		</TailActionsPortal>
 	);
@@ -994,8 +996,23 @@ function spanProseHtml(transcript: HTMLElement | null, span: AssistantDisplaySpa
 		Number(element.closest<HTMLElement>("[data-record-index]")?.dataset["recordIndex"]);
 	const prose =
 		reply === undefined ? mounted : mounted.filter((element) => reply.lineIndices.has(recordIndexOf(element)));
-	if (prose.length === 0) return undefined;
 	if (reply !== undefined && new Set(prose.map(recordIndexOf)).size < reply.lineIndices.size) return undefined;
+	return joinedProseHtml(prose);
+}
+
+/** The rendered prose of one record, for the Copy in its own Verbose bar, read at click time. */
+function recordProseHtml(transcript: HTMLElement | null, lineIndex: number): string | undefined
+{
+	if (transcript === null) return undefined;
+	return joinedProseHtml(
+		Array.from(transcript.querySelectorAll(`[data-record-index="${lineIndex}"] [data-transcript-prose]`)),
+	);
+}
+
+/** The prose elements' HTML in order, or undefined when there are none, so Copy writes text only. */
+function joinedProseHtml(prose: readonly Element[]): string | undefined
+{
+	if (prose.length === 0) return undefined;
 	return prose
 		.map((element) =>
 		{

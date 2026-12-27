@@ -771,6 +771,64 @@ describe("assistant display-span actions", () =>
 		},
 	);
 
+	it("copies each Verbose reply with the formatting of its own prose only, from its row and from the tail outlet", async () =>
+	{
+		const reply = text("example-first", "Example **introduction**.");
+		const [call, result] = command("example-command");
+		const view = render(
+			chatWithTailOutlet(
+				createTailActionsOutlet(),
+				[
+					{
+						...reply,
+						message:
+						{
+							role: "assistant",
+							content: [
+								{
+									type: "thinking",
+									thinking: "Example thought.",
+								},
+								...reply.message.content,
+								...call!.message.content,
+							],
+						},
+					},
+					result,
+					text("example-last", "Example *conclusion*."),
+				],
+				{
+					transcriptMode: "verbose",
+					showThinking: true,
+				},
+			),
+		);
+		const copyButtons = screen.getAllByRole<HTMLButtonElement>(
+			"button",
+			{
+				name: "Copy",
+			},
+		);
+		for (const copyButton of copyButtons) fireEvent.click(copyButton);
+		await act(async () => {});
+		expect(
+			{
+				thinkingShown: view.container.textContent.includes("Example thought."),
+				inOutlet: copyButtons.map((copyButton) => screen.getByTestId("example-outlet").contains(copyButton)),
+				copy: vi.mocked(writeClipboardText).mock.calls,
+			},
+		).toStrictEqual(
+			{
+				thinkingShown: true,
+				inOutlet: [false, true],
+				copy: [
+					["Example **introduction**.", "<p>Example <strong>introduction</strong>.</p>"],
+					["Example *conclusion*.", "<p>Example <em>conclusion</em>.</p>"],
+				],
+			},
+		);
+	});
+
 	it("copies a chapter heading's title in its place in the turn", async () =>
 	{
 		const view = render(
