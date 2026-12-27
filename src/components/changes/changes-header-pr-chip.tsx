@@ -1,5 +1,6 @@
 import {useRef} from "react";
 
+import {assertNever} from "../../lib/assert-never";
 import {prGlyph, type PrStatus} from "../../lib/pr-status";
 import type {PullRequestSummary} from "../branch-strip-model";
 import {GIT_PR_STATE_ICONS} from "../git-pr-state-icons";
@@ -13,41 +14,61 @@ import {CHIP_ROOM_CLASS, usePrChipRoom} from "./pr-chip-room";
 
 type PrChecks = NonNullable<PrStatus["checks"]>;
 
-/** Upstream `wr`'s CI labels and the Pulse colour for each. */
-function ciStatus(checks: PrChecks):
+type CiStatus = "passed" | "failed" | "pending" | "skipped" | "unavailable";
+
+const CI_LABELS =
 {
-	label: string;
-	color: string;
-}
+	failed: "CI: checks failing",
+	pending: "CI: checks in progress",
+	passed: "CI: all checks passed",
+} as const;
+
+function ciStatus(checks: PrChecks): keyof typeof CI_LABELS
 {
-	if (checks.failed > 0)
-		return {
-			label: "CI: checks failing",
-			color: "var(--cds-fill-danger)",
-		};
-	if (checks.pending > 0)
-		return {
-			label: "CI: checks in progress",
-			color: "var(--cds-fill-warning)",
-		};
-	return {
-		label: "CI: all checks passed",
-		color: "var(--cds-fill-success)",
-	};
+	if (checks.failed > 0) return "failed";
+	if (checks.pending > 0) return "pending";
+	return "passed";
 }
 
-/** Upstream `RC`: the PR's CI glyph, none for a merged PR. */
+/** Upstream `vn`: the bare CI mark. The caller names it. */
+export function CiGlyph({status}: {status: CiStatus})
+{
+	switch (status)
+	{
+		case "passed":
+			return <Pulse animate={false} color="var(--color-git-added)" />;
+		case "failed":
+			// The box keeps the dot's 6px footprint; the X overflows it.
+			return (
+				<span
+					aria-hidden="true"
+					className="flex size-[calc(0.375rem*var(--cds-rem-scale,1))] shrink-0 items-center justify-center"
+				>
+					<Icon name="X" size="xs" className="me-0.5 shrink-0 text-git-removed" />
+				</span>
+			);
+		case "pending":
+			return <Pulse animate={false} color="var(--cds-text-secondary)" className="df-tab-dot-running" />;
+		case "skipped":
+		case "unavailable":
+			return <Pulse hollow animate={false} color="var(--upstream-alpha-5)" className="forced-colors:border" />;
+		default:
+			return assertNever(status);
+	}
+}
+
+/** Upstream `Zp`'s plain CI glyph: none for a merged or closed PR. */
 function ChipCi({status}: {status: PrStatus | undefined})
 {
-	if (status?.checks === undefined || status.state === "merged") return null;
-	const {label, color} = ciStatus(status.checks);
+	if (status?.checks === undefined || status.state === "merged" || status.state === "closed") return null;
+	const ci = ciStatus(status.checks);
 	return (
-		<span className="-ms-1 flex">
-			<span role="img" aria-label={label} className="inline-flex size-5 shrink-0 items-center justify-center">
-				<span className="contents [--cds-page-bg:transparent]">
-					<Pulse animate={false} color={color} />
-				</span>
-			</span>
+		<span
+			role="img"
+			aria-label={CI_LABELS[ci]}
+			className="-me-2 inline-flex size-6 shrink-0 items-center justify-center"
+		>
+			<CiGlyph status={ci} />
 		</span>
 	);
 }

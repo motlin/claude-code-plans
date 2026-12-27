@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {disposeHighlighter} from "@pierre/diffs";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {CiGlyph} from "../src/components/changes/changes-header-pr-chip";
 import {ChangesPane, ChangesPaneView} from "../src/components/changes/changes-pane";
 import {TurnUndoSendContext} from "../src/components/turn-undo-send-context";
 import {GoToFile} from "../src/components/changes/go-to-file";
@@ -5237,6 +5238,12 @@ describe("ChangesPane PR chip", () =>
 		const view = renderWithPr(DRAFT_56);
 		const link = chipLink();
 		const room = view.container.querySelector("[data-chip-room]");
+		const ci = screen.getByRole(
+			"img",
+			{
+				name: "CI: all checks passed",
+			},
+		);
 
 		expect(
 			{
@@ -5247,12 +5254,8 @@ describe("ChangesPane PR chip", () =>
 				number: link.querySelector("bdi")?.textContent,
 				room: room?.getAttribute("data-chip-room"),
 				roomAfterScope: room?.previousElementSibling?.hasAttribute("data-diff-scope-label"),
-				ci: screen.getByRole(
-					"img",
-					{
-						name: "CI: all checks passed",
-					},
-				).className,
+				ci: ci.className,
+				ciFollowsLink: ci.previousElementSibling?.contains(link),
 			},
 		).toStrictEqual(
 			{
@@ -5263,7 +5266,8 @@ describe("ChangesPane PR chip", () =>
 				number: "#56",
 				room: "number",
 				roomAfterScope: true,
-				ci: "inline-flex size-5 shrink-0 items-center justify-center",
+				ci: "-me-2 inline-flex size-6 shrink-0 items-center justify-center",
+				ciFollowsLink: true,
 			},
 		);
 	});
@@ -5300,7 +5304,7 @@ describe("ChangesPane PR chip", () =>
 		]);
 	});
 
-	it("labels failing and in-progress checks, hides CI on a merged PR, and draws a conflicting or reviewed PR as one", () =>
+	it("labels failing and in-progress checks, hides CI on a merged or closed PR, and draws a conflicting or reviewed PR as one", () =>
 	{
 		const labels = [
 			{
@@ -5327,6 +5331,10 @@ describe("ChangesPane PR chip", () =>
 			},
 			{
 				...DRAFT_56,
+				state: "closed" as const,
+			},
+			{
+				...DRAFT_56,
 				state: "open" as const,
 				conflicting: true,
 			},
@@ -5345,8 +5353,12 @@ describe("ChangesPane PR chip", () =>
 			const view = renderWithPr(pr);
 			const found = screen
 				.queryAllByRole("img")
-				.map((img) => img.getAttribute("aria-label"))
-				.filter((label) => label?.startsWith("CI:"));
+				.filter((img) => img.getAttribute("aria-label")?.startsWith("CI:"))
+				.map((img) => [
+					img.getAttribute("aria-label"),
+					img.querySelector("svg")?.classList[1] ??
+						img.querySelector<HTMLElement>('[data-cds="Pulse"]')?.style.background,
+				]);
 			const link = view.container.querySelector("[data-chip-room] a");
 			const icon = link?.querySelector("svg");
 			const result = [link?.getAttribute("aria-label"), icon?.classList[1], icon?.style.color, found];
@@ -5355,17 +5367,109 @@ describe("ChangesPane PR chip", () =>
 		});
 
 		expect(labels).toStrictEqual([
-			["#56 · Draft", "lucide-git-pull-request-draft", "var(--color-git-draft)", ["CI: checks failing"]],
-			["#56 · Draft", "lucide-git-pull-request-draft", "var(--color-git-draft)", ["CI: checks in progress"]],
+			[
+				"#56 · Draft",
+				"lucide-git-pull-request-draft",
+				"var(--color-git-draft)",
+				[["CI: checks failing", "lucide-x"]],
+			],
+			[
+				"#56 · Draft",
+				"lucide-git-pull-request-draft",
+				"var(--color-git-draft)",
+				[["CI: checks in progress", "var(--cds-text-secondary)"]],
+			],
 			["#56 · Merged", "lucide-git-merge", "var(--color-git-merged)", []],
+			["#56 · Closed", "lucide-git-pull-request-closed", "var(--color-git-closed)", []],
 			[
 				"#56 · Merge conflicts",
 				"lucide-git-merge-conflict",
 				"var(--color-git-conflicting)",
-				["CI: all checks passed"],
+				[["CI: all checks passed", "var(--color-git-added)"]],
 			],
-			["#56 · Approved", "lucide-circle-check", "var(--color-git-opened)", ["CI: all checks passed"]],
-			["#56 · Changes requested", "lucide-circle-x", "var(--color-git-closed)", ["CI: all checks passed"]],
+			[
+				"#56 · Approved",
+				"lucide-circle-check",
+				"var(--color-git-opened)",
+				[["CI: all checks passed", "var(--color-git-added)"]],
+			],
+			[
+				"#56 · Changes requested",
+				"lucide-circle-x",
+				"var(--color-git-closed)",
+				[["CI: all checks passed", "var(--color-git-added)"]],
+			],
+		]);
+	});
+
+	it("draws each CI status with upstream's glyph", () =>
+	{
+		const glyphs = (["passed", "failed", "pending", "skipped", "unavailable"] as const).map((status) =>
+		{
+			const view = render(<CiGlyph status={status} />);
+			const glyph = view.container.firstElementChild;
+			const pulse = glyph?.getAttribute("data-cds") === "Pulse" ? (glyph as HTMLElement) : null;
+			const icon = glyph?.querySelector("svg");
+			const result =
+			{
+				status,
+				box: pulse === null ? glyph?.className : null,
+				icon: icon?.getAttribute("class"),
+				background: pulse?.style.background,
+				ring: pulse?.style.boxShadow,
+				blinks: pulse?.classList.contains("df-tab-dot-running"),
+				pulses: pulse?.classList.contains("motion-safe:animate-pulse"),
+			};
+			view.unmount();
+			return result;
+		});
+
+		const groundRing = "0 0 0 0.5px var(--cds-ground, var(--cds-page-bg))";
+		const hollow =
+		{
+			box: null,
+			icon: undefined,
+			background: "",
+			ring: `inset 0 0 0 1px var(--upstream-alpha-5), ${groundRing}`,
+			blinks: false,
+			pulses: false,
+		};
+		expect(glyphs).toStrictEqual([
+			{
+				status: "passed",
+				box: null,
+				icon: undefined,
+				background: "var(--color-git-added)",
+				ring: groundRing,
+				blinks: false,
+				pulses: false,
+			},
+			{
+				status: "failed",
+				box: "flex size-[calc(0.375rem*var(--cds-rem-scale,1))] shrink-0 items-center justify-center",
+				icon: "lucide lucide-x me-0.5 shrink-0 text-git-removed",
+				background: undefined,
+				ring: undefined,
+				blinks: undefined,
+				pulses: undefined,
+			},
+			{
+				status: "pending",
+				box: null,
+				icon: undefined,
+				background: "var(--cds-text-secondary)",
+				ring: groundRing,
+				blinks: true,
+				pulses: false,
+			},
+			{
+				status: "skipped",
+				...hollow,
+			},
+			{
+				status: "unavailable",
+				...hollow,
+			},
 		]);
 	});
 
