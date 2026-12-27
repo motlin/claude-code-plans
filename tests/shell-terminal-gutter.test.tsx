@@ -35,6 +35,9 @@ const APPEARANCE: GhosttyAppearance =
 const ghosttyState = vi.hoisted(() => (
 {
 	pending: false,
+	/** The next loads reject. */
+	loadFails: false,
+	loads: 0,
 	mode: "dark",
 	theme:
 	{
@@ -88,6 +91,8 @@ vi.mock("../src/components/load-ghostty", () => (
 	},
 	loadGhostty: async () =>
 	{
+		ghosttyState.loads++;
+		if (ghosttyState.loadFails) throw new Error("Example load failure");
 		if (ghosttyState.pending) return new Promise(() => {});
 		return {
 			appearance: APPEARANCE,
@@ -302,6 +307,8 @@ class FakeResizeObserver
 beforeEach(() =>
 {
 	ghosttyState.pending = false;
+	ghosttyState.loadFails = false;
+	ghosttyState.loads = 0;
 	ghosttyState.mode = "dark";
 	ghosttyState.theme =
 	{
@@ -565,6 +572,12 @@ describe("shell terminal prefs", () =>
 		setTerminalCursorBlink(true);
 		receive(
 			{
+				type: "opened",
+				buffered: "",
+			},
+		);
+		receive(
+			{
 				type: "exit",
 				exitCode: 0,
 				signal: null,
@@ -680,6 +693,165 @@ describe("shell terminal prefs", () =>
 					],
 				},
 				unmounted: ["block", true, 1000],
+			},
+		);
+	});
+});
+
+describe("shell terminal without a terminal to show", () =>
+{
+	it("centres Couldn’t load the terminal over the pane with a focused Try again that loads it once per press, and centres a shell that ended before it showed anything, while a shell that ends later keeps its terminal above the bar", async () =>
+	{
+		ghosttyState.loadFails = true;
+		const {container, getByRole} = renderShell();
+		await flush();
+		const centred = () =>
+		{
+			const placeholder = container.querySelector("[data-pane-placeholder]");
+			const buttons = [...(placeholder?.querySelectorAll("button") ?? [])];
+			return {
+				frame: placeholder?.parentElement?.parentElement?.className,
+				role: placeholder?.firstElementChild?.getAttribute("role"),
+				icons: placeholder?.querySelectorAll("[data-cds=Icon], svg").length,
+				copy: [...(placeholder?.querySelectorAll("p") ?? [])].map((line) => line.textContent),
+				buttons: buttons.map(cdsButtonAnatomy),
+				describedBy: buttons.map(
+					(button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent,
+				),
+				focused: buttons.map((button) => button === document.activeElement),
+				terminalHidden: container.querySelector("[data-terminal]")?.classList.contains("invisible"),
+				bar: container.querySelector("[data-cds=Banner]") !== null,
+			};
+		};
+		const press = (name: string) =>
+		{
+			fireEvent.click(
+				getByRole(
+					"button",
+					{
+						name,
+					},
+				),
+			);
+		};
+		const failed = centred();
+		const loadsBeforePress = ghosttyState.loads;
+		press("Try again");
+		const retrying = container
+			.querySelector('[data-testid="terminal-pane-placeholder"]')
+			?.getAttribute("aria-label");
+		await flush();
+		const failedAgain = centred();
+		const loadsAfterPress = ghosttyState.loads;
+		ghosttyState.loadFails = false;
+		press("Try again");
+		await flush();
+		const loaded =
+		{
+			...centred(),
+			loads: ghosttyState.loads,
+			terminals: ghosttyState.terminals.length,
+			sockets: ghosttyState.sockets.length,
+		};
+		receive(
+			{
+				type: "error",
+				message: "Shell not found",
+			},
+		);
+		const endedUnseen = centred();
+		receive(
+			{
+				type: "error",
+				message: "Test failure",
+			},
+		);
+		const disconnectedUnseen = centred();
+		press("Reconnect");
+		receive(
+			{
+				type: "opened",
+				buffered: "",
+			},
+		);
+		receive(
+			{
+				type: "exit",
+				exitCode: 0,
+				signal: null,
+			},
+		);
+		const nothingCentred =
+		{
+			frame: undefined,
+			role: undefined,
+			icons: undefined,
+			copy: [],
+			buttons: [],
+			describedBy: [],
+			focused: [],
+			terminalHidden: false,
+			bar: false,
+		};
+		const loadFailure =
+		{
+			frame: "absolute inset-0",
+			role: "alert",
+			icons: 0,
+			copy: ["Couldn’t load the terminal"],
+			buttons: [restingCdsButton("secondary", "Try again", "sm")],
+			describedBy: ["Couldn’t load the terminal"],
+			focused: [true],
+			terminalHidden: true,
+			bar: false,
+		};
+		expect(
+			{
+				failed,
+				loadsBeforePress,
+				retrying,
+				failedAgain,
+				loadsAfterPress,
+				loaded,
+				endedUnseen,
+				disconnectedUnseen,
+				endedSeen: centred(),
+			},
+		).toStrictEqual(
+			{
+				failed: loadFailure,
+				loadsBeforePress: 1,
+				retrying: "Loading",
+				failedAgain: loadFailure,
+				loadsAfterPress: 2,
+				loaded:
+				{
+					...nothingCentred,
+					loads: 3,
+					terminals: 1,
+					sockets: 1,
+				},
+				endedUnseen:
+				{
+					...loadFailure,
+					role: null,
+					copy: ["Shell exited"],
+					buttons: [restingCdsButton("secondary", "Restart shell", "sm")],
+					describedBy: ["Shell exited"],
+				},
+				disconnectedUnseen:
+				{
+					...loadFailure,
+					role: null,
+					copy: ["Shell disconnected: Test failure"],
+					buttons: [restingCdsButton("secondary", "Reconnect", "sm")],
+					describedBy: ["Shell disconnected: Test failure"],
+				},
+				endedSeen:
+				{
+					...nothingCentred,
+					bar: true,
+				},
 			},
 		);
 	});

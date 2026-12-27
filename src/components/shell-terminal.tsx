@@ -38,6 +38,7 @@ import {createOscFilter} from "../lib/terminal-osc-filter";
 import {createPromptMarks, type PromptMarks} from "../lib/terminal-prompt-marks";
 import {loadGhostty, loadTerminalFont} from "./load-ghostty";
 import {NoticeBanner} from "./notice-banner";
+import {PanePlaceholder} from "./panes/pane-placeholder";
 import {TerminalCommandMarks} from "./terminal-command-marks";
 import {TerminalPlaceholder} from "./terminal-placeholder";
 import {CdsButton} from "./ui/button";
@@ -63,7 +64,8 @@ function shellSocketUrl(ptyKey: string): string
  * in-band lines saying the connection went and came back. Once the shell
  * exits, a bar below the terminal offers Restart shell (a new PTY for this tab
  * via `onRestart`); once the socket fails for good, it offers Reconnect (the
- * same PTY).
+ * same PTY). A terminal that fails to load, or a shell that ended before this
+ * terminal showed it, takes the pane's centre instead, with one button.
  * `closeRequested` sends the close frame, which ends the PTY, then reports
  * `onClosed` so the tab can go. Without a live socket the idle timeout on the
  * server reaps the PTY instead.
@@ -92,7 +94,9 @@ export function ShellTerminal({
 	hidden?: boolean;
 })
 {
+	const root = useRef<HTMLDivElement>(null);
 	const container = useRef<HTMLDivElement>(null);
+	const centredButton = useRef<HTMLButtonElement>(null);
 	const multipleTabsRef = useRef(multipleTabs);
 	multipleTabsRef.current = multipleTabs;
 	const sendRef = useRef<((frame: ShellClientFrame) => boolean) | null>(null);
@@ -102,6 +106,8 @@ export function ShellTerminal({
 	const onClosedRef = useRef(onClosed);
 	onClosedRef.current = onClosed;
 	const [lifecycle, setLifecycle] = useState<TerminalLifecycle>(INITIAL_TERMINAL_LIFECYCLE);
+	/** Each press of Try again loads the terminal once more. */
+	const [loadAttempt, setLoadAttempt] = useState(0);
 	const [restarting, setRestarting] = useState(false);
 	const [appearance, setAppearance] = useState<GhosttyAppearance | null>(null);
 	const [commandMarks, setCommandMarks] = useState<
@@ -110,7 +116,9 @@ export function ShellTerminal({
 		terminal: Terminal;
 	} | null>(null);
 	const {actions: selectionActions, announcement} = useTerminalSelectionActions(sessionId);
-	const searchable = lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited";
+	const searchable =
+		lifecycle.opened &&
+		(lifecycle.phase === "live" || lifecycle.phase === "reconnecting" || lifecycle.phase === "exited");
 	const {find, findBar, hasCurrentMatch} = useTerminalFindBar(
 		searchable && !hidden ? (commandMarks?.terminal ?? null) : null,
 	);
@@ -443,7 +451,7 @@ export function ShellTerminal({
 			disposed = true;
 			teardown?.();
 		};
-	}, [ptyKey, selectionActions, find, themeLoaded]);
+	}, [ptyKey, selectionActions, find, themeLoaded, loadAttempt]);
 
 	// Like upstream, a new theme, its finding variant or a new font size goes into the open terminal, which keeps its shell, scrollback and selection.
 	useEffect(() =>
@@ -490,11 +498,33 @@ export function ShellTerminal({
 	};
 
 	const overlay = terminalOverlay(lifecycle);
-	const endedTitleId = useId();
+	const centred = overlay?.kind === "load-failed" || (overlay?.kind === "ended" && !overlay.kept);
+
+	// Like upstream, the centred button takes focus from the pane it covers, or when nothing else holds it.
+	useEffect(() =>
+	{
+		const pane = root.current;
+		if (!centred || hidden || pane === null) return;
+		const focused = pane.ownerDocument.activeElement;
+		if (focused === null || focused.contains(pane) || pane.contains(focused)) centredButton.current?.focus();
+	}, [centred, hidden]);
+
+	const noticeTitleId = useId();
+	const noticeTitle = overlay !== null && overlay.kind !== "placeholder" && (
+		<span id={noticeTitleId}>{overlay.title}</span>
+	);
+	const endedAction = overlay?.kind === "ended" &&
+	{
+		"aria-describedby": noticeTitleId,
+		disabled: restarting,
+		onClick: overlay.action === "restart" ? restart : () => reconnectRef.current?.(),
+		children: overlay.action === "restart" ? "Restart shell" : "Reconnect",
+	};
 	const slider = TERMINAL_SCROLLBAR_SLIDER[mode];
 
 	return (
 		<div
+			ref={root}
 			className="relative flex h-full min-h-0 flex-col rounded-b-[inherit]"
 			style={
 			{
@@ -514,7 +544,7 @@ export function ShellTerminal({
 			<div
 				ref={container}
 				data-terminal=""
-				className="relative min-h-0 flex-1 overflow-hidden rounded-b-[inherit]"
+				className={`relative min-h-0 flex-1 overflow-hidden rounded-b-[inherit]${centred ? " invisible" : ""}`}
 				style={
 				{
 					paddingLeft: "var(--terminal-gutter)",
@@ -531,29 +561,46 @@ export function ShellTerminal({
 			{overlay?.kind === "placeholder" && <TerminalPlaceholder appearance={appearance} />}
 			<TerminalSelectionStatus announcement={announcement} />
 			{overlay?.kind === "load-failed" && (
-				<p
-					role="alert"
-					className="absolute inset-x-0 bottom-0 bg-surface-1 px-3 py-2 text-caption text-danger-000"
-				>
-					{overlay.title}
-				</p>
-			)}
-			{overlay?.kind === "ended" && (
-				<div className="max-h-full shrink-0 overflow-y-auto px-sm pt-xs">
-					<NoticeBanner
-						keyline={null}
+				<div className="absolute inset-0">
+					<PanePlaceholder
 						role="alert"
-						action={
+						title={noticeTitle}
+						actions={
 							<CdsButton
-								aria-describedby={endedTitleId}
-								disabled={restarting}
-								onClick={overlay.action === "restart" ? restart : () => reconnectRef.current?.()}
+								ref={centredButton}
+								size="sm"
+								aria-describedby={noticeTitleId}
+								data-initial-focus=""
+								onClick={() =>
+								{
+									setLoadAttempt((attempt) => attempt + 1);
+								}}
 							>
-								{overlay.action === "restart" ? "Restart shell" : "Reconnect"}
+								Try again
 							</CdsButton>
 						}
-					>
-						<span id={endedTitleId}>{overlay.title}</span>
+					/>
+				</div>
+			)}
+			{overlay?.kind === "ended" && endedAction && !overlay.kept && (
+				<div className="absolute inset-0">
+					<PanePlaceholder
+						{...(lifecycle.phase === "start-failed"
+							?
+								{
+									role: "alert",
+								}
+							: {})}
+						title={noticeTitle}
+						body={overlay.detail ?? undefined}
+						actions={<CdsButton ref={centredButton} size="sm" data-initial-focus="" {...endedAction} />}
+					/>
+				</div>
+			)}
+			{overlay?.kind === "ended" && endedAction && overlay.kept && (
+				<div className="max-h-full shrink-0 overflow-y-auto px-sm pt-xs">
+					<NoticeBanner keyline={null} role="alert" action={<CdsButton {...endedAction} />}>
+						{noticeTitle}
 						{overlay.detail !== null && <p className="text-caption text-secondary">{overlay.detail}</p>}
 					</NoticeBanner>
 				</div>

@@ -126,7 +126,7 @@ describe("reduceTerminalLifecycle", () =>
 		);
 	});
 
-	it("offers Restart shell once the shell exits or fails to start, and Reconnect once the connection fails", () =>
+	it("offers Restart shell once the shell exits or fails to start, and Reconnect once the connection fails, keeping the terminal only if the shell had opened", () =>
 	{
 		expect([
 			replay([
@@ -166,6 +166,7 @@ describe("reduceTerminalLifecycle", () =>
 					title: "Shell exited",
 					detail: null,
 					action: "restart",
+					kept: true,
 				},
 				status: "closed",
 				links: [],
@@ -177,6 +178,7 @@ describe("reduceTerminalLifecycle", () =>
 					title: "Shell disconnected: Shell not found",
 					detail: null,
 					action: "reconnect",
+					kept: false,
 				},
 				status: "error",
 				links: [],
@@ -188,6 +190,7 @@ describe("reduceTerminalLifecycle", () =>
 					title: "Failed to start shell",
 					detail: "Session folder not found",
 					action: "restart",
+					kept: false,
 				},
 				status: "error",
 				links: [],
@@ -220,6 +223,7 @@ describe("reduceTerminalLifecycle", () =>
 					title: "Shell exited",
 					detail: null,
 					action: "restart",
+					kept: true,
 				},
 				status: "closed",
 				links: [],
@@ -304,7 +308,7 @@ describe("reduceTerminalLifecycle", () =>
 				overlay:
 				{
 					kind: "load-failed",
-					title: "Couldn’t load the terminal. Reload the page to try again.",
+					title: "Couldn’t load the terminal",
 				},
 				status: "error",
 				links: [],

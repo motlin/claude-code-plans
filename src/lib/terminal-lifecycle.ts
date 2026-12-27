@@ -3,9 +3,10 @@ import {assertNever} from "./assert-never";
 /**
  * One Shell tab's connection lifecycle, from socket events to what the pane
  * draws: the loading placeholder, dim in-band link lines while the socket
- * drops and returns, and the bar of an ended shell: "Shell exited" or
+ * drops and returns, and the notice of an ended shell: "Shell exited" or
  * "Failed to start shell" with Restart shell, "Shell disconnected" with
- * Reconnect.
+ * Reconnect. The notice is a bar under a terminal that showed the shell, and
+ * is centred in place of one that never did.
  */
 export type TerminalPhase =
 	| "loading"
@@ -23,6 +24,8 @@ export interface TerminalLifecycle
 	/** Overlay title for `disconnected` and `start-failed`, plus an optional detail line. */
 	title: string | null;
 	detail: string | null;
+	/** This terminal has shown the shell, so its output stays once the shell ends. */
+	opened: boolean;
 	/** The socket dropped while live; the next open says so in-band. */
 	lost: boolean;
 	/** The tab moved onto a new shell; the next open says so in-band. */
@@ -76,11 +79,12 @@ export const INITIAL_TERMINAL_LIFECYCLE: TerminalLifecycle =
 	phase: "loading",
 	title: null,
 	detail: null,
+	opened: false,
 	lost: false,
 	restarted: false,
 };
 
-const LOAD_FAILED = "Couldn’t load the terminal. Reload the page to try again.";
+const LOAD_FAILED = "Couldn’t load the terminal";
 
 function ended(phase: TerminalPhase): boolean
 {
@@ -133,6 +137,7 @@ export function reduceTerminalLifecycle(
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
 					phase: "live",
+					opened: true,
 				},
 				link,
 			};
@@ -165,6 +170,7 @@ export function reduceTerminalLifecycle(
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
 					phase: "exited",
+					opened: state.opened,
 					title: "Shell exited",
 				},
 				link: null,
@@ -175,6 +181,7 @@ export function reduceTerminalLifecycle(
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
 					phase: "disconnected",
+					opened: state.opened,
 					title: `Shell disconnected: ${event.message}`,
 				},
 				link: null,
@@ -185,6 +192,7 @@ export function reduceTerminalLifecycle(
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
 					phase: "start-failed",
+					opened: state.opened,
 					title: "Failed to start shell",
 					detail: event.message === "Failed to start shell" ? null : event.message,
 				},
@@ -196,6 +204,7 @@ export function reduceTerminalLifecycle(
 				{
 					...INITIAL_TERMINAL_LIFECYCLE,
 					phase: "connecting",
+					opened: state.opened,
 				},
 				link: null,
 			};
@@ -229,6 +238,8 @@ export type TerminalOverlay =
 			 * reconnect to.
 			 */
 			action: "restart" | "reconnect";
+			/** The terminal showed the shell, so it stays above the notice. */
+			kept: boolean;
 	  }
 	|
 	  {
@@ -256,6 +267,7 @@ export function terminalOverlay(state: TerminalLifecycle): TerminalOverlay | nul
 				title: state.title ?? "Shell exited",
 				detail: state.detail,
 				action: state.phase === "disconnected" ? "reconnect" : "restart",
+				kept: state.opened,
 			};
 		case "load-failed":
 			return {

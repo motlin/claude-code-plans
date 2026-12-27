@@ -37,7 +37,7 @@ function useOverflows(ref: RefObject<HTMLElement | null>): boolean
 }
 
 /**
- * Upstream's PanePlaceholder: an icon, title, optional body and actions centred in a pane, scrolling
+ * Upstream's PanePlaceholder: an optional icon, title, optional body and actions centred in a pane, scrolling
  * when they don't fit. The scroller becomes a focusable labelled group only while it overflows or
  * holds focus, so keyboard users can scroll it.
  */
@@ -48,7 +48,7 @@ export function PanePlaceholder({
 	actions,
 	role,
 }: {
-	icon: IconName;
+	icon?: IconName;
 	title: ReactNode;
 	body?: ReactNode;
 	actions?: ReactNode;
@@ -80,7 +80,7 @@ export function PanePlaceholder({
 				style={SCROLLER_STYLE}
 			>
 				<div role={role} className="flex flex-col items-center gap-md">
-					<Icon name={icon} size="lg" className="!size-7 text-muted-as-secondary" />
+					{icon !== undefined && <Icon name={icon} size="lg" className="!size-7 text-muted-as-secondary" />}
 					<div className="flex flex-col items-center gap-1">
 						<p
 							id={scrollable ? titleId : undefined}
