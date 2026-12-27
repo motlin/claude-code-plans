@@ -1,41 +1,9 @@
 import {useEffect, useEffectEvent, useState} from "react";
 
+import {swallow, swallowHeldKey} from "../lib/held-key";
+
 /** Upstream's `sa`: the keys that leave a lift alone. */
 const KEYS_THAT_KEEP_THE_LIFT = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Insert"]);
-
-function swallow(event: Event): void
-{
-	event.preventDefault();
-	event.stopPropagation();
-}
-
-/** Upstream's `JG("Escape")`: the repeats of an Escape still held down do nothing, up to its release or a new press. */
-function swallowHeldEscape(): void
-{
-	const listeners = new AbortController();
-	const options =
-	{
-		capture: true,
-		signal: listeners.signal,
-	};
-	window.addEventListener(
-		"keydown",
-		(event) =>
-		{
-			if (event.key === "Escape" && event.repeat) swallow(event);
-			else listeners.abort();
-		},
-		options,
-	);
-	window.addEventListener(
-		"keyup",
-		(event) =>
-		{
-			if (event.key === "Escape") listeners.abort();
-		},
-		options,
-	);
-}
 
 export interface PressToLiftOptions<Id extends string>
 {
@@ -132,7 +100,7 @@ export function usePressToLift<Id extends string>({
 				if (event.key === "Escape")
 				{
 					swallow(event);
-					swallowHeldEscape();
+					swallowHeldKey("Escape");
 				}
 				end();
 				cancel(lifted);

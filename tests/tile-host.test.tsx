@@ -4730,6 +4730,89 @@ describe("TileHost on a phone", () =>
 				typedDelivered: true,
 			},
 		);
+
+		// The key that only scrolled does nothing more until it is let go.
+		const heldAfterScroll = (target: HTMLElement, key: string, letGo: () => void) =>
+		{
+			const reached: string[] = [];
+			const listener = () => reached.push("page");
+			const press = (repeat: boolean) =>
+			{
+				reached.length = 0;
+				const delivered = fireEvent.keyDown(
+					target,
+					{
+						key,
+						repeat,
+					},
+				);
+				return {
+					delivered,
+					reached: [...reached],
+				};
+			};
+			target.focus();
+			scroller.scrollTop = screenHeight;
+			document.addEventListener("keydown", listener);
+			const scrolled = press(false);
+			const shown = state();
+			const repeats = [press(true), press(true)];
+			letGo();
+			const fresh = [press(false), press(true)];
+			document.removeEventListener("keydown", listener);
+			return {
+				scrolled,
+				shown,
+				repeats,
+				fresh,
+			};
+		};
+		const swallowed =
+		{
+			delivered: false,
+			reached: [],
+		};
+		const passed =
+		{
+			delivered: true,
+			reached: ["page"],
+		};
+		const swallowedUntilLetGo =
+		{
+			scrolled: swallowed,
+			shown: chatShown,
+			repeats: [swallowed, swallowed],
+			fresh: [passed, passed],
+		};
+		const keyUp = (key: string) => () =>
+			fireEvent.keyUp(
+				document.body,
+				{
+					key,
+				},
+			);
+		const button = screen.getByRole(
+			"button",
+			{
+				name: "Open test pane",
+			},
+		);
+
+		expect(
+			{
+				enter: heldAfterScroll(prompt(), "Enter", keyUp("Enter")),
+				enterUntilBlur: heldAfterScroll(prompt(), "Enter", () => fireEvent.blur(window)),
+				space: heldAfterScroll(button, " ", keyUp(" ")),
+				escape: heldAfterScroll(button, "Escape", keyUp("Escape")),
+			},
+		).toStrictEqual(
+			{
+				enter: swallowedUntilLetGo,
+				enterUntilBlur: swallowedUntilLetGo,
+				space: swallowedUntilLetGo,
+				escape: swallowedUntilLetGo,
+			},
+		);
 	});
 
 	it("keeps the pane beside the chat at its 280px minimum from 600px to 640px, with the 320px chat sliding under it", () =>

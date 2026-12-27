@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type FocusEvent, type RefObject, type UIEvent} from "react";
 
+import {swallow, swallowHeldKey} from "../lib/held-key";
 import {isAnotherOverlayOpen} from "../lib/overlay";
 import type {TileId} from "../lib/pane-layout";
 import {isEditableTarget} from "../lib/shortcuts/match";
@@ -53,6 +54,7 @@ function chatPosition(scroller: Element): TileScreens["chatIs"]
  * Upstream cc43287c9 `Ott`: the scroller of a phone's full-height tile screens. A pane someone opens is scrolled to and
  * kept in view through resizes until the next press, key or wheel; another session starts at its chat; and focus, Enter
  * or typing in a tile that is off screen shows the tile first. Escape goes back to an off-screen chat.
+ * An Enter, Space or Escape that scrolled does nothing more until it is let go.
  */
 export function useTileScreens(screens: number, sessionId: string | null, askedFor: AskedForTile | null): TileScreens
 {
@@ -164,17 +166,18 @@ export function useTileScreens(screens: number, sessionId: string | null, askedF
 			if (unseen !== null && (event.key === "Enter" || (event.key === " " && !editable)))
 			{
 				// An answer or a send nobody can see only brings its tile into view.
-				event.preventDefault();
-				event.stopPropagation();
-				if (!event.repeat) show(unseen, scroller);
+				swallow(event);
+				if (event.repeat) return;
+				swallowHeldKey(event.key);
+				show(unseen, scroller);
 				return;
 			}
 			if (unseen !== null && editable && event.key.length === 1 && !event.metaKey && !event.ctrlKey)
 				show(unseen, scroller);
 			const chat = event.key === "Escape" && !event.defaultPrevented ? hiddenChatForEscape() : null;
 			if (chat === null) return;
-			event.preventDefault();
-			event.stopPropagation();
+			swallow(event);
+			swallowHeldKey(event.key);
 			show(chat, scroller);
 		};
 		const passive =
