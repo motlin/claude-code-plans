@@ -1904,9 +1904,18 @@ describe("Shell tabs", () =>
 		}
 	});
 
-	it("shows New terminal ⌃⇧` in a tooltip below the ghost cds + button instead of a native title", () =>
+	it("shows New terminal ⌃⇧` in a tooltip below the ghost cds + button, which is busy while its tab opens", async () =>
 	{
-		stubShellApi([]);
+		const fetcher = stubShellApi([]);
+		let answer: (response: Response) => void = () =>
+		{
+		};
+		fetcher.mockReturnValueOnce(
+			new Promise((resolve) =>
+			{
+				answer = resolve;
+			}),
+		);
 		renderSession(
 			true,
 			{
@@ -1921,22 +1930,103 @@ describe("Shell tabs", () =>
 			},
 		);
 		const tip = openTooltip(button);
+		const rest =
+		{
+			anatomy: cdsButtonAnatomy(button),
+			title: button.getAttribute("title"),
+			keys: button.getAttribute("aria-keyshortcuts"),
+			tip: tip.textContent,
+			side: tip.getAttribute("data-side"),
+		};
+		const state = () => (
+		{
+			name: button.getAttribute("aria-label"),
+			disabled: button.hasAttribute("disabled"),
+			ariaBusy: button.getAttribute("aria-busy"),
+			ariaDisabled: button.getAttribute("aria-disabled"),
+			spinner: button.querySelector("[data-spinner]") !== null,
+			announced: document.querySelector("body > [role=status]")?.textContent,
+			requests: fetcher.mock.calls.length,
+			tabs: screen.getAllByRole("tab").length,
+		});
+		button.focus();
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
+		try
+		{
+			fireEvent.click(button);
+			fireEvent.click(button);
+			// The live region announces its label 100ms after it mounts.
+			act(() =>
+			{
+				vi.advanceTimersByTime(100);
+			});
+		}
+		finally
+		{
+			vi.useRealTimers();
+		}
+		const opening =
+		{
+			...state(),
+			focused: document.activeElement === button,
+		};
+		const added = nextTabsWrite();
+		await act(async () =>
+		{
+			answer(
+				Response.json(
+					{
+						ptyKey: "pty-alice-1",
+					},
+				),
+			);
+			await added;
+		});
+		const opened = state();
 
 		expect(
 			{
-				anatomy: cdsButtonAnatomy(button),
-				title: button.getAttribute("title"),
-				keys: button.getAttribute("aria-keyshortcuts"),
-				tip: tip.textContent,
-				side: tip.getAttribute("data-side"),
+				rest,
+				opening,
+				opened,
 			},
 		).toStrictEqual(
 			{
-				anatomy: restingCdsButton("ghost", "", "default", undefined, true),
-				title: null,
-				keys: "Control+Shift+Backquote",
-				tip: "New terminal⌃Control⇧Shift`",
-				side: "bottom",
+				rest:
+				{
+					anatomy: restingCdsButton("ghost", "", "default", undefined, true),
+					title: null,
+					keys: "Control+Shift+Backquote",
+					tip: "New terminal⌃Control⇧Shift`",
+					side: "bottom",
+				},
+				opening:
+				{
+					name: "New terminal",
+					disabled: false,
+					ariaBusy: "true",
+					ariaDisabled: "true",
+					spinner: true,
+					focused: true,
+					announced: "Opening new tab…",
+					requests: 1,
+					tabs: 1,
+				},
+				opened:
+				{
+					name: "New terminal",
+					disabled: false,
+					ariaBusy: null,
+					ariaDisabled: null,
+					spinner: false,
+					announced: undefined,
+					requests: 1,
+					tabs: 2,
+				},
 			},
 		);
 	});

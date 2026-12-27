@@ -738,18 +738,17 @@ export function TerminalPane({
 								onActivate={activate}
 							/>
 							{shells && (
-								<Tooltip
-									content={starting ? null : "New terminal"}
-									shortcut={newTerminalKeys.keys}
-									side="bottom"
-								>
+								<Tooltip content="New terminal" shortcut={newTerminalKeys.keys} side="bottom">
 									<CdsButton
 										variant="ghost"
 										iconOnly
 										icon={<Icon name="Add" size="auto" />}
 										aria-label="New terminal"
 										aria-keyshortcuts={newTerminalKeys.ariaKeyShortcuts}
-										disabled={starting}
+										// Upstream's tab strip while `createBusy`, in its default words. Its own Terminal strip never
+										// sets that: there a tab opens before its shell, here only once the shell has started.
+										busy={starting}
+										busyLabel="Opening new tab…"
 										onClick={() => void newTerminal()}
 									/>
 								</Tooltip>
