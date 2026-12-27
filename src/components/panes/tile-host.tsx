@@ -1229,13 +1229,15 @@ function PaneSurface({
 	// So does each of a phone's screens at the top left (upstream `isTopLeft`).
 	const topLeft = isExpanded || host.stacked || topCornerTile(host.layout.root, "start") === kind;
 	const topRight = isExpanded || topCornerTile(host.layout.root, "end") === kind;
+	const clearsToggle = topLeft && (isExpanded || host.under === null);
 	const corners = useMemo(
 		() => (
 		{
 			topLeft,
 			topRight,
+			clearsToggle,
 		}),
-		[topLeft, topRight],
+		[topLeft, topRight, clearsToggle],
 	);
 
 	useEffect(() =>

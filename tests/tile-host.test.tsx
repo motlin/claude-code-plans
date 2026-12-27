@@ -23,6 +23,7 @@ import {MovingMessageBox, TileHost} from "../src/components/panes/tile-host";
 import {TileHiddenContext} from "../src/components/panes/tile-hidden-context";
 import {useTileRowEnd} from "../src/components/panes/tile-row-end-context";
 import {LiftedHeader} from "../src/components/panes/wide-title-row";
+import {TITLE_START_CLASS} from "../src/components/titlebar-classes";
 import {hookStatusQueryOptions} from "../src/lib/api/hooks";
 import {generateHooksConfig, hookInstallStatus} from "../src/lib/hook-config";
 import {saveChangesScope, saveSidePanelTabs} from "../src/lib/pane-layout";
@@ -3250,6 +3251,7 @@ describe("TileHost", () =>
 			return {
 				topLeft: row?.getAttribute("data-top-left"),
 				topRight: row?.getAttribute("data-top-right"),
+				clearsToggle: row?.classList.contains(TITLE_START_CLASS),
 			};
 		};
 		const atEnd = corners();
@@ -3299,26 +3301,31 @@ describe("TileHost", () =>
 				{
 					topLeft: null,
 					topRight: "true",
+					clearsToggle: false,
 				},
 				atStart:
 				{
 					topLeft: "true",
 					topRight: null,
+					clearsToggle: true,
 				},
 				atBottom:
 				{
 					topLeft: null,
 					topRight: null,
+					clearsToggle: false,
 				},
 				expanded:
 				{
 					topLeft: "true",
 					topRight: "true",
+					clearsToggle: true,
 				},
 				collapsed:
 				{
 					topLeft: null,
 					topRight: null,
+					clearsToggle: false,
 				},
 			},
 		);
@@ -4466,6 +4473,8 @@ describe("TileHost on a phone", () =>
 			fixed: ["fixed", "h-dvh"].some((name) => slot.classList.contains(name)),
 			paneMin: slot.classList.contains("min-w-[280px]"),
 			sticky: slot.classList.contains("sticky"),
+			// The chat title row's inset past the fixed Show sidebar button; its variable is 0px while the sidebar is docked.
+			clearsToggle: slot.querySelector("[data-pane-corner-row]")?.classList.contains(TITLE_START_CLASS),
 			layer: [...slot.classList].filter((name) => name.startsWith("z-")),
 			separators: screen.queryAllByRole("separator").map((separator) => (
 			{
@@ -4593,6 +4602,7 @@ describe("TileHost on a phone", () =>
 						fixed: false,
 						paneMin: false,
 						sticky: false,
+						clearsToggle: true,
 						layer: ["z-[1]"],
 						separators: [
 							{
@@ -4834,6 +4844,7 @@ describe("TileHost on a phone", () =>
 					fixed: false,
 					paneMin: true,
 					sticky: false,
+					clearsToggle: false,
 					layer: ["z-[1]"],
 					separators: [
 						{
@@ -5025,6 +5036,7 @@ describe("TileHost on a phone", () =>
 				fixed: false,
 				paneMin: false,
 				sticky: false,
+				clearsToggle: true,
 				layer: [],
 				separators: [],
 			},
@@ -5352,6 +5364,7 @@ describe("TileHost on a phone", () =>
 					fixed: false,
 					paneMin: false,
 					sticky: false,
+					clearsToggle: false,
 					layer: ["z-[1]"],
 					separators: [
 						{
@@ -7318,8 +7331,17 @@ describe("TileHost wide title row (upstream shared-20 pv7 / xk Fp, cc43287c9 tFe
 		]);
 		renderWide("tall");
 
-		expect(wideState()).toStrictEqual(
+		expect(
 			{
+				...wideState(),
+				// The row above the pane already clears the Show sidebar button.
+				paneClearsToggle: document
+					.querySelector("[data-tile-slot=plan] [data-pane-corner-row]")
+					?.classList.contains(TITLE_START_CLASS),
+			},
+		).toStrictEqual(
+			{
+				paneClearsToggle: false,
 				under: "tall",
 				inRow: true,
 				spacer: null,

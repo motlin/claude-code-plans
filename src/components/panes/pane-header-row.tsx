@@ -2,6 +2,7 @@ import {type ReactNode, type Ref, type RefObject, useContext} from "react";
 
 import {PaneCornersContext} from "./pane-corners-context";
 import {UnderTabStripContext} from "./under-tab-strip-context";
+import {TITLE_START_CLASS} from "../titlebar-classes";
 import {HEADER_CONTROL_TARGETS, suppressesNativeMenu} from "../../lib/native-context-menu";
 import {TOOLBAR_ROVING_OPTIONS, useRovingToolbar} from "../../lib/use-roving-toolbar";
 
@@ -122,7 +123,7 @@ export function PaneHeaderRow({
 })
 {
 	const twoRows = secondRowLead !== undefined;
-	const {topLeft, topRight} = useContext(PaneCornersContext);
+	const {topLeft, topRight, clearsToggle} = useContext(PaneCornersContext);
 	const underTabStrip = useContext(UnderTabStripContext);
 	return (
 		<>
@@ -153,7 +154,8 @@ export function PaneHeaderRow({
 							menu.openAt(event.clientX, event.clientY);
 						}
 					}}
-					className="relative shrink-0"
+					// Upstream insets the top-left corner row itself (`[data-top-left]`); a header under the strip is below the button.
+					className={`relative shrink-0${clearsToggle && !underTabStrip ? ` ${TITLE_START_CLASS}` : ""}`}
 				>
 					<PaneToolbar
 						label={label}

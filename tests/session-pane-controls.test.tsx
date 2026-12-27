@@ -12,6 +12,7 @@ import
 	useRegisterBackgroundTasksPane,
 } from "../src/components/panes/background-tasks-pane-entry";
 import {consumeFilesFocus, subscribeFilesFocus} from "../src/components/panes/files-filter-focus";
+import {PaneHeaderRow} from "../src/components/panes/pane-header-row";
 import {type PaneHostApi, usePaneCloseGuard, usePaneHost} from "../src/components/panes/pane-host-context";
 import {PanePagesContext, type PublishedPages, usePublishPages} from "../src/components/panes/pane-pages-context";
 import {registerPane} from "../src/components/panes/pane-registry";
@@ -23,6 +24,7 @@ import {SideChat} from "../src/components/side-chat";
 import {preloadSideChatPanel} from "../src/components/side-chat-panel-module";
 import {type SidePanelFacts, sidePanelItems} from "../src/components/side-panel-items";
 import {SessionBackgroundTasksOpener} from "../src/components/subagent-opener";
+import {TITLE_START_CLASS} from "../src/components/titlebar-classes";
 import {ToastProvider} from "../src/components/toast";
 import {sessionQueryKeys} from "../src/lib/api/sessions";
 import {pushedTaskAgent} from "../src/lib/background-task-focus";
@@ -70,6 +72,7 @@ import
 	tileTab,
 	untileTab,
 } from "../src/lib/side-panel-tabs";
+import {PHONE_SCREENS_QUERY, PHONE_SHEET_QUERY} from "../src/lib/use-phone-sheet";
 import {cdsButtonAnatomy, restingCdsButton} from "./cds-button-anatomy";
 import {installLocalStorage} from "./fake-storage";
 import {hoverTooltip} from "./helpers/tooltip-hover";
@@ -1507,6 +1510,69 @@ describe("SessionPaneControls", () =>
 					regions: [],
 					announced: "Side panel hidden",
 				},
+			},
+		);
+	});
+
+	it("starts the strip past the Show sidebar button on a phone, but neither a header under the strip nor the strip beside a desktop chat", async () =>
+	{
+		unregisters.push(
+			registerPane(
+				"links",
+				{
+					title: "links",
+					header: "custom",
+					render: () => <PaneHeaderRow label="links" title="links" actions={null} moveHandle={null} />,
+				},
+			),
+		);
+		const insets = async (width: number) =>
+		{
+			vi.stubGlobal(
+				"matchMedia",
+				vi.fn((query: string) => (
+				{
+					matches:
+						(query === PHONE_SHEET_QUERY && width < 640) || (query === PHONE_SCREENS_QUERY && width < 600),
+					media: query,
+					addEventListener: () => undefined,
+					removeEventListener: () => undefined,
+				})),
+			);
+			renderControls();
+			fireEvent.click(
+				screen.getByRole(
+					"button",
+					{
+						name: "Toggle links",
+					},
+				),
+			);
+			await settle();
+			const rows = [...document.querySelectorAll("[data-pane-corner-row]")].map((row) => [
+				row.closest("[data-pane-kind]")?.getAttribute("data-pane-kind"),
+				row.classList.contains(TITLE_START_CLASS),
+			]);
+			cleanup();
+			localStorage.clear();
+			return rows;
+		};
+
+		expect(
+			{
+				phone: await insets(390),
+				desktop: await insets(1200),
+			},
+		).toStrictEqual(
+			{
+				phone: [
+					["launcher", true],
+					["links", false],
+				],
+				desktop: [
+					["launcher", false],
+					["links", false],
+				],
 			},
 		);
 	});

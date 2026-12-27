@@ -7,6 +7,9 @@
 export const TITLEBAR_ICON_BUTTON_CLASS =
 	"flex size-[var(--cds-h-control)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--upstream-radius)] text-primary btn-squish stacks:[--btn-squish-paint:box-shadow_60ms_cubic-bezier(0.165,0.84,0.44,1)] hover:bg-fill-ghost-hover aria-pressed:bg-fill-ghost-selected aria-pressed:text-primary stacks:hover:bg-fill-button-ghost-hover stacks:aria-pressed:bg-fill-button-ghost-hover hide-focus-ring focus-visible:outline-hidden focus-visible:shadow-focus";
 
+/** The start clearance past the fixed Show sidebar button, relative to the tile inset; 0px while the sidebar is docked. */
+export const TITLE_START_CLASS = "ps-[var(--tile-title-start,0px)]";
+
 /**
  * The session header's inline insets: sidebar clearance at the start, relative to the tile inset, and the end clearance
  * as `--session-header-end` (16px, 12px from sm; line mode's per-edge scrollbar lane in globals.css). The titlebar's
@@ -14,8 +17,7 @@ export const TITLEBAR_ICON_BUTTON_CLASS =
  * unpadded `epitaxy-titlebar`, so the toolbar box and its hairline reach the column's end edge while the trail buttons
  * stay put.
  */
-export const SESSION_LIFTED_HEADER_CLASS =
-	"ps-[var(--tile-title-start,0px)] [--session-header-end:1rem] sm:[--session-header-end:0.75rem]";
+export const SESSION_LIFTED_HEADER_CLASS = `${TITLE_START_CLASS} [--session-header-end:1rem] sm:[--session-header-end:0.75rem]`;
 
 /** Session chrome sits above its scrollport with the lifted header's inline insets. */
 export const SESSION_STICKY_HEADER_CLASS = `relative z-10 shrink-0 bg-surface-2 ${SESSION_LIFTED_HEADER_CLASS}`;
