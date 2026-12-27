@@ -187,5 +187,9 @@ export function TaskChecklistRenderer({toolCall}: ToolRendererProps)
 {
 	const items = useMemo(() => taskChecklist(toolCall.name, toolCall.input), [toolCall.name, toolCall.input]);
 	if (items.length === 0) return null;
-	return <TodoChecklist items={items} />;
+	return (
+		<div className="min-w-0 flex-1">
+			<TodoChecklist items={items} />
+		</div>
+	);
 }

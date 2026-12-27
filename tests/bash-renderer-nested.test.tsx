@@ -47,7 +47,7 @@ describe("BashRenderer nested body", () =>
 
 		expect(
 			{
-				header: classNames(container, ".px-p6"),
+				header: classNames(container, "[data-find-omitted].pb-xs"),
 				body: classNames(container, ":scope > div:first-child"),
 				childCount: container.children.length,
 				copyInTile: container.querySelector(".epitaxy-code-card button[aria-label='Copy command']") !== null,
@@ -70,20 +70,20 @@ describe("BashRenderer nested body", () =>
 		);
 	});
 
-	it("keeps the card header and padded body when not nested", () =>
+	it("keeps the Bash header when not nested", () =>
 	{
 		const {container} = render(<BashRenderer toolCall={CALL} />);
 
 		expect(
 			{
-				header: classNames(container, ".px-p6.py-p5"),
-				body: classNames(container, ".pb-lg"),
+				header: classNames(container, "[data-find-omitted].pb-xs"),
+				body: classNames(container, "[data-find-omitted].pb-xs + *"),
 				copyButton: container.querySelector("button[aria-label='Copy command']") !== null,
 			},
 		).toStrictEqual(
 			{
-				header: ["flex items-center px-p6 py-p5"],
-				body: ["flex flex-col px-md pb-lg epitaxy-code-size gap-md text-code"],
+				header: ["flex items-center gap-1 pb-xs"],
+				body: ["flex min-w-0 flex-col epitaxy-code-size gap-md text-code"],
 				copyButton: true,
 			},
 		);

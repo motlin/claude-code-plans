@@ -43,9 +43,11 @@ function renderAgent(overrides: Partial<ClientToolCall> = {}): string
 /** Everything the renderer draws above the KeyValueCard, verbatim. */
 function aboveCard(html: string): string
 {
-	const cardStart = html.indexOf('<div class="flex w-full">');
+	const column = '<div class="flex w-full min-w-0 flex-col">';
+	expect(html.startsWith(column), "AgentRenderer output is not one column").toBe(true);
+	const cardStart = html.indexOf('<div class="flex w-full min-w-0">');
 	expect(cardStart, "no KeyValueCard in AgentRenderer output").toBeGreaterThan(-1);
-	return html.slice(0, cardStart);
+	return html.slice(column.length, cardStart);
 }
 
 const NOTE = '<div class="mb-1 text-body text-secondary">';

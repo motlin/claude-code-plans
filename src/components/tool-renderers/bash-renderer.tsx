@@ -437,16 +437,14 @@ export function MonitorRenderer({toolCall, nested = false}: ToolRendererProps)
 {
 	const source = monitorSource(toolCall.input);
 	if (source === null) return <FallbackRenderer toolCall={toolCall} nested={nested} />;
-	return <MonitorBody toolCall={toolCall} nested={nested} source={source} />;
+	return <MonitorBody toolCall={toolCall} source={source} />;
 }
 
 function MonitorBody({
 	toolCall,
-	nested,
 	source,
 }: {
 	toolCall: ToolRendererProps["toolCall"];
-	nested: boolean;
 	source: NonNullable<ReturnType<typeof monitorSource>>;
 })
 {
@@ -515,20 +513,11 @@ function MonitorBody({
 			<ToolBodyCopyButton text={() => [source.url, outputCopyText].filter(Boolean).join("\n\n")} />
 		) : null;
 
-	if (nested)
-	{
-		return (
-			<>
-				{content}
-				{copy}
-			</>
-		);
-	}
 	return (
-		<div className="relative flex w-full px-md py-sm">
+		<>
 			{content}
 			{copy}
-		</div>
+		</>
 	);
 }
 
@@ -703,7 +692,7 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	);
 
 	const column = "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code";
-	// Nested in a grouped card (upstream `Q`): no card chrome, so the "Bash" header disappears; only an
+	// In a grouped card or a run (upstream `Q`) the "Bash" header disappears; only an
 	// output-only body puts its Copy beside the body, as the tile holds it otherwise.
 	if (nested)
 	{
@@ -718,12 +707,12 @@ function CommandToolBody({toolCall, nested}: {toolCall: ToolRendererProps["toolC
 	return (
 		<>
 			{/* Header: "Bash" label; the copy button lives in the code tile */}
-			<div className="flex items-center px-p6 py-p5">
+			<div data-find-omitted="" className="flex items-center gap-1 pb-xs">
 				<span className="flex-1 text-body text-secondary">Bash</span>
 				{!command && <ToolBodyCopyButton text={outputCopyText} />}
 			</div>
 
-			<div className="flex flex-col px-md pb-lg epitaxy-code-size gap-md text-code">{body}</div>
+			<div className="flex min-w-0 flex-col epitaxy-code-size gap-md text-code">{body}</div>
 		</>
 	);
 }

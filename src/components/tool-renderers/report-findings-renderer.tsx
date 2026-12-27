@@ -39,7 +39,7 @@ export function ReportFindingsRenderer({toolCall}: ToolRendererProps)
 
 	const {findings} = parsed.data;
 	return (
-		<div className="flex w-full flex-col gap-g4 text-body">
+		<div className="flex w-full min-w-0 flex-col gap-g4 text-body">
 			{toolCall.isError && toolCall.result && (
 				<div className="text-danger-ink whitespace-pre-wrap break-words">{toolCall.result}</div>
 			)}

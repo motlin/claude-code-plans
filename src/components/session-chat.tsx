@@ -126,8 +126,9 @@ import
 } from "./message-actions";
 import
 {
-	LONE_CODE_CELL_CLASS,
-	LONE_CODE_SCOPE_CLASS,
+	EMPTY_TOOL_BODY_HIDDEN,
+	LONE_CARD_CELL_CLASS,
+	LONE_CARD_SCOPE_CLASS,
 	STEP_CARD_SCOPE_CLASS,
 	TURN_STATUS_CELLS_CLASS,
 	TURN_STATUS_CLASS,
@@ -8915,31 +8916,10 @@ const RENDERER_HANDLES_PARAM = new Set([
 const META_ONLY_TOOLS = new Set(["ToolSearch"]);
 
 /**
- * Tools whose renderer provides its own card shell (header + body).
- * These open into upstream's `Cd` body panel (`TurnStatusBodyPanel`): a
- * transparent card drawn with a hairline ring, indented past the row's mark
- * while the row is marked.
- *
- * All other tools (KeyValueCard-style) get `group/body relative flex w-full flex-col pt-p3`
- * with no inner wrapper, matching upstream claude.ai/code.
- *
- * A row nested inside a grouped tool card never gets a card either: upstream
- * draws the card once, around the group.
+ * Tools whose body is a header over a code tile, stacked in a column. Every other body is a row of its content
+ * column and the Copy beside it, as is Bash's in a run or a group, where upstream drops its header.
  */
-const CARD_STYLE_TOOLS = new Set(["Bash", "Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
-
-/**
- * Nested bodies whose renderer emits its copy button as a row sibling of the
- * content, so the body wrapper stays a row (upstream `group/body relative flex
- * w-full pt-p3`). Every other body stacks its children in a column.
- */
-const ROW_BODY_TOOLS = new Set(["Bash"]);
-
-/**
- * Card-style tools whose body is source code: a path row over a code tile, both
- * padded by the card's cell. Bash's renderer pads its own body.
- */
-const CODE_CARD_TOOLS = new Set(["Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
+const CODE_BODY_TOOLS = new Set(["Read", "Edit", "MultiEdit", "NotebookEdit", "Write"]);
 
 /**
  * Tools upstream claude.ai/code draws as a bare label row: no chevron, no
@@ -9470,16 +9450,15 @@ function ToolCallRow({
 	const running = busy ? runningToolLabel(heldLive ?? labelCall) : null;
 	const isFileParam = FILE_PARAM_TOOLS.has(call.name);
 	const diffStats = useEditDiffStats(members);
-	const isCardStyle = CARD_STYLE_TOOLS.has(call.name) && !nested;
-	const isCodeCard = CODE_CARD_TOOLS.has(call.name);
-	// A lone body whose renderer is still loading leaves no padded gap. Every tool body carries upstream's
-	// `epitaxy-code-size` hook, so its code text follows Settings ▸ Code font size.
+	// Upstream `lh`'s placement: a grouped step or a run of calls is "row", one lone call "cell".
+	const inRow = nested || members.length > 1;
+	const stacksBody = CODE_BODY_TOOLS.has(call.name) || (call.name === "Bash" && !inRow);
+	// Every tool body carries upstream's `epitaxy-code-size` hook, so its code text follows Settings ▸ Code font size.
 	const bodyClass =
-		// Upstream `Q()`: a grouped step's body adds pad-xs to the pad-sm of the scope around it.
-		(nested && ROW_BODY_TOOLS.has(call.name)
-			? "epitaxy-code-size group/body relative flex w-full pt-xs"
-			: `epitaxy-code-size group/body relative flex w-full flex-col ${nested ? "pt-xs" : "pt-p3"}`) +
-		" empty:hidden";
+		!nested && !expandable
+			? "epitaxy-code-size group/body relative flex w-full flex-col pt-p3 empty:hidden"
+			: // Upstream `Q()`: only the "row" placement adds pad-xs to the padding of the scope around it.
+				`epitaxy-code-size group/body ${stacksBody ? "flex w-full flex-col" : "relative flex w-full"}${inRow ? " pt-xs" : ""}`;
 	// Upstream draws the row secondary, collapsed or open.
 	const ink = "text-secondary";
 	// A settled Skill row reads "Ran skill" in secondary ink beside a primary
@@ -10023,41 +10002,23 @@ function ToolCallRow({
 				: member;
 		// Upstream `xu`: in flight and not held by the permission prompt.
 		const awaitingResult = isPendingToolCall(member) && permissionWaitId !== member.id;
-		const rendered = (
-			<div className="contents" data-tool-body="" {...findIncluded}>
-				<BlockedCallContext value={blockedCall}>
-					<ToolAwaitingResultContext value={awaitingResult}>
-						<ToolCallIdContext value={member.id}>
-							<MemberRenderer toolCall={rendererCall} nested={nested} verbose={verbose} />
-						</ToolCallIdContext>
-					</ToolAwaitingResultContext>
-				</BlockedCallContext>
-			</div>
-		);
-		// A grouped step's scope holds the Suspense, so its padding waits for the renderer too.
-		if (nested) return <div className={bodyClass}>{rendered}</div>;
-		return isCardStyle ? (
-			<TurnStatusBodyPanel marked={markedRow} leaving={panelLeaving} className="epitaxy-code-size group/body">
-				{/* Bash's renderer pads its own header and body, so its one cell adds no padding of its own. */}
-				<div className={isCodeCard ? LONE_CODE_CELL_CLASS : "relative flex min-w-0 flex-col"}>
-					{isCodeCard ? (
-						<div className={LONE_CODE_SCOPE_CLASS}>
-							<div className="min-w-0 flex-1">
-								<Suspense fallback={null}>{rendered}</Suspense>
-							</div>
-						</div>
-					) : (
-						<Suspense fallback={null}>{rendered}</Suspense>
-					)}
-					<DebugLink sessionId={sessionId} uuid={member.sourceUuid} className="absolute top-1 right-1" />
-				</div>
-			</TurnStatusBodyPanel>
-		) : (
+		return (
 			<div className={bodyClass}>
-				<Suspense fallback={null}>{rendered}</Suspense>
+				<div className="contents" data-tool-body="" {...findIncluded}>
+					<BlockedCallContext value={blockedCall}>
+						<ToolAwaitingResultContext value={awaitingResult}>
+							<ToolCallIdContext value={member.id}>
+								<MemberRenderer toolCall={rendererCall} nested={inRow} verbose={verbose} />
+							</ToolCallIdContext>
+						</ToolAwaitingResultContext>
+					</BlockedCallContext>
+				</div>
 			</div>
 		);
 	};
+	const inCard = !nested && expandable;
+	const debugLink = (member: ClientToolCall) =>
+		inCard && <DebugLink sessionId={sessionId} uuid={member.sourceUuid} className="absolute top-1 right-1" />;
 	// Upstream's run step stacks every call's body, with no header of its own (`sg`).
 	const memberBodies = hasBody ? (
 		members.length === 1 ? (
@@ -10065,25 +10026,37 @@ function ToolCallRow({
 		) : (
 			<div className="flex min-w-0 flex-col gap-sm">
 				{members.map((member) => (
-					<div key={member.id} className="min-w-0" data-step-key={member.id}>
+					<div key={member.id} className={inCard ? "relative min-w-0" : "min-w-0"} data-step-key={member.id}>
 						{memberBody(member)}
+						{debugLink(member)}
 					</div>
 				))}
 			</div>
 		)
 	) : null;
-	// Upstream wraps a grouped step's whole body, one call's or a run's stack, in one scope. Local: the scope hides
-	// while its renderers draw nothing, so an empty body leaves no padded gap.
-	const body =
-		nested && hasBody ? (
-			<Suspense fallback={null}>
-				<div className={`${STEP_CARD_SCOPE_CLASS} not-has-[[data-tool-body]:not(:empty)]:hidden`}>
+	// Upstream wraps the whole body, one call's or a run's stack, in one scope: a grouped step's inside its group's
+	// card, a lone row's inside a card of its own, whatever the tool. Local: the scope or card hides while its
+	// renderers draw nothing, and the Suspense holds it back while they load, so neither leaves an empty frame.
+	const body = hasBody ? (
+		<Suspense fallback={null}>
+			{nested ? (
+				<div className={`${STEP_CARD_SCOPE_CLASS} ${EMPTY_TOOL_BODY_HIDDEN}`}>
 					<div className="min-w-0 flex-1">{memberBodies}</div>
 				</div>
-			</Suspense>
-		) : (
-			memberBodies
-		);
+			) : inCard ? (
+				<TurnStatusBodyPanel marked={markedRow} leaving={panelLeaving} className={EMPTY_TOOL_BODY_HIDDEN}>
+					<div className={LONE_CARD_CELL_CLASS}>
+						<div className={LONE_CARD_SCOPE_CLASS}>
+							<div className="min-w-0 flex-1">{memberBodies}</div>
+						</div>
+						{members.length === 1 && debugLink(call)}
+					</div>
+				</TurnStatusBodyPanel>
+			) : (
+				memberBodies
+			)}
+		</Suspense>
+	) : null;
 	// Upstream's run lists every call it stands for, so find and jump land on the one row.
 	const toolAnchor = members.length > 1 ? members.map((member) => member.id).join(" ") : undefined;
 

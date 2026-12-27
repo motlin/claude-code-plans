@@ -792,8 +792,8 @@ function toolCallRecords(
 	];
 }
 
-/** A lone code step's body scope inside its padded card cell. */
-const LONE_CODE_SCOPE =
+/** A lone step's body scope inside its padded card cell. */
+const LONE_CARD_SCOPE =
 	"flex min-w-0 items-start gap-xs font-sans text-body font-normal text-secondary not-italic py-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] [--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px]";
 
 describe("SessionChat tool card chrome", () =>
@@ -872,7 +872,7 @@ describe("SessionChat tool card chrome", () =>
 				editCard: toolCardClassNames(edit),
 				notebookCard: toolCardClassNames(notebook),
 				readCard: toolCardClassNames(read),
-				codeCells: [edit, notebook, read].map((container) =>
+				cells: [bash, edit, notebook, read].map((container) =>
 				{
 					const cell = container.querySelector("[data-turn-status-panel] > div > div");
 					return [cell?.className, cell?.firstElementChild?.className];
@@ -895,11 +895,11 @@ describe("SessionChat tool card chrome", () =>
 				editCard: [TURN_STATUS_CARD_CLASS],
 				notebookCard: [TURN_STATUS_CARD_CLASS],
 				readCard: [TURN_STATUS_CARD_CLASS],
-				codeCells: Array.from(
+				cells: Array.from(
 					{
-						length: 3,
+						length: 4,
 					},
-					() => ["relative min-w-0 px-md py-sm", LONE_CODE_SCOPE],
+					() => ["relative min-w-0 px-md py-sm", LONE_CARD_SCOPE],
 				),
 				fillsAnyCardWithT1: false,
 			},
@@ -984,6 +984,19 @@ describe("SessionChat nested tool rows", () =>
 			]),
 		);
 
+		const singleGrep = renderTranscriptElement(
+			toolCallRecords([
+				{
+					id: "t1",
+					name: "Grep",
+					input:
+					{
+						pattern: "example",
+					},
+				},
+			]),
+		);
+
 		// A call in flight with no input: its renderer draws nothing.
 		const groupedEmpty = renderTranscriptElement(
 			toolCallRecords([
@@ -1016,6 +1029,8 @@ describe("SessionChat nested tool rows", () =>
 		for (const control of disclosureControls(groupedBash)) fireEvent.click(control);
 		for (const control of disclosureControls(groupedRead)) fireEvent.click(control);
 		await expandSingleToolRow(singleBash);
+		await expandSingleToolRow(singleGrep);
+		const grepCell = singleGrep.querySelector("[data-turn-status-panel] > div > div");
 		await waitFor(() =>
 		{
 			if (
@@ -1036,6 +1051,9 @@ describe("SessionChat nested tool rows", () =>
 				groupedEmptyScopes: toolBodyScopes(groupedEmpty),
 				singleBashCards: toolCardClassNames(singleBash),
 				singleBashBodies: toolBodyClassNames(singleBash),
+				singleGrepCards: toolCardClassNames(singleGrep),
+				singleGrepCell: [grepCell?.className, grepCell?.firstElementChild?.className],
+				singleGrepBodies: toolBodyClassNames(singleGrep),
 			},
 		).toStrictEqual(
 			{
@@ -1047,8 +1065,8 @@ describe("SessionChat nested tool rows", () =>
 				},
 				groupedBashCards: [GROUP_CARD],
 				groupedBashBodies: [
-					"epitaxy-code-size group/body relative flex w-full pt-xs empty:hidden",
-					"epitaxy-code-size group/body relative flex w-full pt-xs empty:hidden",
+					"epitaxy-code-size group/body relative flex w-full pt-xs",
+					"epitaxy-code-size group/body relative flex w-full pt-xs",
 				],
 				groupedBashScopes: [
 					{
@@ -1062,8 +1080,8 @@ describe("SessionChat nested tool rows", () =>
 				],
 				groupedReadCards: [GROUP_CARD],
 				groupedReadBodies: [
-					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
-					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
+					"epitaxy-code-size group/body flex w-full flex-col pt-xs",
+					"epitaxy-code-size group/body flex w-full flex-col pt-xs",
 				],
 				groupedReadScopes: [
 					{
@@ -1086,7 +1104,10 @@ describe("SessionChat nested tool rows", () =>
 					},
 				],
 				singleBashCards: [TURN_STATUS_CARD_CLASS],
-				singleBashBodies: ["epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0"],
+				singleBashBodies: ["epitaxy-code-size group/body flex w-full flex-col"],
+				singleGrepCards: [TURN_STATUS_CARD_CLASS],
+				singleGrepCell: ["relative min-w-0 px-md py-sm", LONE_CARD_SCOPE],
+				singleGrepBodies: ["epitaxy-code-size group/body relative flex w-full"],
 			},
 		);
 	});
@@ -4756,6 +4777,19 @@ describe("SessionChat standalone status row layout", () =>
 		const pendingRecords = toolResultRecords(bash, "").slice(0, 1);
 		const runningRow = renderTranscriptElement(pendingRecords);
 		await expandSingleToolRow(runningRow);
+		const runningGrep = renderTranscriptElement(
+			toolCallRecords([
+				{
+					id: "t1",
+					name: "Grep",
+					input:
+					{
+						pattern: "example",
+					},
+				},
+			]).slice(0, 1),
+		);
+		await expandSingleToolRow(runningGrep);
 		const completedRow = renderTranscriptElement(toolResultRecords(bash, "ok"));
 		await expandSingleToolRow(completedRow);
 		const runningGroup = renderTranscriptElement(groupedBashRecords("pending"));
@@ -4798,6 +4832,7 @@ describe("SessionChat standalone status row layout", () =>
 		expect(
 			{
 				runningRow: panelOf(runningRow),
+				runningGrep: panelOf(runningGrep),
 				completedRow: panelOf(completedRow),
 				runningGroup: panelOf(runningGroup),
 				completedGroup: panelOf(completedGroup),
@@ -4807,12 +4842,17 @@ describe("SessionChat standalone status row layout", () =>
 			{
 				runningRow:
 				{
-					className: "epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0",
+					className: "not-has-[[data-tool-body]:not(:empty)]:hidden pt-sm pb-xs max-sm:!ps-0",
+					style: marked,
+				},
+				runningGrep:
+				{
+					className: "not-has-[[data-tool-body]:not(:empty)]:hidden pt-sm pb-xs max-sm:!ps-0",
 					style: marked,
 				},
 				completedRow:
 				{
-					className: "epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0",
+					className: "not-has-[[data-tool-body]:not(:empty)]:hidden pt-sm pb-xs max-sm:!ps-0",
 					style: null,
 				},
 				runningGroup:
@@ -4828,7 +4868,7 @@ describe("SessionChat standalone status row layout", () =>
 				leaving:
 				{
 					className:
-						"epitaxy-code-size group/body pt-sm pb-xs max-sm:!ps-0 ps-0 transition-[padding-inline-start] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+						"not-has-[[data-tool-body]:not(:empty)]:hidden pt-sm pb-xs max-sm:!ps-0 ps-0 transition-[padding-inline-start] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
 					// React empties the attribute once the marked indent goes.
 					style: "",
 				},

@@ -74,7 +74,7 @@ export function AgentRenderer({toolCall}: ToolRendererProps)
 	if (parallelSize !== undefined && parallelSize > 1) notes.push(`parallel ×${parallelSize}`);
 
 	return (
-		<>
+		<div className="flex w-full min-w-0 flex-col">
 			{notes.length > 0 && <div className="mb-1 text-body text-secondary">{notes.join(" · ")}</div>}
 			<KeyValueCard
 				call={
@@ -85,6 +85,6 @@ export function AgentRenderer({toolCall}: ToolRendererProps)
 				params={params}
 				result={displayResult ?? undefined}
 			/>
-		</>
+		</div>
 	);
 }

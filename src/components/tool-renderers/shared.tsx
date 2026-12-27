@@ -610,7 +610,7 @@ export function ToolBodyCopyButton({
 export function CopyableBody({copyText, children}: {copyText: string; children: ReactNode})
 {
 	return (
-		<div className="flex w-full">
+		<div className="flex w-full min-w-0">
 			<div className="flex-1 min-w-0">{children}</div>
 			<CopyButton text={copyText} />
 		</div>
@@ -834,7 +834,7 @@ export function KeyValueCard({
 			...(shownResult ? [shownResult] : []),
 		].join("\n");
 		return (
-			<div className="flex w-full">
+			<div className="flex w-full min-w-0">
 				<div
 					className={`flex-1 min-w-0 flex flex-col gap-g4 text-body${isError ? "" : " text-secondary"} whitespace-pre-wrap break-words`}
 				>
@@ -868,7 +868,7 @@ export function KeyValueCard({
 		!hasParams && output.status === "empty" ? null : <CopyButton text={copyText ?? derivedCopyText} />;
 
 	return (
-		<div className="flex w-full">
+		<div className="flex w-full min-w-0">
 			<div className="flex-1 min-w-0 flex flex-col justify-center gap-sm text-body text-secondary whitespace-pre-wrap break-words">
 				<div className="flex flex-col gap-md">
 					{hasParams && (

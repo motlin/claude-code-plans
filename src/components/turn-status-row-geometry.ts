@@ -73,11 +73,14 @@ export const STEP_SCOPE_BASE =
 	"flex min-w-0 items-start gap-xs font-sans text-body font-normal text-secondary not-italic";
 export const STEP_SCOPE_RESET = "[--cds-assistant-message-text-inset:0px] [--cds-assistant-message-text-stop:0px]";
 
-/** The scope around a lone code step's body, inside its padded card cell (LONE_CODE_CELL_CLASS). */
-export const LONE_CODE_SCOPE_CLASS = `${STEP_SCOPE_BASE} py-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] ${STEP_SCOPE_RESET}`;
+/** Upstream `bn` around a lone step's whole body, inside its padded card cell (LONE_CARD_CELL_CLASS). */
+export const LONE_CARD_SCOPE_CLASS = `${STEP_SCOPE_BASE} py-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] ${STEP_SCOPE_RESET}`;
 
-/** The one cell of a lone code step's card. */
-export const LONE_CODE_CELL_CLASS = "relative min-w-0 px-md py-sm";
+/** The one cell of a lone step's card. */
+export const LONE_CARD_CELL_CLASS = "relative min-w-0 px-md py-sm";
+
+/** Local: hides a step body's padding or card while its renderers draw nothing. */
+export const EMPTY_TOOL_BODY_HIDDEN = "not-has-[[data-tool-body]:not(:empty)]:hidden";
 
 /** Upstream `bn` with spacing "under": the scope around a card step's whole body, once per step. */
 export const STEP_CARD_SCOPE_CLASS = `${STEP_SCOPE_BASE} pt-sm pb-[calc(var(--cds-pad-md)_-_var(--cds-pad-sm))] ${STEP_SCOPE_RESET}`;

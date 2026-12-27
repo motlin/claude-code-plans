@@ -357,12 +357,17 @@ describe("SessionChat root-level tool status focus return", () =>
 		);
 	});
 
-	it("returns focus to a standalone row's toggle when a mode change collapses it", () =>
+	it("returns focus to a standalone row's toggle when a mode change collapses it", async () =>
 	{
 		const records = [USER_PROMPT, ...toolCallRecords(1)];
 		const {container, rerender} = render(chat(records, "verbose"));
 		const panel = container.querySelector("[data-standalone-tool-row] > [data-cds-row-panel]")!;
 		const toggle = container.querySelector<HTMLElement>("[data-standalone-tool-row] > [data-cds-row-toggle]")!;
+		// The row's card mounts once its lazily loaded renderer arrives.
+		await waitFor(() =>
+		{
+			expect(panel.querySelector("div")).not.toBeNull();
+		});
 		focusableIn(panel).focus();
 		const calls = spyFocus();
 		act(() =>

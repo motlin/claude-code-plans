@@ -255,6 +255,8 @@ describe("same-target run row", () =>
 				),
 				stepsClass: panel?.querySelector("[data-step-key]")?.parentElement?.className,
 				nestedRows: panel?.querySelectorAll("[data-tool-row]").length,
+				cards: panel?.querySelectorAll("[data-turn-status-panel]").length,
+				bodies: [...(panel?.querySelectorAll(".group\\/body") ?? [])].map((element) => element.className),
 			},
 		).toStrictEqual(
 			{
@@ -267,6 +269,11 @@ describe("same-target run row", () =>
 				steps: ["e1", "e2"],
 				stepsClass: "flex min-w-0 flex-col gap-sm",
 				nestedRows: 0,
+				cards: 1,
+				bodies: [
+					"epitaxy-code-size group/body flex w-full flex-col pt-xs",
+					"epitaxy-code-size group/body flex w-full flex-col pt-xs",
+				],
 			},
 		);
 	});
@@ -464,8 +471,8 @@ describe("same-target run row", () =>
 				editSteps: ["e1", "e2"],
 				editScopes: 1,
 				editBodies: [
-					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
-					"epitaxy-code-size group/body relative flex w-full flex-col pt-xs empty:hidden",
+					"epitaxy-code-size group/body flex w-full flex-col pt-xs",
+					"epitaxy-code-size group/body flex w-full flex-col pt-xs",
 				],
 			},
 		);

@@ -160,6 +160,7 @@ describe("BashRenderer code card", () =>
 				{
 					className: header?.className,
 					text: header?.textContent,
+					findOmitted: header?.getAttribute("data-find-omitted"),
 				},
 				label: header?.firstElementChild?.className,
 			},
@@ -167,11 +168,12 @@ describe("BashRenderer code card", () =>
 			{
 				header:
 				{
-					className: "flex items-center px-p6 py-p5",
+					className: "flex items-center gap-1 pb-xs",
 					text: "Bash",
+					findOmitted: "",
 				},
 				label: "flex-1 text-body text-secondary",
-				body: "flex flex-col px-md pb-lg epitaxy-code-size gap-md text-code",
+				body: "flex min-w-0 flex-col epitaxy-code-size gap-md text-code",
 				card: CARD,
 				cardText: "$\u{a0}git status",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
@@ -1072,7 +1074,7 @@ describe("BashRenderer code card", () =>
 		).toStrictEqual(
 			{
 				body: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
-				outer: "relative flex w-full px-md py-sm",
+				outer: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
 				card: CARD,
 				cardText: "$\u{a0}echo \u202Ered\u0007\r\ntail -f log.txt ",
 				action: "flex h-[1lh] shrink-0 items-center gap-1",
@@ -1298,8 +1300,7 @@ describe("BashRenderer code card", () =>
 				}}
 			/>,
 		);
-		const outer = container.firstElementChild;
-		const column = outer?.firstElementChild;
+		const column = container.firstElementChild;
 		const copy = container.querySelector<HTMLElement>("button[aria-label='Copy']")!;
 		const copyBesideColumn = column?.nextElementSibling?.contains(copy);
 		fireEvent.click(copy);
@@ -1309,7 +1310,6 @@ describe("BashRenderer code card", () =>
 		});
 		expect(
 			{
-				outer: outer?.className,
 				column: column?.className,
 				parts: [...(column?.children ?? [])].map((child) => [
 					child.tagName,
@@ -1323,7 +1323,6 @@ describe("BashRenderer code card", () =>
 			},
 		).toStrictEqual(
 			{
-				outer: "relative flex w-full px-md py-sm",
 				column: "flex-1 min-w-0 flex flex-col justify-center epitaxy-code-size gap-md text-code",
 				parts: [
 					[
