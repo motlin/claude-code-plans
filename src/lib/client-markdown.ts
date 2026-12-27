@@ -265,6 +265,19 @@ function withoutFinalNewline(text: string): string
 	return text.endsWith("\n") ? text.slice(0, -1) : text;
 }
 
+/**
+ * Marks a code card whose text is one line, wrapped or not, so its strip centres on that line. Upstream c5071af19's
+ * `_n`: the text holds no newline once its trailing whitespace is trimmed.
+ */
+const CODEBLOCK_ONE_LINE_ATTR = "data-one-line";
+
+/** The code card's opening tag, for the fence's unmasked `raw` text and the escaped `text` its copy button copies. */
+function codeblockOpenTag(raw: string, text: string): string
+{
+	const oneLine = raw.trimEnd().includes("\n") ? "" : ` ${CODEBLOCK_ONE_LINE_ATTR}`;
+	return `<div class="${CODEBLOCK_CLASS} epitaxy-codeblock" ${CODEBLOCK_TEXT_ATTR}="${text}"${oneLine}>`;
+}
+
 const COPY_BUTTON = `<button type="button" ${CODEBLOCK_COPY_ATTR} aria-label="Copy code" data-tooltip="Copy code">${COPY_ICON_SVG}</button>`;
 
 /** Upstream c5071af19's code-block copy status, which the copy handler fills with "Copied". */
@@ -1040,7 +1053,7 @@ function applyPlugins(instance: MarkdownIt): void
 		if (secrets.length === 0)
 		{
 			const source = withoutFinalNewline(raw);
-			const block = `<div class="${CODEBLOCK_CLASS} epitaxy-codeblock" ${CODEBLOCK_TEXT_ATTR}="${escape(source)}">${renderFence(tokens, idx, options, env, self).trimEnd()}${COPY_STRIP}</div>`;
+			const block = `${codeblockOpenTag(raw, escape(source))}${renderFence(tokens, idx, options, env, self).trimEnd()}${COPY_STRIP}</div>`;
 			const markdownEnv = envOf(env);
 			// Upstream's pre-gate `Z` keeps a fence holding a secret as its (masked) code block.
 			if (markdownEnv?.diagrams !== true || !isMermaidFence(token.info)) return `${block}\n`;
@@ -1052,7 +1065,7 @@ function applyPlugins(instance: MarkdownIt): void
 		const masked = renderFence(tokens, idx, options, env, self).trimEnd();
 		token.content = raw;
 		const revealed = renderFence(tokens, idx, options, env, self).trimEnd();
-		return `<div class="${CODEBLOCK_CLASS} epitaxy-codeblock" ${CODEBLOCK_TEXT_ATTR}="${escape(withoutFinalNewline(maskedText))}">${masked}${secretCopyStrip(secrets.length)}<template ${SECRET_RAW_ATTR}>${revealed}</template></div>\n`;
+		return `${codeblockOpenTag(raw, escape(withoutFinalNewline(maskedText)))}${masked}${secretCopyStrip(secrets.length)}<template ${SECRET_RAW_ATTR}>${revealed}</template></div>\n`;
 	};
 
 	// Upstream renders every table inside an `overflow-x-auto` div so a table wider

@@ -53,6 +53,43 @@ describe("fenced code block copy button markup", () =>
 		).toStrictEqual(["const x = 1;", "alpha\nbeta", 'a<b && c="d"']);
 	});
 
+	it("marks a fence of one line, however long, past any trailing blank lines", () =>
+	{
+		const fence = (text: string) => `\`\`\`\n${text}\n\`\`\``;
+		const sources =
+		{
+			oneLine: "alpha",
+			wrappingLine: "alpha ".repeat(100),
+			trailingBlankLine: "alpha\n",
+			oneSecretLine: "AKIAEXAMPLEFAKE12345",
+			twoLines: "alpha\nbeta",
+			leadingBlankLine: "\nalpha",
+			twoLinesWithSecret: "alpha\nAKIAEXAMPLEFAKE12345",
+		};
+
+		expect(
+			Object.fromEntries(
+				Object.entries(sources).map(([name, text]) => [
+					name,
+					new DOMParser()
+						.parseFromString(renderMarkdownToHtml(fence(text)), "text/html")
+						.querySelector(".markdown-codeblock")!
+						.hasAttribute("data-one-line"),
+				]),
+			),
+		).toStrictEqual(
+			{
+				oneLine: true,
+				wrappingLine: true,
+				trailingBlankLine: true,
+				oneSecretLine: true,
+				twoLines: false,
+				leadingBlankLine: false,
+				twoLinesWithSecret: false,
+			},
+		);
+	});
+
 	it("leaves inline code and prose unwrapped", () =>
 	{
 		expect(renderMarkdownToHtml("a `snippet` in prose")).toBe("<p>a <code>snippet</code> in prose</p>\n");
@@ -121,12 +158,16 @@ describe("fenced code block copy button markup", () =>
 		);
 	});
 
-	it("pins an always-visible strip to the card's top-right corner while a tall block scrolls", () =>
+	it("pins an always-visible strip to the card's top-right corner while a tall block scrolls, centred on a one-line card's line", () =>
 	{
 		expect(
 			{
 				rail: ruleDeclarations(markdownCss, ".markdown :global(.markdown-code-copy-rail)"),
 				strip: ruleDeclarations(markdownCss, ".markdown :global(.markdown-code-copy)"),
+				oneLineStrip: ruleDeclarations(
+					markdownCss,
+					".markdown :global(.markdown-codeblock[data-one-line] .markdown-code-copy)",
+				),
 				hidesStrip: /markdown-code-copy[^{]*\{[^}]*opacity:\s*0/.test(markdownCss),
 			},
 		).toStrictEqual(
@@ -147,6 +188,10 @@ describe("fenced code block copy button markup", () =>
 					display: "flex",
 					gap: "3px",
 					"pointer-events": "auto",
+				},
+				oneLineStrip:
+				{
+					"margin-top": "calc(var(--cds-pad-md) + var(--code-leading, 17px) / 2 - var(--cds-h-control) / 2)",
 				},
 				hidesStrip: false,
 			},

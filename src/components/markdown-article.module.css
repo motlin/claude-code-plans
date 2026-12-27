@@ -362,6 +362,12 @@
 	pointer-events: auto;
 }
 
+/* Upstream centres the strip on the text of a one-line card; a line that wraps keeps it on its first row. */
+.markdown :global(.markdown-codeblock[data-one-line] .markdown-code-copy)
+{
+	margin-top: calc(var(--cds-pad-md) + var(--code-leading, 17px) / 2 - var(--cds-h-control) / 2);
+}
+
 /* Upstream's `size="base"` ghost icon Button: a square at the control height. */
 .markdown :global(.markdown-code-copy) button
 {
