@@ -398,10 +398,10 @@ html[data-dyslexic-font]
 	--radius-r5: 6px;
 	--radius-r6: 8px;
 	--radius-r7: 10px;
-	/* Upstream --radius-card: calc(var(--cds-radius) + .25rem): 12px. */
-	--radius-card: calc(var(--upstream-radius) + 0.25rem);
-	/* Upstream .rounded-dialog: calc(var(--cds-radius) + .5rem): 16px (ConfirmationDialog root). */
-	--radius-dialog: calc(var(--upstream-radius) + 0.5rem);
+	/* Upstream --radius-card: calc(var(--cds-radius) + .25rem * var(--cds-rem-scale)): 12px. */
+	--radius-card: calc(var(--upstream-radius) + 0.25rem * var(--cds-rem-scale, 1));
+	/* Upstream .rounded-dialog: calc(var(--cds-radius) + .5rem * var(--cds-rem-scale)): 16px (ConfirmationDialog root). */
+	--radius-dialog: calc(var(--upstream-radius) + 0.5rem * var(--cds-rem-scale, 1));
 	/* Upstream cds rounded-chip (DiffIndicator, xs Badge): 4.5px */
 	--radius-chip: 4.5px;
 	/* Upstream cds xs Card (composer and sent attachment tiles): rounded-card under [data-size=xs], .375rem + .25rem = 10px */

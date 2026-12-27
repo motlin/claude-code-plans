@@ -636,7 +636,7 @@ describe("border-line-muted token (upstream --cds-border-line-muted, wash-ink at
 
 describe("iOS Dynamic Type root font (upstream c6a992d55)", () =>
 {
-	it("takes the root size from the text-size setting on iOS only, and writes every cds rem token through --cds-rem-scale", () =>
+	it("takes the root size from the text-size setting on iOS only, and writes every cds rem token and radius offset through --cds-rem-scale", () =>
 	{
 		const rule = block("@supports (font: -apple-system-body) and (-webkit-touch-callout: default)");
 
@@ -644,6 +644,11 @@ describe("iOS Dynamic Type root font (upstream c6a992d55)", () =>
 			{
 				root: [...rule.matchAll(/^\t\t([\w-]+): ([^;]+);$/gm)].map(([, name, value]) => [name, value]),
 				bareTokens: [...styles.matchAll(/(--cds-[\w-]+):\s*-?[\d.]+rem;/g)].map(([, name]) => name),
+				bareRadiusOffsets: [
+					...styles.matchAll(
+						/^\t(--radius-[\w-]+): calc\([^;]*\drem(?! \* var\(--cds-rem-scale, 1\))[^;]*;/gm,
+					),
+				].map(([, name]) => name),
 			},
 		).toStrictEqual(
 			{
@@ -654,6 +659,7 @@ describe("iOS Dynamic Type root font (upstream c6a992d55)", () =>
 					["line-height", "1.5"],
 				],
 				bareTokens: [],
+				bareRadiusOffsets: [],
 			},
 		);
 	});

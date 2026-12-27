@@ -19,6 +19,10 @@ const upstreamTheme = `
   --radius:var(--cds-radius);
   --radius-card:calc(var(--cds-radius) + calc(.25rem * var(--cds-rem-scale,1)));
 `;
+// Upstream has no dialog token; this is its utility rule, from dumps/composer-bash-mode-live-2026-11-21/c6a992d55-QHlUcGc7.css.
+const upstreamDialog = `
+  border-radius:calc(var(--cds-radius) + calc(.5rem * var(--cds-rem-scale,1)));
+`;
 const upstreamCompact = `
   --cds-radius:calc(.375rem * var(--cds-rem-scale,1));
   --cds-radius-composer:calc(.75rem * var(--cds-rem-scale,1));
@@ -152,13 +156,21 @@ describe("radius tokens match upstream claude.ai/code", () =>
 			{
 				card: token(styles, "--radius-card"),
 				dialog: token(styles, "--radius-dialog"),
-				upstream: token(upstreamTheme, "--radius-card"),
+				upstream:
+				{
+					card: token(upstreamTheme, "--radius-card"),
+					dialog: token(upstreamDialog, "border-radius"),
+				},
 			},
 		).toStrictEqual(
 			{
-				card: "calc(var(--upstream-radius) + 0.25rem)",
-				dialog: "calc(var(--upstream-radius) + 0.5rem)",
-				upstream: "calc(var(--cds-radius) + calc(.25rem * var(--cds-rem-scale,1)))",
+				card: "calc(var(--upstream-radius) + 0.25rem * var(--cds-rem-scale, 1))",
+				dialog: "calc(var(--upstream-radius) + 0.5rem * var(--cds-rem-scale, 1))",
+				upstream:
+				{
+					card: "calc(var(--cds-radius) + calc(.25rem * var(--cds-rem-scale,1)))",
+					dialog: "calc(var(--cds-radius) + calc(.5rem * var(--cds-rem-scale,1)))",
+				},
 			},
 		);
 	});
