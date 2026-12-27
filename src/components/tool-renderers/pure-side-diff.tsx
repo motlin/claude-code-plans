@@ -2,7 +2,7 @@ import {setLanguageOverride} from "@pierre/diffs";
 import type {FileOptions} from "@pierre/diffs/react";
 import {File} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
-import {useCodeThemes} from "../../hooks/use-code-themes";
+import {usePierreCodeThemes} from "../../hooks/use-pierre-code-themes";
 import {pureSideRailsCss} from "../changes/diff-rails";
 import {INLINE_DIFFS_STYLE_OVERRIDES} from "../changes/diffs-config";
 import {TOKEN_FONT_CSS} from "../../lib/code-tile";
@@ -74,7 +74,7 @@ export function PureSideFile({
 })
 {
 	const themeType = useResolvedTheme();
-	const theme = useCodeThemes();
+	const theme = usePierreCodeThemes();
 	const file = useMemo(() =>
 	{
 		const contents = drawnLines(content);

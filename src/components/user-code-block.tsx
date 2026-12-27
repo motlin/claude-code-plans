@@ -3,7 +3,7 @@ import {File} from "@pierre/diffs/react";
 import {useMemo} from "react";
 import {bundledLanguages} from "shiki";
 
-import {useCodeThemes} from "../hooks/use-code-themes";
+import {usePierreCodeThemes} from "../hooks/use-pierre-code-themes";
 import {INLINE_DIFFS_STYLE_OVERRIDES} from "./changes/diffs-config";
 import {useResolvedTheme} from "./theme-context";
 
@@ -22,7 +22,7 @@ function snippetLanguage(lang: string): string
 export function UserCodeBlock({code, lang}: {code: string; lang: string})
 {
 	const themeType = useResolvedTheme();
-	const theme = useCodeThemes();
+	const theme = usePierreCodeThemes();
 	const language = snippetLanguage(lang);
 	const file = useMemo(
 		() => (

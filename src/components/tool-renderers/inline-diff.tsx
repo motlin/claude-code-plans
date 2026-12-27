@@ -2,7 +2,7 @@ import {type FileDiffMetadata, getSingularPatch} from "@pierre/diffs";
 import {FileDiff} from "@pierre/diffs/react";
 import type {FileDiffOptions} from "@pierre/diffs/react";
 import {type CSSProperties, useMemo} from "react";
-import {useCodeThemes} from "../../hooks/use-code-themes";
+import {usePierreCodeThemes} from "../../hooks/use-pierre-code-themes";
 import {codeLeadingPx, DEFAULT_CODE_FONT_SIZE, type CodeThemeId} from "../../lib/code-themes";
 import {diffReserveRows, reservePx, textReserveRows} from "../../lib/diff-utils";
 import {railsPostRender} from "../changes/diff-rails";
@@ -297,7 +297,7 @@ function InlineFileDiff({
 })
 {
 	const resolvedTheme = useResolvedTheme();
-	const settingsThemes = useCodeThemes();
+	const settingsThemes = usePierreCodeThemes();
 	const codeThemes = theme ?? settingsThemes;
 
 	const options = useMemo<FileDiffOptions<undefined, undefined>>(

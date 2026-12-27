@@ -2,9 +2,7 @@ import type {FileOptions} from "@pierre/diffs/react";
 import {File} from "@pierre/diffs/react";
 import {type ReactNode, useMemo, useState} from "react";
 
-// Registers the code themes pierre highlights with: without them the tile stays blank.
-import "./changes/diffs-config";
-import {useCodeThemes} from "../hooks/use-code-themes";
+import {usePierreCodeThemes} from "../hooks/use-pierre-code-themes";
 import {CODE_TILE_CSS, FENCE_TILE_CSS, normalizeTileCode} from "../lib/code-tile";
 import {tileLanguage} from "../lib/code-tile-language";
 import {useResolvedTheme} from "./theme-context";
@@ -43,7 +41,7 @@ export function CodeTileFile({
 {
 	const [rendered, setRendered] = useState(false);
 	const themeType = useResolvedTheme();
-	const theme = useCodeThemes();
+	const theme = usePierreCodeThemes();
 	const language = tileLanguage(lang);
 	const {css, cacheKeyPrefix} = LOOKS[look];
 	const file = useMemo(

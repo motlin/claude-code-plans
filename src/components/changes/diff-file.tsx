@@ -18,7 +18,7 @@ import
 } from "react";
 import {AddCommentButton} from "../add-comment-button";
 import {useCodeThemeBackground} from "../../hooks/use-code-theme-background";
-import {useCodeThemes} from "../../hooks/use-code-themes";
+import {usePierreCodeThemes} from "../../hooks/use-pierre-code-themes";
 import {LazyFileTypeIcon} from "../lazy-file-type-icon";
 import
 {
@@ -809,7 +809,7 @@ export function DiffFile({
 		onCollapsedChange?.(!collapsed);
 	};
 	const resolvedTheme = useResolvedTheme();
-	const codeThemes = useCodeThemes();
+	const codeThemes = usePierreCodeThemes();
 	const codeThemeBg = useCodeThemeBackground();
 	const {codeFontSize} = useSettings().settings;
 	const metrics = useMemo(() => changesDiffMetrics(codeFontSize), [codeFontSize]);

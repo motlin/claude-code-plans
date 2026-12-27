@@ -638,8 +638,8 @@ describe("code theme settings", () =>
 
 	it("registers the upstream-only and completed themes with @pierre/diffs", async () =>
 	{
-		// Importing the config module performs the registrations.
-		await import("../src/components/changes/diffs-config");
+		// Importing the hook module performs the registrations.
+		await import("../src/hooks/use-pierre-code-themes");
 		const ids = [
 			"claude-light",
 			"claude-dark",
