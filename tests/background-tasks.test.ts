@@ -1086,6 +1086,122 @@ describe("extractBackgroundTasks", () =>
 		}
 	});
 
+	it("lists a command moved to the background by its time limit or to deliver a message, from its result's task id, until its notice", () =>
+	{
+		const timedOut = [
+			toolUse(
+				"toolu_slow",
+				"Bash",
+				{
+					command: "./slow.sh",
+					description: "Run the slow script",
+					timeout: 120000,
+				},
+				"2026-09-28T10:00:00.000Z",
+			),
+			toolResult(
+				"toolu_slow",
+				"step 1\nCommand did not complete within its 120s timeout and was moved to the background (ID: bslow1). Output is being written to: /tmp/fab/tasks/bslow1.output. You will be notified when it completes.",
+				{
+					stdout: "step 1",
+					stderr: "",
+					interrupted: false,
+					backgroundTaskId: "bslow1",
+					timedOutAfterMs: 120000,
+				},
+				"2026-09-28T10:02:00.000Z",
+			),
+		];
+		const forMessage = [
+			toolUse(
+				"toolu_watch",
+				"Bash",
+				{
+					command: "./watch.sh",
+				},
+				"2026-09-28T10:03:00.000Z",
+			),
+			toolResult(
+				"toolu_watch",
+				"Command was moved to the background (ID: bwatch1) so that a message that arrived while it was running can reach you; it was not interrupted. Output is being written to: /tmp/fab/tasks/bwatch1.output. You will be notified when it completes.",
+				{
+					stdout: "",
+					stderr: "",
+					interrupted: false,
+					backgroundTaskId: "bwatch1",
+					backgroundOutputPath: "/tmp/fab/tasks/bwatch1.output",
+					backgroundedToDeliverMessage: true,
+				},
+				"2026-09-28T10:03:05.000Z",
+			),
+		];
+		const notices = [
+			notification(
+				"<task-id>bslow1</task-id>\n<tool-use-id>toolu_slow</tool-use-id>\n<status>completed</status>",
+				"2026-09-28T10:04:00.000Z",
+			),
+			notification(
+				"<task-id>bwatch1</task-id>\n<tool-use-id>toolu_watch</tool-use-id>\n<status>failed</status>",
+				"2026-09-28T10:05:00.000Z",
+			),
+		];
+		const slow = task(
+			{
+				id: "bslow1",
+				toolUseId: "toolu_slow",
+				description: "Run the slow script",
+				command: "./slow.sh",
+				outputFile: "/tmp/fab/tasks/bslow1.output",
+				startedAt: "2026-09-28T10:00:00.000Z",
+			},
+		);
+		const watch = task(
+			{
+				id: "bwatch1",
+				toolUseId: "toolu_watch",
+				description: "./watch.sh",
+				command: "./watch.sh",
+				outputFile: "/tmp/fab/tasks/bwatch1.output",
+				startedAt: "2026-09-28T10:03:00.000Z",
+			},
+		);
+		const live =
+		{
+			sessionActive: true,
+		};
+
+		expect(
+			{
+				moved: extractBackgroundTasks([...timedOut, ...forMessage], live),
+				ended: extractBackgroundTasks([...timedOut, ...forMessage, ...notices], live),
+			},
+		).toStrictEqual(
+			{
+				moved:
+				{
+					running: [slow, watch],
+					finished: [],
+				},
+				ended:
+				{
+					running: [],
+					finished: [
+						{
+							...watch,
+							status: "failed",
+							completedAt: "2026-09-28T10:05:00.000Z",
+						},
+						{
+							...slow,
+							status: "completed",
+							completedAt: "2026-09-28T10:04:00.000Z",
+						},
+					],
+				},
+			},
+		);
+	});
+
 	it("ignores foreground bash calls", () =>
 	{
 		expect(

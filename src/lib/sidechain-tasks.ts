@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {extractBackgroundTasks, type BackgroundTask} from "./background-tasks";
+import {extractBackgroundTasks, movedToBackground, type BackgroundTask} from "./background-tasks";
 import {asRecord} from "./narrow";
 
 type TranscriptRecord = Readonly<Record<string, unknown>>;
@@ -49,6 +49,8 @@ export class SidechainTaskCollector
 {
 	private readonly records: TranscriptRecord[] = [];
 	private readonly toolUseIds = new Set<string>();
+	/** The calls of foreground commands still running, kept only if their result says the CLI moved them to the background. */
+	private readonly foregroundCalls = new Map<string, TranscriptRecord>();
 
 	add(value: unknown): void
 	{
@@ -79,14 +81,25 @@ export class SidechainTaskCollector
 			const {type, id, name, input, tool_use_id: resultFor} = block;
 			if (type === "tool_use" && typeof id === "string" && typeof name === "string")
 			{
-				const background = name === "Bash" && asRecord(input)?.["run_in_background"] === true;
-				if (!background && !TASK_TOOLS.has(name)) continue;
+				if (name === "Bash" && asRecord(input)?.["run_in_background"] !== true)
+				{
+					this.foregroundCalls.set(id, record);
+					continue;
+				}
+				if (name !== "Bash" && !TASK_TOOLS.has(name)) continue;
 				this.toolUseIds.add(id);
 				concerns = true;
 			}
-			else if (type === "tool_result" && typeof resultFor === "string" && this.toolUseIds.has(resultFor))
+			else if (type === "tool_result" && typeof resultFor === "string")
 			{
-				concerns = true;
+				const foregroundCall = this.foregroundCalls.get(resultFor);
+				this.foregroundCalls.delete(resultFor);
+				if (foregroundCall !== undefined && movedToBackground(asRecord(record["toolUseResult"])))
+				{
+					this.records.push(foregroundCall);
+					concerns = true;
+				}
+				else if (this.toolUseIds.has(resultFor)) concerns = true;
 			}
 		}
 		return concerns;

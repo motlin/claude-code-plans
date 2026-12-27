@@ -6,7 +6,7 @@ import type {RoutineKind} from "../routines";
 // INDEX_SCHEMA_FINGERPRINT in connection.ts and rebuild by themselves. In a
 // database at any other version or fingerprint the "rebuilt" INDEX_DB_TABLES are
 // dropped and reindexed; there are no migrations.
-export const SCHEMA_VERSION = "2";
+export const SCHEMA_VERSION = "3";
 
 /**
  * Where each index.db table's rows come from. "rebuilt" rows are reindexed from

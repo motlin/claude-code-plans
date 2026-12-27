@@ -468,6 +468,12 @@ function launchedTaskId(result: Readonly<Record<string, unknown>> | undefined, t
 	return null;
 }
 
+/** Whether a Bash call's result says its command runs on as a background task. */
+export function movedToBackground(result: Readonly<Record<string, unknown>> | undefined): boolean
+{
+	return typeof result?.["backgroundTaskId"] === "string";
+}
+
 interface Tracked
 {
 	task: BackgroundTask;
@@ -481,9 +487,10 @@ export function unprefixedAgentId(id: string): string
 }
 
 /**
- * Background work in a session: `run_in_background` Bash and Agent calls and
- * Monitor watches, settled by their `<task-notification>` records and filled
- * in by TaskOutput/BashOutput reads, plus running subagents and Stop-hook
+ * Background work in a session: `run_in_background` Bash and Agent calls, Bash
+ * calls the CLI moved to the background as they ran, and Monitor watches,
+ * settled by their `<task-notification>` records and filled in by
+ * TaskOutput/BashOutput reads, plus running subagents and Stop-hook
  * `background_tasks` the transcript window does not show.
  */
 export function extractBackgroundTasks(
@@ -502,6 +509,8 @@ export function extractBackgroundTasks(
 			startedAt: string | null;
 		}
 	>();
+	/** Starts the task of a foreground command, should its result say the CLI moved it to the background. */
+	const foregroundCommands = new Map<string, () => void>();
 	const readers = new Map<string, string>();
 	const stoppers = new Map<string, string>();
 	let clock = 0;
@@ -634,9 +643,14 @@ export function extractBackgroundTasks(
 						},
 					);
 				};
-				if (name === "Bash" && background)
+				if (name === "Bash")
 				{
-					launch("bash", description ?? command);
+					const launchCommand = (): void =>
+					{
+						launch("bash", description ?? command);
+					};
+					if (background) launchCommand();
+					else foregroundCommands.set(id, launchCommand);
 				}
 				else if (name === "Monitor")
 				{
@@ -737,6 +751,10 @@ export function extractBackgroundTasks(
 				}
 				continue;
 			}
+
+			// Its time limit or an arriving message moves a command to the background, as only its result's task id tells.
+			if (movedToBackground(result)) foregroundCommands.get(toolUseId)?.();
+			foregroundCommands.delete(toolUseId);
 
 			const launched = byToolUseId.get(toolUseId);
 			if (launched !== undefined)

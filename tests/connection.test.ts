@@ -144,7 +144,7 @@ describe("openAppDb", () =>
 
 	it("has a single squashed schema version", () =>
 	{
-		expect(schema.SCHEMA_VERSION).toBe("2");
+		expect(schema.SCHEMA_VERSION).toBe("3");
 	});
 
 	it("has no durable-table migration chain", () =>

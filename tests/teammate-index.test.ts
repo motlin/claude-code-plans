@@ -266,6 +266,60 @@ describe("teammate indexing", () =>
 				},
 			},
 		]);
+		const movedCall = assistantRecord("g-slow", [
+			{
+				type: "tool_use",
+				id: "toolu_slow",
+				name: "Bash",
+				input:
+				{
+					command: "./slow.sh",
+				},
+			},
+		]);
+		const movedResult =
+		{
+			...result,
+			uuid: "g-u3",
+			message:
+			{
+				role: "user",
+				content: [
+					{
+						type: "tool_result",
+						tool_use_id: "toolu_slow",
+						content:
+							"Command did not complete within its 120s timeout and was moved to the background (ID: bslow1).",
+						is_error: false,
+					},
+				],
+			},
+			toolUseResult:
+			{
+				stdout: "",
+				stderr: "",
+				interrupted: false,
+				backgroundTaskId: "bslow1",
+				timedOutAfterMs: 120000,
+			},
+		};
+		const launchedTask = (id: string, toolUseId: string, command: string) => (
+		{
+			id,
+			parentTaskId: "agrammar-fix-5",
+			toolUseId,
+			kind: "bash",
+			description: command,
+			command,
+			status: "running",
+			output: null,
+			summary: null,
+			outputFile: null,
+			startedAt: "2026-10-14T00:05:00.000Z",
+			stopsAt: null,
+			completedAt: null,
+			durationMs: null,
+		});
 		const offsets = new Map<string, number>();
 		const broadcasts: string[] = [];
 		const append = async (records: unknown[]) =>
@@ -304,6 +358,7 @@ describe("teammate indexing", () =>
 			await append([textOnly, readAndGrep, containerBash, call]),
 			await append([textOnly, readAndGrep, containerBash, call, result]),
 			await append([textOnly, readAndGrep, containerBash, call, result, backgroundCall]),
+			await append([textOnly, readAndGrep, containerBash, call, result, backgroundCall, movedCall, movedResult]),
 		]).toStrictEqual([
 			{
 				pendingCommand: null,
@@ -344,23 +399,16 @@ describe("teammate indexing", () =>
 				pendingCommand: null,
 				toolCallCount: 5,
 				latestToolName: "Bash",
+				backgroundTasks: [launchedTask("toolu_serve", "toolu_serve", "./serve.sh")],
+				broadcasts: [sessionId],
+			},
+			{
+				pendingCommand: null,
+				toolCallCount: 6,
+				latestToolName: "Bash",
 				backgroundTasks: [
-					{
-						id: "toolu_serve",
-						parentTaskId: "agrammar-fix-5",
-						toolUseId: "toolu_serve",
-						kind: "bash",
-						description: "./serve.sh",
-						command: "./serve.sh",
-						status: "running",
-						output: null,
-						summary: null,
-						outputFile: null,
-						startedAt: "2026-10-14T00:05:00.000Z",
-						stopsAt: null,
-						completedAt: null,
-						durationMs: null,
-					},
+					launchedTask("toolu_serve", "toolu_serve", "./serve.sh"),
+					launchedTask("bslow1", "toolu_slow", "./slow.sh"),
 				],
 				broadcasts: [sessionId],
 			},
