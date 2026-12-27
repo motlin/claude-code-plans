@@ -17,6 +17,7 @@ import {sessionFolderStatusQueryOptions} from "../src/lib/api/home-folder-status
 import {sessionMcpStatusQueryOptions} from "../src/lib/api/sessions";
 import {prefillEmptyVerdict, registerComposer} from "../src/lib/context-attach";
 import {clearStreakMemory, type FlintChip} from "../src/lib/flint-rules";
+import {clearNextStepDismissals} from "../src/lib/next-step-dismissal";
 import {PLAN_EXIT_HOLD_MS, usePlanExitHold} from "../src/lib/plan-exit-hold";
 import type {PlanTodo} from "../src/lib/session-plan-model";
 import {processTranscript} from "../src/lib/transcript";
@@ -35,6 +36,7 @@ afterEach(() =>
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	clearStreakMemory();
+	clearNextStepDismissals();
 	document.documentElement.removeAttribute("data-reduce-motion");
 });
 
@@ -782,7 +784,7 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			},
 		);
 	});
-	it("runs a mistyped command's correction once, unless the box holds a draft or the command had arguments", async () =>
+	it("runs a mistyped command's correction once, unless the box holds a draft or the command had arguments, and its X hides the row until the next command", async () =>
 	{
 		const toast = vi.fn<(options: ToastOptions) => void>();
 		const {box, submitted, unregister} = fakeComposer();
@@ -818,14 +820,47 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 			await new Promise(requestAnimationFrame);
 		});
 		const after = [explainer(container), ...drawnLabels(container)];
+		const xAfter = container.querySelector("[data-turn-dismiss]");
 		unmount();
+		const mistyped = (...notices: string[]) =>
+			renderNextActions(
+				{
+					notices,
+					slashCommands,
+				},
+			);
+		const typedWithArguments = mistyped("Unknown command: /compcat", "Args from unknown skill: now");
+		const withArguments = [explainer(typedWithArguments.container), ...drawnLabels(typedWithArguments.container)];
+		typedWithArguments.unmount();
+		const dismissible = mistyped("Unknown command: /compcat");
+		const row = dismissible.container.querySelector("[data-turn-dismiss]")?.parentElement;
+		const x = row?.querySelector("button");
+		const drawnX =
+		{
+			row: row?.className,
+			sentence: row?.firstElementChild?.className,
+			slot: row?.lastElementChild?.className,
+			label: x?.getAttribute("aria-label"),
+			button: x && cdsButtonAnatomy(x),
+		};
+		box.value = "Fabricated draft";
+		box.blur();
+		if (x) fireEvent.click(x);
+		const dismissed =
+		{
+			next: dismissible.container.querySelector("[data-turn-next]")?.innerHTML,
+			focused: document.activeElement === box,
+			draft: box.value,
+			sent: submitted.length,
+		};
+		dismissible.unmount();
+		const reopened = mistyped("Unknown command: /compcat");
+		const stillDismissed = [explainer(reopened.container), ...drawnLabels(reopened.container)];
+		reopened.unmount();
+		const again = mistyped("Unknown command: /compcat", "Unknown command: /compcat");
+		const nextCommand = [explainer(again.container), ...drawnLabels(again.container)];
+		again.unmount();
 		unregister();
-		const withArguments = renderNextActions(
-			{
-				notices: ["Unknown command: /compcat", "Args from unknown skill: now"],
-				slashCommands,
-			},
-		).container;
 		expect(
 			{
 				before,
@@ -835,7 +870,12 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				toasts: toast.mock.calls.map(([{message}]) => message),
 				pressed,
 				after,
-				withArguments: [explainer(withArguments), ...drawnLabels(withArguments)],
+				xAfter,
+				drawnX,
+				dismissed,
+				stillDismissed,
+				nextCommand,
+				withArguments,
 			},
 		).toStrictEqual(
 			{
@@ -853,6 +893,35 @@ describe("Suggested next actions (upstream ccc416cfd Fe in MF's [data-turn-next]
 				],
 				pressed: ["Run /compact", "Fix CI", "Commit changes"],
 				after: [undefined, "Fix CI", "Commit changes"],
+				xAfter: null,
+				drawnX:
+				{
+					row: "flex min-w-0 items-start gap-sm",
+					sentence: "min-w-0 flex-1",
+					slot: "flex h-[1lh] shrink-0 items-center",
+					label: "Dismiss",
+					button: restingCdsButton(
+						"ghost",
+						"",
+						"default",
+						"text-muted-as-secondary hover:text-primary me-outset [--cds-outset-x:calc((var(--cds-h-control)_-_1rem*var(--cds-rem-scale,1))/2)] [--upstream-radius:0.4375rem]",
+						true,
+					),
+				},
+				dismissed:
+				{
+					next: "",
+					focused: true,
+					draft: "Fabricated draft",
+					sent: 1,
+				},
+				stillDismissed: [undefined],
+				nextCommand: [
+					"Your last message isn\u2019t a command here, but it\u2019s close to one.",
+					"Run /compact",
+					"Fix CI",
+					"Commit changes",
+				],
 				withArguments: [undefined, "Fix CI", "Commit changes"],
 			},
 		);

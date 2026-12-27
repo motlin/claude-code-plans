@@ -44,6 +44,7 @@ import {isKeyboardClick} from "../lib/keyboard-click";
 import {lastTurnMcpFacts} from "../lib/last-turn-mcp-facts";
 import {runComposerCommand} from "../lib/run-composer-command";
 import {type ConnectorRow, connectorRows, touchedReconnectCandidates} from "../lib/session-rail-connectors";
+import {dismissNextStep, type NextStepDismissal, useNextStepDismissed} from "../lib/next-step-dismissal";
 import type {ToolResultInfo} from "../lib/sessions";
 import {CLI_COMMAND_NAMES, isKnownSlashCommand, type SlashCommand} from "../lib/slash-commands";
 import type {SessionLine} from "../lib/transcript";
@@ -51,6 +52,8 @@ import type {UnknownCommand} from "../lib/unknown-command";
 import {type BranchStripSession, pullRequestSummary} from "./branch-strip-model";
 import {NextActionChips} from "./next-action-chips";
 import {useToast} from "./toast-context";
+import {CdsButton} from "./ui/button";
+import {Icon} from "./ui/icon";
 
 /** Upstream also runs create_pr as a command; there is no runner for it here, so Create PR sends its prompt. */
 const COMMANDS: ReadonlySet<FlintRuleId> = new Set([
@@ -66,6 +69,47 @@ const EXPLAINERS: Partial<Record<FlintRuleId, string>> =
 	correct_slash_command: "Your last message isn’t a command here, but it’s close to one.",
 	reconnect_connector: "A connector this session uses needs to reconnect.",
 };
+
+/** Upstream's ghost `sm` button with `flush="end"`: a 7px corner, and the X itself on the box's end edge. */
+const DISMISS_CLASS =
+	"text-muted-as-secondary hover:text-primary me-outset [--cds-outset-x:calc((var(--cds-h-control)_-_1rem*var(--cds-rem-scale,1))/2)] [--upstream-radius:0.4375rem]";
+
+/** Upstream's `DN` around `ON`, with its Dismiss X (c59c32499 `Yf`). */
+function Explainer({text, onDismiss}: {text: string; onDismiss: (event: MouseEvent) => void})
+{
+	return (
+		<div className="flex min-w-0 items-start gap-sm">
+			<div className="min-w-0 flex-1">
+				<p dir="auto" className="text-body text-primary select-text break-words">
+					{text}
+				</p>
+			</div>
+			<span data-turn-dismiss="" className="flex h-[1lh] shrink-0 items-center">
+				<CdsButton
+					variant="ghost"
+					iconOnly
+					icon={<Icon name="X" size="auto-sm" />}
+					aria-label="Dismiss"
+					className={DISMISS_CLASS}
+					onClick={onDismiss}
+				/>
+			</span>
+		</div>
+	);
+}
+
+/** The pressed control leaves with the row, so focus goes to the composer; a touch press doesn't raise the keyboard. */
+function returnFocus(sessionId: string, event: MouseEvent): void
+{
+	const {pointerType} = event.nativeEvent as Partial<PointerEvent>;
+	if (pointerType === "touch" || pointerType === "pen") return;
+	focusComposer(
+		sessionId,
+		{
+			ignoreStrayEnter: isKeyboardClick(event.nativeEvent),
+		},
+	);
+}
 
 type PrSignals = Pick<
 	FlintSignals,
@@ -341,15 +385,7 @@ function LiveNextActions({
 	const send = (text: string, event: MouseEvent) =>
 	{
 		onSend(text);
-		const {pointerType} = event.nativeEvent as Partial<PointerEvent>;
-		// The pressed chip leaves with the row; a touch press doesn't raise the keyboard.
-		if (pointerType === "touch" || pointerType === "pen") return;
-		focusComposer(
-			sessionId,
-			{
-				ignoreStrayEnter: isKeyboardClick(event.nativeEvent),
-			},
-		);
+		returnFocus(sessionId, event);
 	};
 	const runCorrection = (event: MouseEvent) =>
 	{
@@ -429,15 +465,27 @@ function LiveNextActions({
 		}
 		send(prompt, event);
 	};
+	const dismissal: NextStepDismissal =
+	{
+		// The CLI records no prompt for a mistyped command, so its answer stands in for one.
+		promptKey: unknownCommand?.key ?? facts.turnKey,
+		correction: chips.some(({ruleId}) => ruleId === "correct_slash_command") ? slashCorrection : undefined,
+	};
+	const dismissed = useNextStepDismissed(sessionId, dismissal);
 	const [lead] = chips;
-	if (lead === undefined) return null;
+	if (lead === undefined || dismissed) return null;
 	const explainer = EXPLAINERS[lead.ruleId];
 	return (
 		<div className="flex min-w-0 flex-col gap-md">
 			{explainer !== undefined && (
-				<p dir="auto" className="text-body text-primary select-text break-words">
-					{explainer}
-				</p>
+				<Explainer
+					text={explainer}
+					onDismiss={(event) =>
+					{
+						dismissNextStep(sessionId, dismissal);
+						returnFocus(sessionId, event);
+					}}
+				/>
 			)}
 			<NextActionChips
 				chips={chips}
