@@ -110,7 +110,6 @@ import {findLaunchedRow, settlePendingLaunch, usePendingLaunches} from "../../li
 import {SidebarSelectionContext, type SidebarSelectionApi} from "./selection-context";
 import {SectionViewMenu} from "./section-view-menu";
 import type {ProjectReorder} from "./project-group-header";
-import {SORTABLE_FOLDER_SECTION_CLASS} from "./sortable-section-classes";
 import {type SectionActivator, SortableSection, SortableSections} from "./sortable-sections";
 import {PinnedSubList, ScheduledSubList} from "./sublists";
 import {SidebarWhitespaceMenu, type WhitespaceScopes} from "./whitespace-context-menu";
@@ -874,11 +873,7 @@ export function SessionGroups({
 								return orderKey === null ? (
 									section()
 								) : (
-									<SortableSection
-										key={group.key}
-										id={orderKey}
-										className={SORTABLE_FOLDER_SECTION_CLASS}
-									>
+									<SortableSection key={group.key} id={orderKey}>
 										{section}
 									</SortableSection>
 								);

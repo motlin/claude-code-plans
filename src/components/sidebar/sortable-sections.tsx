@@ -67,12 +67,9 @@ const NO_SUBSCRIPTION = () => () =>
  */
 export function SortableSection({
 	id,
-	className = SORTABLE_SECTION_CLASS,
 	children,
 }: {
 	id: string;
-	/** The wrapper's classes; a folder section inside the session list drops the gap utility. */
-	className?: string;
 	children: (activator: SectionActivator | undefined) => ReactNode;
 })
 {
@@ -119,7 +116,7 @@ export function SortableSection({
 				transition: drag?.transition,
 				zIndex: isDragging ? 1 : undefined,
 			}}
-			className={isDragging ? `${className} ${LIFTED_CLASS}` : className}
+			className={isDragging ? `${SORTABLE_SECTION_CLASS} ${LIFTED_CLASS}` : SORTABLE_SECTION_CLASS}
 			data-gap-after=""
 		>
 			{children(activator)}

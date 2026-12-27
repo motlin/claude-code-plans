@@ -5486,7 +5486,7 @@ describe("SessionGroups sections layout", () =>
 		).toStrictEqual(
 			["A", "B"].map((label) => (
 			{
-				classes: ["df-sortable-section", "not-empty:[&+[data-gap-after]]:mt-2"],
+				classes: ["df-sortable-section"],
 				gapAfter: "",
 				labels: [label],
 			})),
