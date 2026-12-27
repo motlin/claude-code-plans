@@ -118,7 +118,6 @@ const UserDialogSchema = z.looseObject(
 		subtype: z.literal("request_user_dialog"),
 		dialog_kind: z.string(),
 		payload: RecordSchema,
-		tool_use_id: z.string().optional(),
 	},
 );
 

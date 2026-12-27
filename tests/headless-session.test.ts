@@ -386,6 +386,40 @@ describe("HeadlessSession protocol", () =>
 		);
 	});
 
+	it("keeps a request_user_dialog ask whose optional tool id is malformed", () =>
+	{
+		const line = JSON.stringify(
+			{
+				type: "control_request",
+				request_id: "cli-dialog-1",
+				request:
+				{
+					subtype: "request_user_dialog",
+					dialog_kind: "refusal_fallback_prompt",
+					payload:
+					{
+						originalModel: "model-1",
+						fallbackModel: "model-2",
+					},
+					tool_use_id: 7,
+				},
+			},
+		);
+
+		expect(parseHeadlessLine(line)).toStrictEqual(
+			{
+				type: "dialog",
+				requestId: "cli-dialog-1",
+				kind: "refusal_fallback_prompt",
+				payload:
+				{
+					originalModel: "model-1",
+					fallbackModel: "model-2",
+				},
+			},
+		);
+	});
+
 	it("drops a pending request the CLI withdraws with control_cancel_request", () =>
 	{
 		const {cli, session} = makeSession();
