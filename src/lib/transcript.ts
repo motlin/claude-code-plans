@@ -55,6 +55,7 @@ import
 	extractToolResultImages,
 	stripCommandTags,
 	stripResultTags,
+	shownResult,
 	truncateResult,
 } from "./session-utils";
 
@@ -1826,9 +1827,10 @@ function* processRecordBatchSteps(
 							reported !== null &&
 							"success" in reported &&
 							reported.success === false;
+						const name = toolNames.get(block.tool_use_id);
 						const info: ToolResultInfo =
 						{
-							result: truncateResult(resultText, 150),
+							result: shownResult(name, resultText),
 							isError: block.is_error === true || reportsFailure,
 							resultUuid: uuid ?? "",
 						};
@@ -1859,7 +1861,6 @@ function* processRecordBatchSteps(
 							if (autoMode.blockedNoVerdict !== undefined)
 								info.blockedNoVerdict = autoMode.blockedNoVerdict;
 						}
-						const name = toolNames.get(block.tool_use_id);
 						const input = toolInputs.get(block.tool_use_id);
 						const resultMeta = toolResultMetaFrom(
 							record.toolUseResult,

@@ -795,6 +795,15 @@ export function truncateResult(text: string, maxLines: number): string
 }
 
 /**
+ * The result text a tool call carries to the page: cut at 150 lines, except an agent
+ * listing, which its label and body read to the last row.
+ */
+export function shownResult(toolName: string | undefined, text: string): string
+{
+	return toolName === "ListAgents" || toolName === "ListPeers" ? text : truncateResult(text, 150);
+}
+
+/**
  * Structured summary segment: a verb and its rest text, for span-based rendering.
  * Upstream claude.ai/code renders each segment as:
  *   <span class="text-body text-secondary">{verb}</span>

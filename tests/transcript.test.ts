@@ -13,6 +13,7 @@ import
 	stripHarnessTags,
 } from "../src/lib/session-utils";
 import {extractSessionTitle} from "../src/lib/prompt-title";
+import {toolLabel} from "../src/lib/tool-labels";
 
 // ---------------------------------------------------------------------------
 // Helper: build a minimal JSONL record
@@ -383,6 +384,15 @@ describe("processTranscript", () =>
 				(_, i) => i,
 			),
 		);
+		const listing = [
+			"Peer sessions (200):",
+			...Array.from(
+				{
+					length: 200,
+				},
+				(_, i) => `  fake-${i + 1} [aaaaaa]  ·  interactive  ·  idle`,
+			),
+		].join("\n");
 		const call = (id: string, name: string) => (
 		{
 			type: "tool_use",
@@ -399,6 +409,7 @@ describe("processTranscript", () =>
 					call("t-plain", "Grep"),
 					call("t-json", "mcp__db__query"),
 					call("t-error", "mcp__gmail__search"),
+					call("t-agents", "ListAgents"),
 				],
 				{
 					uuid: "a-1",
@@ -479,6 +490,18 @@ describe("processTranscript", () =>
 					toolUseResult: saved,
 				},
 			),
+			userRecord(
+				[
+					{
+						type: "tool_result",
+						tool_use_id: "t-agents",
+						content: listing,
+					},
+				],
+				{
+					uuid: "u-7",
+				},
+			),
 		];
 		const map = processTranscript(records).toolResultMap;
 		const json = map.get("t-json");
@@ -492,6 +515,14 @@ describe("processTranscript", () =>
 				jsonLines: json?.resultJson?.split("\n").length,
 				jsonResultTail: json?.result.split("\n").at(-1),
 				errorShape: map.get("t-error")?.outputShape,
+				agents: map.get("t-agents")?.result,
+				agentsLabel: toolLabel(
+					{
+						name: "ListAgents",
+						input: {},
+						result: map.get("t-agents")!.result,
+					},
+				),
 			},
 		).toStrictEqual(
 			{
@@ -522,6 +553,11 @@ describe("processTranscript", () =>
 				jsonLines: 302,
 				jsonResultTail: "... (150 more lines)",
 				errorShape: undefined,
+				agents: listing,
+				agentsLabel:
+				{
+					verb: "Listed 200 agents",
+				},
 			},
 		);
 	});

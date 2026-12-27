@@ -257,7 +257,7 @@ import
 	formatToolName,
 	extractToolResultContent,
 	stripResultTags,
-	truncateResult,
+	shownResult,
 } from "./session-utils";
 import {extractSessionTitle, isInformativePrompt} from "./prompt-title";
 
@@ -1470,7 +1470,7 @@ export async function readSession(projectsDir: string, sessionId: string): Promi
 							if (info && rawResult !== undefined)
 							{
 								const resultText = stripResultTags(rawResult);
-								info.result = truncateResult(resultText, 150);
+								info.result = shownResult(info.name, resultText);
 								if (block.is_error) info.isError = true;
 								if (sourceUuid) info.resultUuid = sourceUuid;
 								const startTime = toolStartTimes.get(block.tool_use_id);

@@ -3127,7 +3127,7 @@ describe("readSession", () =>
 		expect(tc.result).toBe("command not found");
 	});
 
-	it("truncates results over 150 lines", async () =>
+	it("truncates results over 150 lines, but keeps a whole agent listing", async () =>
 	{
 		const projDir = join(testDir, "-Users-craig-projects-app");
 		mkdirSync(
@@ -3142,6 +3142,15 @@ describe("readSession", () =>
 			},
 			(_, i) => `line ${i + 1}`,
 		).join("\n");
+		const listing = [
+			"Peer sessions (200):",
+			...Array.from(
+				{
+					length: 200,
+				},
+				(_, i) => `  fake-${i + 1} [aaaaaa]  ·  interactive  ·  idle`,
+			),
+		].join("\n");
 		writeFileSync(
 			join(projDir, "long-result.jsonl"),
 			jsonl(
@@ -3156,6 +3165,12 @@ describe("readSession", () =>
 							file_path: "/big",
 						},
 					},
+					{
+						type: "tool_use",
+						id: "tu_agents",
+						name: "ListAgents",
+						input: {},
+					},
 				]),
 				userMessageArray([
 					{
@@ -3163,15 +3178,20 @@ describe("readSession", () =>
 						tool_use_id: "tu_long",
 						content: longResult,
 					},
+					{
+						type: "tool_result",
+						tool_use_id: "tu_agents",
+						content: listing,
+					},
 				]),
 			),
 		);
 
 		const detail = await readSession(testDir, "long-result");
-		const tc = detail!.messages[1]!.toolCalls[0]!;
-		const lines = tc.result!.split("\n");
-		expect(lines.length).toBe(151); // 150 lines + truncation indicator
-		expect(lines[150]).toBe("... (50 more lines)");
+		expect(detail!.messages[1]!.toolCalls.map((toolCall) => toolCall.result)).toStrictEqual([
+			[...longResult.split("\n").slice(0, 150), "... (50 more lines)"].join("\n"),
+			listing,
+		]);
 	});
 
 	it("handles empty string tool_result content", async () =>
